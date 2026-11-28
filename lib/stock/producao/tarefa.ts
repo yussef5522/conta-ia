@@ -28,8 +28,9 @@ type Db = PrismaClient | Prisma.TransactionClient
 
 export class TarefaTipoError extends Error {}
 
-export const MAX_NOME_TAREFA = 80
-export const MAX_INSTRUCAO = 60
+// ⚠️ os limites moram numa FOLHA (o ciclo tarefa ↔ rotinas-do-banco quebrava o build na carga)
+import { MAX_NOME_TAREFA, MAX_INSTRUCAO } from './limites-da-tarefa'
+export { MAX_NOME_TAREFA, MAX_INSTRUCAO }
 
 /** ⭐ o que distingue as duas coisas que a cozinha executa. Lei v7: `TIPOS={PRODUCAO:{fechaLote:true},TAREFA:{fechaLote:false}}` */
 export type TipoDoTrabalho = 'PRODUCAO' | 'TAREFA'

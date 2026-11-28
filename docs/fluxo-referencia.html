@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FLUXO DE CAIXA (financeiro) — referência v1 APROVADA</title>
+<!--
+═══════════════════════════════════════════════════════════════════════════════
+FLUXO DE CAIXA — ARQUIVO-LEI v1 · 28/11/2026
+Amostra = NOVEMBRO REAL (raio-X de 28/11): entradas/saídas por dia, saldo
+dia a dia, categorias, compromissos por semana. Linguagem visual da casa
+(família Cartões v3 / Empréstimos v2).
+
+LEIS DA CAMPANHA (família R, continuando de R66):
+
+R67 — DINHEIRO REAL, SÓ ELE. Renovação de limite bancário (par "OPERACAO
+      DE CREDITO" entrada × "OPERACAO DE CRED COM GARANTIA" saída, mesma
+      conta, mesmo dia ou D+1) NÃO é fluxo: fica fora do Entrou/Saiu,
+      declarada no quadro "fora da conta, de propósito" junto com as
+      transferências internas. Só a DIFERENÇA líquida do par entra na
+      fila, com nome pra categorizar (juros/variação da Conta Única —
+      regra D18 do dono: só juros/tarifa da Conta Única são despesa).
+R68 — O DIA A DIA NA CARA. Barras diárias entrou × saiu (par lado a lado,
+      rótulo e posição fixa — nunca só cor) + A CURVA DO CAIXA: o saldo
+      somado das contas, dia a dia, com o ponto mais fundo do mês e o
+      hoje marcados. O mergulho a −91,7k no dia 05 é informação de dono.
+R69 — AS PRÓXIMAS SEMANAS SÃO REGISTRO. Compromissos de 4 semanas à
+      frente = contas a pagar + parcelas de empréstimo + faturas
+      fechadas, TUDO registrado — nunca previsão inventada (lição
+      R5/R6). Vencidas antigas aparecem À PARTE, nunca somadas na
+      semana. Estimativa declarada com "~" (S22).
+R70 — DESTINO DESCONHECIDO GRITA. Saída PIX/TED para a PRÓPRIA empresa
+      sem entrada correspondente em conta cadastrada = pergunta na cara:
+      "que conta é essa?" (cadastrar ou explicar). Vale o espelho pra
+      entrada órfã ("CREDITO TRANSFERENCIA" sem par). Nunca se resolve
+      sozinho.
+R72 — VETADA PELO DONO (28/11): a faixa "folga até o teto" foi removida
+      ("só tira folga até o teto"). NÃO REPLANTAR sem o dono pedir.
+R74 — TELA MUDA VALE DOBRADO AQUI (pente do dono, 28/11: "muita conversa
+      dá sinal de fracasso de sistema"). O "fora da conta" é UMA linha
+      curta de números com ✓ e ⓘ — zero frase explicativa na tela; a
+      explicação inteira mora no ⓘ (S15). A diferença da renovação vive
+      na FILA (R71), não na faixa.
+R73 — CADA CONTA É UMA LENTE. Os chips das contas no topo filtram a
+      tela inteira (dia a dia, curva, categorias, fila) — "todas" é o
+      padrão. O comparativo de 6 meses (entrou × saiu por mês) vem do
+      MESMO motor — um número só no app (na amostra os 6 meses são
+      ilustrativos; o real nasce do motor).
+R75 — RESOLVE-SE AQUI (pente do dono, 28/11: "tem que dar pra resolver
+      nessa tela mesmo, sem sair"). NADA nesta tela navega pra fora pra
+      se resolver: a fila do a-classificar abre o ESCOLHEDOR INLINE no
+      clique — palpite em primeiro (1 clique confirma), alternativas do
+      lado, busca se precisar — e a linha sai da fila NA HORA, com
+      contador e totais atualizando ao vivo. Linha de categoria abre
+      seus pagamentos inline; dia do gráfico abre o dia inline;
+      pergunta de destino (R70) se responde inline. "ver →" expande,
+      nunca navega.
+R71 — A CLASSIFICAR É FILA COM PALPITE. A faixa amarela vira fila de
+      trabalho: cada lançamento com palpite pronto (NF de fornecedor →
+      CMV; AMORTIZACAO CONTRATO → parcela pela porta única; financeira
+      conhecida → nome dela) e 1 clique confirma. Confirmada, vira regra
+      aprendida (banco + descrição).
+
+HERDADAS: S15 TELA MUDA (explicação só no ⓘ) · S16 LINHA É COLUNA ·
+S17 CUSTO CLICÁVEL · S18 CELULAR NUNCA ESCONDE DINHEIRO · S19 DADO SE
+PROVA ("ver →") · S20 ESCALA ÚNICA (sem pizza, sem eixo duplo) ·
+S22 INCOMPLETO DECLARADO · S24 LARGURA DA ÁREA ÚTIL (container padrão).
+
+CORES DAS SÉRIES entrou × saiu: claro #178A5C × #C2418B (CVD na faixa
+6–8 → PERMITIDO SÓ com codificação secundária, que esta tela TEM: par
+posicional fixo entrou-esquerda/saiu-direita + rótulos diretos +
+legenda); escuro #22A06B × #D45A9E (passa liso). Validadas 28/11.
+
+O QUE A TELA DE HOJE JÁ FAZ CERTO E FICA: categorias sem "outros",
+drill por pagamento com link pro extrato, CSV, quadro "fora de
+propósito", 56 transferências já excluídas.
+═══════════════════════════════════════════════════════════════════════════════
+-->
+<style>
+:root{
+  --bg:#F4F5F7; --card:#FFFFFF; --ink:#0B1220; --ink2:#5A6475; --ink3:#8B93A3;
+  --line:#E9EBF1; --ind:#4F46E5; --rox:#7C3AED; --amb:#B45309; --ambbg:#FEF3C7;
+  --ver:#0F766E; --verbg:#D6F2EC; --ros:#BE123C; --rosbg:#FDE8EC;
+  --c-in:#178A5C; --c-out:#C2418B; --grid:#ECEEF4; --chipbg:#F1F2F7; --expbg:#FAFBFE;
+  --sh:0 1px 2px rgba(10,15,30,.05),0 10px 28px rgba(10,15,30,.07);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,"SF Pro Text",Inter,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+.masthead{max-width:1600px;margin:0 auto;padding:26px 32px 6px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.masthead h1{font-size:15px;letter-spacing:.12em;color:var(--ink3);font-weight:700}
+.masthead .tag{font-size:12px;color:var(--ink3)}
+.secao{max-width:1600px;margin:26px auto 0;padding:0 32px}
+.secao>.rot{font-size:12px;letter-spacing:.14em;color:var(--ink3);font-weight:700;margin-bottom:12px}
+.wrap{max-width:1600px;margin:0 auto;padding:10px 32px 46px}
+.topo{display:flex;align-items:center;gap:12px;margin:8px 0 16px;flex-wrap:wrap}
+.topo h2{font-size:26px;letter-spacing:-.02em}
+.topo .sub{color:var(--ink3);font-size:12.5px}
+.topo .acoes{margin-left:auto;display:flex;gap:10px}
+.btn{border:0;border-radius:12px;padding:9px 15px;font-size:13.5px;font-weight:700;cursor:pointer;background:#fff;box-shadow:var(--sh);color:var(--ink)}
+.btn.pri{background:linear-gradient(135deg,#4F46E5,#7C3AED);color:#fff}
+.andamento{font-size:11.5px;font-weight:800;background:var(--ambbg);color:var(--amb);border-radius:999px;padding:4px 12px}
+.i{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#EDEFF5;color:var(--ink2);font-size:12px;font-weight:700;cursor:pointer;border:0;flex:0 0 auto}
+.hero{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:14px}
+.hk{border-radius:20px;background:var(--card);box-shadow:var(--sh);padding:16px 20px 18px;position:relative;overflow:hidden}
+.hk .k{font-size:12px;color:var(--ink2);font-weight:700;letter-spacing:.04em;display:flex;align-items:center;gap:10px}
+.hk .v{font-size:28px;font-weight:800;letter-spacing:-.02em;margin-top:8px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.hk .s{font-size:12.5px;color:var(--ink2);margin-top:5px}
+.hk .s b{color:var(--ink)}
+.hk .s a{color:var(--ind);text-decoration:none;font-weight:600}
+.hk.t-ver{background:linear-gradient(135deg,#E2F7F0 0%,#fff 58%)}
+.hk.t-ros{background:linear-gradient(135deg,#FDECF2 0%,#fff 58%)}
+.hk.t-amb{background:linear-gradient(135deg,#FFF4DE 0%,#fff 58%)}
+.hk.t-ind{background:linear-gradient(135deg,#EEF0FF 0%,#fff 58%)}
+.hk::after{content:"";position:absolute;right:-34px;top:-34px;width:150px;height:150px;border-radius:50%;pointer-events:none}
+.hk.t-ver::after{background:radial-gradient(closest-side,rgba(15,118,110,.13),transparent)}
+.hk.t-ros::after{background:radial-gradient(closest-side,rgba(190,18,60,.12),transparent)}
+.hk.t-amb::after{background:radial-gradient(closest-side,rgba(217,119,6,.14),transparent)}
+.hk.t-ind::after{background:radial-gradient(closest-side,rgba(79,70,229,.13),transparent)}
+.ico{width:34px;height:34px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff;flex:0 0 auto;box-shadow:0 3px 8px rgba(10,15,30,.18)}
+.ic-ver{background:linear-gradient(135deg,#14B8A6,#0F766E)}
+.ic-ros{background:linear-gradient(135deg,#F43F5E,#BE123C)}
+.ic-amb{background:linear-gradient(135deg,#F59E0B,#D97706)}
+.ic-ind{background:linear-gradient(135deg,#6366F1,#4F46E5)}
+.contas{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.cta{display:flex;align-items:baseline;gap:8px;background:var(--card);box-shadow:var(--sh);border-radius:12px;padding:7px 13px;font-size:12.5px;color:var(--ink2)}
+.cta b{font-variant-numeric:tabular-nums}
+.cta b.neg{color:var(--ros)} .cta b.pos{color:var(--ver)}
+.fora{border-radius:16px;background:var(--card);box-shadow:var(--sh);padding:13px 17px;margin-bottom:14px;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;font-size:13px}
+.fora .rotulo{font-size:10.5px;font-weight:800;letter-spacing:.08em;color:var(--ver);background:var(--verbg);border-radius:999px;padding:3px 10px;white-space:nowrap}
+.fora b{font-variant-numeric:tabular-nums}
+.fora .dif{color:var(--amb);font-weight:700}
+.fora a{color:var(--ind);font-weight:700;text-decoration:none;white-space:nowrap}
+.card{border-radius:22px;background:var(--card);box-shadow:var(--sh);padding:20px 22px;margin-bottom:16px;min-width:0}
+.card .t{display:flex;align-items:baseline;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.card .t h3{font-size:16px;font-weight:700}
+.card .t .sub{font-size:12.5px;color:var(--ink3)}
+.card .t .dir{margin-left:auto;font-size:13px;color:var(--ind);font-weight:600;text-decoration:none;white-space:nowrap}
+.leg{display:flex;gap:18px;flex-wrap:wrap;margin-top:8px}
+.leg .lg{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2)}
+.leg .sw{width:14px;height:14px;border-radius:5px}
+.duo{display:grid;grid-template-columns:1.15fr 1fr;gap:16px}
+.rk{display:flex;flex-direction:column;gap:6px}
+.rw{display:grid;grid-template-columns:1fr 120px 140px;gap:12px;align-items:center;padding:7px 10px;border-radius:12px}
+.rw .rn{font-weight:700;font-size:13.5px}
+.rw .rn span{display:block;font-weight:400;font-size:11.5px;color:var(--ink3)}
+.rw .bar{height:10px;border-radius:999px;background:#EEF0F6;overflow:hidden}
+.rw .bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#4F46E5,#7C3AED)}
+.rw .bar.g i{background:linear-gradient(90deg,#1FA471,#0F6A47)}
+.rw .bar.a i{background:linear-gradient(90deg,#F59E0B,#D97706)}
+.rw .pf{font-weight:800;font-size:13.5px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rw.destac{background:linear-gradient(90deg,#FFF6E8,#fff 75%)}
+.sem{display:grid;grid-template-columns:150px 1fr 150px;gap:14px;align-items:center;padding:9px 10px;border-radius:12px}
+.sem:nth-child(odd){background:var(--expbg)}
+.sem .sw2{font-weight:700;font-size:13px}
+.sem .sw2 span{display:block;font-size:11.5px;color:var(--ink3);font-weight:400}
+.sem .bar{height:12px;border-radius:999px;background:#EEF0F6;overflow:hidden}
+.sem .bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#4F46E5,#7C3AED)}
+.sem .pf{font-weight:800;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fila .fitem{border-radius:12px}
+.fila .fitem:nth-child(odd){background:var(--expbg)}
+.fila .fr{display:flex;gap:10px;align-items:center;padding:9px 10px;font-size:13px;flex-wrap:wrap;cursor:pointer}
+.fila .fr b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.fila .fim{margin-left:auto;display:flex;gap:8px;align-items:center;white-space:nowrap}
+.fesc{display:none;padding:4px 10px 12px 28px;gap:8px;flex-wrap:wrap;align-items:center}
+.fitem.aberta .fesc{display:flex}
+.fitem.resolvida{opacity:.5}
+.fitem.resolvida .fesc{display:none}
+.chipc{font-size:12px;font-weight:700;border-radius:999px;padding:6px 13px;background:#fff;box-shadow:var(--sh);color:var(--ink2);cursor:pointer;white-space:nowrap}
+.chipc.pri{background:linear-gradient(135deg,#4F46E5,#7C3AED);color:#fff}
+.chipc.busca{background:var(--chipbg);box-shadow:none;color:var(--ink3)}
+.catx{display:none;padding:2px 10px 10px 22px}
+.rwrap.aberta .catx{display:block}
+.catx .cx{display:flex;gap:10px;align-items:baseline;font-size:12.5px;color:var(--ink2);padding:4px 0}
+.catx .cx b{color:var(--ink);font-variant-numeric:tabular-nums;margin-left:auto}
+.pill{font-size:10.5px;font-weight:800;padding:3px 10px;border-radius:999px;display:inline-block;white-space:nowrap}
+.pill.ok{background:var(--verbg);color:var(--ver)} .pill.at{background:var(--ambbg);color:var(--amb)}
+.pill.ro{background:var(--rosbg);color:var(--ros)} .pill.in{background:var(--chipbg);color:var(--ink2)}
+.lk{color:var(--ind);font-weight:700;cursor:pointer;font-size:12.5px;text-decoration:none;white-space:nowrap}
+.ax{font-size:10.5px;fill:var(--ink3)} .gl{stroke:var(--grid);stroke-width:1}
+.vlab{font-size:11px;font-weight:700;fill:var(--ink2)}
+svg{display:block;width:100%}
+.phone{width:390px;border-radius:46px;border:10px solid #0B1220;background:var(--bg);overflow:hidden;box-shadow:0 24px 60px rgba(10,15,30,.25)}
+.phone .ph-in{padding:18px 14px 22px}
+.phone h2{font-size:20px;margin:2px 2px 12px}
+.ph-hero{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.ph-hero .hk{padding:12px 14px;border-radius:16px}
+.ph-hero .hk .v{font-size:15.5px}
+.ph-hero .hk .k{font-size:10.5px}
+.ph-hero .hk .s{font-size:10.5px}
+.phone .card{border-radius:18px;padding:14px;margin-bottom:12px}
+.phone .card .t h3{font-size:14px}
+.flex-tel{display:flex;gap:40px;align-items:flex-start}
+.tel-notas{font-size:13px;color:var(--ink2);max-width:420px;line-height:1.7;padding-top:8px}
+.tel-notas b{color:var(--ink)}
+dialog{border:0;border-radius:18px;padding:22px 24px;max-width:540px;box-shadow:0 30px 80px rgba(10,15,30,.3)}
+dialog::backdrop{background:rgba(10,15,30,.35)}
+dialog h5{font-size:15px;margin-bottom:8px}
+dialog p{font-size:13.5px;color:var(--ink2);margin-bottom:6px}
+@media (max-width:1280px){.hero{grid-template-columns:1fr 1fr}.duo{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div class="masthead"><h1>FLUXO DE CAIXA — REFERÊNCIA v1 APROVADA</h1><span class="tag">lei da campanha · novembro REAL (raio-X 28/11) · pente de 28/11 incorporado (R74 · R75; R72 vetada; linha do futuro FORA até o dono pedir)</span></div>
+
+<section class="secao" id="t1"><div class="rot">TELA 1 — O MÊS (computador)</div></section>
+<div class="wrap" id="w1">
+  <div class="topo">
+    <h2>Fluxo de caixa</h2>
+    <span class="sub">dinheiro que entrou e saiu das contas — não é o DRE</span>
+    <span class="andamento">novembro em andamento · até 28/11</span>
+    <div class="acoes"><button class="btn">novembro 2026 ▾</button><button class="btn">CSV</button></div>
+  </div>
+
+  <div class="hero">
+    <div class="hk t-ver"><div class="k"><span class="ico ic-ver">↓</span>ENTROU · DINHEIRO REAL <button class="i" onclick="dlg('d-real')">i</button></div>
+      <div class="v" id="k-in"></div><div class="s"><b>179 lançamentos</b> · venda 472,1k · <a href="#">ver →</a></div></div>
+    <div class="hk t-ros"><div class="k"><span class="ico ic-ros">↑</span>SAIU · DINHEIRO REAL</div>
+      <div class="v" id="k-out"></div><div class="s"><b>373 lançamentos</b> · 34 categorias · <a href="#">ver →</a></div></div>
+    <div class="hk t-amb"><div class="k"><span class="ico ic-amb">Δ</span>FALTOU NO MÊS</div>
+      <div class="v" id="k-res"></div><div class="s">saiu mais que entrou — e <b>69,3k viraram dívida a menos</b></div></div>
+    <div class="hk t-ind"><div class="k"><span class="ico ic-ind">R$</span>SALDO HOJE · 5 CONTAS</div>
+      <div class="v" id="k-saldo"></div><div class="s">fundo do mês: <b>−91.680</b> no dia 05 · <a href="#">por conta →</a></div></div>
+  </div>
+
+  <div class="contas" id="contas"><span class="cta" style="background:linear-gradient(135deg,#4F46E5,#7C3AED);color:#fff;font-weight:700">todas as contas</span></div>
+
+  <div class="fora">
+    <span class="rotulo">FORA DA CONTA</span>
+    <span>renovação de limite <b>1,21 mi</b> ✓ · transferências internas <b>653,3k</b> (56) ✓</span>
+    <a href="#">ver →</a>
+    <button class="i" onclick="dlg('d-renova')">i</button>
+  </div>
+
+  <div class="card">
+    <div class="t"><h3>O dia a dia</h3><span class="sub">entrou × saiu, por dia — pares na mesma posição, sempre</span><a class="dir" href="#">abrir um dia →</a></div>
+    <svg id="ch-dias" viewBox="0 0 1536 240" preserveAspectRatio="none" style="height:225px"></svg>
+    <div class="leg"><span class="lg"><span class="sw" style="background:var(--c-in)"></span>entrou</span><span class="lg"><span class="sw" style="background:var(--c-out)"></span>saiu</span><span class="lg" style="color:var(--ink3)">os picos são os dias de repasse: 03 · 09 · 16 · 23</span></div>
+  </div>
+
+  <div class="card">
+    <div class="t"><h3>A curva do caixa</h3><span class="sub">saldo somado das 5 contas, dia a dia</span><button class="i" onclick="dlg('d-curva')">i</button></div>
+    <svg id="ch-curva" viewBox="0 0 1536 190" preserveAspectRatio="none" style="height:180px"></svg>
+  </div>
+
+  <div class="card">
+    <div class="t"><h3>Seis meses — entrou × saiu</h3><span class="sub">AMOSTRA ilustrativa — o real nasce do mesmo motor (R73)</span><a class="dir" href="#">comparar meses →</a></div>
+    <svg id="ch-6m" viewBox="0 0 1536 150" preserveAspectRatio="none" style="height:140px"></svg>
+  </div>
+
+  <div class="duo">
+    <div class="card" style="margin-bottom:0">
+      <div class="t"><h3>Saídas por categoria</h3><span class="sub">nada agrupado em "outros" · clique abre cada pagamento</span><a class="dir" href="#">todas as 34 →</a></div>
+      <div class="rk" id="rk-out"></div>
+    </div>
+    <div class="card" style="margin-bottom:0">
+      <div class="t"><h3>Entradas por natureza</h3><span class="sub">de onde o dinheiro vem</span></div>
+      <div class="rk" id="rk-in"></div>
+      <div class="fora" style="margin:12px 0 0;padding:10px 14px"><span class="rotulo" style="background:#EEF0FF;color:#3730A3">INFORMATIVO</span><span>aportes do dono no mês: <b>10.083,14</b> — não é venda, não soma no Entrou</span></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <div class="t"><h3>As próximas 4 semanas — só registro</h3><span class="sub">contas a pagar + parcelas de empréstimo já agendadas · nada inventado</span><button class="i" onclick="dlg('d-semanas')">i</button><a class="dir" href="#">abrir contas a pagar →</a></div>
+    <div id="semanas"></div>
+    <div class="fila" style="margin-top:10px">
+      <div class="fr"><span class="pill ro">À PARTE</span>vencidas antigas (antes de 28/11)<b style="margin-left:6px">R$ 42.258,59</b><span class="fim"><span class="lk">resolver →</span></span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="t"><h3>A classificar — fila com palpite</h3><span class="sub" id="fila-count">42 lançamentos · 67.747,45 · resolve aqui mesmo, sem sair</span></div>
+    <div class="fila" id="fila"></div>
+  </div>
+</div>
+
+<section class="secao" id="t2"><div class="rot">TELA 2 — CELULAR</div></section>
+<div class="wrap">
+  <div class="flex-tel">
+  <div class="phone"><div class="ph-in">
+    <h2>Fluxo de caixa</h2>
+    <div class="ph-hero">
+      <div class="hk t-ver"><div class="k">ENTROU</div><div class="v" id="m-in"></div><div class="s">dinheiro real</div></div>
+      <div class="hk t-ros"><div class="k">SAIU</div><div class="v" id="m-out"></div><div class="s">34 categorias</div></div>
+      <div class="hk t-amb"><div class="k">FALTOU</div><div class="v" id="m-res"></div><div class="s">dívida caiu 69,3k</div></div>
+      <div class="hk t-ind"><div class="k">SALDO HOJE</div><div class="v" id="m-saldo"></div><div class="s">5 contas</div></div>
+    </div>
+    <div class="card"><div class="t"><h3>A curva do caixa</h3></div>
+      <svg id="ch-curva-m" viewBox="0 0 332 120" preserveAspectRatio="none" style="height:115px"></svg>
+    </div>
+    <div class="card"><div class="t"><h3>Próximas semanas</h3></div>
+      <div id="semanas-m"></div>
+    </div>
+  </div></div>
+  <div class="tel-notas">
+    <b>O que a lei manda no celular:</b><br>
+    · os 4 números inteiros, nunca "..." (S18);<br>
+    · a curva do caixa com o fundo e o hoje marcados (R68);<br>
+    · as semanas registradas com valor cheio (R69);<br>
+    · a renovação do limite fora da conta, numa linha muda (R67 · R74);<br>
+    · a fila do a-classificar com palpite de um toque (R71);<br>
+    · tudo se resolve nela mesma — escolhedor inline, nada navega pra fora (R75).
+  </div>
+  </div>
+</div>
+
+<dialog id="d-real"><h5>Dinheiro real</h5><p>Entrou e Saiu contam só dinheiro de verdade: a renovação de limite do banco e as transferências entre as tuas contas ficam fora, declaradas no quadro verde.</p><p>Cada número abre a lista que o prova.</p></dialog>
+<dialog id="d-renova"><h5>Renovação de limite</h5><p>Quando a Conta Única vira o ciclo, o banco "liquida" a operação velha e "abre" a nova no mesmo dia — parece 1,2 milhão andando, mas é a mesma dívida trocando de contrato.</p><p>Só a diferença entre os dois valores é dinheiro novo (ou juro embutido) — ela entra na fila pra ganhar nome, seguindo a regra da Conta Única: só juros e tarifa são despesa.</p></dialog>
+<dialog id="d-curva"><h5>A curva do caixa</h5><p>O saldo somado das 5 contas, dia a dia. O ponto mais fundo do mês e o hoje ficam marcados — é o mapa de quando o caixa aperta.</p></dialog>
+<dialog id="d-semanas"><h5>Só registro</h5><p>As semanas somam o que JÁ existe: contas a pagar e parcelas agendadas. Nada de previsão inventada. Parcela estimada de pós-fixado aparece com "~".</p></dialog>
+
+<script>
+/* ═══════════ ESPECIFICAÇÃO EXECUTÁVEL — FLUXO v1 · node roda os pinos ═══════════ */
+const fmt=n=>n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const R=n=>'R$ '+fmt(n);
+const K=n=>(n/1000).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'k';
+const r2=n=>Math.round(n*100)/100;
+
+/* ── o mês real (raio-X 28/11) ── */
+const TELA={in:1096245.65,out:1109890.81};
+const RENOVACAO={e:608600.00,s:604208.90,conta:'banrisul',dia:'26/11',
+ descrE:'OPERACAO DE CREDITO',descrS:'OPERACAO DE CRED COM GARANTIA'};
+const TRANSFERS={qtd:56,total:653300.00};
+const APORTES=10083.14;
+
+function fluxoReal(tela,ren){ return { e:r2(tela.in-ren.e), s:r2(tela.out-ren.s), res:r2((tela.in-ren.e)-(tela.out-ren.s)) }; }      /* R67 */
+function ehRenovacao(parE,parS){ return parE.conta===parS.conta
+ && /OPERACAO DE CRED/i.test(parE.descr) && /OPERACAO DE CRED/i.test(parS.descr)
+ && Math.abs(parE.dia-parS.dia)<=1; }
+function difRenovacao(ren){ return r2(ren.e-ren.s); }
+
+/* ── dia a dia (reais, R$ inteiros, sem transferências e sem a renovação) ── */
+const DIAS=[[1,3133,1386],[2,4697,791],[3,83020,40897],[4,7116,49383],[5,7782,42774],
+[6,9187,8113],[7,2284,2036],[8,70,79],[9,64946,62815],[10,10516,12657],[11,9269,3942],
+[12,17794,20739],[13,13722,8523],[14,1769,725],[15,3774,2217],[16,61896,63639],
+[17,11495,12201],[18,13509,15581],[19,14061,12486],[20,289,1034],[21,5966,2482],
+[22,2468,807],[23,82195,77590],[24,12967,3197],[25,21610,26151],[26,14094,17274],[27,18099,16163]];
+
+/* ── a curva do caixa (saldo somado, reais) ── */
+const SALDO=[-60451,-56545,-14422,-56688,-91680,-90606,-90358,-90368,-88236,-90377,
+-85050,-87995,-82796,-81752,-80195,-81938,-82643,-84716,-83140,-83886,-80402,-78740,
+-74135,-64365,-68907,-67695,-65759,-65759];
+const FUNDO={dia:5,v:-91680};
+const CONTAS=[['caixa loja/cofre',30082.62],['stone',191.97],['banco caixa',-7417.19],['banrisul',-8633.39],['sicredi',-79983.50]];
+
+/* ── categorias reais ── */
+const SAIDAS=[['Matéria-Prima Alimentos',164648.87,103],['Parcela de empréstimo',71063.42,9],
+['A CLASSIFICAR',53792.11,37],['Salários',40609.75,37],['Distribuição de Lucros',28828.00,17],
+['Matéria-Prima Bebidas',27725.74,21],['Embalagens Delivery',22578.57,15],['Entregador Delivery',19104.00,26],
+['FGTS',14070.07,4],['Fatura de cartão',12329.62,3]];
+const ENTRADAS=[['PIX recebidos · Sicredi',231897.53,29],['Recebíveis · Banrisul (OP. CRÉD C/GARANTIA)',145675.59,13],
+['Dinheiro no cofre',68229.75,27],['Stone · débito e antecipação',16754.81,27],['Outros recebimentos',9576.09,81]];
+function somaVenda(){ return r2(ENTRADAS.reduce((s,e)=>s+e[1],0)); }
+
+/* ── semanas registradas (R69) ── */
+const SEMANAS=[['28/11–04/12',60947.75,0,'49 contas'],['05/12–11/12',27956.20,6869.79,'20 contas · 2 parcelas'],
+['12/12–18/12',22495.91,8552.62,'12 contas · 2 parcelas'],['19/12–25/12',6250.53,7093.19,'4 contas · 1 parcela'],
+['26/12–28/12',0,5239.92,'2 parcelas ~']];
+const VENCIDAS_APARTE=42258.59;
+function somaSemanas(){ return r2(SEMANAS.reduce((s,x)=>s+x[1]+x[2],0)); }
+
+/* ── fila do a classificar (R70/R71) ── */
+const FILA=[
+ {d:'27/11',desc:'PIX para CACULA MIX (2×)',v:6900.00,palpite:'QUE CONTA É ESSA? — sem entrada em conta cadastrada',tipo:'destino'},
+ {d:'25/11',desc:'AMORTIZACAO CONTRATO-C41033828 (2×)',v:7597.57,palpite:'parcela de empréstimo · porta única',tipo:'ok'},
+ {d:'27/11',desc:'CREDITO TRANSFERENCIA CAIXA',v:6290.64,palpite:'entrada órfã — de onde veio?',tipo:'destino'},
+ {d:'27/11',desc:'PIX LUIZACRED S A',v:4221.19,palpite:'financeira — o dono diz o que é',tipo:'pergunta'},
+ {d:'16/11',desc:'BOX PAPER EMBALAGENS (NF)',v:3438.48,palpite:'Embalagens Delivery',tipo:'ok'},
+ {d:'10/11',desc:'PAGAMENTO CONSORCIO',v:1478.51,palpite:'aplicação — não é despesa',tipo:'ok'},
+ {d:'03–05/11',desc:'Capitalização RG (4×)',v:1191.36,palpite:'aplicação — não é despesa',tipo:'ok'},
+];
+function destinoDesconhecido(item){ return item.tipo==='destino'; }   /* R70 */
+
+/* ── R75: o escolhedor inline ── */
+const ALTS=['Matéria-Prima Alimentos','Embalagens Delivery','Parcela de empréstimo','Aplicação financeira','Tarifa bancária'];
+function chipsDe(item){ if(item.tipo==='ok') return [item.palpite, ...ALTS.filter(a=>a!==item.palpite).slice(0,3),'buscar categoria…'];
+ if(item.tipo==='destino') return ['cadastrar a conta…','é transferência minha','outra resposta…'];
+ return ['parcela de financiamento','despesa financeira','outra resposta…']; }
+function resolver(item,cat){ return {...item,cat,resolvida:true}; }
+function pendentes(f){ return f.filter(x=>!x.resolvida).length; }
+
+/* ── 6 meses (R73) — AMOSTRA ilustrativa; o real nasce do motor ── */
+const M6={flag:'amostra',meses:[['jun',455,470],['jul',468,452],['ago',474,489],['set',492,480],['out',510,528],['nov',487.6,505.7]]};
+
+/* ══════════ PINOS ══════════ */
+const PINOS=[
+ ['P1 fmt pt-BR',()=>fmt(487645.65)==='487.645,65' && K(60947.75)==='60,9k'],
+ ['P2 dinheiro real = tela − renovação',()=>{const f=fluxoReal(TELA,RENOVACAO);
+   return f.e===487645.65 && f.s===505681.91 && f.res===-18036.26;}],
+ ['P3 par de renovação se reconhece',()=>ehRenovacao({conta:'banrisul',descr:'OPERACAO DE CREDITO',dia:26},{conta:'banrisul',descr:'OPERACAO DE CRED COM GARANTIA',dia:26})===true
+   && ehRenovacao({conta:'banrisul',descr:'PIX RECEBIDO',dia:26},{conta:'banrisul',descr:'OPERACAO DE CRED COM GARANTIA',dia:26})===false],
+ ['P4 diferença da renovação vai pra fila',()=>difRenovacao(RENOVACAO)===4391.10],
+ ['P5 dia a dia completo',()=>DIAS.length===27 && DIAS[2][1]===83020 && DIAS[22][1]===82195],
+ ['P6 curva: fundo e hoje',()=>SALDO.length===28 && SALDO[4]===FUNDO.v && FUNDO.dia===5 && SALDO[27]===-65759],
+ ['P7 contas somam o saldo',()=>r2(CONTAS.reduce((s,c)=>s+c[1],0))===-65759.49],
+ ['P8 saídas ordenadas e nº1 real',()=>SAIDAS[0][0]==='Matéria-Prima Alimentos' && SAIDAS[0][1]===164648.87
+   && SAIDAS.every((x,i)=>i===0||SAIDAS[i-1][1]>=x[1])],
+ ['P9 venda por natureza fecha',()=>somaVenda()===472133.77],
+ ['P10 o milhão fecha ao centavo',()=>r2(RENOVACAO.e+somaVenda()+9221.24+6290.64)===TELA.in],
+ ['P11 semanas só registro',()=>somaSemanas()===145405.91 && SEMANAS[0][1]===60947.75],
+ ['P12 vencidas nunca somam na semana',()=>VENCIDAS_APARTE===42258.59 && somaSemanas()+VENCIDAS_APARTE!==somaSemanas()],
+ ['P13 destino desconhecido grita',()=>FILA.filter(destinoDesconhecido).length===2
+   && destinoDesconhecido(FILA[0])===true && destinoDesconhecido(FILA[4])===false],
+ ['P14 aporte é informativo',()=>APORTES===10083.14 && fluxoReal(TELA,RENOVACAO).e===487645.65],
+ ['P15 fora da conta é linha muda',()=>{ const t='renovação de limite 1,21 mi ✓ · transferências internas 653,3k (56) ✓';
+   return t.length<90 && !/porque|dívida trocando|de propósito/i.test(t); }],
+ ['P16 seis meses é amostra declarada',()=>M6.flag==='amostra' && M6.meses.length===6 && M6.meses[5][1]===487.6],
+ ['P17 resolver sem sair da tela',()=>{ const antes=pendentes(FILA); const r=resolver(FILA[4],'Embalagens Delivery');
+   return antes===7 && r.resolvida===true && r.cat==='Embalagens Delivery' && pendentes(FILA)===7; }],
+ ['P18 palpite é o primeiro chip',()=>chipsDe(FILA[4])[0]==='Embalagens Delivery'
+   && chipsDe(FILA[0])[0]==='cadastrar a conta…' && chipsDe(FILA[4]).length===5],
+];
+function rodaPinos(){const f=[];for(const[n,fn]of PINOS){let ok=false;try{ok=!!fn()}catch(e){ok=false}if(!ok)f.push(n)}
+ if(f.length)throw new Error('PINOS FALHARAM: '+f.join(' | '));return 'PINOS OK'}
+
+/* ══════════ RENDER ══════════ */
+function el(h){const t=document.createElement('template');t.innerHTML=h.trim();return t.content.firstChild}
+function dlg(id){document.getElementById(id).showModal()}
+function smooth(P){let d='M'+P[0][0]+' '+P[0][1];for(let i=0;i<P.length-1;i++){const a=P[Math.max(0,i-1)],b=P[i],c=P[i+1],e=P[Math.min(P.length-1,i+2)];
+ d+=` C${(b[0]+(c[0]-a[0])/6).toFixed(1)} ${(b[1]+(c[1]-a[1])/6).toFixed(1)} ${(c[0]-(e[0]-b[0])/6).toFixed(1)} ${(c[1]-(e[1]-b[1])/6).toFixed(1)} ${c[0].toFixed(1)} ${c[1].toFixed(1)}`}
+ return d}
+function pillSvg(x,y,txt,cor){const w=txt.length*6.9+30;
+ return `<g><rect x="${x}" y="${y-13}" width="${w}" height="24" rx="12" fill="#fff" opacity="0.95"/><circle cx="${x+13}" cy="${y-1}" r="4.2" fill="${cor}"/><text x="${x+23}" y="${y+3}" style="font-size:12px;font-weight:700" fill="#1F2937">${txt}</text></g>`}
+
+function chDias(){const svg=document.getElementById('ch-dias');if(!svg)return;
+ const W=1536,H=240,padL=46,padR=8,padT=16,padB=22,iw=W-padL-padR,ih=H-padT-padB;
+ const max=90000,n=27,st=iw/n,bw=st*0.3;
+ const Y=v=>padT+ih*(1-v/max);
+ let o='';[[0,'0'],[45000,'45k'],[90000,'90k']].forEach(([v,l])=>{o+=`<line class="gl" x1="${padL}" x2="${W-padR}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${padL-8}" y="${Y(v)+4}" text-anchor="end">${l}</text>`});
+ DIAS.forEach(([d,e,s],i)=>{const x=padL+st*i+st*0.14;
+  o+=`<rect x="${x}" y="${Y(e)}" width="${bw}" height="${padT+ih-Y(e)}" rx="3" fill="var(--c-in)"><title>dia ${String(d).padStart(2,'0')} · entrou ${R(e)}</title></rect>`;
+  o+=`<rect x="${x+bw+2}" y="${Y(s)}" width="${bw}" height="${padT+ih-Y(s)}" rx="3" fill="var(--c-out)"><title>dia ${String(d).padStart(2,'0')} · saiu ${R(s)}</title></rect>`;
+  if([3,9,16,23].includes(d))o+=`<text class="vlab" x="${x+bw+1}" y="${Y(Math.max(e,s))-6}" text-anchor="middle">${K(Math.max(e,s))}</text>`;
+  if(d%2===1)o+=`<text class="ax" x="${x+bw+1}" y="${H-6}" text-anchor="middle">${String(d).padStart(2,'0')}</text>`});
+ svg.innerHTML=o}
+
+function chCurva(id,mini){const svg=document.getElementById(id);if(!svg)return;
+ const W=mini?332:1536,H=mini?120:190,padL=mini?2:46,padR=mini?2:10,padT=12,padB=mini?6:20;
+ const iw=W-padL-padR,ih=H-padT-padB,n=28,min=-100000,max=0;
+ const X=i=>padL+iw*i/(n-1),Y=v=>padT+ih*((max-v)/(max-min));
+ const pts=SALDO.map((v,i)=>[X(i),Y(v)]);
+ let o='';
+ if(!mini){[[0,'0'],[-50000,'−50k'],[-100000,'−100k']].forEach(([v,l])=>{o+=`<line class="gl" x1="${padL}" x2="${W-padR}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${padL-8}" y="${Y(v)+4}" text-anchor="end">${l}</text>`});
+  o+=`<line x1="${padL}" x2="${W-padR}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--ink3)" stroke-width="1.5" stroke-dasharray="5 6"/>`}
+ const d=smooth(pts);
+ o+=`<path d="${d} L ${X(27).toFixed(1)} ${Y(min)} L ${X(0)} ${Y(min)} Z" fill="var(--ros)" opacity="0.08"/>`;
+ o+=`<path d="${d}" fill="none" stroke="var(--ros)" stroke-width="2.5"/>`;
+ o+=`<circle cx="${X(4)}" cy="${Y(FUNDO.v)}" r="${mini?4:5.5}" fill="var(--ros)" stroke="#fff" stroke-width="2"/>`;
+ o+=`<circle cx="${X(27)}" cy="${Y(-65759)}" r="${mini?4:5.5}" fill="#1F2937" stroke="#fff" stroke-width="2"/>`;
+ if(!mini){o+=pillSvg(X(4)+12,Y(FUNDO.v)-20,'fundo · dia 05 · −91,7k','var(--ros)');
+  o+=pillSvg(X(27)-205,Y(-65759)-18,'hoje · −65,8k','#1F2937');
+  [['01',0],['08',7],['15',14],['22',21],['28',27]].forEach(([l,i])=>{o+=`<text class="ax" x="${X(i)}" y="${H-4}" text-anchor="${i===0?'start':i===27?'end':'middle'}">${l}</text>`})}
+ svg.innerHTML=o}
+
+function render(){
+ const f=fluxoReal(TELA,RENOVACAO);
+ const put=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v};
+ put('k-in',R(f.e));put('k-out',R(f.s));put('k-res','−'+fmt(Math.abs(f.res)));put('k-saldo','−'+fmt(65759.49));
+ const ct=document.getElementById('contas');
+ if(ct)CONTAS.forEach(([n,v])=>ct.appendChild(el(`<span class="cta">${n} <b class="${v<0?'neg':'pos'}">${v<0?'−':''}${fmt(Math.abs(v))}</b></span>`)));
+ chDias();chCurva('ch-curva',false);chCurva('ch-curva-m',true);
+ (function ch6m(){const svg=document.getElementById('ch-6m');if(!svg)return;
+  const W=1536,H=150,padL=46,padR=10,padT=14,padB=22,iw=W-padL-padR,ih=H-padT-padB;
+  const max=560,n=6,st=iw/n,bw=st*0.16;
+  const Y=v=>padT+ih*(1-v/max);
+  let o='';[[0,'0'],[280,'280k'],[560,'560k']].forEach(([v,l])=>{o+=`<line class="gl" x1="${padL}" x2="${W-padR}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${padL-8}" y="${Y(v)+4}" text-anchor="end">${l}</text>`});
+  M6.meses.forEach(([m,e,s],i)=>{const x=padL+st*i+st*0.3;
+   o+=`<rect x="${x}" y="${Y(e)}" width="${bw}" height="${padT+ih-Y(e)}" rx="4" fill="var(--c-in)" opacity="${i===5?1:0.55}"><title>${m} · entrou ${e}k</title></rect>`;
+   o+=`<rect x="${x+bw+3}" y="${Y(s)}" width="${bw}" height="${padT+ih-Y(s)}" rx="4" fill="var(--c-out)" opacity="${i===5?1:0.55}"><title>${m} · saiu ${s}k</title></rect>`;
+   o+=`<text class="ax" x="${x+bw+1.5}" y="${H-6}" text-anchor="middle">${m}${i===5?' ✓':''}</text>`});
+  svg.innerHTML=o})();
+ const ro=document.getElementById('rk-out');
+ if(ro)SAIDAS.forEach(([n,v,q])=>{const cls=n==='A CLASSIFICAR'; const sal=n==='Salários';
+  const wrap=el(`<div class="rwrap${sal?' aberta':''}"><div class="rw${cls?' destac':''}" style="cursor:pointer"><div class="rn">${n}<span>${q} lançamentos ⌄</span></div>
+   <div class="bar${cls?' a':''}"><i style="width:${Math.round(v/164648.87*100)}%"></i></div>
+   <div class="pf">${fmt(v)}${cls?' <a class="lk" href="#fila">fila ⌄</a>':''}</div></div>
+   ${sal?`<div class="catx">
+     <div class="cx"><span>05/11 · folha quinzenal · cofre + Stone</span><span style="color:var(--ink3)">48 lançamentos</span><b>39.571,75</b></div>
+     <div class="cx"><span>23/11 · Stone · 4 débitos</span><b>1.038,00</b></div>
+     <div class="cx"><span style="color:var(--ind);font-weight:700">abrir no extrato ⌄ — sem sair da tela</span></div>
+   </div>`:''}</div>`);
+  wrap.querySelector('.rw').onclick=()=>wrap.classList.toggle('aberta');
+  ro.appendChild(wrap)});
+ const ri=document.getElementById('rk-in');
+ if(ri)ENTRADAS.forEach(([n,v,q])=>ri.appendChild(el(`<div class="rw"><div class="rn">${n}<span>${q} lançamentos</span></div>
+   <div class="bar g"><i style="width:${Math.round(v/231897.53*100)}%"></i></div><div class="pf">${fmt(v)}</div></div>`)));
+ const sm=document.getElementById('semanas');
+ if(sm)SEMANAS.forEach(([w,c,p,sub])=>{const tot=r2(c+p);
+  sm.appendChild(el(`<div class="sem"><div class="sw2">${w}<span>${sub}</span></div>
+   <div class="bar"><i style="width:${Math.round(tot/60947.75*100)}%"></i></div>
+   <div class="pf">${sub.includes('~')?'~ ':''}${fmt(tot)}</div></div>`))});
+ const smm=document.getElementById('semanas-m');
+ if(smm)SEMANAS.slice(0,3).forEach(([w,c,p])=>{const tot=r2(c+p);
+  smm.appendChild(el(`<div class="sem" style="grid-template-columns:110px 1fr 110px"><div class="sw2" style="font-size:12px">${w}</div>
+   <div class="bar"><i style="width:${Math.round(tot/60947.75*100)}%"></i></div><div class="pf" style="font-size:12.5px">${fmt(tot)}</div></div>`))});
+ const fi=document.getElementById('fila');
+ let filaN=42, filaV=67747.45;
+ function resolveRow(ev,div,v,cat){ ev.stopPropagation(); div.classList.add('resolvida'); div.classList.remove('aberta');
+  div.querySelector('.fim').innerHTML=`<span class="pill ok">✓ ${cat}</span>`;
+  filaN--; filaV=r2(filaV-v);
+  const c=document.getElementById('fila-count'); if(c)c.textContent=`${filaN} lançamentos · ${fmt(filaV)} · resolve aqui mesmo, sem sair`; }
+ if(fi)FILA.forEach((x,ix)=>{const tag = x.tipo==='destino'?'<span class="pill ro">QUE CONTA É ESSA?</span>'
+   : x.tipo==='pergunta'?'<span class="pill at">o dono diz</span>':'<span class="pill ok">palpite pronto</span>';
+  const div=el(`<div class="fitem${ix===4?' aberta':''}"><div class="fr"><span style="color:var(--ink3);font-size:11.5px">${x.d}</span><b>${x.desc}</b>
+   <b>${R(x.v)}</b>${tag}<span class="fim"><span style="color:var(--ink2);font-size:12px">${x.palpite}</span><span class="lk">${x.tipo==='ok'?'confirmar ⌄':'responder ⌄'}</span></span></div>
+   <div class="fesc"></div></div>`);
+  div.querySelector('.fr').onclick=()=>div.classList.toggle('aberta');
+  const esc=div.querySelector('.fesc');
+  chipsDe(x).forEach((c,i)=>{ const chip=el(`<span class="chipc${i===0&&x.tipo==='ok'?' pri':''}${/…$/.test(c)?' busca':''}">${i===0&&x.tipo==='ok'?'✓ ':''}${c}</span>`);
+   if(!/…$/.test(c)) chip.onclick=(ev)=>resolveRow(ev,div,x.v,c); esc.appendChild(chip); });
+  fi.appendChild(div)});
+ put('m-in',R(f.e));put('m-out',R(f.s));put('m-res','−'+fmt(Math.abs(f.res)));put('m-saldo','−'+fmt(65759.49));
+}
+if(typeof document!=='undefined'){rodaPinos();render()}
+else console.log(rodaPinos());
+</script>
+</body>
+</html>

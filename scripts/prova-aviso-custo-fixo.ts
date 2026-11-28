@@ -43,7 +43,7 @@ async function main() {
         if (!c) continue
         const r = await db.transaction.aggregate({
           _sum: { amount: true },
-          where: { ...whereFluxoCaixa(CO, { de: ago.de, ate: new Date(ago.ate.getTime() - 1) }), type: 'DEBIT', categoryId: c.id },
+          where: { ...(await whereFluxoCaixa(CO, { de: ago.de, ate: new Date(ago.ate.getTime() - 1) })), type: 'DEBIT', categoryId: c.id },
         })
         const plano = Math.round((r._sum.amount ?? 0) * 100) / 100
         if (plano <= 0) continue

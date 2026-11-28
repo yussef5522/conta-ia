@@ -16,6 +16,7 @@ import { z } from 'zod'
 import { resolvePaidInvoiceMonth } from '@/lib/credit-card-pj/resolve-paid-month'
 import { vincularPagamentoDeParcela } from '@/lib/loans/vincular-pagamento'
 import type { OfxLineKind } from './types'
+import { marcarAguardandoPar } from '@/lib/transfers/aguardando-par'
 import { casarPagamentoDeCartao, CasarPagamentoError } from '@/lib/credit-card-pj/casar-pagamento'
 
 type Db = PrismaClient | Prisma.TransactionClient
@@ -101,20 +102,8 @@ export async function aplicarMarcacao(
       //
       // NAO mudar type=DEBIT/CREDIT aqui — preserva contentHash/sinal exato
       // no seen-ledger (Sprint Import Idempotente).
-      if (tx.transferGroupId) return 'skipped' // já pareado
-      const direction: 'OUT' | 'IN' | null =
-        tx.type === 'DEBIT' ? 'OUT' : tx.type === 'CREDIT' ? 'IN' : null
-      await db.transaction.update({
-        where: { id: tx.id },
-        data: {
-          categoryId: null,
-          notes: '[V3:AGUARDANDO_PAR_TRANSFERENCIA]',
-          pendingTransfer: true,
-          pendingTransferDirection: direction,
-          pendingTransferSince: new Date(),
-        },
-      })
-      return 'applied'
+      // ⭐ 28/11 — a porta única (a mesma que a pergunta "que conta é essa?" do fluxo usa)
+      return marcarAguardandoPar(db, tx)
     }
 
     case 'PAGAMENTO_CARTAO': {

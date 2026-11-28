@@ -12,7 +12,9 @@
 // MESMO `whereFluxoCaixa`: duas telas que somam o mesmo número com filtros diferentes
 // divergem, e foi assim que a `/parear` dizia "nenhum par" com o banner mostrando 99%.
 
-import type { Prisma } from '@prisma/client'
+import type { Prisma, PrismaClient } from '@prisma/client'
+import { prisma as prismaPadrao } from '@/lib/db'
+import { renovacoesDoPeriodo, idsDosPares, type ParDeRenovacao } from './renovacao'
 
 /** ⭐ Marco de fechamento do dado financeiro (CLAUDE.md: "AGOSTO/2026 É O MARCO DE
  *  REFERÊNCIA DA CAÇULA" — saldos conferidos, 0 buraco de período). Mês anterior a
@@ -157,7 +159,7 @@ export function whereTransferenciaPropria(
  * bancária é pagamento de fatura (7 de 7); a compra nasce com `bankAccountId` null.
  * O `OR` cobre o caso de uma compra ganhar conta por engano — não conta como saída.
  */
-export function whereFluxoCaixa(
+function whereFluxoBruto(
   companyId: string,
   periodo: { de: Date; ate: Date },
 ): Prisma.TransactionWhereInput {
@@ -185,6 +187,37 @@ export function whereFluxoCaixa(
     OR: [{ businessCreditCardId: null }, { isCardPayment: true }],
     date: { gte: periodo.de, lte: periodo.ate },
   }
+}
+
+/**
+ * ⭐⭐⭐ A PORTA DO DINHEIRO REAL (28/11/2026, R67). É `async` DE PROPÓSITO: a renovação de limite
+ * é um PAR de linhas (uma não diz nada sem a outra), então não cabe num `where` puro — os ids das
+ * duas pontas se acham primeiro (`renovacoesDoPeriodo`) e saem por `id notIn`. Toda leitura do
+ * motor (tela, relatório, Custos Fixos, margem, juiz de vendas) passa por aqui; o `where` bruto
+ * deixou de ser exportado, então um leitor novo não tem como esquecer a renovação (REGRA 5 —
+ * o `tsc` acusa quem tentar usar a Promise como `where`).
+ *
+ * ⚠️ Sem par no período, devolve o `where` bruto IDÊNTICO ao de antes — nada muda pra quem não
+ * renovou limite. Com par, compõe por `AND` (nunca espalha: o bruto tem um `NOT` no topo).
+ */
+export async function whereFluxoCaixa(
+  companyId: string,
+  periodo: { de: Date; ate: Date },
+  db: PrismaClient | Prisma.TransactionClient = prismaPadrao,
+): Promise<Prisma.TransactionWhereInput> {
+  return (await lerDinheiroReal(companyId, periodo, db)).where
+}
+
+/** o `where` E os pares que ficaram fora — a tela declara os dois ("fora da conta" + a fila) */
+export async function lerDinheiroReal(
+  companyId: string,
+  periodo: { de: Date; ate: Date },
+  db: PrismaClient | Prisma.TransactionClient = prismaPadrao,
+): Promise<{ where: Prisma.TransactionWhereInput; renovacoes: ParDeRenovacao[] }> {
+  const bruto = whereFluxoBruto(companyId, periodo)
+  const renovacoes = await renovacoesDoPeriodo(db, companyId, periodo)
+  const ids = idsDosPares(renovacoes)
+  return { where: ids.length ? { AND: [bruto, { id: { notIn: ids } }] } : bruto, renovacoes }
 }
 
 /** O `select` que o motor precisa. Fica junto do where pra não nascer um caller que

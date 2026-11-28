@@ -4332,6 +4332,26 @@ model StockAcertoFichaTardia {
   @@map("stock_acerto_ficha_tardia")
 }
 
+// ⭐ R67 (28/11/2026) — O DESTINO DA DIFERENÇA DA RENOVAÇÃO DE LIMITE. O par de renovação
+// (liquida a operação velha + abre a nova) fica FORA do fluxo na LEITURA; só a diferença do par
+// vira pergunta na fila do a-classificar — e a resposta do dono mora AQUI (nunca se categoriza
+// sozinha; regra D18: só juro/tarifa da Conta Única é despesa). Um par = uma resposta.
+model FluxoRenovacaoDestino {
+  id            String   @id @default(cuid())
+  companyId     String // REGRA 8 — valor, sem @relation
+  creditoId     String // a "OPERACAO DE CREDITO" (abre)
+  debitoId      String // a "OPERACAO DE CRED COM GARANTIA" (liquida)
+  diferenca     Float // entrou − saiu, no dia da resposta
+  /// DIVIDA_NOVA | JUROS_TARIFA | OUTRA
+  destino       String
+  texto         String?
+  decididoPorId String?
+  decididoEm    DateTime @default(now())
+
+  @@unique([companyId, creditoId, debitoId])
+  @@map("fluxo_renovacao_destino")
+}
+
 // ESTOQUE PARTE C (22/08) — SAÍDA que não é venda (waste log dos líderes: MarketMan comps/
 // spills/staff-meals; Apicbase waste com motivo). O MOTIVO é obrigatório (impossível por
 // construção: CHECK + registrarSaida atômico). O movimento (PERDA|USO_INTERNO) baixa o

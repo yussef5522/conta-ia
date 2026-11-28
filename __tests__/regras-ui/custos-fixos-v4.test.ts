@@ -141,7 +141,9 @@ describe('⭐ o realizado tem uma PORTA só', () => {
     // ⚠️ o groupBy do realizado não pode montar o recorte na mão
     const i = src.indexOf('groupBy')
     const bloco = src.slice(i, i + 400)
-    expect(bloco).toContain('whereFluxoCaixa')
+    // ⭐ 28/11 (R67) — a porta é async: o where do mês é esperado antes (`whereDoMes`) e nasce DELA
+    expect(bloco).toMatch(/whereFluxoCaixa|whereDoMes/)
+    expect(src).toMatch(/whereDoMes\b[^=]*=[\s\S]{0,40}whereFluxoCaixa\(|\[whereDoMes, whereDaRef\] = await Promise\.all\(\[\s*whereFluxoCaixa\(/)
   })
 
   it('⛔ nenhuma coluna de realizado no schema — decisão se grava, fato se deriva', () => {

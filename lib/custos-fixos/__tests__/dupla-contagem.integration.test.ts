@@ -37,7 +37,7 @@ async function realizadoSemGuard(categoryId: string): Promise<number> {
   const r = await prisma.transaction.aggregate({
     _sum: { amount: true },
     where: {
-      ...whereFluxoCaixa(companyId, { de: dia(1), ate: new Date(Date.UTC(2026, 8, 30, 23, 59, 59)) }),
+      ...(await whereFluxoCaixa(companyId, { de: dia(1), ate: new Date(Date.UTC(2026, 8, 30, 23, 59, 59)) }, prisma)),
       type: 'DEBIT',
       categoryId,
     },

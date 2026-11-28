@@ -14,7 +14,8 @@
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { prisma as defaultPrisma } from '@/lib/db'
 import { diaEmSaoPaulo, janelaDoDiaSP, horaEmSaoPaulo } from '@/lib/datas/dia-sao-paulo'
-import { criarTarefa, MAX_NOME_TAREFA, MAX_INSTRUCAO } from './tarefa'
+import { criarTarefa } from './tarefa'
+import { MAX_NOME_TAREFA, MAX_INSTRUCAO } from './limites-da-tarefa'
 import { naTransacao, type DbOuTx } from './transacao'
 import {
   semeiaHoje, semear, proxima, atrasada, regraValida, rotuloRegra, min,

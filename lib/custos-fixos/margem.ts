@@ -147,7 +147,7 @@ export async function somarCmvPorCompra(
   const agg = await db.transaction.aggregate({
     _sum: { amount: true },
     where: {
-      ...whereFluxoCaixa(companyId, periodo),
+      ...(await whereFluxoCaixa(companyId, periodo, db)),
       type: 'DEBIT',
       category: { dreGroup: 'CUSTO_PRODUTO_VENDIDO' },
     },
@@ -163,16 +163,17 @@ export async function medirMargem(
   const ate = fimDaJanela
   const de = new Date(ate.getTime() - JANELA_DA_MARGEM_DIAS * 86_400_000)
   const periodo = { de, ate }
+  const dinheiroReal = await whereFluxoCaixa(companyId, periodo, db)
 
   const [receitaAgg, cmvAgg, diasTx] = await Promise.all([
     db.transaction.aggregate({
       _sum: { amount: true },
-      where: { ...whereFluxoCaixa(companyId, periodo), type: 'CREDIT', category: { dreGroup: 'RECEITA_BRUTA' } },
+      where: { ...dinheiroReal, type: 'CREDIT', category: { dreGroup: 'RECEITA_BRUTA' } },
     }),
     // ⭐ a MESMA régua que a cascata da Margem usa — um dono, dois leitores
     somarCmvPorCompra(companyId, periodo, db),
     db.transaction.findMany({
-      where: { ...whereFluxoCaixa(companyId, periodo), type: 'CREDIT', category: { dreGroup: 'RECEITA_BRUTA' } },
+      where: { ...dinheiroReal, type: 'CREDIT', category: { dreGroup: 'RECEITA_BRUTA' } },
       select: { date: true },
     }),
   ])

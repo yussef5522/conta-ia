@@ -318,8 +318,11 @@ describe('⛔⛔ O GUARD DE DUPLA CONTAGEM COMPÕE, nunca espalha por cima', () 
      * O `whereFluxoCaixa` TEM um `NOT` no topo; `{...where, NOT: {...}}` o APAGARIA em
      * silêncio e a transferência própria voltaria a contar como custo fixo.
      */
-    expect((leitura.match(/AND: \[\s*whereFluxoCaixa/g) ?? []).length)
+    // ⭐ 28/11 (R67) — a porta ficou async: o where do mês e o da referência são esperados ANTES do
+    // Promise.all (`whereDoMes`/`whereDaRef`) e entram COMPONDO por AND, do mesmo jeito
+    expect((leitura.match(/AND: \[\s*(whereFluxoCaixa|whereDoMes|whereDaRef!?)\b/g) ?? []).length)
       .toBeGreaterThanOrEqual(2)
+    expect((leitura.match(/whereFluxoCaixa\(companyId,/g) ?? []).length, 'os dois wheres nascem da porta').toBeGreaterThanOrEqual(2)
     expect(leitura, 'spread do where com NOT por cima é o clobber')
       .not.toMatch(/\.\.\.whereFluxoCaixa\([^)]*\),\s*type: 'DEBIT'/)
   })

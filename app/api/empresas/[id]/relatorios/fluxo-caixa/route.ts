@@ -54,7 +54,7 @@ export async function GET(request: NextRequest, { params }: Params) {
         // MESMO número. Antes este where era uma segunda cópia, e faltavam nele as
         // travas de `isInternalTransfer`, `pendingTransfer` e o tratamento do cartão:
         // as duas telas dariam totais diferentes pro mesmo mês. Agora é um where só.
-        where: whereFluxoCaixa(empresaId, { de: startMonth, ate: currentMonthEnd }),
+        where: await whereFluxoCaixa(empresaId, { de: startMonth, ate: currentMonthEnd }),
         select: {
           id: true,
           type: true,

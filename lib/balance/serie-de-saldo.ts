@@ -26,6 +26,7 @@ import type { PrismaClient } from '@prisma/client'
 import { prisma as defaultPrisma } from '@/lib/db'
 import { totalDasContas } from './destaque-do-card'
 import { WHERE_CAIXA, sinalDoCaixa, ehContaDeCaixa } from './regua-do-caixa'
+import { renovacoesDoPeriodo, idsDosPares } from '@/lib/fluxo-caixa/renovacao'
 
 const round2 = (n: number) => Math.round((n + 1e-9) * 100) / 100
 const diaUtc = (d: Date) => d.toISOString().slice(0, 10)
@@ -56,6 +57,8 @@ export interface SerieDeSaldo {
 export interface OpcoesDaSerie {
   /** quantos dias a linha mostra (contando hoje) */
   dias?: number
+  /** ⭐ R73 (28/11) — a lente de UMA conta (o chip do fluxo de caixa). Sem ela, todas as de caixa. */
+  contaId?: string | null
 }
 
 /**
@@ -113,7 +116,9 @@ export async function serieDeSaldo(
 ): Promise<SerieDeSaldo> {
   const dias = Math.max(2, opts.dias ?? 30)
 
-  const { contas: deCaixa, saldoAgora } = await contasDeCaixaComSaldo(companyId, db)
+  const todas = await contasDeCaixaComSaldo(companyId, db)
+  const deCaixa = opts.contaId ? todas.contas.filter((c) => c.id === opts.contaId) : todas.contas
+  const saldoAgora = opts.contaId ? totalDasContas(deCaixa.map((c) => ({ contabil: c.balance }))) : todas.saldoAgora
 
   // ⭐ o dia do BRASIL (UTC−3), nunca o do servidor
   const hojeBr = new Date(agora.getTime() - 3 * 3600_000)
@@ -136,8 +141,16 @@ export async function serieDeSaldo(
       ...WHERE_CAIXA,
       date: { gte: desde },
     },
-    select: { date: true, amount: true, type: true, transferDirection: true },
+    select: { id: true, date: true, amount: true, type: true, transferDirection: true },
   })
+  /**
+   * ⭐ R67 (28/11) — o ENTROU/SAIU de hoje é dinheiro real: as duas pontas da renovação de limite
+   * ficam fora dele (o MESMO número que o fluxo de caixa mostra). ⚠️ O SALDO dia a dia continua
+   * andando com elas — as duas linhas mexeram o saldo de verdade, e a soma delas é a diferença.
+   */
+  const foraDoHoje = new Set(idsDosPares(await renovacoesDoPeriodo(db, companyId, {
+    de: new Date(`${hoje}T00:00:00.000Z`), ate: new Date(`${hoje}T23:59:59.999Z`),
+  })))
 
   const temHistoriaAntes =
     (await db.transaction.count({
@@ -152,7 +165,7 @@ export async function serieDeSaldo(
     const d = diaUtc(t.date)
     const v = sinalDoCaixa(t) * t.amount
     porDia.set(d, (porDia.get(d) ?? 0) + v)
-    if (d === hoje) {
+    if (d === hoje && !foraDoHoje.has(t.id)) {
       if (v >= 0) entrou += v
       else saiu += -v
     }

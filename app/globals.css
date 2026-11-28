@@ -848,6 +848,12 @@
   --emp-t-ver: linear-gradient(135deg,#0f2e24 0%,#141a2e 58%);
   --emp-suave: #1a2036; --emp-trilho: #23283f; --emp-neutro: #1f2438; --emp-grade: #23283f;
 }
+/* ⭐ --flx-* — FLUXO DE CAIXA v1 (28/11/2026, docs/fluxo-referencia.html R67–R75). O resto da paleta é a
+   família --emp-* (mesmos valores na lei); aqui só as séries entrou × saiu, validadas no header da lei:
+   claro #178A5C × #C2418B (CVD 6–8 → só com codificação secundária: par posicional + rótulo + legenda),
+   escuro #22A06B × #D45A9E. */
+:root { --flx-in: #178A5C; --flx-out: #C2418B; }
+.dark { --flx-in: #22A06B; --flx-out: #D45A9E; }
 .emp-hk::after { content: ""; position: absolute; right: -34px; top: -34px; width: 150px; height: 150px; border-radius: 50%; pointer-events: none }
 .emp-hk.t-ind::after { background: radial-gradient(closest-side,rgba(79,70,229,.13),transparent) }
 .emp-hk.t-amb::after { background: radial-gradient(closest-side,rgba(217,119,6,.14),transparent) }

@@ -4138,3 +4138,21 @@ operacional da venda fica fora e entra na guarda como "fixado pela contagem"). �
 estorna o acerto junto (mesmo receipt) e refaz pela ficha — não duplica.
 **Prova REGRA 11:** os 3 replantios (coluna lendo config · guarda cega pra vendido×0 · acerto que duplica
 item contado) ficaram vermelhos nos testes do grupo certo e voltaram por `cp` de backup com md5.
+
+## ⛔⛔⛔ O MILHÃO QUE NÃO ERA DINHEIRO — A RENOVAÇÃO DE LIMITE COMO FLUXO (28/11/2026)
+
+**Sintoma (medido em prod 28/11):** a tela /fluxo-caixa de novembro mostrou ENTROU 1.096.245,65 e
+SAIU 1.109.890,81 num mês de ~464 mil de venda. **Causa:** a Conta Única do Banrisul virou o ciclo em
+26/11 — liquidou 604.208,90 ("OPERACAO DE CRED COM GARANTIA") e abriu 608.600,00 ("OPERACAO DE
+CREDITO") — e o par entrou como fluxo. A hipótese do consultor (transferência própria contada 2×)
+estava ERRADA: as 56 TRANSFER (653,3k) já saíam; sobrava 0 par interno. O dado decidiu.
+**Cura (R67, lei `docs/fluxo-referencia.html`):** o par (CRÉDITO × DÉBITO, mesma conta, as duas com
+"OPERACAO DE CRED", mesmo dia ou D+1) sai na LEITURA — `whereFluxoCaixa` virou **async** (o par são
+2 linhas; os ids saem por `id notIn`) e o `where` bruto deixou de ser exportado: o `tsc` acusou os 6
+leitores. Só a DIFERENÇA (+4.391,10) vai pra fila, com o destino dado pelo dono
+(`fluxo_renovacao_destino`). Histórico varrido: **1 par** em toda a base. Nada reescrito.
+⛔⛔ **A LIÇÃO DURA — `tsc` NÃO ACUSA SPREAD DE PROMISE.** `{ ...whereFluxoCaixa(x), NOT: … }` sem
+`await` espalha uma Promise → `{}` → o where deixa de filtrar QUALQUER coisa. O contrafactual do
+`capital-de-terceiros` contou **34.565.466,24** na 1ª rodada. Guard estrutural novo (lido SEM
+comentário): nenhum `...whereFluxoCaixa(` no repo. **Porta que vira async: procurar o SPREAD, não só
+a chamada** — o `tsc` só pega quem usa a Promise como valor.

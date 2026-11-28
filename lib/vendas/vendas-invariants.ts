@@ -186,7 +186,7 @@ async function checkConsistenciaCaixa(
     // mostra, que é exatamente a doença que ele existe pra curar.
     const fimInclusivo = new Date(mesFim.getTime() - 1)
     const cruas = await db.transaction.findMany({
-      where: whereFluxoCaixa(companyId, { de: mesIni, ate: fimInclusivo }),
+      where: await whereFluxoCaixa(companyId, { de: mesIni, ate: fimInclusivo }, db as never),
       select: SELECT_FLUXO, take: 200_000,
     })
     const fluxo = agruparFluxo((cruas as never[]).map(paraLinha))

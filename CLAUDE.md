@@ -113,6 +113,10 @@ mora em `paid*`); o 1:1 é só legado de leitura. Tela que lista contrato filtra
 (`baixou-na-hora.ts`), nunca a config de hoje. Ficha criada depois de venda fechada = pergunta de acerto
 (movimento novo datado de hoje, idempotente, item contado depois fica fora) — nunca reprocessar o passado.
 
+**DINHEIRO REAL (R67, 28/11)** — fluxo de caixa = só dinheiro de verdade: transferência própria E renovação de
+limite bancário (par "OPERACAO DE CRED", mesma conta, D/D+1) ficam FORA, declaradas. A porta `whereFluxoCaixa` é
+**async** — ⛔ nunca espalhar sem `await` (spread de Promise vira `{}` e o `tsc` não acusa). Lei: `docs/fluxo-referencia.html`.
+
 **REGRA 1** teste que falha antes e passa depois · **REGRA 2** feature só está pronta se o
 dono VÊ na tela (o clique é dele) · **REGRA 3** teste EXECUTA o comportamento, nunca grep de
 string (*grep não distingue "refatorei" de "quebrei"*) · **REGRA 6** o caso NEGATIVO

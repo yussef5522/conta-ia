@@ -274,6 +274,12 @@ export async function lerCustosFixos(
    */
   const fimDaJanelaDaMargem = ehMesCorrente ? agora : new Date(ate.getTime() - 1)
 
+  // ⭐ R67 (28/11) — a porta do dinheiro real é async (a renovação de limite é um PAR de linhas)
+  const [whereDoMes, whereDaRef] = await Promise.all([
+    whereFluxoCaixa(companyId, { de, ate: new Date(ate.getTime() - 1) }, db),
+    ref === mes ? Promise.resolve(null) : whereFluxoCaixa(companyId, { de: janelaRef.de, ate: new Date(janelaRef.ate.getTime() - 1) }, db),
+  ])
+
   const [marcadas, planos, realizadoCru, realizadoRefCru, catsExpense, margem] = await Promise.all([
     db.custoFixoCategoria.findMany({
       where: { companyId, removidoEm: null },
@@ -295,7 +301,7 @@ export async function lerCustosFixos(
        * voltaria a contar. Compor é a forma que não clobbera.
        */
       where: {
-        AND: [whereFluxoCaixa(companyId, { de, ate: new Date(ate.getTime() - 1) }), SEM_DUPLA_CONTAGEM],
+        AND: [whereDoMes, SEM_DUPLA_CONTAGEM],
         type: 'DEBIT',
       },
       _sum: { amount: true },
@@ -312,10 +318,7 @@ export async function lerCustosFixos(
       : db.transaction.groupBy({
           by: ['categoryId'],
           where: {
-            AND: [
-              whereFluxoCaixa(companyId, { de: janelaRef.de, ate: new Date(janelaRef.ate.getTime() - 1) }),
-              SEM_DUPLA_CONTAGEM,
-            ],
+            AND: [whereDaRef!, SEM_DUPLA_CONTAGEM],
             type: 'DEBIT',
           },
           _sum: { amount: true },

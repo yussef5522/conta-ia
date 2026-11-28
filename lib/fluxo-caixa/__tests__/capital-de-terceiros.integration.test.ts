@@ -31,8 +31,8 @@ const janela = (mes: string) => {
 }
 
 /** ⛔ A RÉGUA VELHA, verbatim: o grupo TRANSFERENCIA inteiro fora. É o contrafactual. */
-const whereVelho = (companyId: string, p: { de: Date; ate: Date }): Prisma.TransactionWhereInput => ({
-  ...whereFluxoCaixa(companyId, p),
+const whereVelho = async (companyId: string, p: { de: Date; ate: Date }): Promise<Prisma.TransactionWhereInput> => ({
+  ...(await whereFluxoCaixa(companyId, p, db)),
   NOT: { category: { dreGroup: 'TRANSFERENCIA' } },
 })
 
@@ -79,8 +79,9 @@ async function contrato(lender: string, conta: string | null, numeros: number[])
 const pagaN1 = (chave: string, transactionId: string, amount: number) =>
   db.loanInstallmentPayment.create({ data: { installmentId: parcela[chave], transactionId, amount } })
 
-async function medir(mes: string, regua: typeof whereFluxoCaixa = whereFluxoCaixa) {
-  const cruas = await db.transaction.findMany({ where: regua(companyId, janela(mes)), select: SELECT_FLUXO })
+type Regua = (c: string, p: { de: Date; ate: Date }) => Prisma.TransactionWhereInput | Promise<Prisma.TransactionWhereInput>
+async function medir(mes: string, regua: Regua = (c, p) => whereFluxoCaixa(c, p, db)) {
+  const cruas = await db.transaction.findMany({ where: await regua(companyId, janela(mes)), select: SELECT_FLUXO })
   return agruparFluxo(cruas.map(paraLinha))
 }
 const linhaSaida = (r: Awaited<ReturnType<typeof medir>>, rotulo: string) =>
@@ -192,7 +193,7 @@ describe('outubro — o SOBROU de prod', () => {
 
   it('⭐ INVARIANTE: universo do fluxo + aviso de próprias = todo lançamento efetivado do mês (nada some, nada conta 2×)', async () => {
     const p = janela('2026-10')
-    const noFluxo = await db.transaction.count({ where: whereFluxoCaixa(companyId, p) })
+    const noFluxo = await db.transaction.count({ where: await whereFluxoCaixa(companyId, p, db) })
     const proprias = await db.transaction.count({ where: whereTransferenciaPropria(companyId, p) })
     const todos = await db.transaction.count({ where: { bankAccount: { companyId }, lifecycle: 'EFFECTED', date: { gte: p.de, lte: p.ate } } })
     expect(noFluxo + proprias).toBe(todos)

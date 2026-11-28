@@ -125,7 +125,7 @@ async function osTresAndares(txId: string) {
          * `sem-data-fixa-no-futuro` reprovou a 1ª versão deste arquivo — e com razão, porque
          * `ate: '2026-09-30'` é uma data que o calendário alcança (a régua de 01/09).
          */
-        whereFluxoCaixa(companyId, { de: JANELA.de, ate: new Date(JANELA.ate.getTime() - 1) }),
+        await whereFluxoCaixa(companyId, { de: JANELA.de, ate: new Date(JANELA.ate.getTime() - 1) }, db),
         { id: txId },
       ],
     },

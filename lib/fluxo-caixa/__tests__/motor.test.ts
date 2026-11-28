@@ -1,7 +1,7 @@
 // REGRA 3 — estes testes EXECUTAM o motor com linhas reais, não procuram string.
 // Cada um trava uma das regras de honestidade que o dono definiu (25/08).
 
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeAll } from 'vitest'
 import {
   whereFluxoCaixa, agruparFluxo, rotularLinha, serieMensal, ultimosMeses, paraLinha,
   entradaInformativa, CAT_FATURA, CAT_PARCELA, CAT_SEM, CAT_LIBERACAO, CAT_APORTE,
@@ -18,8 +18,12 @@ const linha = (p: Partial<LinhaFluxo> & { type: string; amount: number }): Linha
   contaNome: 'banrisul', descricao: 'x', ...p,
 })
 
+/** banco sem nenhuma linha de renovação: a porta devolve o `where` bruto, peça por peça */
+const semRenovacao = { transaction: { findMany: async () => [] } } as never
+
 describe('whereFluxoCaixa — as travas do dinheiro vivo', () => {
-  const w = whereFluxoCaixa('empresa-1', { de: d('2026-08-01'), ate: d('2026-08-31') })
+  let w: Awaited<ReturnType<typeof whereFluxoCaixa>>
+  beforeAll(async () => { w = await whereFluxoCaixa('empresa-1', { de: d('2026-08-01'), ate: d('2026-08-31') }, semRenovacao) })
 
   it('exclui as 4 marcas de transferência entre contas próprias', () => {
     expect(w.type).toEqual({ not: 'TRANSFER' })
@@ -40,9 +44,9 @@ describe('whereFluxoCaixa — as travas do dinheiro vivo', () => {
     expect(w.OR).toEqual([{ businessCreditCardId: null }, { isCardPayment: true }])
   })
 
-  it('recusa companyId vazio (isolamento) e período invertido', () => {
-    expect(() => whereFluxoCaixa('', { de: d('2026-08-01'), ate: d('2026-08-02') })).toThrow(/companyId/)
-    expect(() => whereFluxoCaixa('e', { de: d('2026-08-05'), ate: d('2026-08-01') })).toThrow(/invertido/)
+  it('recusa companyId vazio (isolamento) e período invertido', async () => {
+    await expect(whereFluxoCaixa('', { de: d('2026-08-01'), ate: d('2026-08-02') }, semRenovacao)).rejects.toThrow(/companyId/)
+    await expect(whereFluxoCaixa('e', { de: d('2026-08-05'), ate: d('2026-08-01') }, semRenovacao)).rejects.toThrow(/invertido/)
   })
 })
 
