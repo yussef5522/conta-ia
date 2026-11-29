@@ -145,7 +145,7 @@ describe('⛔⛔ a régua tem UM DONO — a tela pergunta o que o servidor exige
 
   it('⛔⛔ e a ROTA declara o campo — o que o schema não declara SOME em silêncio', () => {
     /** ⚠️ a cicatriz do `empresaId` do lote (23/09): zod recorta, e a tela promete sozinha */
-    const r = semComentario(ler('app/api/conciliacao/resolver/route.ts'))
+    const r = semComentario(ler('lib/conciliacao/schema-do-resolver.ts') + ler('app/api/conciliacao/resolver/route.ts'))
     expect(r).toMatch(/distanciaAceita: z\./)
     const c = semComentario(ler('app/api/conciliacao/confirmar/route.ts'))
     expect(c).toMatch(/distanciaAceita: z\./)

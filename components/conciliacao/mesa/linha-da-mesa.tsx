@@ -1,0 +1,472 @@
+'use client'
+
+/**
+ * ⭐⭐ R82 — UMA LINHA DA MESA: "O BANCO DIZ" | OK no meio | "O SISTEMA RESPONDE"
+ * (lei `docs/conciliacao-referencia.html`). A resposta mostra as EVIDÊNCIAS em selos; quando
+ * precisa somar contas, o find & match abre ALI com o saldo faltante até zerar; a categoria
+ * (R85) mostra as frequentes do tipo primeiro + busca; destino desconhecido (R70) responde inline;
+ * transferência (R81) é pareador inline, nunca link.
+ * ⛔ R87: TODO gesto sai por `corpoDoGesto` → `/api/conciliacao/resolver` (a porta do botão velho).
+ */
+import { useMemo, useState } from 'react'
+import { PELE, ACABAMENTO, seloDoBanco } from '@/lib/conciliacao/pele-da-mesa'
+import { fmt, fmtR, somaFecha, buscarAbertas, porqueZero, opcoesDaCategoria, PESO_DA_CONFIANCA, tipoDoOk, ACAO_TRANSFERENCIA } from '@/lib/conciliacao/regua-da-mesa'
+import { corpoDoGesto, type EscolhasDoGesto } from '@/lib/conciliacao/prontos'
+import { avaliarDiferenca, MOTIVOS_DA_DIFERENCA, type MotivoDaDiferenca } from '@/lib/conciliacao/regua-da-diferenca'
+import { avaliarDistanciaDeDatas } from '@/lib/conciliacao/regua-da-data'
+import { podeDisparar } from '@/lib/conciliacao/categoria-antes-do-gesto'
+import { secoesDoMenu, type CategoriaDoMenu } from '@/lib/conciliacao/categorias-do-gesto'
+import { perguntaAntesDeQuitar, type FaturaPraQuitar } from '@/lib/credit-card-pj/faturas-pra-quitar'
+import type { AcaoDoBalcao } from '@/lib/conciliacao/caixa-de-entrada'
+import type { PalpiteDaLinha } from '@/lib/conciliacao/palpite-da-linha'
+import type { ParSugerido } from '@/lib/transfers/pareador-de-lei'
+import type { ContaAberta } from '@/lib/conciliacao/mesa-extras'
+
+export interface LinhaDaCaixaDTO {
+  id: string; tipo: string; valor: number; data: string; descricao: string; conta: string | null
+  sentido: 'SAIDA' | 'ENTRADA'; estacao: string; palpite: PalpiteDaLinha | null; categoriaDaConta: string | null
+  caso: { tipo: string } | null; avisoCategoriaSemVinculo?: string | null; categoryId?: string | null
+}
+export interface ApoioDaMesa {
+  empresaId: string
+  categorias: CategoriaDoMenu[]
+  frequentes: { EXPENSE: string[]; INCOME: string[] }
+  abertas: ContaAberta[]
+  cartoes: { id: string; nome: string; faturas: FaturaPraQuitar[] }[]
+  contratos: { id: string; parcela: number; nome: string }[]
+  investimentos: { id: string; nome: string; valorParcela: number }[]
+  linhasPorId: Map<string, LinhaDaCaixaDTO>
+}
+/** o que a mesa manda executar — o container faz o POST e cuida do desfazer */
+export type Execucao =
+  | { tipo: 'GESTO'; corpo: Record<string, unknown>; rotulo: string }
+  | { tipo: 'PAR'; debitoId: string; creditoId: string; confianca: number; rotulo: string }
+  | { tipo: 'DESTINO'; txId: string; conta?: { nome: string; banco: string }; rotulo: string }
+
+type Alternativa = 'CASAR' | 'CATEGORIA' | 'AVULSA' | 'TRANSFERENCIA' | 'PARCELA' | 'FATURA' | 'APORTE' | 'ESTORNO' | 'IGNORAR'
+const ALTERNATIVAS: Record<'SAIDA' | 'ENTRADA', { k: Alternativa; rotulo: string }[]> = {
+  SAIDA: [
+    { k: 'CASAR', rotulo: 'casar com conta a pagar' }, { k: 'CATEGORIA', rotulo: 'é despesa: categoria' },
+    { k: 'AVULSA', rotulo: 'despesa avulsa — não tem nota' }, { k: 'TRANSFERENCIA', rotulo: 'transferência minha' },
+    { k: 'PARCELA', rotulo: 'parcela de empréstimo' }, { k: 'FATURA', rotulo: 'pagamento de fatura' },
+    { k: 'APORTE', rotulo: 'aporte em investimento' }, { k: 'IGNORAR', rotulo: 'ignorar' },
+  ],
+  ENTRADA: [
+    { k: 'CASAR', rotulo: 'casar com conta a receber' }, { k: 'CATEGORIA', rotulo: 'receita: categoria' },
+    { k: 'ESTORNO', rotulo: 'estorno' }, { k: 'TRANSFERENCIA', rotulo: 'transferência minha' }, { k: 'IGNORAR', rotulo: 'ignorar' },
+  ],
+}
+export const alternativasDoSentido = (s: 'SAIDA' | 'ENTRADA') => ALTERNATIVAS[s]
+
+const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+const diaBR = (iso: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '—')
+
+function Selo({ t, tom }: { t: string; tom?: 'amb' | 'rox' | 'ros' }) {
+  const c = tom === 'amb' ? ACABAMENTO.evAmb : tom === 'rox' ? ACABAMENTO.evRox : tom === 'ros' ? ACABAMENTO.evRos : ACABAMENTO.ev
+  return <span className="rounded-full px-[9px] py-[3px] text-[10px] font-extrabold" style={{ background: c.bg, color: c.cor }}>{t}</span>
+}
+
+export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado, erro, pedeCategoria, onExecutar, onFocar, trocaPedida }: {
+  l: LinhaDaCaixaDTO
+  apoio: ApoioDaMesa
+  par: ParSugerido | null
+  desconhecido: boolean
+  ativa: boolean
+  palco?: boolean
+  ocupado: boolean
+  erro: string | null
+  pedeCategoria: boolean
+  onExecutar: (e: Execucao, linha: LinhaDaCaixaDTO, categoriaAnterior: string | null) => void
+  onFocar: () => void
+  /** a tecla 1–9 que o container recebeu pra esta linha */
+  trocaPedida: number | null
+}) {
+  const [alt, setAlt] = useState<Alternativa | null>(null)
+  const [menu, setMenu] = useState(false)
+  const [categoria, setCategoria] = useState<string | null>(null)
+  const [buscaCat, setBuscaCat] = useState('')
+  const [busca, setBusca] = useState('')
+  const [marcadas, setMarcadas] = useState<string[]>([])
+  const [motivo, setMotivo] = useState<MotivoDaDiferenca | null>(null)
+  const [livre, setLivre] = useState('')
+  const [atrasoOk, setAtrasoOk] = useState(false)
+  const [alvoEscolhido, setAlvoEscolhido] = useState<string>('')
+  const [pagaOk, setPagaOk] = useState(false)
+  const [parEscolhido, setParEscolhido] = useState<string>('')
+  const [contaNova, setContaNova] = useState({ nome: '', banco: '' })
+  const [destinoAberto, setDestinoAberto] = useState<'CADASTRAR' | null>(null)
+
+  // ⭐ a tecla 1–9 do container troca a resposta desta linha
+  const [ultimaTroca, setUltimaTroca] = useState<number | null>(null)
+  if (trocaPedida !== ultimaTroca) {
+    setUltimaTroca(trocaPedida)
+    const op = trocaPedida != null ? alternativasDoSentido(l.sentido)[trocaPedida - 1] : undefined
+    if (op) { setAlt(op.k); setMenu(false) }
+  }
+
+  const valor = Math.abs(l.valor)
+  const sinal = l.sentido === 'SAIDA' ? -valor : valor
+  const tipoCat = l.sentido === 'SAIDA' ? 'EXPENSE' : 'INCOME'
+  const validas = useMemo(() => secoesDoMenu(apoio.categorias, l.sentido).flatMap((s) => s.itens), [apoio.categorias, l.sentido])
+  const freq = opcoesDaCategoria(validas, apoio.frequentes[tipoCat])
+  const p = alt ? null : l.palpite
+
+  // ── as réguas do OK do palpite — as MESMAS do botão velho ──
+  const vd = useMemo(() => {
+    const d = p?.alvoDetalhe
+    if (!d || typeof d.valor !== 'number') return null
+    return avaliarDiferenca(valor, Math.round((valor - d.valor) * 100) / 100, motivo !== null)
+  }, [p?.alvoDetalhe, valor, motivo])
+  const difRespondida = !vd || vd.degrau === 'FECHA' || vd.degrau === 'RECUSA' || vd.podeFechar
+  const vdata = useMemo(() => {
+    const venc = p?.alvoDetalhe?.vencimento
+    if (!venc) return null
+    return avaliarDistanciaDeDatas(new Date(l.data), new Date(venc), atrasoOk ? undefined : null)
+  }, [p?.alvoDetalhe?.vencimento, l.data, atrasoOk])
+  const dataRespondida = !vdata || vdata.degrau !== 'PERGUNTA' || atrasoOk
+
+  const faturaDoPalpite = p?.acao === 'PGTO_CARTAO'
+    ? apoio.cartoes.find((k) => k.id === p.alvo.cardId)?.faturas.find((f) => f.invoiceMonth === p.alvo.invoiceMonth)
+    : undefined
+  const pergunta = p?.acao === 'PGTO_CARTAO' ? perguntaAntesDeQuitar(valor, faturaDoPalpite) : { tipo: 'DIRETO' as const }
+
+  const escolhas = (extra: Partial<EscolhasDoGesto> = {}): EscolhasDoGesto => ({
+    categoryId: categoria,
+    diferenca: vd && motivo && (vd.degrau === 'OFERECE' || vd.degrau === 'PERGUNTA') ? { valor: vd.diferenca, motivo, livre } : null,
+    distanciaAceita: vdata && vdata.degrau === 'PERGUNTA' && atrasoOk ? vdata.dias : null,
+    ...extra,
+  })
+
+  // ── o que o OK faz AGORA (null = falta resposta) ──
+  const execucao: Execucao | null = (() => {
+    if (!alt && par) {
+      const outro = apoio.linhasPorId.get(par.debitoId === l.id ? par.creditoId : par.debitoId)
+      return { tipo: 'PAR', debitoId: par.debitoId, creditoId: par.creditoId, confianca: par.confianca, rotulo: `transferência casada com ${outro?.conta ?? 'a outra conta'}` }
+    }
+    if (p) {
+      const temCategoria = !!categoria || typeof p.alvo.categoryId === 'string' || ((p.acao === 'CASAR_PAGAR' || p.acao === 'CASAR_RECEBER') && !!l.categoriaDaConta && !pedeCategoria)
+      if (!podeDisparar(p.acao, temCategoria) || !difRespondida || !dataRespondida) return null
+      if (pedeCategoria && !categoria) return null
+      if (pergunta.tipo === 'JA_PAGA' && !pagaOk) return null
+      if (pergunta.tipo !== 'DIRETO' && pergunta.excesso > 0 && !(motivo && (motivo !== 'OUTRO' || livre.trim().length > 1))) return null
+      const alvo = pergunta.tipo !== 'DIRETO' && pergunta.excesso > 0 && motivo
+        ? { ...p.alvo, diferencaAceita: pergunta.excesso, motivoDaDiferenca: motivo, ...(motivo === 'OUTRO' ? { motivoLivre: livre } : {}) }
+        : p.alvo
+      return { tipo: 'GESTO', corpo: corpoDoGesto(apoio.empresaId, l.id, p.acao, alvo, pergunta.tipo === 'DIRETO' ? escolhas() : { categoryId: categoria }), rotulo: p.titulo }
+    }
+    const g = (acao: AcaoDoBalcao, alvo: Record<string, unknown>, rotulo: string, e: Partial<EscolhasDoGesto> = {}): Execucao =>
+      ({ tipo: 'GESTO', corpo: corpoDoGesto(apoio.empresaId, l.id, acao, alvo, escolhas({ diferenca: null, distanciaAceita: null, ...e })), rotulo })
+    const nomeCat = validas.find((c) => c.id === categoria)?.name ?? ''
+    switch (alt) {
+      case 'CASAR': {
+        const s = somaFecha(marcadas.map((id) => apoio.abertas.find((a) => a.id === id)?.valor ?? 0), valor)
+        if (!marcadas.length || !s.fecha) return null
+        return g(l.sentido === 'SAIDA' ? 'CASAR_PAGAR' : 'CASAR_RECEBER', { contaIds: marcadas }, `casada com ${marcadas.length} conta${marcadas.length > 1 ? 's' : ''}`)
+      }
+      case 'CATEGORIA': {
+        if (!categoria) return null
+        const cat = validas.find((c) => c.id === categoria)
+        const venda = l.sentido === 'ENTRADA' && cat?.dreGroup === 'RECEITA_BRUTA'
+        return g(venda ? 'RECEBIMENTO_VENDA' : 'CATEGORIA', {}, nomeCat)
+      }
+      case 'AVULSA': return categoria ? g('AVULSA_CONFIRMADA', {}, `avulsa · ${nomeCat}`) : null
+      case 'ESTORNO': return categoria ? g('ESTORNO', alvoEscolhido ? { estornoDeTxId: alvoEscolhido } : {}, `estorno · ${nomeCat}`) : null
+      case 'IGNORAR': return g('IGNORAR', {}, 'ignorada')
+      case 'PARCELA': {
+        const c = apoio.contratos.find((x) => x.id === alvoEscolhido)
+        return c ? g('PARCELA_EMPRESTIMO', { loanId: c.id, installmentNumber: c.parcela }, `parcela ${c.parcela} · ${c.nome}`) : null
+      }
+      case 'APORTE': {
+        const c = apoio.investimentos.find((x) => x.id === alvoEscolhido)
+        return c ? g('APORTE_INVESTIMENTO', { contractId: c.id }, `aporte · ${c.nome}`) : null
+      }
+      case 'FATURA': {
+        const [cardId, invoiceMonth] = alvoEscolhido.split('|')
+        const f = apoio.cartoes.find((k) => k.id === cardId)?.faturas.find((x) => x.invoiceMonth === invoiceMonth)
+        if (!cardId || !invoiceMonth) return null
+        const q = perguntaAntesDeQuitar(valor, f)
+        if (q.tipo === 'JA_PAGA' && !pagaOk) return null
+        if (q.tipo !== 'DIRETO' && q.excesso > 0) {
+          if (!motivo || (motivo === 'OUTRO' && livre.trim().length < 2)) return null
+          return g('PGTO_CARTAO', { cardId, invoiceMonth, diferencaAceita: q.excesso, motivoDaDiferenca: motivo, ...(motivo === 'OUTRO' ? { motivoLivre: livre } : {}) }, `fatura ${invoiceMonth}`)
+        }
+        return g('PGTO_CARTAO', { cardId, invoiceMonth }, `fatura ${invoiceMonth}`)
+      }
+      case 'TRANSFERENCIA': {
+        const outro = apoio.linhasPorId.get(parEscolhido)
+        if (!outro) return null
+        const [d, c] = l.sentido === 'SAIDA' ? [l.id, outro.id] : [outro.id, l.id]
+        return { tipo: 'PAR', debitoId: d, creditoId: c, confianca: 0.85, rotulo: `transferência casada com ${outro.conta ?? 'a outra conta'}` }
+      }
+      default: return null
+    }
+  })()
+
+  const conf = p ? PESO_DA_CONFIANCA[p.confianca] : null
+  const ok = alt ? (execucao ? 'go' : 'off') : tipoDoOk({ par: !!par, resposta: p?.titulo ?? null, conf: execucao ? conf : 0 })
+  const okTxt = ok === 'rox' ? '⇄' : 'OK'
+
+  // ── os candidatos do pareador inline (R81): outra conta, valor igual, sentido oposto, D±3 ──
+  const candidatosDoPar = useMemo(() => {
+    if (alt !== 'TRANSFERENCIA') return []
+    const dia = Date.parse(`${l.data}T00:00:00Z`)
+    return [...apoio.linhasPorId.values()].filter((o) => o.id !== l.id && o.conta !== l.conta && o.sentido !== l.sentido
+      && Math.abs(Math.abs(o.valor) - valor) <= 0.015 && Math.abs(Date.parse(`${o.data}T00:00:00Z`) - dia) <= 3 * 86_400_000)
+  }, [alt, apoio.linhasPorId, l, valor])
+
+  const achadas = useMemo(() => buscarAbertas(apoio.abertas.filter((a) => a.tipo === (l.sentido === 'SAIDA' ? 'PAGAR' : 'RECEBER')), busca), [apoio.abertas, busca, l.sentido])
+  const somaMarcadas = somaFecha(marcadas.map((id) => apoio.abertas.find((a) => a.id === id)?.valor ?? 0), valor)
+
+  const seletorDeCategoria = (
+    <div className="mt-2" data-seletor-categoria>
+      <div className="flex flex-wrap gap-[5px]">
+        {freq.frequentes.map((c, i) => (
+          <button key={c.id} type="button" onClick={() => setCategoria(c.id)} className="rounded-full px-[9px] py-[3px] text-[10.5px] font-extrabold"
+            style={categoria === c.id ? { background: PELE.ok, color: ACABAMENTO.okGoTinta } : { background: i === 0 ? ACABAMENTO.ev.bg : ACABAMENTO.evAmb.bg, color: i === 0 ? ACABAMENTO.ev.cor : ACABAMENTO.evAmb.cor }}>
+            {c.name}{i === 0 ? ' · frequente' : ''}
+          </button>
+        ))}
+      </div>
+      <input value={buscaCat} onChange={(e) => setBuscaCat(e.target.value)} placeholder="buscar categoria…" data-busca-categoria
+        className="mt-2 h-8 w-full rounded-[10px] border px-3 text-[12.5px]" style={{ background: PELE.banco, borderColor: PELE.papelb, color: PELE.ink }} />
+      {buscaCat.trim() && (
+        <div className="mt-1 flex max-h-[150px] flex-wrap gap-[5px] overflow-y-auto">
+          {validas.filter((c) => c.name.toLowerCase().includes(buscaCat.toLowerCase())).map((c) => (
+            <button key={c.id} type="button" onClick={() => { setCategoria(c.id); setBuscaCat('') }} className="rounded-full px-[9px] py-[3px] text-[10.5px] font-bold"
+              style={{ background: categoria === c.id ? PELE.ok : PELE.banco, color: categoria === c.id ? ACABAMENTO.okGoTinta : PELE.ink2, boxShadow: PELE.shc }}>{c.name}</button>
+          ))}
+        </div>
+      )}
+      {categoria && <div className="mt-1 text-[11px]" style={{ color: ACABAMENTO.pos }}>✓ {validas.find((c) => c.id === categoria)?.name}</div>}
+    </div>
+  )
+
+  const perguntaDaFatura = (q: ReturnType<typeof perguntaAntesDeQuitar>) => q.tipo === 'DIRETO' ? null : (
+    <div className="mt-2 rounded-[10px] p-2 text-[11.5px]" style={{ background: ACABAMENTO.evAmb.bg, color: ACABAMENTO.evAmb.cor }} data-pergunta-fatura>
+      {q.tipo === 'JA_PAGA' && (
+        <label className="flex items-start gap-2 font-bold"><input type="checkbox" checked={pagaOk} onChange={(e) => setPagaOk(e.target.checked)} />
+          Esta fatura JÁ ESTÁ PAGA — é mesmo outro pagamento dela?</label>
+      )}
+      {q.excesso > 0 && (
+        <div className="mt-1">Paga {brl(q.excesso)} a mais do que falta ({brl(q.falta)}) — o que é?
+          <div className="mt-1 flex flex-wrap gap-1">{MOTIVOS_DA_DIFERENCA.map((m) => (
+            <button key={m.chave} type="button" onClick={() => setMotivo(m.chave)} className="rounded-full px-2 py-[2px] text-[10.5px] font-bold"
+              style={{ background: motivo === m.chave ? PELE.ok : PELE.banco, color: motivo === m.chave ? ACABAMENTO.okGoTinta : PELE.ink2 }}>{m.rotulo}</button>
+          ))}</div>
+          {motivo === 'OUTRO' && <input value={livre} onChange={(e) => setLivre(e.target.value)} className="mt-1 h-7 w-full rounded-[8px] px-2" style={{ background: PELE.banco, color: PELE.ink }} placeholder="o que é a diferença?" />}
+        </div>
+      )}
+    </div>
+  )
+
+  const respostaDoSistema = (() => {
+    if (!alt && par) {
+      const outroId = par.debitoId === l.id ? par.creditoId : par.debitoId
+      const outro = apoio.linhasPorId.get(outroId)
+      return (
+        <>
+          <div className="mt-1 text-[14.5px] font-extrabold">É o par — {outro?.conta ?? 'outra conta tua'}</div>
+          <div className="mt-[2px] text-[11.5px]" style={{ color: PELE.ink2 }}>{outro?.descricao ?? ''} · {outro ? fmtR(outro.sentido === 'SAIDA' ? -Math.abs(outro.valor) : Math.abs(outro.valor)) : ''} · {diaBR(outro?.data ?? null)}</div>
+          <div className="mt-2 flex flex-wrap gap-[5px]">{par.evidencias.map((e) => <Selo key={e} t={e} />)}{par.retroativo && <Selo t={par.retroativo} tom="amb" />}</div>
+        </>
+      )
+    }
+    if (!alt && desconhecido && !p) {
+      return (
+        <div data-destino-desconhecido>
+          <div className="mt-1 text-[14.5px] font-extrabold" style={{ color: ACABAMENTO.evRos.cor }}>QUE CONTA É ESSA?</div>
+          <div className="mt-[2px] text-[11.5px]" style={{ color: PELE.ink2 }}>{l.sentido === 'SAIDA' ? 'saída pra uma conta tua sem entrada em conta cadastrada' : 'entrada sem par em conta cadastrada'}</div>
+          <div className="mt-2 flex flex-wrap gap-[5px]">
+            <button type="button" onClick={() => setDestinoAberto('CADASTRAR')} className="rounded-full px-[9px] py-[3px] text-[10px] font-extrabold" style={{ background: ACABAMENTO.evRos.bg, color: ACABAMENTO.evRos.cor }}>cadastrar a conta…</button>
+            <button type="button" onClick={() => onExecutar({ tipo: 'DESTINO', txId: l.id, rotulo: 'transferência minha — aguardando o par' }, l, null)} className="rounded-full px-[9px] py-[3px] text-[10px] font-extrabold" style={{ background: ACABAMENTO.evRos.bg, color: ACABAMENTO.evRos.cor }}>é transferência minha</button>
+            <button type="button" onClick={() => setMenu(true)} className="rounded-full px-[9px] py-[3px] text-[10px] font-extrabold" style={{ background: ACABAMENTO.evRos.bg, color: ACABAMENTO.evRos.cor }}>outra resposta…</button>
+          </div>
+          {destinoAberto === 'CADASTRAR' && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              <input value={contaNova.nome} onChange={(e) => setContaNova({ ...contaNova, nome: e.target.value })} placeholder="nome da conta" className="h-8 min-w-0 flex-1 rounded-[10px] px-3 text-[12.5px]" style={{ background: PELE.banco, color: PELE.ink, boxShadow: PELE.shc }} />
+              <input value={contaNova.banco} onChange={(e) => setContaNova({ ...contaNova, banco: e.target.value })} placeholder="banco" className="h-8 min-w-0 flex-1 rounded-[10px] px-3 text-[12.5px]" style={{ background: PELE.banco, color: PELE.ink, boxShadow: PELE.shc }} />
+              <button type="button" disabled={contaNova.nome.trim().length < 2} onClick={() => onExecutar({ tipo: 'DESTINO', txId: l.id, conta: contaNova, rotulo: `conta ${contaNova.nome.trim()} · transferência minha` }, l, null)}
+                className="rounded-[10px] px-3 text-[12px] font-bold disabled:opacity-50" style={{ background: PELE.rox2, color: ACABAMENTO.branco }}>cadastrar e marcar como minha</button>
+            </div>
+          )}
+        </div>
+      )
+    }
+    if (p) {
+      const casar = p.acao === 'CASAR_PAGAR' || p.acao === 'CASAR_RECEBER'
+      return (
+        <>
+          <div className="mt-1 text-[14.5px] font-extrabold">{p.titulo}</div>
+          <div className="mt-[2px] text-[11.5px]" style={{ color: PELE.ink2 }}>
+            {p.alvoDetalhe ? `${p.alvoDetalhe.fornecedor ?? p.alvoDetalhe.descricao} · ${fmt(p.alvoDetalhe.valor)} · vence ${diaBR(p.alvoDetalhe.vencimento)}` : p.detalhe}
+          </div>
+          <div className="mt-2 flex flex-wrap gap-[5px]">
+            <Selo t={p.diferenca.startsWith('✓') ? 'valor exato ✓' : p.diferenca} tom={p.diferenca.startsWith('✓') ? undefined : 'amb'} />
+            <Selo t={`${p.familia.replace(/^[^A-Za-zÀ-ú]+/, '').toLowerCase()} · ${conf}%`} tom={p.confianca === 'ALTA' ? undefined : 'amb'} />
+            {p.alvoDetalhe?.descricao && p.detalhe && <Selo t={p.detalhe.slice(0, 60)} tom="rox" />}
+            {casar && l.categoriaDaConta && <Selo t={`herda da conta: ${l.categoriaDaConta}`} />}
+          </div>
+          {vd && (vd.degrau === 'OFERECE' || vd.degrau === 'PERGUNTA') && (
+            <div className="mt-2 text-[11.5px]" style={{ color: ACABAMENTO.evAmb.cor }}>{vd.frase}
+              <div className="mt-1 flex flex-wrap gap-1">{MOTIVOS_DA_DIFERENCA.map((m) => (
+                <button key={m.chave} type="button" onClick={() => setMotivo(m.chave)} className="rounded-full px-2 py-[2px] text-[10.5px] font-bold"
+                  style={{ background: motivo === m.chave ? PELE.ok : PELE.banco, color: motivo === m.chave ? ACABAMENTO.okGoTinta : PELE.ink2 }}>{m.rotulo}</button>
+              ))}</div>
+            </div>
+          )}
+          {vdata && vdata.degrau === 'PERGUNTA' && (
+            <label className="mt-2 flex items-center gap-2 text-[11.5px] font-bold" style={{ color: ACABAMENTO.evAmb.cor }}>
+              <input type="checkbox" checked={atrasoOk} onChange={(e) => setAtrasoOk(e.target.checked)} /> {vdata.frase}
+            </label>
+          )}
+          {p.acao === 'PGTO_CARTAO' && perguntaDaFatura(pergunta)}
+          {(pedeCategoria || (casar && !l.categoriaDaConta) || (!casar && !podeDisparar(p.acao, !!categoria || typeof p.alvo.categoryId === 'string'))) && (
+            <div className="mt-2 text-[11.5px]" style={{ color: ACABAMENTO.evAmb.cor }}>a conta não tem categoria — diga qual é (ela fica gravada na conta):{seletorDeCategoria}</div>
+          )}
+          {casar && (
+            <div className="mt-2 text-[11.5px]" style={{ color: PELE.ink2 }}>não é essa? <button type="button" onClick={() => setAlt('CASAR')} className="font-bold" style={{ color: ACABAMENTO.evRox.cor }}>buscar nas {apoio.abertas.length} abertas →</button></div>
+          )}
+        </>
+      )
+    }
+    if (!alt) {
+      return (
+        <>
+          <div className="mt-1 text-[14.5px] font-extrabold">O que é isto?</div>
+          <div className="mt-[2px] text-[11.5px]" style={{ color: PELE.ink2 }}>{l.avisoCategoriaSemVinculo ?? 'sem palpite — escolha a resposta (1–9) ou a categoria direta:'}</div>
+          {seletorDeCategoria}
+        </>
+      )
+    }
+    return null
+  })()
+
+  // ⚠️ sem alternativa escolhida e sem palpite, a categoria escolhida no seletor vira CATEGORIA
+  const execucaoFinal: Execucao | null = execucao ?? (!alt && !p && !par && categoria
+    ? { tipo: 'GESTO', corpo: corpoDoGesto(apoio.empresaId, l.id, (l.sentido === 'ENTRADA' && validas.find((c) => c.id === categoria)?.dreGroup === 'RECEITA_BRUTA') ? 'RECEBIMENTO_VENDA' : 'CATEGORIA', {}, { categoryId: categoria }), rotulo: validas.find((c) => c.id === categoria)?.name ?? 'categoria' }
+    : null)
+  const okFinal = execucaoFinal && ok === 'off' ? 'go' : execucaoFinal ? ok : 'off'
+
+  const painelDaAlternativa = alt && (
+    <div className="mt-1" data-alternativa={alt}>
+      <div className="flex items-center gap-2 text-[11px] font-extrabold" style={{ color: PELE.ink3 }}>
+        {alternativasDoSentido(l.sentido).find((a) => a.k === alt)?.rotulo.toUpperCase()}
+        <button type="button" onClick={() => { setAlt(null); setMarcadas([]); setAlvoEscolhido('') }} className="ml-auto font-bold" style={{ color: ACABAMENTO.evRox.cor }}>↩ voltar ao palpite</button>
+      </div>
+      {alt === 'CASAR' && (
+        <div className="mt-2 border-t border-dashed pt-2" style={{ borderColor: PELE.papelb }} data-find-match>
+          <input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="/ buscar conta aberta… (nome, valor ou vencimento)" data-busca-abertas
+            className="mb-2 h-8 w-full rounded-[10px] border px-3 text-[12px]" style={{ background: PELE.banco, borderColor: PELE.papelb, color: PELE.ink }} />
+          <div className="max-h-[220px] overflow-y-auto">
+            {achadas.map((a) => {
+              const on = marcadas.includes(a.id)
+              return (
+                <button key={a.id} type="button" onClick={() => setMarcadas(on ? marcadas.filter((x) => x !== a.id) : [...marcadas, a.id])} className="flex w-full items-center gap-[10px] px-[2px] py-[6px] text-left text-[12.5px]" data-aberta={a.id}>
+                  <span className="flex h-[17px] w-[17px] flex-none items-center justify-center rounded-[5px] border-2 text-[11px] font-black" style={on ? { background: PELE.ok, borderColor: PELE.ok, color: ACABAMENTO.branco } : { borderColor: ACABAMENTO.cbBorda }}>{on ? '✓' : ''}</span>
+                  <span className="min-w-0 flex-1">{a.fornecedor ?? a.descricao} <span style={{ color: PELE.ink3 }}>· vence {diaBR(a.vencimento)} · {a.origem === 'NF' ? 'nascida da NF ✓' : 'manual'}</span></span>
+                  <b className="tabular-nums">{fmt(a.valor)}</b>
+                </button>
+              )
+            })}
+            {achadas.length === 0 && (
+              <div className="py-2 text-[12px]" style={{ color: PELE.ink2 }} data-busca-zero>{porqueZero(busca, apoio.abertas.length)}
+                <button type="button" onClick={() => setAlt('AVULSA')} className="ml-1 font-bold" style={{ color: ACABAMENTO.evRox.cor }}>criar conta avulsa →</button></div>
+            )}
+          </div>
+          <div className="mt-[6px] flex items-baseline gap-2 border-t pt-2 text-[12.5px] font-extrabold" style={{ borderColor: PELE.papelb }} data-soma>
+            {somaMarcadas.fecha ? <span style={{ color: ACABAMENTO.pos }}>soma fecha o valor ✓</span> : <span style={{ color: ACABAMENTO.evAmb.cor }}>falta {fmt(somaMarcadas.falta)}</span>}
+            <b className="ml-auto tabular-nums">{fmt(somaMarcadas.soma)} de {fmt(valor)}</b>
+          </div>
+        </div>
+      )}
+      {(alt === 'CATEGORIA' || alt === 'AVULSA' || alt === 'ESTORNO') && seletorDeCategoria}
+      {alt === 'ESTORNO' && (
+        <select value={alvoEscolhido} onChange={(e) => setAlvoEscolhido(e.target.value)} className="mt-2 h-8 w-full rounded-[10px] px-2 text-[12px]" style={{ background: PELE.banco, color: PELE.ink }}>
+          <option value="">sem par no extrato (só categoriza)</option>
+          {[...apoio.linhasPorId.values()].filter((o) => o.sentido === 'SAIDA' && Math.abs(Math.abs(o.valor) - valor) <= 0.015).map((o) => <option key={o.id} value={o.id}>{diaBR(o.data)} · {o.descricao} · {fmt(Math.abs(o.valor))}</option>)}
+        </select>
+      )}
+      {alt === 'PARCELA' && (
+        <div className="mt-2 flex flex-wrap gap-[5px]">{apoio.contratos.map((c) => <button key={c.id} type="button" onClick={() => setAlvoEscolhido(c.id)} className="rounded-full px-[9px] py-[3px] text-[10.5px] font-extrabold" style={alvoEscolhido === c.id ? { background: PELE.ok, color: ACABAMENTO.okGoTinta } : { background: ACABAMENTO.ev.bg, color: ACABAMENTO.ev.cor }}>{c.nome} · parcela {c.parcela}</button>)}
+          {apoio.contratos.length === 0 && <span className="text-[11.5px]" style={{ color: PELE.ink2 }}>nenhum contrato com parcela aberta</span>}</div>
+      )}
+      {alt === 'APORTE' && (
+        <div className="mt-2 flex flex-wrap gap-[5px]">{apoio.investimentos.map((c) => <button key={c.id} type="button" onClick={() => setAlvoEscolhido(c.id)} className="rounded-full px-[9px] py-[3px] text-[10.5px] font-extrabold" style={alvoEscolhido === c.id ? { background: PELE.ok, color: ACABAMENTO.okGoTinta } : { background: ACABAMENTO.ev.bg, color: ACABAMENTO.ev.cor }}>{c.nome} · {fmt(c.valorParcela)}</button>)}
+          {apoio.investimentos.length === 0 && <span className="text-[11.5px]" style={{ color: PELE.ink2 }}>nenhum contrato de investimento ativo</span>}</div>
+      )}
+      {alt === 'FATURA' && (
+        <>
+          <div className="mt-2 flex flex-wrap gap-[5px]">{apoio.cartoes.flatMap((k) => k.faturas.map((f) => ({ k, f }))).map(({ k, f }) => {
+            const id = `${k.id}|${f.invoiceMonth}`
+            return <button key={id} type="button" onClick={() => { setAlvoEscolhido(id); setPagaOk(false); setMotivo(null) }} className="rounded-full px-[9px] py-[3px] text-[10.5px] font-extrabold" style={alvoEscolhido === id ? { background: PELE.ok, color: ACABAMENTO.okGoTinta } : { background: ACABAMENTO.ev.bg, color: ACABAMENTO.ev.cor }}>{k.nome} · {f.invoiceMonth} · {fmt(f.net)}{f.jaPaga ? ' · paga' : ''}</button>
+          })}</div>
+          {alvoEscolhido && perguntaDaFatura(perguntaAntesDeQuitar(valor, apoio.cartoes.find((k) => k.id === alvoEscolhido.split('|')[0])?.faturas.find((x) => x.invoiceMonth === alvoEscolhido.split('|')[1])))}
+        </>
+      )}
+      {alt === 'TRANSFERENCIA' && (
+        <div className="mt-2" data-pareador={ACAO_TRANSFERENCIA.abre}>
+          {candidatosDoPar.map((o) => (
+            <button key={o.id} type="button" onClick={() => setParEscolhido(o.id)} className="flex w-full items-center gap-2 px-[2px] py-[6px] text-left text-[12.5px]">
+              <span className="flex h-[17px] w-[17px] items-center justify-center rounded-[5px] border-2 text-[11px] font-black" style={parEscolhido === o.id ? { background: PELE.rox, borderColor: PELE.rox, color: ACABAMENTO.branco } : { borderColor: ACABAMENTO.cbBorda }}>{parEscolhido === o.id ? '✓' : ''}</span>
+              <span className="flex-1">{o.conta} · {diaBR(o.data)} · {o.descricao}</span><b className="tabular-nums">{fmtR(o.sentido === 'SAIDA' ? -Math.abs(o.valor) : Math.abs(o.valor))}</b>
+            </button>
+          ))}
+          {candidatosDoPar.length === 0 && <div className="text-[11.5px]" style={{ color: PELE.ink2 }}>Nenhuma linha de outra conta tua com o mesmo valor em D±3. Se o outro lado ainda não chegou, quando chegar (OFX, PDF ou lançamento) o pareador acha sozinho.</div>}
+        </div>
+      )}
+    </div>
+  )
+
+  const grade = palco ? 'grid-cols-1 md:grid-cols-[1fr_92px_1fr]' : 'grid-cols-1 min-[1100px]:grid-cols-[1fr_92px_1fr]'
+  return (
+    <div className={`grid ${grade} items-stretch gap-[14px]`} data-linha-mesa={l.id} data-ok={okFinal} onClick={onFocar}
+      style={ativa ? { outline: `2px solid ${PELE.rox}`, outlineOffset: 4, borderRadius: 18 } : undefined}>
+      {/* O BANCO DIZ */}
+      <div className="min-w-0 rounded-[16px] px-4 py-[13px]" style={{ background: PELE.banco, boxShadow: PELE.shc, color: PELE.ink, padding: palco ? '20px 22px' : undefined }} data-lado="banco">
+        <div className="flex items-center gap-2 text-[10px] font-extrabold tracking-[.06em]" style={{ color: PELE.ink3 }}>
+          <span className="inline-flex h-[17px] items-center rounded-[5px] px-[7px] text-[8.5px] font-extrabold tracking-[.04em]" style={{ background: seloDoBanco(l.conta), color: ACABAMENTO.branco }}>{(l.conta ?? 'conta').toUpperCase()}</span>
+          <span>{diaBR(l.data)} · {l.sentido === 'SAIDA' ? 'SAÍDA' : 'ENTRADA'}</span>
+        </div>
+        <div className="mt-[5px] break-words text-[14px] font-extrabold">{l.descricao || '(sem descrição)'}</div>
+        <div className={`mt-[3px] font-extrabold tabular-nums tracking-[-.01em] ${palco ? 'text-[30px]' : 'text-[21px]'}`} style={{ color: l.sentido === 'SAIDA' ? PELE.ros2 : ACABAMENTO.pos }}>{fmtR(sinal)}</div>
+      </div>
+      {/* O OK NO MEIO */}
+      <div className="flex flex-row items-center justify-center gap-[7px] min-[1100px]:flex-col">
+        <button type="button" disabled={!execucaoFinal || ocupado} data-ok-botao
+          onClick={(e) => { e.stopPropagation(); if (execucaoFinal) onExecutar(execucaoFinal, l, categoriaAnteriorDa(l)) }}
+          className="rounded-full border-0 font-black tracking-[.02em] disabled:cursor-not-allowed"
+          style={{
+            width: palco ? 84 : 62, height: palco ? 84 : 62, fontSize: palco ? 18 : 15,
+            ...(okFinal === 'rox' ? { background: ACABAMENTO.okRox, color: ACABAMENTO.okRoxTinta, boxShadow: ACABAMENTO.okRoxSombra }
+              : okFinal === 'go' ? { background: ACABAMENTO.okGo, color: ACABAMENTO.okGoTinta, boxShadow: ACABAMENTO.okGoSombra }
+                : { background: PELE.linha, color: PELE.tinta3 }),
+          }}>
+          {ocupado ? '…' : okTxt}{!ocupado && okFinal !== 'rox' && <><br /><span className="text-[11px]">⏎</span></>}
+        </button>
+        <span className="text-[10px] font-extrabold" style={{ color: PELE.tinta3 }}>{okFinal === 'rox' ? 'casar par' : desconhecido && !p && !alt ? 'responder' : alt === 'CASAR' ? 'soma fecha' : 'confirmar'}</span>
+      </div>
+      {/* O SISTEMA RESPONDE */}
+      <div className="min-w-0 rounded-[16px] border px-4 py-[13px]" style={{ background: PELE.papel, borderColor: PELE.papelb, boxShadow: PELE.shc, color: PELE.ink, padding: palco ? '20px 22px' : undefined }} data-lado="sistema">
+        <div className="text-[11px] font-extrabold tracking-[.06em]" style={{ color: PELE.ink3 }}>O SISTEMA RESPONDE</div>
+        {respostaDoSistema}
+        {painelDaAlternativa}
+        <div className="relative">
+          <button type="button" onClick={(e) => { e.stopPropagation(); setMenu(!menu) }} className="mt-[9px] text-[11.5px] font-bold" style={{ color: ACABAMENTO.evRox.cor }} data-trocar>trocar resposta · 1–9 ⌄</button>
+          {menu && (
+            <div className="mt-1 flex flex-col gap-[2px] rounded-[12px] p-2" style={{ background: PELE.banco, boxShadow: PELE.shc }} data-menu-trocar>
+              {alternativasDoSentido(l.sentido).map((a, i) => (
+                <button key={a.k} type="button" onClick={() => { setAlt(a.k); setMenu(false); setCategoria(null) }} className="flex items-center gap-2 rounded-[8px] px-2 py-1 text-left text-[12px] font-semibold" style={{ color: PELE.ink }}>
+                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-[6px] text-[10.5px] font-extrabold" style={{ background: ACABAMENTO.evRox.bg, color: ACABAMENTO.evRox.cor }}>{i + 1}</span>{a.rotulo}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        {erro && <div className="mt-2 text-[12px] font-semibold" style={{ color: PELE.ros2 }} data-erro-da-linha>{erro}</div>}
+      </div>
+    </div>
+  )
+}
+
+/** a categoria que a linha tinha ANTES do gesto (o "U" devolve a ela) */
+function categoriaAnteriorDa(l: LinhaDaCaixaDTO): string | null { return l.categoryId ?? null }

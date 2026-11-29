@@ -11,6 +11,7 @@ import {
   reconcileTransactions,
   ReconciliationError,
 } from '@/lib/conciliacao/reconcile'
+import { confirmarProntos } from '@/lib/conciliacao/prontos'
 
 const bulkSchema = z.object({
   pairs: z
@@ -24,9 +25,27 @@ const bulkSchema = z.object({
     .max(100),
 })
 
+/**
+ * ⭐⭐ R77 (29/11) — "CONFIRMAR N PRONTOS" da mesa. O cliente manda só os IDS; o servidor re-lê a
+ * caixa e confirma o que AINDA é pronto, cada um pela porta do OK (`resolverLinha`). Rodar 2× é
+ * idempotente: o que já saiu da caixa conta como pulado, nunca grava de novo.
+ */
+const prontosSchema = z.object({
+  empresaId: z.string().min(1),
+  prontos: z.array(z.string().min(1)).min(1).max(200),
+})
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
+    const pr = prontosSchema.safeParse(body)
+    if (pr.success) {
+      const ctxP = await getAuthContext(request, pr.data.empresaId)
+      if (!ctxP) return NextResponse.json({ erro: 'Sessão expirada ou não autenticado' }, { status: 401 })
+      ctxP.requirePermission('transaction.update')
+      const r = await confirmarProntos(prisma, pr.data.empresaId, pr.data.prontos, ctxP)
+      return NextResponse.json({ ok: true, ...r })
+    }
     const data = bulkSchema.parse(body)
 
     // Resolve companyId pelo primeiro OFX (todos devem ser da mesma empresa —

@@ -1,0 +1,113 @@
+/**
+ * ⭐⭐⭐ A RÉGUA DA MESA DE DOIS LIVROS + TURBO (29/11/2026, lei `docs/conciliacao-referencia.html`).
+ *
+ * Pura e testável: o guard `conciliacao-bate-com-a-lei` roda os 19 pinos do arquivo-lei CONTRA
+ * estas funções (não contra as da referência). A tela só desenha o que esta régua decide.
+ */
+import { parDeLei as parDeLeiDoDinheiro, type LinhaDoPar } from '@/lib/transfers/pareador-de-lei'
+
+export const fmt = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+export const r2 = (n: number) => Math.round(n * 100) / 100
+/** S18 — dinheiro inteiro, sempre com sinal e R$ */
+export const fmtR = (n: number) => `${n < 0 ? '−' : '+'} R$ ${fmt(Math.abs(n))}`
+
+/** ⭐ R76 — re-exportado: a régua do par é UMA (a do pareador de lei) */
+export const parDeLei = (a: LinhaDoPar, b: LinhaDoPar) => parDeLeiDoDinheiro(a, b)
+export function chegouDepois(l: { dia: string; chegouEm?: string }): boolean { return !!l.chegouEm && l.chegouEm > l.dia }
+export function retroativo(nova: LinhaDoPar, antigas: readonly LinhaDoPar[]): LinhaDoPar | null {
+  if (!nova.contaDaCasa) return null
+  return antigas.find((x) => parDeLei(nova, x)) ?? null
+}
+
+/** ⭐ R82 — o OK do meio: verde (`go`) só com resposta de confiança ALTA; par é roxo; o resto apagado */
+export type TipoDoOk = 'go' | 'rox' | 'off'
+export const CONFIANCA_DO_OK = 90
+export function tipoDoOk(l: { par?: boolean; resposta?: string | null; conf?: number | null }): TipoDoOk {
+  if (l.par) return 'rox'
+  return l.resposta && (l.conf ?? 0) >= CONFIANCA_DO_OK ? 'go' : 'off'
+}
+export function linhaMesa<T extends { ds: string; v: number; resposta?: string | null; par?: boolean; conf?: number | null }>(l: T) {
+  return { banco: { ds: l.ds, v: l.v }, resposta: l.resposta ?? null, ok: tipoDoOk(l) }
+}
+/** a confiança do palpite em número (o selo da mesa) */
+export const PESO_DA_CONFIANCA = { ALTA: 95, MEDIA: 75, BAIXA: 50 } as const
+
+/** ⭐ R83 — o turbo: o próximo NÃO feito depois de i (−1 = zerou) */
+export function turboProximo(fila: readonly { ok?: boolean }[], i: number): number {
+  for (let k = i + 1; k < fila.length; k++) if (!fila[k].ok) return k
+  return -1
+}
+/** "~X min no teu ritmo" — `porMin` é o ritmo MEDIDO do dono (gestos/minuto) */
+export function tempoRestante(faltam: number, porMin: number): number {
+  if (porMin <= 0) return Math.ceil(faltam)
+  return Math.ceil(faltam / porMin)
+}
+
+/** ⭐ R82 — find & match: a soma das contas marcadas fecha o valor da linha? */
+export function somaFecha(parcelas: readonly number[], alvo: number) {
+  const soma = r2(parcelas.reduce((a, b) => a + b, 0))
+  return { soma, fecha: Math.abs(soma - alvo) <= 0.01, falta: r2(alvo - soma) }
+}
+
+/** ⭐ R78 — o teclado (S pula só no turbo) */
+export const TECLAS: Readonly<Record<string, string>> = {
+  Enter: 'ok', s: 'pular', u: 'desfazer', '/': 'buscar', l: 'lote', t: 'turbo',
+  ArrowDown: 'navegar', ArrowUp: 'navegar', Escape: 'mesa',
+  '1': 'trocar', '2': 'trocar', '3': 'trocar', '4': 'trocar', '5': 'trocar', '6': 'trocar', '7': 'trocar', '8': 'trocar', '9': 'trocar',
+}
+export function acaoDaTecla(e: { key: string; metaKey?: boolean; ctrlKey?: boolean; altKey?: boolean }, digitando: boolean): string | null {
+  if (e.metaKey || e.ctrlKey || e.altKey) return null
+  if (digitando) return e.key === 'Escape' ? 'mesa' : null
+  return TECLAS[e.key.length === 1 ? e.key.toLowerCase() : e.key] ?? null
+}
+
+/** ⭐ R79 — todo gesto loga (o par automático também: autor "sistema") */
+export const TODO_GESTO_LOGA = true
+export function gesto(tipo: string, autor: string) { return { tipo, autor, audit: TODO_GESTO_LOGA } }
+export function desfazer<T extends { ok?: boolean }>(l: T): T { return { ...l, ok: false } }
+
+/** ⭐ R77 — o lote: só palpite de confiança alta, nunca par, e idempotente */
+export function ehDoLote(l: { ok?: boolean; par?: boolean; resposta?: string | null; conf?: number | null }): boolean {
+  return !l.ok && !l.par && !!l.resposta && (l.conf ?? 0) >= CONFIANCA_DO_OK
+}
+export function confirmarLote(f: Array<{ ok?: boolean; par?: boolean; resposta?: string | null; conf?: number | null }>): number {
+  let n = 0
+  for (const l of f) if (ehDoLote(l)) { l.ok = true; n++ }
+  return n
+}
+
+/** ⭐ R80 — confirmou 2× igual → o sistema oferece a regra */
+export function ofereceRegra(historico: readonly string[], chave: string): boolean {
+  return historico.filter((x) => x === chave).length >= 2
+}
+
+/** ⭐ R81 — transferência é pareador INLINE, nunca link */
+export const ACAO_TRANSFERENCIA = { tipo: 'inline', abre: 'pareador' } as const
+
+/** ⭐ R85 — o seletor: as mais usadas do tipo primeiro, a busca completa no fim */
+export function opcoesDaCategoria<T extends { id: string }>(validas: readonly T[], frequentes: readonly string[], max = 3): { frequentes: T[]; temBusca: true } {
+  const porId = new Map(validas.map((c) => [c.id, c]))
+  return { frequentes: frequentes.map((id) => porId.get(id)).filter((c): c is T => !!c).slice(0, max), temBusca: true }
+}
+
+/** ⭐ R86 — a busca nas abertas: nome, valor ou vencimento; sem teto escondendo conta */
+export function buscarAbertas<T extends { descricao: string; fornecedor: string | null; valor: number; vencimento: string | null }>(todas: readonly T[], q: string): T[] {
+  const t = q.trim().toLowerCase()
+  if (!t) return [...todas]
+  const num = Number(t.replace(/\./g, '').replace(',', '.'))
+  return todas.filter((c) =>
+    c.descricao.toLowerCase().includes(t) || (c.fornecedor ?? '').toLowerCase().includes(t)
+    || (!Number.isNaN(num) && num > 0 && Math.abs(c.valor - num) <= 0.01)
+    || (c.vencimento ?? '').includes(t) || (c.vencimento ? `${c.vencimento.slice(8, 10)}/${c.vencimento.slice(5, 7)}` : '').includes(t))
+}
+export function porqueZero(q: string, total: number): string {
+  return total === 0
+    ? 'Não há nenhuma conta aberta na empresa agora — se é uma despesa sem nota, arquive como avulsa.'
+    : `Nenhuma das ${total} contas abertas bate com «${q.trim()}» (nome, valor ou vencimento). Se não tem nota, crie como despesa avulsa.`
+}
+
+/** ⭐ ZERAR A CAIXA — a barra do topo */
+export function progressoDaCaixa(total: number, feitas: number, pares: number) {
+  const pct = (n: number) => (total > 0 ? Math.round((n / total) * 1000) / 10 : 0)
+  return { feitas, faltam: Math.max(0, total - feitas), total, pctFeitas: pct(feitas), pctPares: pct(pares) }
+}

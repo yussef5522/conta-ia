@@ -54,6 +54,20 @@ const RE_APLICACAO = /CAPITALIZACAO|CONSORCIO/i
 const RE_FINANCEIRA = /\bCRED(ITO)?\b.*\bS\s*\.?\s*A\b|FINANCIAM|FINANCEIRA/i
 const RE_CARA_DE_TRANSFERENCIA = /TRANSF/i
 
+/**
+ * ⭐ R70 — a CARA de destino desconhecido (a parte que só olha a linha). Exportada em 29/11 pra
+ * a mesa da conciliação usar a MESMA régua da fila do fluxo (porta única). A outra metade — "e
+ * não tem contraparte" — cada leitor responde com o par que ele enxerga.
+ */
+export function caraDeDestino(descricao: string, type: string, empresa: { cnpj: string | null; name: string }): boolean {
+  const cnpj = digitos(empresa.cnpj ?? '')
+  const nome = so(empresa.name)
+  const daCasa = (cnpj.length === 14 && digitos(descricao).includes(cnpj)) || (nome.length >= 5 && so(descricao).includes(nome))
+  if (type === 'DEBIT') return daCasa
+  if (type === 'CREDIT') return RE_CARA_DE_TRANSFERENCIA.test(descricao) || daCasa
+  return false
+}
+
 /** a natureza do item de estoque → a categoria de compra (palpite, nunca decisão) */
 const CATEGORIA_DA_NATUREZA: Array<[string, RegExp]> = [
   ['EMBALAGEM', /^embalage/i],
@@ -157,9 +171,6 @@ export async function montarFila(db: Db, e: EntradaDaFila): Promise<ItemDaFila[]
     return re ? porRegex(re)?.id ?? null : null
   }
 
-  const cnpj = digitos(e.empresa.cnpj)
-  const nome = so(e.empresa.name)
-  const ehDaCasa = (d: string) => (cnpj.length === 14 && digitos(d).includes(cnpj)) || (nome.length >= 5 && so(d).includes(nome))
   const temContraparte = (l: LinhaDaFila) => contrapartes.some((c) =>
     c.id !== l.id && c.bankAccountId !== l.bankAccountId && c.type !== l.type
     && Math.abs(Math.abs(c.amount) - Math.abs(l.amount)) < 0.011
@@ -168,10 +179,10 @@ export async function montarFila(db: Db, e: EntradaDaFila): Promise<ItemDaFila[]
   async function palpiteDe(l: LinhaDaFila): Promise<Palpite> {
     const d = l.descricao
     // 1. R70
-    if (l.type === 'DEBIT' && ehDaCasa(d) && !temContraparte(l)) {
+    if (l.type === 'DEBIT' && caraDeDestino(d, 'DEBIT', e.empresa) && !temContraparte(l)) {
       return { tipo: 'destino', texto: 'QUE CONTA É ESSA? — sem entrada em conta cadastrada', grupo: 'destino:saida' }
     }
-    if (l.type === 'CREDIT' && (RE_CARA_DE_TRANSFERENCIA.test(d) || ehDaCasa(d)) && !temContraparte(l)) {
+    if (l.type === 'CREDIT' && caraDeDestino(d, 'CREDIT', e.empresa) && !temContraparte(l)) {
       return { tipo: 'destino', texto: 'entrada órfã — de onde veio?', grupo: `destino:entrada:${l.id}` }
     }
     // 2. regra aprendida banco + descrição

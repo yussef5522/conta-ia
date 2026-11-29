@@ -17,7 +17,7 @@ import { estadoDoSeletorDoLote } from '@/lib/conciliacao/categoria-antes-do-gest
 const ler = (p: string) => readFileSync(join(process.cwd(), p), 'utf-8')
 const semComentario = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
 
-const PAGINA = ler('app/(dashboard)/conciliacao/page.tsx')
+const PAGINA = ler('app/(dashboard)/conciliacao/antiga/page.tsx')
 const CAIXA = ler('components/conciliacao/caixa-de-entrada.tsx')
 
 describe('⛔⛔ a PÁGINA tem UM contêiner de lista — as seções morreram', () => {

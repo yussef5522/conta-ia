@@ -139,6 +139,8 @@ export async function POST(request: NextRequest, { params }: Params) {
   // cria Transactions + ImportedIdentity.
   let inseridas = 0
   let duplicadas = 0
+  /** ⭐ R76 — os ids que chegaram, pro pareador de lei olhar pra trás */
+  let idsCriados: string[] = []
   try {
     await prisma.$transaction(async (tx) => {
       // Filtra colisão por contentHash já existente em ImportedIdentity vivo
@@ -200,6 +202,7 @@ export async function POST(request: NextRequest, { params }: Params) {
         select: { id: true, contentHash: true },
       })
       inseridas = createdTxs.length
+      idsCriados = createdTxs.map((t) => t.id)
       const identityRows = createdTxs
         .filter((t) => !!t.contentHash)
         .map((t) => ({
@@ -248,6 +251,18 @@ export async function POST(request: NextRequest, { params }: Params) {
     await recalcularSaldoConta(prisma, contaId)
   } catch (err) {
     console.error('[pdf-bank-statement/confirm] recalcularSaldo falhou:', err)
+  }
+
+  /**
+   * ⭐⭐ R76 (29/11) — O PDF TAMBÉM RODA O PAREADOR. ⛔ Antes ele não rodava NADA: a entrada de
+   * 2.500 do banco caixa chegou 2 dias depois do PIX do banrisul e o par nunca foi oferecido.
+   * Fail-soft: o import já gravou; par que falha vira sugestão na mesa na próxima leitura.
+   */
+  try {
+    const { parearNaChegada } = await import('@/lib/transfers/pareador-de-lei')
+    await parearNaChegada(conta.companyId, idsCriados, 'PDF')
+  } catch {
+    console.error('[pdf-bank-statement/confirm] pareador de lei falhou (não bloqueia o import)')
   }
 
   // Final import count

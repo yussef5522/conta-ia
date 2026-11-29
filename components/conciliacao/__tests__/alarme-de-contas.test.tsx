@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { semComentarios, usosDe, chamadasDe, elementosJsx } from '../../../__tests__/regras-ui/_leitura-de-fonte'
 
-const PAGE = 'app/(dashboard)/conciliacao/page.tsx'
+const PAGE = 'app/(dashboard)/conciliacao/antiga/page.tsx'
 
 const EMPRESA = 'cmq17yapb00gnrndlh33sctbo'
 

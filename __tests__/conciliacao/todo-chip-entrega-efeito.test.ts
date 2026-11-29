@@ -254,7 +254,7 @@ describe('⛔⛔⛔ O SCHEMA DA ROTA COBRE TODO GESTO — senão o gesto novo na
    * ⭐ Agora o enum é DERIVADO de `TODAS_AS_ACOES`. Este guard trava que ele continue sendo.
    */
   it('⭐ o enum da rota é DERIVADO, não uma segunda lista digitada', () => {
-    const rota = fonte('app/api/conciliacao/resolver/route.ts')
+    const rota = fonte('lib/conciliacao/schema-do-resolver.ts') + fonte('app/api/conciliacao/resolver/route.ts')
     /**
      * ⭐ 30/09 — o conjunto cresceu: além dos chips de desfecho (`TODAS_AS_ACOES`), a rota
      * aceita os gestos de VOLTA (`ACOES_DE_VOLTA`). `ACOES_ACEITAS` é a união **derivada**,

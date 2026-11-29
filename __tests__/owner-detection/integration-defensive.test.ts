@@ -58,23 +58,18 @@ describe('Sprint Owner Detection — callers vivos usam o helper (DRY)', () => {
   }
 })
 
-describe('Sprint Owner Detection — auto-pair pos-import estende PJ+PF', () => {
-  const code = readFileSync(
-    root('app/api/contas-bancarias/[id]/importar-ofx/route.ts'),
-    'utf-8',
-  )
-  it('importa classifyTransferPair do lib/accounts/kind', () => {
-    expect(code).toMatch(/classifyTransferPair/)
-    expect(code).toMatch(/normalizeAccountKind/)
+/**
+ * ⭐ 29/11/2026 — R76: "par = duas contas DA CASA". O auto-par PJ↔PF com categoria de equity que
+ * morava no import OFX SAIU junto com o pareador próprio dele: conta PF não é conta da casa, e o
+ * par de lei nunca a toca sozinho (a retirada segue pelo caminho dela, com o dono).
+ */
+describe('Sprint Owner Detection — o pareador de lei só casa contas DA CASA (PJ)', () => {
+  const lib = readFileSync(root('lib/transfers/pareador-de-lei.ts'), 'utf-8')
+  it('a "casa" é PJ, pela régua do accountKind (normalizeAccountKind)', () => {
+    expect(lib).toMatch(/normalizeAccountKind\(c\.accountKind\) === 'PJ'/)
+    expect(lib).toContain('accountKind: true')
   })
-  it('carrega accountKind de todas contas + categorias equity', () => {
-    expect(code).toMatch(/accountKind:\s*true/)
-    expect(code).toMatch(/'Aporte de Capital',\s*dreGroup:\s*'APORTES_CAPITAL'/)
-    expect(code).toMatch(/'Retirada de Lucros \/ Pró-labore',\s*dreGroup:\s*'DISTRIBUICAO_LUCROS'/)
-  })
-  it('PJ+PJ vira TRANSFER, PJ+PF categoriza com equity (sem TRANSFER)', () => {
-    expect(code).toMatch(/TRANSFER_INTERNAL/)
-    expect(code).toMatch(/APORTE_CAPITAL/)
-    expect(code).toMatch(/\[PJ↔PF:/)
+  it('par de lei exige as DUAS contas da casa', () => {
+    expect(lib).toContain('if (!a.contaDaCasa || !b.contaDaCasa) return false')
   })
 })

@@ -1,0 +1,292 @@
+/**
+ * ⭐⭐⭐ R87 — A PROVA DE EQUIVALÊNCIA: A CASCA MUDA, AS PORTAS NÃO (29/11/2026).
+ *
+ * Cada gesto roda DUAS vezes, em dois mundos idênticos:
+ *   · mundo A — o corpo que o BOTÃO VELHO montava (cópia literal da régua de
+ *     `components/conciliacao/caixa-de-entrada.tsx`: `gesto` + `comCategoria`), pela porta de hoje;
+ *   · mundo B — o corpo que a MESA monta (`corpoDoGesto`), pela mesma porta;
+ * e o banco dos dois é comparado CAMPO A CAMPO (linhas, contas, parcelas, aportes, avulsas,
+ * faturas e o rastro do audit), com os ids trocados pelo PAPEL de cada registro.
+ * ⛔ QUALQUER diferença = vermelho = o sprint não sobe. Nada é mockado: o `resolverLinha`, o
+ * `reconcileTransactions` e as portas de volta rodam de verdade contra o banco de teste.
+ */
+import { describe, it, expect, beforeEach, afterAll } from 'vitest'
+import { prisma } from '@/lib/db'
+import { resolverLinha } from '../resolver-linha'
+import { schemaDoResolver } from '../schema-do-resolver'
+import { corpoDoGesto, entradaDoResolver, confirmarProntos } from '../prontos'
+import { desfazerNaMesa } from '../desfazer-da-mesa'
+import { undoReconciliation } from '../reconcile'
+import { desfazerVinculoDeParcela } from '@/lib/loans/desfazer-vinculo'
+import { desfazerCasamentoDeCartao } from '@/lib/credit-card-pj/casar-pagamento'
+import { desfazerAporte } from '@/lib/investimentos/registrar-aporte'
+import { applyTransferCandidate } from '@/lib/conciliation/active-transfer-detector'
+import { aplicarParComRastro, parearNaChegada, AUTOR_SISTEMA } from '@/lib/transfers/pareador-de-lei'
+import { palpitesDaCaixa } from '../palpites-da-caixa'
+import { lerCaixa } from '../leitura-da-caixa'
+
+const CNPJS = { A: '29112901000111', B: '29112902000122' } // ⚠️ exclusivos deste arquivo
+type Mundo = Awaited<ReturnType<typeof criarMundo>>
+const mundos: Partial<Record<'A' | 'B', Mundo>> = {}
+
+async function limpar(cnpj: string) {
+  const co = await prisma.company.findFirst({ where: { cnpj }, select: { id: true } })
+  if (!co) return
+  const contas = (await prisma.bankAccount.findMany({ where: { companyId: co.id }, select: { id: true } })).map((c) => c.id)
+  await prisma.auditLog.deleteMany({ where: { companyId: co.id } })
+  await prisma.conciliacaoAvulsaConfirmada.deleteMany({ where: { companyId: co.id } })
+  await prisma.investmentContribution.deleteMany({ where: { contract: { companyId: co.id } } })
+  await prisma.loanInstallmentPayment.deleteMany({ where: { installment: { loan: { companyId: co.id } } } })
+  await prisma.transferSuggestionEvent.deleteMany({ where: { companyId: co.id } })
+  await prisma.transaction.updateMany({ where: { OR: [{ bankAccountId: { in: contas } }, { supplier: { companyId: co.id } }, { customer: { companyId: co.id } }, { businessCreditCard: { companyId: co.id } }] }, data: { reconciledWithId: null } })
+  await prisma.loanInstallment.updateMany({ where: { loan: { companyId: co.id } }, data: { reconciledTransactionId: null } as never }).catch(() => {})
+  await prisma.transaction.deleteMany({ where: { OR: [{ bankAccountId: { in: contas } }, { supplier: { companyId: co.id } }, { customer: { companyId: co.id } }, { businessCreditCard: { companyId: co.id } }] } })
+  await prisma.faturaCartaoPJ.deleteMany({ where: { card: { companyId: co.id } } as never }).catch(() => {})
+  await prisma.company.delete({ where: { id: co.id } }).catch(async () => {
+    await prisma.loanInstallment.deleteMany({ where: { loan: { companyId: co.id } } })
+    await prisma.loan.deleteMany({ where: { companyId: co.id } })
+    await prisma.company.delete({ where: { id: co.id } })
+  })
+  await prisma.user.deleteMany({ where: { email: `equiv-${cnpj}@teste.local` } })
+}
+
+async function criarMundo(cnpj: string) {
+  await limpar(cnpj)
+  const co = await prisma.company.create({ data: { name: `equivalencia ${cnpj}`, cnpj }, select: { id: true } })
+  const companyId = co.id
+  const user = await prisma.user.create({ data: { email: `equiv-${cnpj}@teste.local`, name: 'dono', password: 'x' }, select: { id: true } })
+  const ctx = {
+    user: { id: user.id, name: 'dono', email: `equiv-${cnpj}@teste.local` },
+    company: { id: companyId }, role: { id: 'r', name: 'OWNER', isSystemDefault: true },
+    permissions: ['*'], requirePermission: () => {},
+  } as never
+  const conta = async (name: string) => (await prisma.bankAccount.create({ data: { companyId, name, bankCode: '041', balance: 0 }, select: { id: true } })).id
+  const banrisul = await conta('banrisul')
+  const caixa = await conta('banco caixa')
+  const cat = async (name: string, type: string, dreGroup: string) =>
+    (await prisma.category.create({ data: { companyId, name, type, dreGroup }, select: { id: true } })).id
+  const catTarifa = await cat('Tarifas bancárias', 'EXPENSE', 'DESPESAS_FINANCEIRAS')
+  const catVenda = await cat('Receita de Vendas', 'INCOME', 'RECEITA_BRUTA')
+  const catMP = await cat('Matéria-Prima', 'EXPENSE', 'CUSTO_PRODUTO_VENDIDO')
+  const catEstorno = await cat('Estornos', 'INCOME', 'OUTRAS_RECEITAS')
+  const sup = (await prisma.supplier.create({ data: { companyId, razaoSocial: 'BORTOLAZZO BEBIDAS' }, select: { id: true } })).id
+  const cli = (await prisma.customer.create({ data: { companyId, razaoSocial: 'CLIENTE ATACADO' } as never, select: { id: true } })).id
+  const linha = async (bankAccountId: string, type: 'DEBIT' | 'CREDIT', amount: number, description: string, dia: string, extra: Record<string, unknown> = {}) =>
+    (await prisma.transaction.create({
+      data: { bankAccountId, type, amount, description, date: new Date(`${dia}T12:00:00Z`), lifecycle: 'EFFECTED', status: 'PENDING', origin: 'OFX', ...extra },
+      select: { id: true },
+    })).id
+  const conta_ = async (lifecycle: 'PAYABLE' | 'RECEIVABLE', amount: number, description: string, dia: string, extra: Record<string, unknown>) =>
+    (await prisma.transaction.create({
+      data: { type: lifecycle === 'PAYABLE' ? 'DEBIT' : 'CREDIT', amount, description, date: new Date(`${dia}T00:00:00Z`), dueDate: new Date(`${dia}T00:00:00Z`), lifecycle, status: 'PENDING', origin: 'ESTOQUE_NF', ...extra },
+      select: { id: true },
+    })).id
+
+  const p1 = await conta_('PAYABLE', 5479.2, 'BORTOLAZZO NF 1', '2026-11-28', { supplierId: sup, categoryId: catMP })
+  const pN1 = await conta_('PAYABLE', 180, 'BORTOLAZZO frete 10/11', '2026-11-12', { supplierId: sup, categoryId: catMP })
+  const pN2 = await conta_('PAYABLE', 100, 'BORTOLAZZO frete 12/11', '2026-11-13', { supplierId: sup, categoryId: catMP })
+  const r1 = await conta_('RECEIVABLE', 900, 'CLIENTE ATACADO NF 9', '2026-11-20', { customerId: cli, categoryId: catVenda })
+  const pSemCat = await conta_('PAYABLE', 77.7, 'BORTOLAZZO sem categoria', '2026-11-20', { supplierId: sup })
+
+  const loanId = (await prisma.loan.create({
+    data: {
+      companyId, bankAccountId: banrisul, lender: 'Sicredi', contractNumber: 'C41099999-9',
+      principal: 8333.32, interestRateMonthly: 0, rateType: 'PRE', termMonths: 2,
+      disbursementDate: new Date('2026-09-15T00:00:00Z'), firstDueDate: new Date('2026-11-15T00:00:00Z'),
+      amortizationSystem: 'SAC', scheduleSource: 'IMPORTED', installmentsPaidBefore: 0, status: 'ACTIVE',
+    } as never, select: { id: true },
+  })).id
+  await prisma.loanInstallment.create({ data: { loanId, number: 1, dueDate: new Date('2026-11-15T00:00:00Z'), status: 'OPEN', isEstimate: false, openingBalance: 8333.32, interest: 0, amortization: 4166.66, correcao: 0, payment: 4166.66, closingBalance: 4166.66 } as never })
+  await prisma.loanInstallment.create({ data: { loanId, number: 2, dueDate: new Date('2026-12-15T00:00:00Z'), status: 'OPEN', isEstimate: false, openingBalance: 4166.66, interest: 0, amortization: 4166.66, correcao: 0, payment: 4166.66, closingBalance: 0 } as never })
+
+  const cardId = (await prisma.businessCreditCard.create({ data: { companyId, name: 'Carter banrisul', creditLimit: 60000, closingDay: 5, dueDay: 15 }, select: { id: true } })).id
+  await prisma.transaction.create({ data: { businessCreditCardId: cardId, invoiceMonth: '2026-09', isCardPayment: false, type: 'DEBIT', amount: 1500, date: new Date('2026-08-20T12:00:00Z'), description: 'COMPRAS DE SETEMBRO', lifecycle: 'EFFECTED', status: 'PENDING', origin: 'PDF_FATURA' } })
+  const contractId = (await prisma.investmentContract.create({ data: { companyId, nome: 'Consórcio Banco Caixa', tipo: 'CONSORCIO', valorParcela: 669.31, diaDoMes: 27, bankAccountId: banrisul }, select: { id: true } })).id
+
+  const L = {
+    casar1: await linha(banrisul, 'DEBIT', 5479.2, 'BOLETO BORTOLAZZO BEBIDAS', '2026-11-28'),
+    casarN: await linha(banrisul, 'DEBIT', 280, 'PAGAMENTO PIX BORTOLAZZO', '2026-11-13'),
+    casarSemCat: await linha(banrisul, 'DEBIT', 77.7, 'PIX BORTOLAZZO', '2026-11-20'),
+    receber: await linha(banrisul, 'CREDIT', 900, 'TED CLIENTE ATACADO', '2026-11-20'),
+    tarifa: await linha(banrisul, 'DEBIT', 39.9, 'TARIFA PACOTE', '2026-11-05'),
+    venda: await linha(banrisul, 'CREDIT', 120, 'BANRICOMPRAS A VISTA', '2026-11-29'),
+    avulsa: await linha(banrisul, 'DEBIT', 150, 'PIX - LURDES DA SILVA', '2026-11-18'),
+    parcela: await linha(banrisul, 'DEBIT', 4166.66, 'AMORTIZACAO CONTRATO C41099999', '2026-11-15'),
+    fatura: await linha(banrisul, 'DEBIT', 1500, 'PAGAMENTO CARTAO CARTER', '2026-10-16'),
+    aporte: await linha(banrisul, 'DEBIT', 669.31, 'DEBITO CONSORCIO', '2026-11-27'),
+    estornoOrig: await linha(banrisul, 'DEBIT', 89.43, 'COMPRA INDEVIDA', '2026-11-24', { status: 'RECONCILED', categoryId: catMP }),
+    estorno: await linha(banrisul, 'CREDIT', 89.43, 'ESTORNO CREDITO INDEVIDO', '2026-11-26'),
+    ignorar: await linha(banrisul, 'DEBIT', 50, 'TRANSFERENCIA/PAGAMENTO ELETRONICO', '2026-11-16'),
+    parD: await linha(banrisul, 'DEBIT', 2500, 'PIX - CACULA MIX', '2026-11-27'),
+    parC: await linha(caixa, 'CREDIT', 2500, 'CRED PIX QR COD EST - Yussef', '2026-11-27', { origin: 'PDF' }),
+  }
+  const papeis = new Map<string, string>([
+    [companyId, 'EMPRESA'], [user.id, 'DONO'], [banrisul, 'BANRISUL'], [caixa, 'CAIXA'], [catTarifa, 'CAT_TARIFA'], [catVenda, 'CAT_VENDA'],
+    [catMP, 'CAT_MP'], [catEstorno, 'CAT_ESTORNO'], [sup, 'FORN'], [cli, 'CLI'], [p1, 'P1'], [pN1, 'PN1'], [pN2, 'PN2'], [r1, 'R1'], [pSemCat, 'P_SEMCAT'],
+    [loanId, 'LOAN'], [cardId, 'CARD'], [contractId, 'CONTRATO'], ...Object.entries(L).map(([k, v]) => [v, `L_${k}`] as [string, string]),
+  ])
+  return { companyId, userId: user.id, ctx, banrisul, caixa, catTarifa, catVenda, catMP, catEstorno, p1, pN1, pN2, r1, pSemCat, loanId, cardId, contractId, L, papeis }
+}
+
+/** ⭐ o retrato do banco do mundo, com cada id trocado pelo PAPEL (o que importa é a forma) */
+async function retrato(m: Mundo) {
+  const ids = [...m.papeis.keys()].sort((a, b) => b.length - a.length)
+  const troca = (v: unknown): unknown => {
+    if (v instanceof Date) return v.toISOString()
+    if (typeof v === 'string') { let s = v; for (const id of ids) s = s.split(id).join(m.papeis.get(id)!); return s.replace(/\bc[a-z0-9]{20,}\b/g, '<novo>') }
+    if (Array.isArray(v)) return v.map(troca).map((x) => JSON.stringify(x)).sort().map((x) => JSON.parse(x))
+    if (v && typeof v === 'object') {
+      const o: Record<string, unknown> = {}
+      for (const [k, x] of Object.entries(v)) {
+        if (['id', 'createdAt', 'updatedAt', 'timestamp', 'resolvedAt'].includes(k)) continue
+        // ⚠️ "quando" é relógio (dois mundos rodam em ms diferentes): vale SE está gravado
+        if (/(At|Since|Em)$/.test(k) && (x == null || x instanceof Date)) { o[k] = x == null ? null : 'gravado'; continue }
+        o[k] = troca(x)
+      }
+      return o
+    }
+    return v
+  }
+  const contas = [m.banrisul, m.caixa]
+  const [txs, parcelas, pagamentos, aportes, avulsas, faturas, audit] = await Promise.all([
+    prisma.transaction.findMany({ where: { OR: [{ bankAccountId: { in: contas } }, { supplierId: { not: null }, supplier: { companyId: m.companyId } }, { customer: { companyId: m.companyId } }, { businessCreditCardId: m.cardId }] } }),
+    prisma.loanInstallment.findMany({ where: { loanId: m.loanId } }),
+    prisma.loanInstallmentPayment.findMany({ where: { installment: { loanId: m.loanId } } }),
+    prisma.investmentContribution.findMany({ where: { contract: { companyId: m.companyId } } }),
+    prisma.conciliacaoAvulsaConfirmada.findMany({ where: { companyId: m.companyId } }),
+    prisma.faturaCartaoPJ.findMany({ where: { cardId: m.cardId } as never }).catch(() => []),
+    prisma.auditLog.findMany({ where: { companyId: m.companyId }, select: { action: true, entityType: true, entityId: true, userName: true, metadata: true } }),
+  ])
+  const loan = await prisma.loan.findUnique({ where: { id: m.loanId }, select: { status: true } })
+  return troca({ txs, parcelas, pagamentos, aportes, avulsas, faturas, audit, loan })
+}
+
+/** ⭐ o corpo do BOTÃO VELHO — cópia literal da régua de `caixa-de-entrada.tsx` (`gesto` + `comCategoria`) */
+function corpoDoBotaoVelho(empresaId: string, txId: string, acao: string, alvoIn: Record<string, unknown>, categoriaEscolhida?: string) {
+  const comCategoria = (alvo: Record<string, unknown> = {}) => (categoriaEscolhida ? { ...alvo, categoryId: categoriaEscolhida } : alvo)
+  let alvo = comCategoria(alvoIn)
+  const idsDoAlvo = Array.isArray(alvo.contaIds) ? (alvo.contaIds as string[]) : typeof alvo.contaId === 'string' ? [alvo.contaId] : []
+  if (idsDoAlvo.length) alvo = { ...alvo, contaIds: idsDoAlvo, contaId: undefined }
+  return JSON.parse(JSON.stringify({ empresaId, txId, acao, ...alvo }))
+}
+
+/** a rota `/api/conciliacao/resolver` sem o HTTP: o MESMO schema, a MESMA porta */
+async function pelaRota(m: Mundo, corpo: Record<string, unknown>) {
+  const p = schemaDoResolver.parse(corpo)
+  return resolverLinha({ ...p, companyId: p.empresaId, userId: (m.ctx as { user: { id: string } }).user.id, authCtx: m.ctx } as never, prisma)
+}
+async function pelaMesa(m: Mundo, corpo: Record<string, unknown>) {
+  const p = schemaDoResolver.parse(corpo)
+  return resolverLinha(entradaDoResolver(p as never, m.ctx), prisma)
+}
+
+interface Gesto { nome: string; acao: string; linha: keyof Mundo['L']; alvo: (m: Mundo) => Record<string, unknown>; categoria?: (m: Mundo) => string }
+const GESTOS: Gesto[] = [
+  { nome: 'casar conta a pagar (1)', acao: 'CASAR_PAGAR', linha: 'casar1', alvo: (m) => ({ contaId: m.p1 }) },
+  { nome: 'casar conta a pagar (N)', acao: 'CASAR_PAGAR', linha: 'casarN', alvo: (m) => ({ contaIds: [m.pN1, m.pN2] }) },
+  { nome: 'casar conta a pagar sem categoria (a categoria vai na conta)', acao: 'CASAR_PAGAR', linha: 'casarSemCat', alvo: (m) => ({ contaId: m.pSemCat }), categoria: (m) => m.catMP },
+  { nome: 'casar conta a receber', acao: 'CASAR_RECEBER', linha: 'receber', alvo: (m) => ({ contaId: m.r1 }) },
+  { nome: 'categoria direta', acao: 'CATEGORIA', linha: 'tarifa', alvo: () => ({}), categoria: (m) => m.catTarifa },
+  { nome: 'recebimento de venda', acao: 'RECEBIMENTO_VENDA', linha: 'venda', alvo: () => ({}), categoria: (m) => m.catVenda },
+  { nome: 'despesa avulsa', acao: 'AVULSA_CONFIRMADA', linha: 'avulsa', alvo: () => ({}), categoria: (m) => m.catMP },
+  { nome: 'parcela de empréstimo (porta única)', acao: 'PARCELA_EMPRESTIMO', linha: 'parcela', alvo: (m) => ({ loanId: m.loanId, installmentNumber: 1 }) },
+  { nome: 'fatura de cartão', acao: 'PGTO_CARTAO', linha: 'fatura', alvo: (m) => ({ cardId: m.cardId, invoiceMonth: '2026-09' }) },
+  { nome: 'aporte', acao: 'APORTE_INVESTIMENTO', linha: 'aporte', alvo: (m) => ({ contractId: m.contractId, competencia: '2026-11' }) },
+  { nome: 'estorno', acao: 'ESTORNO', linha: 'estorno', alvo: (m) => ({ estornoDeTxId: m.L.estornoOrig }), categoria: (m) => m.catEstorno },
+  { nome: 'ignorar', acao: 'IGNORAR', linha: 'ignorar', alvo: () => ({}) },
+]
+
+/** a VOLTA de cada gesto pela porta VELHA (o que o "Desfazer" de cada tela chama) */
+async function desfazerPelaPortaVelha(m: Mundo, g: Gesto) {
+  const tx = m.L[g.linha]
+  switch (g.acao) {
+    case 'CASAR_PAGAR': case 'CASAR_RECEBER': {
+      const cs = await prisma.transaction.findMany({ where: { reconciledWithId: tx }, select: { id: true } })
+      for (const c of cs) await undoReconciliation(c.id, m.ctx)
+      return
+    }
+    case 'PARCELA_EMPRESTIMO':
+      await prisma.$transaction((t) => desfazerVinculoDeParcela({ db: t as never, companyId: m.companyId, loanId: m.loanId, installmentNumber: 1, transactionIds: [tx] }))
+      return
+    case 'PGTO_CARTAO': await desfazerCasamentoDeCartao({ companyId: m.companyId, cardId: m.cardId, txId: tx }, prisma as never); return
+    case 'APORTE_INVESTIMENTO': await desfazerAporte(prisma, m.companyId, tx); return
+    case 'AVULSA_CONFIRMADA': await pelaRota(m, { empresaId: m.companyId, txId: tx, acao: 'DESFAZER_AVULSA' }); return
+    default: return null // categoria / venda / estorno / ignorar: não havia volta — a prova é "voltou ao antes"
+  }
+}
+
+beforeEach(async () => {
+  mundos.A = await criarMundo(CNPJS.A)
+  mundos.B = await criarMundo(CNPJS.B)
+})
+afterAll(async () => { await limpar(CNPJS.A); await limpar(CNPJS.B) })
+
+describe('⭐⭐⭐ R87 — cada gesto da MESA grava IDÊNTICO ao botão velho', () => {
+  for (const g of GESTOS) {
+    it(`⭐ ${g.nome}: registro idêntico, e o desfazer também`, async () => {
+      const A = mundos.A!, B = mundos.B!
+      const antesA = await retrato(A)
+      await pelaRota(A, corpoDoBotaoVelho(A.companyId, A.L[g.linha], g.acao, g.alvo(A), g.categoria?.(A)))
+      await pelaMesa(B, corpoDoGesto(B.companyId, B.L[g.linha], g.acao as never, g.alvo(B), { categoryId: g.categoria?.(B) ?? null }))
+      expect(await retrato(B)).toEqual(await retrato(A))
+
+      // ⭐ o desfazer: porta velha em A, o "U" da mesa em B
+      const velha = await desfazerPelaPortaVelha(A, g)
+      if (velha === null) {
+        await desfazerNaMesa(prisma, A.ctx, { companyId: A.companyId, txId: A.L[g.linha], categoriaAnterior: null })
+      }
+      await desfazerNaMesa(prisma, B.ctx, { companyId: B.companyId, txId: B.L[g.linha], categoriaAnterior: null })
+      const rA = await retrato(A) as { audit: unknown[] }
+      const rB = await retrato(B) as { audit: unknown[] }
+      // ⚠️ o rastro do desfazer da mesa é ACRESCENTADO (R79: todo gesto loga) — o resto é idêntico
+      const semDesfazer = (r: { audit: unknown[] }) => ({ ...r, audit: r.audit.filter((a) => !JSON.stringify(a).includes('"gesto\\":\\"DESFAZER\\"')) })
+      expect(semDesfazer(rB)).toEqual(semDesfazer(rA))
+      if (velha === null) {
+        // ⭐ sem porta velha de volta: o desfazer devolve a linha ao estado de ANTES do gesto
+        const { audit: _a, ...semAuditDepois } = rB as Record<string, unknown>
+        const { audit: _b, ...semAuditAntes } = antesA as Record<string, unknown>
+        void _a; void _b
+        expect(semAuditDepois).toEqual(semAuditAntes)
+      }
+    })
+  }
+
+  it('⭐ parear transferência: a porta da mesa (com rastro) grava o MESMO par que o /parear gravava', async () => {
+    const A = mundos.A!, B = mundos.B!
+    const ler = (id: string) => prisma.transaction.findUniqueOrThrow({ where: { id }, select: { id: true, type: true, amount: true, date: true, paymentDate: true, description: true, bankAccountId: true } })
+    await applyTransferCandidate({ debit: await ler(A.L.parD), credit: await ler(A.L.parC), confidence: 0.85, matchType: 'WITHIN_3DAYS', daysApart: 0 } as never)
+    await aplicarParComRastro(prisma, { companyId: B.companyId, debitoId: B.L.parD, creditoId: B.L.parC, confianca: 0.85, autor: { id: B.userId, nome: 'dono', email: 'x' }, gesto: 'PAREAR_TRANSFERENCIA', origem: 'mesa' })
+    const rA = await retrato(A) as { txs: unknown; audit: unknown[] }
+    const rB = await retrato(B) as { txs: unknown; audit: unknown[] }
+    expect(rB.txs).toEqual(rA.txs)
+    // ⭐ e a mesa LOGA as duas pontas (o /parear velho não logava nada — a cura do 4.400)
+    expect(rB.audit.filter((a) => JSON.stringify(a).includes('PAREAR_TRANSFERENCIA'))).toHaveLength(2)
+  })
+
+  it('⭐ o par AUTOMÁTICO (camada 1) grava pela MESMA porta e loga com autor "sistema"', async () => {
+    const B = mundos.B!
+    await prisma.transaction.update({ where: { id: B.L.parD }, data: { description: 'PAGAMENTO PIX-PIX_DEB 29112902000122 CACULA MIX' } })
+    const r = await parearNaChegada(B.companyId, [B.L.parC], 'PDF', prisma)
+    expect(r.automaticos).toBe(1)
+    const par = await prisma.transaction.findMany({ where: { id: { in: [B.L.parD, B.L.parC] } }, select: { type: true, transferGroupId: true, categoryId: true, status: true } })
+    expect(par.every((t) => t.type === 'TRANSFER' && t.transferGroupId === `tx_${B.L.parD}_${B.L.parC}` && t.status === 'RECONCILED')).toBe(true)
+    const log = await prisma.auditLog.findMany({ where: { companyId: B.companyId, userName: AUTOR_SISTEMA.nome } })
+    expect(log.map((l) => JSON.parse(l.metadata!).gesto)).toEqual(['PAR_AUTOMATICO', 'PAR_AUTOMATICO'])
+  })
+
+  it('⭐ o LOTE ("confirmar N prontos") grava IDÊNTICO ao OK de um por um — e rodar 2× não grava de novo', async () => {
+    const A = mundos.A!, B = mundos.B!
+    // ⭐ os prontos do mundo: o palpite que o motor dá HOJE pras linhas
+    const naCaixa = async (m: Mundo) => (await lerCaixa(m.companyId, prisma)).rows.filter((r) => r.id === m.L.casar1)
+    const pA = await palpitesDaCaixa(A.companyId, await naCaixa(A), prisma)
+    const palpite = pA.get(A.L.casar1)
+    expect(palpite?.acao).toBe('CASAR_PAGAR')
+    await pelaRota(A, corpoDoBotaoVelho(A.companyId, A.L.casar1, palpite!.acao, palpite!.alvo))
+    const r1 = await confirmarProntos(prisma, B.companyId, [B.L.casar1], B.ctx)
+    expect(r1.confirmadas).toBe(1)
+    expect(await retrato(B)).toEqual(await retrato(A))
+    const r2 = await confirmarProntos(prisma, B.companyId, [B.L.casar1], B.ctx)
+    expect(r2).toEqual({ confirmadas: 0, puladas: 1, erros: [] })
+    expect(await retrato(B)).toEqual(await retrato(A))
+  })
+})

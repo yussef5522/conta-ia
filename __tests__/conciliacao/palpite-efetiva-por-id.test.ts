@@ -77,7 +77,7 @@ describe('⛔⛔ a gravação é a PORTA ÚNICA — nenhuma segunda régua nasce
   })
 
   it('⭐ a rota aceita a lista de ids — senão o schema a descarta em silêncio', () => {
-    expect(fonte('app/api/conciliacao/resolver/route.ts')).toMatch(/contaIds: z\.array\(z\.string\(\)\.min\(1\)\)/)
+    expect(fonte('lib/conciliacao/schema-do-resolver.ts') + fonte('app/api/conciliacao/resolver/route.ts')).toMatch(/contaIds: z\.array\(z\.string\(\)\.min\(1\)\)/)
   })
 })
 

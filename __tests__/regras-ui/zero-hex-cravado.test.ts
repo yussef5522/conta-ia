@@ -64,7 +64,7 @@ const DIVIDA_DE_HEX = new Set<string>([
   'app/(auth)/esqueci-senha/page.tsx',
   'app/(auth)/login/login-form.tsx',
   'app/(auth)/login/page.tsx',
-  'app/(dashboard)/conciliacao/page.tsx',
+  'app/(dashboard)/conciliacao/antiga/page.tsx',
   'app/(dashboard)/contas-a-pagar/page.tsx',
   'app/(dashboard)/dashboard/_components/CashflowMensalWidget.tsx',
   'app/(dashboard)/dashboard/_components/HeroKPIs.tsx',

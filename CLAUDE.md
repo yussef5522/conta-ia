@@ -117,6 +117,11 @@ mora em `paid*`); o 1:1 é só legado de leitura. Tela que lista contrato filtra
 limite bancário (par "OPERACAO DE CRED", mesma conta, D/D+1) ficam FORA, declaradas. A porta `whereFluxoCaixa` é
 **async** — ⛔ nunca espalhar sem `await` (spread de Promise vira `{}` e o `tsc` não acusa). Lei: `docs/fluxo-referencia.html`.
 
+**CONCILIAÇÃO v2 — A MESA (R76–R87, 29/11)** — lei `docs/conciliacao-referencia.html`. A casca muda, as portas não:
+todo gesto da mesa monta o corpo por `corpoDoGesto` e grava pelo `/api/conciliacao/resolver` (prova:
+`equivalencia-da-mesa.integration.test.ts`, banco campo a campo). Par de transferência = UM pareador
+(`pareador-de-lei.ts`) em TODA chegada (OFX/PDF/manual); automático só camada 1 e sempre logado.
+
 **REGRA 1** teste que falha antes e passa depois · **REGRA 2** feature só está pronta se o
 dono VÊ na tela (o clique é dele) · **REGRA 3** teste EXECUTA o comportamento, nunca grep de
 string (*grep não distingue "refatorei" de "quebrei"*) · **REGRA 6** o caso NEGATIVO

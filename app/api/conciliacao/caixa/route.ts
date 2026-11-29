@@ -28,6 +28,7 @@ import { lotesDaFila } from '@/lib/conciliacao/fila-de-conciliacao'
 import { cardsDeEscolha } from '@/lib/conciliacao/cards-de-escolha'
 import { contadoresDaLista, linhasDaLista, type CasoNaLinha } from '@/lib/conciliacao/lista-unica'
 import { divisaoDaTela } from '@/lib/conciliacao/divisao-da-tela'
+import { casoDoPalpite } from '@/lib/conciliacao/prontos'
 
 export async function GET(request: NextRequest) {
   const url = new URL(request.url)
@@ -158,7 +159,13 @@ export async function GET(request: NextRequest) {
     if (es) return { tipo: 'ESCOLHA', hospeda: true, nome: es.fornecedorNome }
     // ⭐ e o ambíguo/N:M de sempre, com o ponteiro pra anfitriã
     const c = montarCaso(divisao.linhas.get(id))
-    return c ? { ...c, tipo: c.tipo === 'N_PARA_M' ? 'ESCOLHA' : 'AMBIGUO' } as never : null
+    if (c) return { ...c, tipo: c.tipo === 'N_PARA_M' ? 'ESCOLHA' : 'AMBIGUO' } as never
+    /**
+     * ⭐⭐ R77 (29/11) — O CASO PALPITE NASCE. ⛔ Antes nenhum caminho o criava e o ⭐ prontos era
+     * eternamente 0. Só o palpite que o OK resolve sem pergunta (`ehPronto`) é pronto.
+     */
+    const p = palpites.get(id)
+    return casoDoPalpite(p, naCaixaIds.has(id), categoriaDoAlvo(p))
   }
 
   /** ⭐ o painel que o lado direito do cartão desenha — ou o ponteiro pra quem hospeda */
@@ -201,6 +208,8 @@ export async function GET(request: NextRequest) {
     return {
       id: r.id, tipo: r.type, valor: r.amount, data: r.date.toISOString().slice(0, 10),
       descricao: r.description ?? '', contraparte: r.counterpartyName,
+      /** ⭐ 29/11 — a categoria de AGORA: o "U" da mesa devolve a linha a ela */
+      categoryId: r.categoryId,
       conta: nomeConta.get(r.bankAccountId ?? '') ?? null,
       sentido: sentidoDaLinha(r.type),
       estacao: estacaoDaLinha(l),

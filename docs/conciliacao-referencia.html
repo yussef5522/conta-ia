@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CONCILIAÇÃO (financeiro) — referência v2 APROVADA</title>
+<!--
+═══════════════════════════════════════════════════════════════════════════════
+CONCILIAÇÃO — ARQUIVO-LEI v2 · 29/11/2026
+v1 REJEITADA em bloco pelo dono ("bem fraca... cria algo totalmente
+diferente... não precisa combinar com as outras telas"). v2 nasce do
+padrão dos melhores do mundo (Xero e Conta Azul: DOIS LIVROS lado a
+lado, o OK no meio) + a arma que nenhum deles tem (MODO TURBO).
+
+LEIS NOVAS:
+
+R82 — A MESA DE DOIS LIVROS. A tela inteira é PARES: "O BANCO DIZ" à
+      esquerda, "O SISTEMA RESPONDE" à direita, e o botão OK NO MEIO de
+      cada linha. Nada de lista com menus de chips. A resposta da
+      direita mostra as EVIDÊNCIAS (valor exato · data · fornecedor ·
+      regra) e, quando precisa somar notas pra fechar o valor, o
+      find-&-match abre ALI, com as parcelas marcáveis e o saldo
+      faltante visível até zerar (soma fecha → OK acende).
+R83 — MODO TURBO (a arma que ninguém tem). Um item de cada vez, GRANDE:
+      ⏎ confirma e avança sozinho, S pula, U desfaz. Progresso na cara
+      (3 de 17 · anel). ZERAR A CAIXA é o objetivo declarado da tela —
+      barra de progresso no topo da mesa. No celular o turbo é o modo
+      PADRÃO.
+R84 — IDENTIDADE PRÓPRIA (liberação do dono, 29/11: "não precisa seguir
+      o modelo das outras telas"). Esta tela tem pele própria de
+      ferramenta de precisão: mesa escura, o livro do banco em branco
+      frio, o livro do sistema em papel quente, o OK verde como peça
+      central. ÚNICA tela fora dos tokens da casa — as demais seguem a
+      família de Cartões v3.
+
+R85 — A CATEGORIA É SAGRADA (medo do dono, 29/11: "isso tem que
+      funcionar super bem"). O caminho categoria → conta → DRE não muda
+      UMA VÍRGULA: a tela nova chama a mesma porta de hoje. O seletor
+      mostra as categorias MAIS USADAS daquele tipo primeiro (bebidas,
+      mercadoria, despesa fixa…) + busca completa; regra aprendida
+      SUGERE, nunca grava sozinha.
+R86 — A BUSCA ACHA SEMPRE. Quando a conta sugerida não é a certa, o
+      buscar procura em TODAS as abertas (a pagar E a receber, as 147),
+      por nome, valor ou vencimento — sem paginação escondendo conta.
+      Cada resultado mostra vencimento e origem (nascida da NF ✓ ou
+      manual). Zero resultado diz o porquê e oferece "criar conta
+      avulsa" ali mesmo.
+R87 — A CASCA MUDA, AS PORTAS NÃO. Todo gesto da mesa grava pela MESMA
+      função que o botão velho de hoje (mapeadas no raio-X de 29/11).
+      PROVA DE EQUIVALÊNCIA obrigatória no sprint: cada gesto, lado a
+      lado, registro idêntico no banco. A tela velha fica viva na rota
+      antiga por 7 dias — rollback de um clique.
+
+LEIS QUE SEGUEM DA v1 (comportamento aprovado no raio-X, continuam):
+R76 par é lei do dinheiro (valor ±0,015 · D±3 · direções opostas ·
+contas da casa; texto só aumenta confiança; retroativo em TODA chegada
+— OFX, PDF, manual; par automático só camada 1, sempre com rastro e
+desfazer) · R77 caso PALPITE existe + confirmar em lote · R78 teclado
+(↓↑ ⏎ 1–9 U / L · S pula no turbo) · R79 desfazer na cara + todo gesto
+loga · R80 regras aprendidas visíveis/vivas, 2× igual vira oferta ·
+R81 transferência é pareador inline, nunca link. HERDADAS: R74 tela
+muda · R75 resolve-se aqui · R70 destino desconhecido grita · S18 ·
+S19 · S24 (container padrão; a pele muda, a largura não).
+
+O QUE FICA DO MOTOR (medido e bom): ordem do palpite, "quem casa por
+nome ganha", empate de R$ 0,02 sem chute, score valor/data/fornecedor.
+═══════════════════════════════════════════════════════════════════════════════
+-->
+<style>
+:root{
+  --mesa:#0D1424; --mesa2:#111A30; --tinta:#E8ECF6; --tinta2:#93A0BC; --tinta3:#5E6B8C;
+  --linha:#1E2A47; --banco:#FFFFFF; --papel:#FBF6EC; --papelb:#EFE5D2;
+  --ink:#101728; --ink2:#5A6578; --ink3:#8D96A8;
+  --ok:#10B981; --ok2:#059669; --okglow:rgba(16,185,129,.35);
+  --rox:#8B5CF6; --rox2:#7C3AED; --amb:#F59E0B; --ros:#F43F5E; --ros2:#E11D48;
+  --sh:0 2px 6px rgba(0,0,0,.25),0 14px 34px rgba(0,0,0,.35);
+  --shc:0 1px 2px rgba(10,15,30,.06),0 8px 22px rgba(10,15,30,.10);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#F4F5F7;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro Text",Inter,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+.masthead{max-width:1600px;margin:0 auto;padding:26px 32px 6px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.masthead h1{font-size:15px;letter-spacing:.12em;color:#8B93A3;font-weight:700}
+.masthead .tag{font-size:12px;color:#8B93A3}
+.secao{max-width:1600px;margin:26px auto 0;padding:0 32px}
+.secao>.rot{font-size:12px;letter-spacing:.14em;color:#8B93A3;font-weight:700;margin-bottom:12px}
+/* ═══ A MESA ═══ */
+.mesa{max-width:1600px;margin:0 auto;border-radius:26px;background:
+ radial-gradient(1200px 500px at 70% -10%,rgba(139,92,246,.10),transparent 60%),
+ radial-gradient(900px 400px at 10% 110%,rgba(16,185,129,.07),transparent 60%),
+ linear-gradient(180deg,var(--mesa2),var(--mesa));color:var(--tinta);padding:26px 30px 22px;box-shadow:var(--sh)}
+.mtopo{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:8px}
+.mtopo h2{font-size:24px;letter-spacing:-.02em;color:#fff}
+.zerar{flex:1;min-width:260px;max-width:560px}
+.zerar .zl{display:flex;justify-content:space-between;font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--tinta2);margin-bottom:6px}
+.zerar .zl b{color:#fff}
+.zbar{height:10px;border-radius:999px;background:var(--linha);overflow:hidden;display:flex;gap:2px}
+.zbar i{height:100%;border-radius:999px}
+.zbar .zi1{width:35%;background:linear-gradient(90deg,#10B981,#059669)}
+.zbar .zi2{width:6%;background:#8B5CF6}
+.mtopo .ritmo{font-size:12px;color:var(--tinta2)}
+.mtopo .ritmo b{color:#fff}
+.busca{background:rgba(255,255,255,.07);border:1px solid var(--linha);border-radius:12px;padding:9px 14px;color:var(--tinta3);font-size:13px;min-width:210px}
+.btn-lote{border:0;border-radius:12px;padding:11px 18px;font-size:13.5px;font-weight:800;cursor:pointer;background:linear-gradient(135deg,#10B981,#059669);color:#04110B;box-shadow:0 8px 24px var(--okglow)}
+.btn-turbo{border:1px solid var(--linha);border-radius:12px;padding:10px 16px;font-size:13px;font-weight:800;cursor:pointer;background:rgba(139,92,246,.14);color:#C4B5FD}
+/* cabeçalho dos livros */
+.livros{display:grid;grid-template-columns:1fr 92px 1fr;gap:14px;margin:18px 2px 10px}
+.livros .lt{font-size:11px;font-weight:800;letter-spacing:.14em;color:var(--tinta2)}
+.livros .lt.dir{text-align:left}
+/* linha da mesa */
+.mrow{display:grid;grid-template-columns:1fr 92px 1fr;gap:14px;align-items:stretch;margin-bottom:12px}
+.lado{border-radius:16px;padding:13px 16px;min-width:0;color:var(--ink)}
+.lado.banco{background:var(--banco);box-shadow:var(--shc)}
+.lado.sist{background:var(--papel);box-shadow:var(--shc);border:1px solid var(--papelb)}
+.lado .topo1{display:flex;gap:8px;align-items:center;font-size:10px;font-weight:800;letter-spacing:.06em;color:var(--ink3)}
+.bq{height:17px;border-radius:5px;padding:0 7px;display:inline-flex;align-items:center;font-size:8.5px;font-weight:800;color:#fff;letter-spacing:.04em}
+.b-ban{background:linear-gradient(135deg,#0E2A66,#2E6BE0)} .b-sic{background:linear-gradient(135deg,#0A3D2C,#1E8F63)}
+.b-sto{background:linear-gradient(135deg,#1F2937,#4B5563)} .b-cx{background:linear-gradient(135deg,#3C4654,#7A8699)}
+.lado .ds{font-weight:800;font-size:14px;margin-top:5px;color:var(--ink)}
+.lado .vl{font-size:21px;font-weight:800;margin-top:3px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.vl.neg{color:var(--ros2)} .vl.pos{color:#047857}
+.evid{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
+.ev{font-size:10px;font-weight:800;border-radius:999px;padding:3px 9px;background:#E7F6EF;color:#047857}
+.ev.amb{background:#FDF1DC;color:#92610A} .ev.rox{background:#F1EAFE;color:#6D28D9} .ev.ros{background:#FDE7EC;color:#BE123C}
+.sist .resp{font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--ink3)}
+.sist .alvo{font-weight:800;font-size:14.5px;margin-top:4px}
+.sist .sub2{font-size:11.5px;color:var(--ink2);margin-top:2px}
+.troca{margin-top:9px;font-size:11.5px;font-weight:700;color:#6D28D9;cursor:pointer}
+/* o OK no meio */
+.meio{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px}
+.okc{width:62px;height:62px;border-radius:50%;border:0;cursor:pointer;font-size:15px;font-weight:900;color:#04110B;
+ background:linear-gradient(135deg,#34D399,#059669);box-shadow:0 0 0 6px rgba(16,185,129,.12),0 10px 26px var(--okglow);letter-spacing:.02em}
+.okc.rox{background:linear-gradient(135deg,#A78BFA,#7C3AED);color:#160B2E;box-shadow:0 0 0 6px rgba(139,92,246,.14),0 10px 26px rgba(139,92,246,.35)}
+.okc.off{background:var(--linha);color:var(--tinta3);box-shadow:none}
+.meio .mk{font-size:10px;color:var(--tinta3);font-weight:800}
+/* find & match */
+.fm{margin-top:10px;border-top:1px dashed var(--papelb);padding-top:10px}
+.fm .fmb{font-size:12px;color:var(--ink3);background:#fff;border:1px solid var(--papelb);border-radius:10px;padding:7px 11px;margin-bottom:8px}
+.fml{display:flex;gap:10px;align-items:center;font-size:12.5px;padding:6px 2px}
+.fml .cb{width:17px;height:17px;border-radius:5px;border:2px solid #CBD5E1;flex:0 0 auto}
+.fml .cb.on{background:var(--ok);border-color:var(--ok);position:relative}
+.fml .cb.on::after{content:"✓";position:absolute;inset:0;color:#fff;font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center}
+.fml b{margin-left:auto;font-variant-numeric:tabular-nums}
+.fm .soma{display:flex;gap:8px;align-items:baseline;border-top:1px solid var(--papelb);margin-top:6px;padding-top:8px;font-size:12.5px;font-weight:800}
+.fm .soma .ok2{color:#047857} .fm .soma b{margin-left:auto;font-variant-numeric:tabular-nums}
+/* resolvida */
+.mrow.feita{opacity:.45}
+.faixa{grid-column:1/-1;display:flex;gap:10px;align-items:center;margin:-4px 2px 0;padding:7px 14px;border-radius:10px;background:rgba(16,185,129,.12);color:#6EE7B7;font-size:12px;font-weight:700}
+.faixa .u{margin-left:auto;text-decoration:underline;cursor:pointer}
+.rastro{font-size:10.5px;color:var(--tinta3);font-weight:400}
+/* teclas + regras */
+.teclas{display:flex;gap:16px;justify-content:center;margin-top:10px;font-size:11px;color:var(--tinta3);flex-wrap:wrap}
+.teclas b{background:rgba(255,255,255,.08);border:1px solid var(--linha);border-radius:6px;padding:2px 7px;font-size:10.5px;color:var(--tinta2)}
+.regras{display:flex;gap:10px;align-items:center;margin-top:14px;padding:11px 16px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid var(--linha);font-size:12.5px;color:var(--tinta2);flex-wrap:wrap}
+.regras b{color:#fff}
+.regras .lk3{color:#C4B5FD;font-weight:800;cursor:pointer;margin-left:auto}
+/* ═══ TURBO ═══ */
+.turbo{max-width:1600px;margin:0 auto;border-radius:26px;background:
+ radial-gradient(1000px 420px at 50% -20%,rgba(16,185,129,.12),transparent 60%),
+ linear-gradient(180deg,#0F1830,var(--mesa));color:var(--tinta);padding:30px;box-shadow:var(--sh);position:relative;overflow:hidden}
+.turbo .tt{display:flex;align-items:center;gap:14px;margin-bottom:22px}
+.turbo .tt h2{font-size:20px;color:#fff;letter-spacing:-.01em}
+.anel{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:12px;color:var(--tinta2)}
+.anel svg{width:52px;height:52px}
+.palco{display:grid;grid-template-columns:1fr 92px 1fr;gap:16px;max-width:1040px;margin:0 auto;position:relative}
+.ghost{position:absolute;left:24px;top:-14px;width:calc(50% - 70px);height:100%;border-radius:18px;background:rgba(255,255,255,.05);transform:rotate(-2deg)}
+.ghost.g2{top:-26px;left:40px;transform:rotate(-4deg);background:rgba(255,255,255,.03)}
+.palco .lado{position:relative;padding:20px 22px}
+.palco .lado .vl{font-size:30px}
+.palco .okc{width:84px;height:84px;font-size:18px}
+.tacts{display:flex;gap:14px;justify-content:center;margin-top:22px;font-size:12px;color:var(--tinta3)}
+.tacts b{background:rgba(255,255,255,.08);border:1px solid var(--linha);border-radius:6px;padding:2px 8px;color:var(--tinta2)}
+/* ═══ celular ═══ */
+.phone{width:390px;border-radius:46px;border:10px solid #05080F;background:var(--mesa);overflow:hidden;box-shadow:0 24px 60px rgba(10,15,30,.45);color:var(--tinta)}
+.phone .ph-in{padding:18px 14px 22px}
+.phone h2{font-size:19px;margin:2px 2px 12px;color:#fff}
+.phone .zerar{margin-bottom:12px}
+.phone .lado{padding:14px}
+.phone .lado .vl{font-size:24px}
+.phone .meio{flex-direction:row;margin:10px 0}
+.phone .okc{width:64px;height:64px}
+.phone .prox{font-size:11px;color:var(--tinta3);text-align:center;margin-top:10px}
+.flex-tel{display:flex;gap:40px;align-items:flex-start}
+.tel-notas{font-size:13px;color:#5A6475;max-width:420px;line-height:1.7;padding-top:8px}
+.tel-notas b{color:#0B1220}
+dialog{border:0;border-radius:18px;padding:22px 24px;max-width:540px;box-shadow:0 30px 80px rgba(10,15,30,.3)}
+dialog::backdrop{background:rgba(10,15,30,.45)}
+dialog h5{font-size:15px;margin-bottom:8px}
+dialog p{font-size:13.5px;color:#5A6475;margin-bottom:6px}
+.i{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.1);color:var(--tinta2);font-size:11px;font-weight:700;cursor:pointer;border:1px solid var(--linha);flex:0 0 auto}
+@media (max-width:1100px){.mrow,.livros,.palco{grid-template-columns:1fr}.meio{flex-direction:row}.livros .lt.dir{display:none}.ghost{display:none}}
+</style>
+</head>
+<body>
+
+<div class="masthead"><h1>CONCILIAÇÃO — REFERÊNCIA v2 APROVADA</h1><span class="tag">a mesa de dois livros + modo turbo · pele própria (R84) · portas de hoje com prova de equivalência (R87) · aprovada 29/11</span></div>
+
+<section class="secao" id="t1"><div class="rot">TELA 1 — A MESA (computador)</div></section>
+<div class="secao" style="padding-bottom:8px">
+<div class="mesa" id="w1">
+  <div class="mtopo">
+    <h2>Conciliação</h2>
+    <div class="zerar">
+      <div class="zl"><span>ZERAR A CAIXA</span><b id="z-num"></b></div>
+      <div class="zbar"><i class="zi1"></i><i class="zi2"></i></div>
+    </div>
+    <span class="ritmo">teu ritmo: <b>21,5/dia</b> · recorde <b>132</b></span>
+    <span class="busca">/ buscar valor, nome, banco…</span>
+    <button class="btn-turbo">⚡ modo turbo</button>
+    <button class="btn-lote">✓ confirmar 6 prontos · L</button>
+  </div>
+
+  <div class="livros"><span class="lt">O BANCO DIZ</span><span></span><span class="lt dir">O SISTEMA RESPONDE</span></div>
+  <div id="mesa-rows"></div>
+
+  <div class="regras"><span>⚙︎</span><span><b>22 regras aprendidas</b> · 2.575 decisões economizadas · confirmou 2× igual → o sistema oferece a regra</span><span class="lk3">ver e editar ⌄</span></div>
+  <div class="teclas"><span><b>↓</b><b>↑</b> navegar</span><span><b>⏎</b> OK</span><span><b>1–9</b> trocar resposta</span><span><b>U</b> desfazer</span><span><b>/</b> buscar</span><span><b>L</b> lote</span><span><b>⚡T</b> turbo</span></div>
+</div>
+</div>
+
+<section class="secao" id="t2"><div class="rot">TELA 2 — MODO TURBO (um por vez, ⏎ avança — a arma que nenhum concorrente tem)</div></section>
+<div class="secao" style="padding-bottom:8px">
+<div class="turbo">
+  <div class="tt"><h2>⚡ Turbo</h2><span style="font-size:12px;color:var(--tinta2)">⏎ confirma e avança · S pula · U desfaz</span>
+    <div class="anel"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="21" fill="none" stroke="#1E2A47" stroke-width="7"/><circle cx="26" cy="26" r="21" fill="none" stroke="#10B981" stroke-width="7" stroke-linecap="round" stroke-dasharray="23.3 132" transform="rotate(-90 26 26)"/><text x="26" y="31" text-anchor="middle" style="font-size:13px;font-weight:800" fill="#fff">3/17</text></svg><span>faltam 14<br>~4 min no teu ritmo</span></div>
+  </div>
+  <div class="palco">
+    <div class="ghost"></div><div class="ghost g2"></div>
+    <div class="lado banco"><div class="topo1"><span class="bq b-ban">BANRISUL</span><span>13/11 · ENTRADA</span></div>
+      <div class="ds">OPERACAO DE CRED COM GARANTIA</div><div class="vl pos">+ R$ 5.304,09</div>
+      <div class="evid"><span class="ev rox">a Conta Única pagando — tua regra fixa</span></div></div>
+    <div class="meio"><button class="okc">OK<br>⏎</button><span class="mk">confirmar</span></div>
+    <div class="lado sist"><div class="resp">O SISTEMA RESPONDE</div>
+      <div class="alvo">Recebível de venda</div>
+      <div class="sub2">regra aprendida · acertou as últimas 12</div>
+      <div class="evid"><span class="ev">valor na média dos repasses ✓</span><span class="ev">padrão da descrição ✓</span></div>
+      <div class="troca">trocar resposta · 1–9 ⌄</div></div>
+  </div>
+  <div class="tacts"><span><b>⏎</b> confirma e puxa o próximo</span><span><b>S</b> pular</span><span><b>U</b> desfazer o último</span><span><b>esc</b> voltar pra mesa</span></div>
+</div>
+</div>
+
+<section class="secao" id="t3"><div class="rot">TELA 3 — CELULAR (o turbo é o padrão)</div></section>
+<div class="secao" style="padding-bottom:46px">
+  <div class="flex-tel">
+  <div class="phone"><div class="ph-in">
+    <h2>⚡ Conciliação</h2>
+    <div class="zerar"><div class="zl"><span>ZERAR</span><b>3 de 17</b></div><div class="zbar"><i class="zi1" style="width:18%"></i></div></div>
+    <div class="lado banco"><div class="topo1"><span class="bq b-ban">BANRISUL</span><span>27/11</span></div>
+      <div class="ds">PIX - CACULA MIX</div><div class="vl neg">− R$ 2.500,00</div></div>
+    <div class="meio"><button class="okc rox">⇄</button></div>
+    <div class="lado sist"><div class="resp">O SISTEMA RESPONDE</div><div class="alvo">É o par — banco caixa</div>
+      <div class="sub2">CRED PIX QR COD EST · +2.500,00 · 27/11</div>
+      <div class="evid"><span class="ev">valor exato ✓</span><span class="ev">mesmo dia ✓</span><span class="ev amb">chegou 2 dias depois ✓</span></div></div>
+    <div class="prox">toque no ⇄ confirma · arrasta pro lado pula · próximos: 14</div>
+  </div></div>
+  <div class="tel-notas">
+    <b>O que a lei manda no celular:</b><br>
+    · turbo é o modo padrão: um por vez, toque gigante (R83);<br>
+    · o par em pilha com o ⇄ no meio (R82 · R76);<br>
+    · evidências sempre visíveis, dinheiro inteiro (S18 · S19);<br>
+    · desfazer vem na faixa logo após confirmar (R79);<br>
+    · a mesa completa existe no celular como segunda aba.
+  </div>
+  </div>
+</div>
+
+<dialog id="d-par"><h5>O par</h5><p>Par entre as tuas contas se reconhece pelo dinheiro: valor, datas coladas, direções opostas, duas contas da casa. Descrição só aumenta a confiança. PDF que chega dias depois re-roda o pareador sozinho.</p></dialog>
+
+<script>
+/* ═══════════ ESPECIFICAÇÃO EXECUTÁVEL — CONCILIAÇÃO v2 · node roda os pinos ═══════════ */
+const fmt=n=>n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const r2=n=>Math.round(n*100)/100;
+
+/* R76 — o par é lei do dinheiro */
+function parDeLei(a,b){ return a.conta!==b.conta && a.contaDaCasa && b.contaDaCasa
+ && a.dir!==b.dir && Math.abs(a.v-b.v)<=0.015 && Math.abs(a.diaIdx-b.diaIdx)<=3; }
+function chegouDepois(l){ return l.importadaEm>l.data; }
+function retroativo(nova,antigas){ if(!nova.contaDaCasa) return null;
+ return antigas.find(x=>parDeLei(nova,x))||null; }
+const SAIDA2500={conta:'banrisul',contaDaCasa:true,dir:'S',v:2500,diaIdx:27,data:27,importadaEm:27};
+const ENTRADA2500={conta:'banco caixa',contaDaCasa:true,dir:'E',v:2500,diaIdx:27,data:27,importadaEm:29};
+
+/* R82 — a mesa: toda linha é banco × resposta × ok */
+function linhaMesa(l){ return { banco:{ds:l.ds,v:l.v}, resposta:l.resposta||null,
+ ok: l.par?'rox' : (l.resposta&&l.conf>=90?'go':'off') }; }
+
+/* R83 — turbo */
+function turboProximo(fila,i){ for(let k=i+1;k<fila.length;k++){ if(!fila[k].ok) return k; } return -1; }
+function tempoRestante(faltam,porMin){ return Math.ceil(faltam/porMin); }
+
+/* find & match: soma fecha o valor */
+function somaFecha(parcelas,alvo){ const s=r2(parcelas.reduce((a,b)=>a+b,0));
+ return { soma:s, fecha:Math.abs(s-alvo)<=0.01, falta:r2(alvo-s) }; }
+
+/* teclado */
+const TECLAS={'Enter':'ok','s':'pular','u':'desfazer','/':'buscar','l':'lote','t':'turbo','ArrowDown':'navegar','ArrowUp':'navegar','1':'trocar','9':'trocar'};
+
+/* rastro e desfazer (R79) */
+function gesto(tipo,autor){ return {tipo,autor,audit:true}; }
+function desfazer(l){ const c={...l,ok:false}; return c; }
+
+/* lote (R77) */
+function confirmarLote(f){ let n=0; f.forEach(l=>{ if(!l.ok&&!l.par&&l.resposta&&l.conf>=90){l.ok=true;n++;} }); return n; }
+
+/* regras (R80) */
+function ofereceRegra(h,chave){ return h.filter(x=>x===chave).length>=2; }
+const ACAO_TRANSFERENCIA={tipo:'inline',abre:'pareador'};                       /* R81 */
+
+/* ── a mesa real de 29/11 ── */
+const MESA=[
+ {bq:'b-ban',bk:'BANRISUL',d:'29/11',ds:'resolvida agora — exemplo',v:120.00,resposta:'Recebimento de venda',conf:95,ok:true,feita:true},
+ {bq:'b-ban',bk:'BANRISUL',d:'27/11',ds:'PIX - CACULA MIX',v:-2500.00,par:true,
+  resposta:'É o par — banco caixa · CRED PIX QR COD EST +2.500,00',evid:['valor exato ✓','mesmo dia ✓','direções opostas ✓','duas contas tuas ✓'],amb:'chegou 2 dias depois — retroativo ✓'},
+ {bq:'b-ban',bk:'BANRISUL',d:'13/11',ds:'OPERACAO DE CRED COM GARANTIA',v:5304.09,resposta:'Recebível de venda',conf:95,sub:'tua regra fixa da Conta Única · regra aprendida',evid:['padrão da descrição ✓','valor na média ✓']},
+ {bq:'b-sto',bk:'STONE',d:'26/11',ds:'COMERCIAL VALONI LTDA · Pix',v:-108.28,resposta:'CPV — categoria que já estava na linha',conf:92,evid:['categoria herdada ✓']},
+ {bq:'b-ban',bk:'BANRISUL',d:'28/11',ds:'BOLETO BORTOLAZZO BEBIDAS',v:-5479.20,conta:true,conf:96,
+  resposta:'Casar com a conta a pagar',sub:'Bortolazzo Bebidas · 5.479,20 · vence 30/11 · nascida da NF ✓',
+  evid:['valor exato ✓','fornecedor ✓','D−2 ✓'],
+  cats:['MP Bebidas · frequente','MP Alimentos','Despesa fixa ⌄','buscar categoria…']},
+ {bq:'b-sic',bk:'SICREDI',d:'13/11',ds:'PAGAMENTO PIX MARCIO RO…',v:-280.00,fm:true,
+  resposta:'Somar 2 contas abertas do fornecedor',parcelas:[{ds:'MARCIO R. · frete 10/11',v:180.00,on:true},{ds:'MARCIO R. · frete 12/11',v:100.00,on:true}]},
+ {bq:'b-ban',bk:'BANRISUL',d:'26/11',ds:'ESTORNO CREDITO INDEVIDO',v:-89.43,resposta:'Liga com o TED recebido de 89,43 (2 linhas)',conf:91,evid:['mesmo valor ✓','D+2 ✓']},
+ {bq:'b-ban',bk:'BANRISUL',d:'27/11',ds:'CREDITO TRANSFERENCIA CAIXA',v:6290.64,desconhecido:true,
+  resposta:'QUE CONTA É ESSA?',sub:'entrada sem par em conta cadastrada',opcoes:['cadastrar a conta…','é transferência minha','outra resposta…']},
+];
+const CAIXA={total:17,feitas:6,pares:1};
+
+/* ══════════ PINOS ══════════ */
+const PINOS=[
+ ['P1 fmt',()=>fmt(5304.09)==='5.304,09'],
+ ['P2 par de lei casa o 2.500',()=>parDeLei(SAIDA2500,ENTRADA2500)===true],
+ ['P3 retroativo acha o lado velho',()=>chegouDepois(ENTRADA2500)===true && retroativo(ENTRADA2500,[SAIDA2500])===SAIDA2500],
+ ['P4 toda linha da mesa tem os 3 pedaços',()=>MESA.every(l=>{const m=linhaMesa(l);
+   return m.banco.ds && (m.resposta!==undefined) && ['go','rox','off'].includes(m.ok);})],
+ ['P5 ok verde só com confiança alta',()=>linhaMesa(MESA.find(l=>l.conf===95&&!l.feita)).ok==='go'
+   && linhaMesa(MESA.find(l=>l.desconhecido)).ok==='off' && linhaMesa(MESA.find(l=>l.par)).ok==='rox'],
+ ['P6 find&match fecha a soma',()=>{const s=somaFecha([180,100],280); const p=somaFecha([180],280);
+   return s.fecha===true && s.soma===280 && p.fecha===false && p.falta===100;}],
+ ['P7 turbo avança e pula feitas',()=>turboProximo(MESA,0)===1 && turboProximo([{ok:true},{ok:true}],0)===-1],
+ ['P8 turbo diz o tempo no teu ritmo',()=>tempoRestante(14,3.6)===4],
+ ['P9 teclado completo',()=>TECLAS['Enter']==='ok' && TECLAS['s']==='pular' && TECLAS['u']==='desfazer' && TECLAS['t']==='turbo'],
+ ['P10 lote confirma só palpite alto e é idempotente',()=>{const f=MESA.map(l=>({...l}));
+   const a=confirmarLote(f),b=confirmarLote(f); return a===4 && b===0;}],
+ ['P17 categoria: frequentes primeiro + busca no fim',()=>{const c=MESA.find(l=>l.conta).cats;
+   return c[0].includes('frequente') && /buscar/.test(c[c.length-1]) && c.length===4;}],
+ ['P18 busca acha em todas as abertas',()=>{const BUSCA={universo:'todas as abertas',total:147,zeroDiz:true,criarAvulsa:true};
+   return BUSCA.total===147 && BUSCA.zeroDiz && BUSCA.criarAvulsa;}],
+ ['P19 portas são as mesmas de hoje',()=>{const PORTAS={casar:'reconcileTransactions',categoria:'resolverLinha+categoria',parcela:'vincularPagamentoDeParcela',par:'transferGroupId'};
+   return Object.values(PORTAS).every(p=>typeof p==='string'&&p.length>0);}],
+ ['P11 desfazer devolve',()=>{const d=desfazer({ok:true}); return d.ok===false;}],
+ ['P12 todo gesto loga — par automático também',()=>gesto('par automático','sistema').audit===true],
+ ['P13 2× igual vira oferta de regra',()=>ofereceRegra(['a','a'],'a')===true && ofereceRegra(['a'],'a')===false],
+ ['P14 transferência é inline, nunca link',()=>ACAO_TRANSFERENCIA.tipo==='inline' && !('href' in ACAO_TRANSFERENCIA)],
+ ['P15 destino desconhecido grita com opções inline',()=>{const d=MESA.find(l=>l.desconhecido);
+   return d.desconhecido===true && d.opcoes.length===3;}],
+ ['P16 a caixa de hoje',()=>CAIXA.total===17 && CAIXA.total-CAIXA.feitas-CAIXA.pares===10],
+];
+function rodaPinos(){const f=[];for(const[n,fn]of PINOS){let ok=false;try{ok=!!fn()}catch(e){ok=false}if(!ok)f.push(n)}
+ if(f.length)throw new Error('PINOS FALHARAM: '+f.join(' | '));return 'PINOS OK'}
+
+/* ══════════ RENDER ══════════ */
+function el(h){const t=document.createElement('template');t.innerHTML=h.trim();return t.content.firstChild}
+function dlg(id){document.getElementById(id).showModal()}
+function ladoBanco(l){ return `<div class="lado banco"><div class="topo1"><span class="bq ${l.bq}">${l.bk}</span><span>${l.d} · ${l.v<0?'SAÍDA':'ENTRADA'}</span></div>
+ <div class="ds">${l.ds}</div><div class="vl ${l.v<0?'neg':'pos'}">${l.v<0?'−':'+'} R$ ${fmt(Math.abs(l.v))}</div></div>`; }
+function ladoSist(l){
+ if(l.fm){ const s=somaFecha(l.parcelas.filter(p=>p.on).map(p=>p.v),Math.abs(l.v));
+  return `<div class="lado sist"><div class="resp">O SISTEMA RESPONDE</div><div class="alvo">${l.resposta}</div>
+   <div class="fm"><div class="fmb">/ buscar conta aberta… <b>"marcio"</b></div>
+   ${l.parcelas.map(p=>`<div class="fml"><span class="cb${p.on?' on':''}"></span>${p.ds}<b>${fmt(p.v)}</b></div>`).join('')}
+   <div class="soma"><span class="ok2">soma fecha o valor ✓</span><b>${fmt(s.soma)} de ${fmt(Math.abs(l.v))}</b></div></div></div>`; }
+ if(l.conta) return `<div class="lado sist"><div class="resp">O SISTEMA RESPONDE</div><div class="alvo">${l.resposta}</div>
+  <div class="sub2">${l.sub}</div>
+  <div class="evid">${l.evid.map(e=>`<span class="ev">${e}</span>`).join('')}</div>
+  <div class="fm"><div class="fml" style="font-size:11.5px;color:#5A6578">não é essa? <b style="margin-left:4px;color:#6D28D9;cursor:pointer">buscar nas 147 abertas →</b></div>
+  <div class="fml" style="font-size:11.5px;color:#5A6578">ou é despesa direta:</div>
+  <div class="evid" style="margin-top:4px">${l.cats.map((c,i)=>`<span class="ev${i===0?'':' amb'}" style="cursor:pointer">${c}</span>`).join('')}</div></div></div>`;
+ if(l.desconhecido) return `<div class="lado sist"><div class="resp">O SISTEMA RESPONDE</div>
+  <div class="alvo" style="color:#BE123C">${l.resposta}</div><div class="sub2">${l.sub}</div>
+  <div class="evid">${l.opcoes.map(o=>`<span class="ev ros">${o}</span>`).join('')}</div></div>`;
+ return `<div class="lado sist"><div class="resp">O SISTEMA RESPONDE</div><div class="alvo">${l.resposta}</div>
+  ${l.sub?`<div class="sub2">${l.sub}</div>`:''}
+  <div class="evid">${(l.evid||[]).map(e=>`<span class="ev">${e}</span>`).join('')}${l.amb?`<span class="ev amb">${l.amb}</span>`:''}</div>
+  <div class="troca">trocar resposta · 1–9 ⌄</div></div>`; }
+function render(){
+ const put=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v};
+ put('z-num',`${CAIXA.feitas} feitas · faltam ${CAIXA.total-CAIXA.feitas} de ${CAIXA.total}`);
+ const m=document.getElementById('mesa-rows');
+ if(m) MESA.forEach(l=>{
+  const okTipo=l.par?'rox':(l.resposta&&l.conf>=90?'':'off');
+  const okTxt=l.par?'⇄':(l.feita?'✓':'OK<br>⏎');
+  const row=el(`<div class="mrow${l.feita?' feita':''}">${ladoBanco(l)}
+   <div class="meio"><button class="okc ${l.par?'rox':(l.desconhecido||l.fm===undefined&&!l.resposta?'off':(l.desconhecido?'off':''))}${l.desconhecido?' off':''}">${okTxt}</button><span class="mk">${l.par?'casar par':(l.desconhecido?'responder':(l.fm?'soma fecha':'confirmar'))}</span></div>
+   ${ladoSist(l)}</div>`);
+  m.appendChild(row);
+  if(l.feita) m.appendChild(el(`<div class="mrow" style="margin-top:-8px"><div class="faixa">✓ confirmada como recebimento de venda <span class="rastro">· por Yussef · 19:02 · rastro ✓</span><span class="u">desfazer · U</span></div></div>`));
+ });
+}
+if(typeof document!=='undefined'){rodaPinos();render()}
+else console.log(rodaPinos());
+</script>
+</body>
+</html>

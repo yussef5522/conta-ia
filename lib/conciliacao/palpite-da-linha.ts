@@ -64,6 +64,8 @@ export interface PalpiteDaLinha {
   alvo: Record<string, unknown>
   /** ⚠️ confiança BAIXA aparece com o aviso — o dono decide olhando, não no escuro */
   confianca: 'ALTA' | 'MEDIA' | 'BAIXA'
+  /** ⭐ R77 (29/11) — a diferença em NÚMERO: o lote só confirma o que fecha exato */
+  diferencaValor?: number
 }
 
 const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -175,6 +177,7 @@ export function escolherPalpite(
     titulo: melhor.titulo,
     detalhe: melhor.detalhe,
     diferenca: frasePraDiferenca(melhor.diferenca, valorDaLinha),
+    diferencaValor: Math.round(melhor.diferenca * 100) / 100,
     botao: rotuloDoBotao(melhor.acao, melhor.alvoNome),
     alvo: melhor.alvo,
     alvoDetalhe: melhor.alvoDetalhe,

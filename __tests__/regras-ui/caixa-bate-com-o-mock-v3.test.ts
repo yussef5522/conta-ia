@@ -29,7 +29,7 @@ const MOCK = readFileSync(join(raiz, 'docs/mocks/conciliacao-caixa-mock-v3.html'
 const CAIXA = semComentario(readFileSync(join(raiz, 'components/conciliacao/caixa-de-entrada.tsx'), 'utf-8'))
   + semComentario(readFileSync(join(raiz, 'components/conciliacao/chassi-do-cartao.tsx'), 'utf-8'))
 /** ⚠️ o outro lema morava no `description` do Header da PÁGINA — o guard olha os dois */
-const PAGINA = semComentario(readFileSync(join(raiz, 'app/(dashboard)/conciliacao/page.tsx'), 'utf-8'))
+const PAGINA = semComentario(readFileSync(join(raiz, 'app/(dashboard)/conciliacao/antiga/page.tsx'), 'utf-8'))
 
 export function semComentario(src: string): string {
   return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')

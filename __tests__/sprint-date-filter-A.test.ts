@@ -105,7 +105,7 @@ describe('Sprint Filtro de Data Parte A — uso compartilhado nas 3 páginas', (
   // abaixo. A `/pendentes` — que continua sendo lista — mantém o filtro, e o teste
   // dela continua valendo.
   it('/conciliacao é fila de decisão, não lista: NÃO tem filtro de período', () => {
-    const code = readFileSync(join(ROOT, 'app/(dashboard)/conciliacao/page.tsx'), 'utf-8')
+    const code = readFileSync(join(ROOT, 'app/(dashboard)/conciliacao/antiga/page.tsx'), 'utf-8')
     expect(code).not.toMatch(/useDateRangeFilter/)
     expect(code).not.toMatch(/const \[periodo, setPeriodo\]/)
     // ⛔ e o que ela TEM que ter é o contador honesto por aba

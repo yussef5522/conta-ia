@@ -1,0 +1,178 @@
+/**
+ * ⭐⭐ A MESA DE DOIS LIVROS — o que ela lê ALÉM da caixa (29/11/2026, lei `docs/conciliacao-referencia.html`).
+ *
+ * ⛔ As linhas, os palpites, os casos e os contadores continuam vindo de `/api/conciliacao/caixa`
+ * (a MESMA leitura do badge e da tela antiga) — esta lib só acrescenta o que a lei v2 pede e a
+ * caixa não tinha: os PARES de lei (⇄, R76), o RASTRO de cada linha arquivada (R79), o RITMO real
+ * do dono (R83), as REGRAS vivas (R80), as categorias FREQUENTES do tipo (R85) e TODAS as contas
+ * abertas pra busca (R86, sem paginação escondendo conta).
+ */
+import type { PrismaClient } from '@prisma/client'
+import { lerCaixa, paraLei } from './leitura-da-caixa'
+import { estacaoDaLinha, comoFoiResolvida } from './caixa-de-entrada'
+import { sugestoesDePar, diaDe, type ParSugerido } from '@/lib/transfers/pareador-de-lei'
+import { caraDeDestino } from '@/lib/fluxo-caixa/fila'
+
+export interface RastroDaLinha { quem: string; quando: string; gesto: string; efeito: string | null; sistema: boolean }
+export interface ContaAberta {
+  id: string; tipo: 'PAGAR' | 'RECEBER'; descricao: string; valor: number; vencimento: string | null
+  fornecedor: string | null; origem: 'NF' | 'MANUAL'; categoria: string | null
+}
+export interface RegraDaMesa { id: string; padrao: string; tipoMatch: string; categoria: string | null; categoryId: string | null; vezes: number; ativa: boolean; fonte: string }
+export interface Ritmo { porDia: number; recorde: number; porMinuto: number; dias: number }
+
+export interface ExtrasDaMesa {
+  pares: ParSugerido[]
+  /** ⭐ R70 — linhas da caixa com cara de "minha conta" e SEM par de lei: "que conta é essa?" */
+  desconhecidos: string[]
+  rastro: Record<string, RastroDaLinha>
+  /** ⭐ R79 — as últimas resolvidas, cada uma com quem · quando · gesto */
+  arquivadas: Array<{ id: string; data: string; conta: string | null; descricao: string; valor: number; sentido: 'SAIDA' | 'ENTRADA'; resolvidaComo: string | null }>
+  ritmo: Ritmo
+  regras: RegraDaMesa[]
+  frequentes: { EXPENSE: string[]; INCOME: string[] }
+  abertas: ContaAberta[]
+}
+
+/** ⭐ R83 — o ritmo REAL do dono, medido no rastro (nunca um número de catálogo) */
+export function medirRitmo(momentos: readonly Date[]): Ritmo {
+  const porDiaMap = new Map<string, number>()
+  for (const m of momentos) porDiaMap.set(diaDe(m), (porDiaMap.get(diaDe(m)) ?? 0) + 1)
+  const dias = porDiaMap.size
+  const total = momentos.length
+  const recorde = Math.max(0, ...porDiaMap.values())
+  // por minuto: a mediana dos intervalos colados (< 10 min) entre gestos seguidos
+  const ord = [...momentos].map((d) => d.getTime()).sort((a, b) => a - b)
+  const gaps: number[] = []
+  for (let i = 1; i < ord.length; i++) {
+    const g = (ord[i] - ord[i - 1]) / 60_000
+    if (g > 0 && g < 10) gaps.push(g)
+  }
+  gaps.sort((a, b) => a - b)
+  const med = gaps.length ? gaps[Math.floor(gaps.length / 2)] : 0
+  return {
+    porDia: dias ? Math.round((total / dias) * 10) / 10 : 0,
+    recorde,
+    porMinuto: med > 0 ? Math.round((1 / med) * 10) / 10 : 0,
+    dias,
+  }
+}
+
+const GESTOS_DO_DONO = ['CASAR_PAGAR', 'CASAR_RECEBER', 'CATEGORIA', 'RECEBIMENTO_VENDA', 'PARCELA_EMPRESTIMO', 'APORTE_INVESTIMENTO', 'PGTO_CARTAO', 'ESTORNO', 'AVULSA_CONFIRMADA', 'IGNORAR', 'PAREAR_TRANSFERENCIA']
+
+function lerMeta(m: string | null): Record<string, unknown> {
+  if (!m) return {}
+  try { const v = JSON.parse(m); return v && typeof v === 'object' ? v as Record<string, unknown> : {} } catch { return {} }
+}
+
+export async function lerExtrasDaMesa(db: PrismaClient, empresaId: string, agora: Date = new Date()): Promise<ExtrasDaMesa> {
+  const { rows, corte, nomeConta } = await lerCaixa(empresaId, db)
+  const naCaixa = new Set(rows.filter((r) => estacaoDaLinha(paraLei(r)) === 'CAIXA').map((r) => r.id))
+  const arquivo = rows.filter((r) => !naCaixa.has(r.id)).map((r) => r.id)
+
+  // ── R76: os pares de lei, com a ponta na caixa (a outra pode ser manual sem categoria) ──
+  const de = corte ? diaDe(corte) : diaDe(new Date(agora.getTime() - 60 * 86_400_000))
+  const todos = await sugestoesDePar(db, empresaId, { de, ate: diaDe(agora) }).catch(() => [] as ParSugerido[])
+  const ids = [...new Set(todos.flatMap((p) => [p.debitoId, p.creditoId]))]
+  const fora = ids.filter((id) => !naCaixa.has(id))
+  const manuaisLivres = new Set(
+    (fora.length
+      ? await db.transaction.findMany({ where: { id: { in: fora }, origin: 'MANUAL', categoryId: null }, select: { id: true } })
+      : []).map((t) => t.id),
+  )
+  const livre = (id: string) => naCaixa.has(id) || manuaisLivres.has(id)
+  const pares = todos.filter((p) => livre(p.debitoId) && livre(p.creditoId) && (naCaixa.has(p.debitoId) || naCaixa.has(p.creditoId)))
+
+  // ── R70: destino desconhecido — a MESMA cara da fila do fluxo, sem par de lei ──
+  const empresa = await db.company.findUnique({ where: { id: empresaId }, select: { cnpj: true, name: true } })
+  const comPar = new Set(pares.flatMap((p) => [p.debitoId, p.creditoId]))
+  const desconhecidos = empresa
+    ? rows.filter((r) => naCaixa.has(r.id) && !comPar.has(r.id) && caraDeDestino(r.description ?? '', r.type, empresa)).map((r) => r.id)
+    : []
+
+  // ── R79: o rastro da última decisão de cada linha arquivada ──
+  const rastro: Record<string, RastroDaLinha> = {}
+  if (arquivo.length) {
+    const logs = await db.auditLog.findMany({
+      where: { companyId: empresaId, entityType: 'Transaction', entityId: { in: arquivo } },
+      select: { entityId: true, userName: true, userId: true, timestamp: true, metadata: true },
+      orderBy: { timestamp: 'desc' },
+    })
+    for (const l of logs) {
+      if (rastro[l.entityId]) continue
+      const m = lerMeta(l.metadata)
+      if (typeof m.gesto !== 'string') continue
+      rastro[l.entityId] = {
+        quem: l.userName || 'sistema', quando: l.timestamp.toISOString(), gesto: m.gesto,
+        efeito: typeof m.efeito === 'string' ? m.efeito : null, sistema: l.userId == null,
+      }
+    }
+  }
+
+  const arquivadas = rows
+    .filter((r) => !naCaixa.has(r.id))
+    .sort((a, b) => b.date.getTime() - a.date.getTime())
+    .slice(0, 40)
+    .map((r) => ({
+      id: r.id, data: diaDe(r.date), conta: nomeConta.get(r.bankAccountId ?? '') ?? null, descricao: r.description ?? '',
+      valor: Math.abs(r.amount), sentido: (r.type === 'CREDIT' ? 'ENTRADA' : r.type === 'DEBIT' ? 'SAIDA' : (r as { transferDirection?: string }).transferDirection === 'IN' ? 'ENTRADA' : 'SAIDA') as 'SAIDA' | 'ENTRADA',
+      resolvidaComo: comoFoiResolvida(paraLei(r)),
+    }))
+
+  // ── R83: o ritmo — gestos do DONO nos últimos 30 dias ──
+  const desde30 = new Date(agora.getTime() - 30 * 86_400_000)
+  const gestos = await db.auditLog.findMany({
+    where: { companyId: empresaId, entityType: 'Transaction', userId: { not: null }, timestamp: { gte: desde30 }, metadata: { startsWith: '{"gesto"' } },
+    select: { timestamp: true, metadata: true },
+  })
+  const ritmo = medirRitmo(gestos.filter((g) => GESTOS_DO_DONO.includes(String(lerMeta(g.metadata).gesto))).map((g) => g.timestamp))
+
+  // ── R80: todas as regras (ativas E pausadas — o painel pausa e retoma) ──
+  const regrasDb = await db.aiLearningRule.findMany({
+    where: { companyId: empresaId },
+    select: { id: true, padrao: true, tipoMatch: true, categoryId: true, vezesAplicada: true, isActive: true, fonte: true, category: { select: { name: true } } },
+    orderBy: [{ isActive: 'desc' }, { vezesAplicada: 'desc' }],
+  })
+  const regras: RegraDaMesa[] = regrasDb.map((r) => ({
+    id: r.id, padrao: r.padrao, tipoMatch: r.tipoMatch, categoria: r.category?.name ?? null, categoryId: r.categoryId,
+    vezes: r.vezesAplicada, ativa: r.isActive, fonte: r.fonte,
+  }))
+
+  // ── R85: as categorias MAIS USADAS de cada tipo (90 dias de linhas efetivas) ──
+  const desde90 = new Date(agora.getTime() - 90 * 86_400_000)
+  const uso = await db.transaction.groupBy({
+    by: ['categoryId'],
+    where: { bankAccount: { companyId: empresaId }, lifecycle: 'EFFECTED', date: { gte: desde90 }, categoryId: { not: null } },
+    _count: { _all: true },
+  })
+  const cats = await db.category.findMany({ where: { companyId: empresaId, isActive: true }, select: { id: true, type: true } })
+  const tipoDe = new Map(cats.map((c) => [c.id, c.type]))
+  const ordenado = [...uso].sort((a, b) => b._count._all - a._count._all)
+  const frequentes = {
+    EXPENSE: ordenado.filter((u) => tipoDe.get(u.categoryId!) === 'EXPENSE').slice(0, 6).map((u) => u.categoryId!),
+    INCOME: ordenado.filter((u) => tipoDe.get(u.categoryId!) === 'INCOME').slice(0, 6).map((u) => u.categoryId!),
+  }
+
+  // ── R86: TODAS as contas abertas (a pagar E a receber) — sem teto escondendo conta ──
+  const abertasDb = await db.transaction.findMany({
+    where: {
+      lifecycle: { in: ['PAYABLE', 'RECEIVABLE'] }, status: 'PENDING', paymentDate: null,
+      reconciledWithId: null, reconciledFrom: { none: {} },
+      OR: [{ bankAccount: { companyId: empresaId } }, { supplier: { companyId: empresaId } }, { customer: { companyId: empresaId } }, { category: { companyId: empresaId } }],
+    },
+    select: {
+      id: true, lifecycle: true, description: true, amount: true, dueDate: true, date: true, origin: true,
+      supplier: { select: { razaoSocial: true, nomeFantasia: true } }, category: { select: { name: true } },
+    },
+    orderBy: { dueDate: 'asc' },
+  })
+  const abertas: ContaAberta[] = abertasDb.map((c) => ({
+    id: c.id, tipo: c.lifecycle === 'RECEIVABLE' ? 'RECEBER' : 'PAGAR',
+    descricao: (c.description ?? '').trim() || '(sem descrição)', valor: Math.abs(c.amount),
+    vencimento: (c.dueDate ?? c.date)?.toISOString().slice(0, 10) ?? null,
+    fornecedor: c.supplier?.nomeFantasia ?? c.supplier?.razaoSocial ?? null,
+    origem: c.origin === 'ESTOQUE_NF' ? 'NF' : 'MANUAL', categoria: c.category?.name ?? null,
+  }))
+
+  return { pares, desconhecidos, rastro, arquivadas, ritmo, regras, frequentes, abertas }
+}

@@ -400,6 +400,15 @@ export async function POST(request: NextRequest) {
     // fail-soft e só recomputa se a categoria for de venda — no-op nos outros casos.
     await recomputeVendasSeVenda(prisma, conta.companyId, [transacao.categoryId], 'POST /api/transacoes')
 
+    // ⭐ R76 (29/11) — o lançamento manual também é CHEGADA: o pareador de lei olha D±3 pra trás
+    // (o depósito no cofre que é o saque do banco). Fail-soft: a linha já gravou.
+    try {
+      const { parearNaChegada } = await import('@/lib/transfers/pareador-de-lei')
+      await parearNaChegada(conta.companyId, [transacao.id], 'MANUAL')
+    } catch {
+      console.error('[transacoes POST] pareador de lei falhou (não bloqueia o lançamento)')
+    }
+
     return NextResponse.json({ transacao }, { status: 201 })
   } catch (error) {
     if (error instanceof BalanceCheckError) {

@@ -1,0 +1,407 @@
+'use client'
+
+/**
+ * ⭐⭐⭐ A MESA DE DOIS LIVROS + MODO TURBO (29/11/2026, lei `docs/conciliacao-referencia.html` v2).
+ *
+ * R82 dois livros com o OK no meio · R83 turbo (um por vez, ⏎ avança, S pula, U desfaz; padrão no
+ * celular) · R84 pele própria · R77 "confirmar N prontos" (bulk, idempotente no servidor) · R78
+ * teclado · R79 desfazer na faixa + rastro · R80 regras vivas · R86 busca nas abertas.
+ * ⛔ R87: os gestos saem pelas MESMAS portas do botão velho (`/api/conciliacao/resolver`,
+ * `/conciliation/apply-active-transfers`, `/transferencias/[g]/unpair`, `/fluxo-caixa/fila`).
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Link from 'next/link'
+import { fetchComTimeout } from '@/lib/http/fetch-com-timeout'
+import { PELE, ACABAMENTO } from '@/lib/conciliacao/pele-da-mesa'
+import { fmt, fmtR, turboProximo, tempoRestante, acaoDaTecla, progressoDaCaixa, ofereceRegra } from '@/lib/conciliacao/regua-da-mesa'
+import type { CategoriaDoMenu } from '@/lib/conciliacao/categorias-do-gesto'
+import type { ExtrasDaMesa } from '@/lib/conciliacao/mesa-extras'
+import type { FaturaPraQuitar } from '@/lib/credit-card-pj/faturas-pra-quitar'
+import { LinhaDaMesa, alternativasDoSentido, type ApoioDaMesa, type Execucao, type LinhaDaCaixaDTO } from './linha-da-mesa'
+
+interface CaixaDTO { linhas: (LinhaDaCaixaDTO & { soPeloCaso?: boolean })[]; contadores: { saidas: number; entradas: number; arquivo: number; total: number } }
+interface Feito { linhaId: string; rotulo: string; quem: string; hora: string; desfazer: { tipo: 'GESTO'; txId: string; categoriaAnterior: string | null } | { tipo: 'PAR'; groupId: string } | null; oferta?: { txId: string; categoryId: string; categoria: string; vezes: number } | null; consequencia?: string | null }
+
+const hora = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+const ehCelular = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
+
+async function postar<T = Record<string, unknown>>(url: string, corpo: unknown): Promise<T> {
+  const r = await fetchComTimeout<T & { erro?: string; code?: string }>(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo), timeoutMs: 30_000 })
+  if (!r.ok || !r.data) {
+    const corpoErro = r.corpo as { erro?: string; code?: string } | null
+    const e = new Error(corpoErro?.erro ?? r.erro ?? 'Não gravou — nada foi alterado.') as Error & { code?: string }
+    e.code = corpoErro?.code
+    throw e
+  }
+  return r.data
+}
+
+export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: string; nomeDoDono: string; abrir?: string | null }) {
+  const [caixa, setCaixa] = useState<CaixaDTO | null>(null)
+  const [extras, setExtras] = useState<ExtrasDaMesa | null>(null)
+  const [apoioBase, setApoioBase] = useState<Omit<ApoioDaMesa, 'linhasPorId' | 'frequentes' | 'abertas' | 'empresaId'>>({ categorias: [], cartoes: [], contratos: [], investimentos: [] })
+  const [erroDeCarga, setErroDeCarga] = useState<string | null>(null)
+  const [modo, setModo] = useState<'mesa' | 'turbo'>('mesa')
+  const [ativa, setAtiva] = useState(0)
+  const [turboI, setTurboI] = useState(0)
+  const [ocupado, setOcupado] = useState<string | null>(null)
+  const [erros, setErros] = useState<Record<string, string>>({})
+  const [pedeCat, setPedeCat] = useState<Record<string, boolean>>({})
+  const [feitos, setFeitos] = useState<Feito[]>([])
+  const [feitasNaSessao, setFeitasNaSessao] = useState(0)
+  const [totalInicial, setTotalInicial] = useState<number | null>(null)
+  const [busca, setBusca] = useState('')
+  const [troca, setTroca] = useState<{ id: string; n: number; seq: number } | null>(null)
+  const [regrasAbertas, setRegrasAbertas] = useState(false)
+  const [lote, setLote] = useState<string | null>(null)
+  const [mostrarArquivo, setMostrarArquivo] = useState(false)
+  const buscaRef = useRef<HTMLInputElement>(null)
+  const historicoCategorias = useRef<string[]>([])
+
+  // ⭐ celular: o turbo é o modo PADRÃO (R83)
+  useEffect(() => { if (ehCelular()) setModo('turbo') }, [])
+
+  const carregar = useCallback(async () => {
+    const [c, x] = await Promise.all([
+      fetchComTimeout<CaixaDTO>(`/api/conciliacao/caixa?empresaId=${empresaId}`, { timeoutMs: 45_000 }),
+      fetchComTimeout<ExtrasDaMesa>(`/api/conciliacao/mesa?empresaId=${empresaId}`, { timeoutMs: 45_000 }),
+    ])
+    if (!c.ok || !c.data) { setErroDeCarga(c.erro ?? 'Não consegui carregar a caixa.'); return }
+    setErroDeCarga(null)
+    setCaixa(c.data)
+    if (x.ok && x.data) setExtras(x.data)
+    setTotalInicial((t) => t ?? c.data!.linhas.length)
+  }, [empresaId])
+
+  useEffect(() => {
+    void carregar()
+    void (async () => {
+      const [c, k, e, iv] = await Promise.all([
+        fetchComTimeout<{ categorias?: CategoriaDoMenu[] }>(`/api/empresas/${empresaId}/categorias?soAtivas=true`),
+        fetchComTimeout<{ comFaturas?: { id: string; nome: string; faturas: FaturaPraQuitar[] }[] }>(`/api/empresas/${empresaId}/cartoes`),
+        fetchComTimeout<{ loans?: { id: string; lender: string; contractNumber: string | null; proximaParcelaNumero: number | null }[] }>(`/api/empresas/${empresaId}/emprestimos`),
+        fetchComTimeout<{ contratos?: { id: string; nome: string; valorParcela: number }[] }>(`/api/empresas/${empresaId}/investimentos`),
+      ])
+      setApoioBase({
+        categorias: c.data?.categorias ?? [],
+        cartoes: k.data?.comFaturas ?? [],
+        contratos: (e.data?.loans ?? []).filter((l) => l.proximaParcelaNumero != null).map((l) => ({ id: l.id, parcela: l.proximaParcelaNumero!, nome: `${l.lender}${l.contractNumber ? ` · ${l.contractNumber}` : ''}` })),
+        investimentos: (iv.data?.contratos ?? []).map((v) => ({ id: v.id, nome: v.nome, valorParcela: v.valorParcela })),
+      })
+    })()
+  }, [empresaId, carregar])
+
+  // ── a fila da mesa: a caixa; o par mora na linha da SAÍDA (uma decisão, um lugar) ──
+  const pares = useMemo(() => extras?.pares ?? [], [extras])
+  const parDaLinha = useMemo(() => {
+    const m = new Map<string, (typeof pares)[number]>()
+    for (const p of pares) { m.set(p.debitoId, p); m.set(p.creditoId, p) }
+    return m
+  }, [pares])
+  const todas = useMemo(() => caixa?.linhas ?? [], [caixa])
+  const linhasPorId = useMemo(() => new Map(todas.map((l) => [l.id, l])), [todas])
+  const fila = useMemo(() => {
+    const q = busca.trim().toLowerCase()
+    const num = Number(q.replace(/\./g, '').replace(',', '.'))
+    return todas
+      .filter((l) => { const p = parDaLinha.get(l.id); return !p || p.debitoId === l.id || !linhasPorId.has(p.debitoId) })
+      .filter((l) => !q || l.descricao.toLowerCase().includes(q) || (l.conta ?? '').toLowerCase().includes(q) || (!Number.isNaN(num) && num > 0 && Math.abs(Math.abs(l.valor) - num) <= 0.01))
+  }, [todas, parDaLinha, linhasPorId, busca])
+  const prontos = useMemo(() => todas.filter((l) => l.caso?.tipo === 'PALPITE' && !parDaLinha.has(l.id)), [todas, parDaLinha])
+  const desconhecidos = useMemo(() => new Set(extras?.desconhecidos ?? []), [extras])
+
+  const apoio: ApoioDaMesa = useMemo(() => ({
+    ...apoioBase, empresaId, linhasPorId,
+    frequentes: extras?.frequentes ?? { EXPENSE: [], INCOME: [] }, abertas: extras?.abertas ?? [],
+  }), [apoioBase, empresaId, linhasPorId, extras])
+
+  // ── O GESTO ──
+  const executar = useCallback(async (e: Execucao, l: LinhaDaCaixaDTO, categoriaAnterior: string | null) => {
+    setOcupado(l.id); setErros((x) => ({ ...x, [l.id]: '' }))
+    try {
+      let desfazer: Feito['desfazer'] = null
+      let consequencia: string | null = null
+      if (e.tipo === 'GESTO') {
+        const r = await postar<{ efeito?: string; deepLink?: string; consequencia?: { titulo: string; ondeReabrir: string } | null }>('/api/conciliacao/resolver', e.corpo)
+        desfazer = { tipo: 'GESTO', txId: l.id, categoriaAnterior }
+        consequencia = r.consequencia ? `${r.consequencia.titulo} → ${r.consequencia.ondeReabrir}` : null
+        const acao = String(e.corpo.acao)
+        if ((acao === 'CATEGORIA' || acao === 'RECEBIMENTO_VENDA') && typeof e.corpo.categoryId === 'string') {
+          historicoCategorias.current.push(`${l.conta}|${e.corpo.categoryId}`)
+        }
+      } else if (e.tipo === 'PAR') {
+        await postar(`/api/empresas/${empresaId}/conciliation/apply-active-transfers`, { pairs: [{ debitId: e.debitoId, creditId: e.creditoId, confidence: e.confianca }] })
+        desfazer = { tipo: 'PAR', groupId: `tx_${e.debitoId}_${e.creditoId}` }
+      } else {
+        // ⭐ R70 — as MESMAS portas da fila do fluxo (cadastrar a conta + "é transferência minha")
+        if (e.conta) await postar('/api/contas-bancarias', { empresaId, name: e.conta.nome.trim(), bankName: e.conta.banco.trim(), accountType: 'CHECKING', balance: 0 })
+        await postar(`/api/empresas/${empresaId}/fluxo-caixa/fila`, { acao: 'TRANSFERENCIA_MINHA', txIds: [e.txId] })
+      }
+      // ⭐ R80 — confirmou 2× igual? o servidor decide pelo DADO e oferece a regra
+      let oferta: Feito['oferta'] = null
+      if (e.tipo === 'GESTO' && typeof e.corpo.categoryId === 'string' && ['CATEGORIA', 'RECEBIMENTO_VENDA', 'AVULSA_CONFIRMADA'].includes(String(e.corpo.acao))) {
+        const o = await fetchComTimeout<{ oferta: { categoryId: string; categoria: string; vezes: number } | null }>(`/api/conciliacao/regra-oferta?empresaId=${empresaId}&txId=${l.id}&categoryId=${e.corpo.categoryId}`)
+        if (o.ok && o.data?.oferta) oferta = { txId: l.id, ...o.data.oferta }
+        else if (ofereceRegra(historicoCategorias.current, `${l.conta}|${e.corpo.categoryId}`)) oferta = null
+      }
+      setFeitos((f) => [{ linhaId: l.id, rotulo: e.rotulo, quem: nomeDoDono, hora: hora(), desfazer, oferta, consequencia }, ...f].slice(0, 20))
+      setFeitasNaSessao((n) => n + 1)
+      setPedeCat((x) => ({ ...x, [l.id]: false }))
+      await carregar()
+    } catch (err) {
+      const code = (err as { code?: string }).code
+      if (code === 'PEDE_CATEGORIA') setPedeCat((x) => ({ ...x, [l.id]: true }))
+      setErros((x) => ({ ...x, [l.id]: err instanceof Error ? err.message : 'Não gravou.' }))
+    } finally { setOcupado(null) }
+  }, [empresaId, nomeDoDono, carregar])
+
+  const desfazerUltimo = useCallback(async () => {
+    const f = feitos.find((x) => x.desfazer)
+    if (!f?.desfazer) return
+    setOcupado(f.linhaId)
+    try {
+      if (f.desfazer.tipo === 'PAR') await postar(`/api/transferencias/${f.desfazer.groupId}/unpair`, { naoEPar: true })
+      else await postar('/api/conciliacao/desfazer-na-mesa', { empresaId, txId: f.desfazer.txId, categoriaAnterior: f.desfazer.categoriaAnterior })
+      setFeitos((xs) => xs.map((x) => (x === f ? { ...x, desfazer: null, rotulo: `↩ desfeito: ${x.rotulo}` } : x)))
+      setFeitasNaSessao((n) => Math.max(0, n - 1))
+      await carregar()
+    } catch (err) {
+      setErros((x) => ({ ...x, [f.linhaId]: err instanceof Error ? err.message : 'Não consegui desfazer.' }))
+    } finally { setOcupado(null) }
+  }, [feitos, empresaId, carregar])
+
+  const confirmarProntos = useCallback(async () => {
+    if (!prontos.length) return
+    setLote('confirmando…')
+    try {
+      const r = await postar<{ confirmadas: number; puladas: number; erros: { txId: string; erro: string }[] }>('/api/conciliacao/bulk-confirmar', { empresaId, prontos: prontos.map((l) => l.id) })
+      setLote(`✓ ${r.confirmadas} confirmada${r.confirmadas === 1 ? '' : 's'}${r.puladas ? ` · ${r.puladas} já tinham saído` : ''}${r.erros.length ? ` · ${r.erros.length} pediram tua mão` : ''}`)
+      setFeitasNaSessao((n) => n + r.confirmadas)
+      for (const x of r.erros) setErros((e) => ({ ...e, [x.txId]: x.erro }))
+      await carregar()
+    } catch (err) { setLote(err instanceof Error ? err.message : 'O lote não gravou.') }
+  }, [prontos, empresaId, carregar])
+
+  const aceitarRegra = useCallback(async (f: Feito) => {
+    if (!f.oferta) return
+    try {
+      await postar('/api/conciliacao/regra-oferta', { empresaId, txId: f.oferta.txId, categoryId: f.oferta.categoryId })
+      setFeitos((xs) => xs.map((x) => (x === f ? { ...x, oferta: null, rotulo: `${x.rotulo} · virou regra ✓` } : x)))
+      await carregar()
+    } catch (err) { setErros((x) => ({ ...x, [f.linhaId]: err instanceof Error ? err.message : 'A regra não gravou.' })) }
+  }, [empresaId, carregar])
+
+  // ── R78 — o teclado ──
+  const linhaAtual = modo === 'turbo' ? fila[turboI] : fila[ativa]
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      const alvo = ev.target as HTMLElement | null
+      const digitando = !!alvo && (alvo.tagName === 'INPUT' || alvo.tagName === 'TEXTAREA' || alvo.tagName === 'SELECT')
+      const a = acaoDaTecla(ev, digitando)
+      if (!a) return
+      if (a === 'mesa') { if (digitando) (alvo as HTMLElement).blur(); else setModo('mesa'); return }
+      ev.preventDefault()
+      if (a === 'navegar' && modo === 'mesa') setAtiva((i) => Math.max(0, Math.min(fila.length - 1, i + (ev.key === 'ArrowDown' ? 1 : -1))))
+      else if (a === 'ok' && linhaAtual) (document.querySelector(`[data-linha-mesa="${linhaAtual.id}"] [data-ok-botao]`) as HTMLButtonElement | null)?.click()
+      else if (a === 'pular' && modo === 'turbo') setTurboI((i) => { const k = turboProximo(fila.map(() => ({ ok: false })), i); return k < 0 ? i : k })
+      else if (a === 'desfazer') void desfazerUltimo()
+      else if (a === 'buscar') buscaRef.current?.focus()
+      else if (a === 'lote') void confirmarProntos()
+      else if (a === 'turbo') setModo((m) => (m === 'turbo' ? 'mesa' : 'turbo'))
+      else if (a === 'trocar' && linhaAtual) {
+        const n = Number(ev.key)
+        if (n >= 1 && n <= alternativasDoSentido(linhaAtual.sentido).length) setTroca({ id: linhaAtual.id, n, seq: Date.now() })
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [modo, fila, linhaAtual, desfazerUltimo, confirmarProntos])
+
+  useEffect(() => { if (turboI >= fila.length) setTurboI(Math.max(0, fila.length - 1)) }, [fila.length, turboI])
+  useEffect(() => {
+    if (!abrir || !fila.length) return
+    const i = fila.findIndex((l) => l.id === abrir)
+    if (i >= 0) { setAtiva(i); document.querySelector(`[data-linha-mesa="${abrir}"]`)?.scrollIntoView({ block: 'center' }) }
+  }, [abrir, fila])
+
+  if (erroDeCarga) return <div className="rounded-[26px] p-6" style={{ background: ACABAMENTO.fundoDaMesa, color: PELE.tinta }}>{erroDeCarga} <button type="button" onClick={() => void carregar()} className="ml-2 underline">tentar de novo</button></div>
+  if (!caixa) return <div className="rounded-[26px] p-6 text-[13px]" style={{ background: ACABAMENTO.fundoDaMesa, color: PELE.tinta2 }}>carregando a mesa…</div>
+
+  const total = Math.max(totalInicial ?? 0, todas.length + feitasNaSessao)
+  const prog = progressoDaCaixa(total, feitasNaSessao, pares.length)
+  const ritmo = extras?.ritmo
+  const minutos = tempoRestante(fila.length, ritmo?.porMinuto ?? 0)
+  const regras = extras?.regras ?? []
+  const ativas = regras.filter((r) => r.ativa)
+  const ultimo = feitos[0]
+
+  const linha = (l: LinhaDaCaixaDTO, i: number, palco = false) => (
+    <LinhaDaMesa key={l.id} l={l} apoio={apoio} par={parDaLinha.get(l.id) ?? null} desconhecido={desconhecidos.has(l.id)}
+      ativa={!palco && modo === 'mesa' && i === ativa} palco={palco} ocupado={ocupado === l.id} erro={erros[l.id] || null} pedeCategoria={!!pedeCat[l.id]}
+      onExecutar={(e, ln, cat) => void executar(e, ln, cat)} onFocar={() => setAtiva(i)} trocaPedida={troca?.id === l.id ? troca.n + troca.seq * 0 : null} />
+  )
+
+  const faixa = ultimo && (
+    <div className="mb-3 flex flex-wrap items-center gap-[10px] rounded-[10px] px-[14px] py-[7px] text-[12px] font-bold" style={{ background: ACABAMENTO.faixaFundo, color: ACABAMENTO.faixaTinta }} data-faixa>
+      ✓ {ultimo.rotulo} <span className="text-[10.5px] font-normal" style={{ color: PELE.tinta3 }}>· por {ultimo.quem} · {ultimo.hora} · rastro ✓</span>
+      {ultimo.consequencia && <span className="text-[11px]" style={{ color: PELE.tinta }}>{ultimo.consequencia}</span>}
+      {ultimo.oferta && (
+        <span className="text-[11.5px]" style={{ color: PELE.tinta }} data-oferta-regra>confirmaste {ultimo.oferta.vezes}× «{ultimo.oferta.categoria}» nesta conta — virar regra?
+          <button type="button" onClick={() => void aceitarRegra(ultimo)} className="ml-1 underline" style={{ color: ACABAMENTO.btnTurboTinta }}>sim</button></span>
+      )}
+      {ultimo.desfazer && <button type="button" onClick={() => void desfazerUltimo()} className="ml-auto underline" data-desfazer>desfazer · U</button>}
+    </div>
+  )
+
+  const topo = (
+    <div className="mb-2 flex flex-wrap items-center gap-4">
+      <h2 className="text-[24px] font-bold tracking-[-.02em]" style={{ color: ACABAMENTO.branco }}>{modo === 'turbo' ? '⚡ Conciliação' : 'Conciliação'}</h2>
+      <div className="min-w-[200px] max-w-[560px] flex-1" data-zerar>
+        <div className="mb-[6px] flex justify-between text-[11px] font-extrabold tracking-[.08em]" style={{ color: PELE.tinta2 }}>
+          <span>ZERAR A CAIXA</span><b style={{ color: ACABAMENTO.branco }}>{prog.feitas} feitas · faltam {fila.length} de {total}</b>
+        </div>
+        <div className="flex h-[10px] gap-[2px] overflow-hidden rounded-full" style={{ background: PELE.linha }}>
+          <i className="h-full rounded-full" style={{ width: `${prog.pctFeitas}%`, background: ACABAMENTO.barraFeitas }} />
+          <i className="h-full rounded-full" style={{ width: `${prog.pctPares}%`, background: PELE.rox }} />
+        </div>
+      </div>
+      {ritmo && ritmo.dias > 0 && <span className="text-[12px]" style={{ color: PELE.tinta2 }}>teu ritmo: <b style={{ color: ACABAMENTO.branco }}>{fmt(ritmo.porDia).replace(/,00$/, '')}/dia</b> · recorde <b style={{ color: ACABAMENTO.branco }}>{ritmo.recorde}</b></span>}
+      <input ref={buscaRef} value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="/ buscar valor, nome, banco…" data-busca-mesa
+        className="min-w-[180px] rounded-[12px] border px-[14px] py-[9px] text-[13px]" style={{ background: ACABAMENTO.vidro, borderColor: PELE.linha, color: PELE.tinta }} />
+      <button type="button" onClick={() => setModo(modo === 'turbo' ? 'mesa' : 'turbo')} className="rounded-[12px] border px-4 py-[10px] text-[13px] font-extrabold" style={{ borderColor: PELE.linha, background: ACABAMENTO.btnTurboFundo, color: ACABAMENTO.btnTurboTinta }} data-btn-turbo>
+        {modo === 'turbo' ? '▦ mesa' : '⚡ modo turbo'}</button>
+      <button type="button" disabled={!prontos.length} onClick={() => void confirmarProntos()} className="rounded-[12px] border-0 px-[18px] py-[11px] text-[13.5px] font-extrabold disabled:opacity-50" style={{ background: ACABAMENTO.btnLote, color: ACABAMENTO.okGoTinta, boxShadow: ACABAMENTO.btnLoteSombra }} data-btn-lote>
+        ✓ confirmar {prontos.length} pronto{prontos.length === 1 ? '' : 's'} · L</button>
+      {lote && <span className="w-full text-[12px]" style={{ color: ACABAMENTO.faixaTinta }} data-resultado-lote>{lote}</span>}
+    </div>
+  )
+
+  const atualTurbo = fila[turboI]
+  const turbo = (
+    <div data-turbo>
+      <div className="mb-[22px] flex flex-wrap items-center gap-[14px]">
+        <span className="text-[12px]" style={{ color: PELE.tinta2 }}>⏎ confirma e avança · S pula · U desfaz</span>
+        <div className="ml-auto flex items-center gap-[10px] text-[12px]" style={{ color: PELE.tinta2 }} data-anel>
+          <svg viewBox="0 0 52 52" width="52" height="52" aria-hidden><circle cx="26" cy="26" r="21" fill="none" stroke={PELE.linha} strokeWidth="7" />
+            <circle cx="26" cy="26" r="21" fill="none" stroke={PELE.ok} strokeWidth="7" strokeLinecap="round" strokeDasharray={`${(prog.pctFeitas / 100) * 132} 132`} transform="rotate(-90 26 26)" />
+            <text x="26" y="31" textAnchor="middle" style={{ fontSize: 13, fontWeight: 800 }} fill={ACABAMENTO.branco}>{prog.feitas}/{total}</text></svg>
+          <span>faltam {fila.length}<br />{ritmo && ritmo.porMinuto > 0 ? `~${minutos} min no teu ritmo` : 'teu ritmo ainda sem medida'}</span>
+        </div>
+      </div>
+      {atualTurbo ? (
+        <div className="mx-auto max-w-[1040px]">{linha(atualTurbo, turboI, true)}</div>
+      ) : (
+        <div className="py-10 text-center text-[15px] font-bold" style={{ color: ACABAMENTO.faixaTinta }}>✓ caixa zerada — nada esperando decisão</div>
+      )}
+      <div className="mt-[22px] flex flex-wrap justify-center gap-[14px] text-[12px]" style={{ color: PELE.tinta3 }}>
+        <span>⏎ confirma e puxa o próximo</span>
+        <button type="button" onClick={() => setTurboI((i) => (i + 1 < fila.length ? i + 1 : i))}>S pular</button>
+        <button type="button" onClick={() => void desfazerUltimo()}>U desfazer o último</button>
+        <button type="button" onClick={() => setModo('mesa')}>esc voltar pra mesa</button>
+      </div>
+      <div className="mt-3 text-center text-[11px] md:hidden" style={{ color: PELE.tinta3 }}>toque no OK confirma · próximos: {Math.max(0, fila.length - turboI - 1)}</div>
+    </div>
+  )
+
+  return (
+    <div data-mesa-de-dois-livros>
+      <div className="mb-3 flex flex-wrap items-center gap-2 text-[12px]">
+        <div className="flex rounded-full p-[3px] md:hidden" style={{ background: PELE.linha }} data-abas-celular>
+          {(['turbo', 'mesa'] as const).map((m) => (
+            <button key={m} type="button" onClick={() => setModo(m)} className="rounded-full px-3 py-1 text-[12px] font-extrabold" style={modo === m ? { background: PELE.rox2, color: ACABAMENTO.branco } : { color: PELE.tinta2 }}>{m === 'turbo' ? '⚡ turbo' : '▦ mesa'}</button>
+          ))}
+        </div>
+        <Link href={`/conciliacao/antiga?empresaId=${empresaId}`} className="ml-auto text-[11.5px] underline opacity-70" data-tela-antiga-link>voltar pra tela antiga</Link>
+      </div>
+      <div className="rounded-[26px] px-4 pb-[22px] pt-[22px] md:px-[30px]" style={{ background: modo === 'turbo' ? ACABAMENTO.fundoDoTurbo : ACABAMENTO.fundoDaMesa, color: PELE.tinta, boxShadow: PELE.sh }} data-pele="mesa">
+        {topo}
+        {faixa}
+        {modo === 'turbo' ? turbo : (
+          <>
+            <div className="mx-[2px] mb-[10px] mt-[18px] hidden grid-cols-[1fr_92px_1fr] gap-[14px] min-[1100px]:grid">
+              <span className="text-[11px] font-extrabold tracking-[.14em]" style={{ color: PELE.tinta2 }}>O BANCO DIZ</span><span />
+              <span className="text-[11px] font-extrabold tracking-[.14em]" style={{ color: PELE.tinta2 }}>O SISTEMA RESPONDE</span>
+            </div>
+            <div className="flex flex-col gap-3" data-linhas-da-mesa>
+              {fila.map((l, i) => linha(l, i))}
+              {fila.length === 0 && <div className="py-8 text-center text-[14px] font-bold" style={{ color: ACABAMENTO.faixaTinta }}>{busca ? `nada na caixa bate com «${busca}»` : '✓ caixa zerada — nada esperando decisão'}</div>}
+            </div>
+          </>
+        )}
+
+        {/* ⭐ R79 — as resolvidas, cada uma com quem · quando · gesto */}
+        {extras && extras.arquivadas.length > 0 && (
+          <div className="mt-4">
+            <button type="button" onClick={() => setMostrarArquivo(!mostrarArquivo)} className="text-[12px] font-bold" style={{ color: PELE.tinta2 }}>já resolvidas ({extras.arquivadas.length}) {mostrarArquivo ? '⌃' : '⌄'}</button>
+            {mostrarArquivo && (
+              <div className="mt-2 flex flex-col gap-[6px]" data-arquivadas>
+                {extras.arquivadas.map((a) => {
+                  const r = extras.rastro[a.id]
+                  return (
+                    <div key={a.id} className="flex flex-wrap items-center gap-2 rounded-[10px] px-3 py-[6px] text-[12px]" style={{ background: ACABAMENTO.vidro2 }} data-arquivada={a.id}>
+                      <span style={{ color: PELE.tinta3 }}>{a.data.slice(8, 10)}/{a.data.slice(5, 7)} · {a.conta}</span>
+                      <b className="min-w-0 break-words">{a.descricao}</b>
+                      <b className="tabular-nums">{fmtR(a.sentido === 'SAIDA' ? -a.valor : a.valor)}</b>
+                      <span style={{ color: ACABAMENTO.faixaTinta }}>{a.resolvidaComo}</span>
+                      <span className="ml-auto text-[10.5px]" style={{ color: PELE.tinta3 }} data-rastro>{r ? `por ${r.quem} · ${new Date(r.quando).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${r.gesto.toLowerCase().replace(/_/g, ' ')}` : 'sem rastro (decisão anterior ao rastro)'}</span>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ⭐ R80 — as regras aprendidas, vivas: ver, pausar, editar */}
+        <div className="mt-[14px] flex flex-wrap items-center gap-[10px] rounded-[14px] border px-4 py-[11px] text-[12.5px]" style={{ background: ACABAMENTO.vidro2, borderColor: PELE.linha, color: PELE.tinta2 }} data-regras>
+          <span>⚙︎</span><span><b style={{ color: ACABAMENTO.branco }}>{ativas.length} regras aprendidas</b> · {regras.reduce((s, r) => s + r.vezes, 0).toLocaleString('pt-BR')} decisões economizadas · confirmou 2× igual → o sistema oferece a regra</span>
+          <button type="button" onClick={() => setRegrasAbertas(!regrasAbertas)} className="ml-auto font-extrabold" style={{ color: ACABAMENTO.btnTurboTinta }}>ver e editar {regrasAbertas ? '⌃' : '⌄'}</button>
+          {regrasAbertas && <PainelDeRegras empresaId={empresaId} regras={regras} categorias={apoioBase.categorias} onMudou={() => void carregar()} />}
+        </div>
+        <div className="mt-[10px] flex flex-wrap justify-center gap-4 text-[11px]" style={{ color: PELE.tinta3 }} data-teclas>
+          {[['↓ ↑', 'navegar'], ['⏎', 'OK'], ['1–9', 'trocar resposta'], ['U', 'desfazer'], ['/', 'buscar'], ['L', 'lote'], ['⚡T', 'turbo']].map(([k, t]) => (
+            <span key={k}><b className="rounded-[6px] border px-[7px] py-[2px] text-[10.5px]" style={{ background: ACABAMENTO.vidro, borderColor: PELE.linha, color: PELE.tinta2 }}>{k}</b> {t}</span>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function PainelDeRegras({ empresaId, regras, categorias, onMudou }: { empresaId: string; regras: ExtrasDaMesa['regras']; categorias: CategoriaDoMenu[]; onMudou: () => void }) {
+  const [erro, setErro] = useState<string | null>(null)
+  const [editando, setEditando] = useState<string | null>(null)
+  const pausar = async (id: string, ativa: boolean) => {
+    setErro(null)
+    const r = await fetchComTimeout(`/api/empresas/${empresaId}/regras/${id}/${ativa ? 'pause' : 'resume'}`, { method: 'POST' })
+    if (!r.ok) setErro(r.erro ?? 'não consegui mudar a regra'); else onMudou()
+  }
+  const trocarCategoria = async (id: string, categoryId: string) => {
+    setErro(null)
+    const r = await fetchComTimeout(`/api/empresas/${empresaId}/regras/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ categoryId }) })
+    if (!r.ok) setErro(r.erro ?? 'não consegui editar a regra'); else { setEditando(null); onMudou() }
+  }
+  return (
+    <div className="mt-2 w-full" data-painel-regras>
+      {erro && <div className="mb-2 text-[12px]" style={{ color: PELE.ros }}>{erro}</div>}
+      <div className="flex max-h-[320px] flex-col gap-[4px] overflow-y-auto">
+        {regras.map((r) => (
+          <div key={r.id} className="flex flex-wrap items-center gap-2 rounded-[8px] px-2 py-[5px]" style={{ background: ACABAMENTO.vidro2, opacity: r.ativa ? 1 : 0.55 }} data-regra={r.id}>
+            <code className="text-[11.5px]" style={{ color: PELE.tinta }}>{r.tipoMatch === 'CONTA_DESCRICAO' ? r.padrao.split('|')[1] ?? r.padrao : r.padrao}</code>
+            <span className="text-[10.5px]" style={{ color: PELE.tinta3 }}>{r.tipoMatch.toLowerCase()} · {r.vezes}×</span>
+            <span>→ {editando === r.id ? (
+              <select autoFocus defaultValue={r.categoryId ?? ''} onChange={(e) => void trocarCategoria(r.id, e.target.value)} className="rounded px-1 text-[12px]" style={{ background: PELE.banco, color: PELE.ink }}>
+                {categorias.filter((c) => c.isActive !== false).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            ) : <b style={{ color: ACABAMENTO.branco }}>{r.categoria ?? '(sem categoria)'}</b>}</span>
+            <span className="ml-auto flex gap-3 text-[11.5px] font-bold" style={{ color: ACABAMENTO.btnTurboTinta }}>
+              {r.tipoMatch !== 'CONTA_DESCRICAO' && <button type="button" onClick={() => setEditando(editando === r.id ? null : r.id)}>editar</button>}
+              <button type="button" onClick={() => void pausar(r.id, r.ativa)}>{r.ativa ? 'pausar' : 'retomar'}</button>
+            </span>
+          </div>
+        ))}
+        {regras.length === 0 && <span className="text-[12px]">nenhuma regra ainda — confirme 2× a mesma coisa e o sistema oferece</span>}
+      </div>
+    </div>
+  )
+}

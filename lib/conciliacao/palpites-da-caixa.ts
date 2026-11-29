@@ -38,6 +38,7 @@ const vencimentoDaFatura = (mes: string, c: { dueDay?: number | null }): string 
 const diaCurto = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
 import { sugerirAporte } from '@/lib/investimentos/sugerir-aporte'
 import type { LinhaCrua } from './leitura-da-caixa'
+import { regrasDaCaixa, palpiteDaRegra } from './regras-na-caixa'
 import { lerCarteira, type FaturaResumo } from '@/lib/credit-card-pj/carteira'
 import { linhaCitaOEmissor, INICIO_DO_MODULO } from '@/lib/credit-card-pj/ciclo'
 import { diaDoBrasil } from '@/lib/margem/dia'
@@ -147,6 +148,9 @@ export async function palpitesDaCaixa(
     where: { companyId: empresaId, ativo: true },
     select: { id: true, nome: true, tipo: true, valorParcela: true, diaDoMes: true, bankAccountId: true },
   })
+
+  /** ⭐ R80 — as regras aprendidas, lidas UMA vez (a mesma porta do import: `predictCategory`) */
+  const regras = await regrasDaCaixa(db, empresaId).catch(() => null)
 
   const datas = linhas.map((l) => l.date.getTime())
   const janela = 45 * 86_400_000
@@ -346,6 +350,17 @@ export async function palpitesDaCaixa(
           })
         }
       } catch { /* fail-soft */ }
+    }
+
+    // ── 4. REGRA APRENDIDA (R80) — SÓ quando nenhum motor provado falou ─────
+    /**
+     * ⭐ R80 (29/11): as 22 regras existiam e a caixa as ignorava. ⛔ Ela entra POR ÚLTIMO e só
+     * na linha sem candidato — a ordem do palpite (lei: "o que fica do motor") não muda, e a
+     * regra nunca vence um casamento por nome/valor. É PALPITE: o dono confirma.
+     */
+    if (candidatos.length === 0 && regras) {
+      const c = palpiteDaRegra(regras, { description: descricao, type: l.type, bankAccountId: l.bankAccountId })
+      if (c) candidatos.push(c)
     }
 
     const p = escolherPalpite(candidatos, sentido, l.amount)

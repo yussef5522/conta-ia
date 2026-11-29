@@ -128,14 +128,10 @@ describe('Sprint Pending Transfer — a marcação TRANSFER seta o estado penden
 })
 
 describe('Sprint Pending Transfer — scan-retroativo limpa pendingTransfer no auto-pair', () => {
-  it('importar-ofx auto-pair zera pendingTransfer/Direction/Since em ambos lados', () => {
-    const code = readFileSync(
-      root('app/api/contas-bancarias/[id]/importar-ofx/route.ts'),
-      'utf-8',
-    )
-    // 2 ocorrencias (uma pra cada lado do par no $transaction)
-    const matches = code.match(/pendingTransfer:\s*false/g) ?? []
-    expect(matches.length).toBeGreaterThanOrEqual(2)
+  it('o auto-par (pareador de lei, R76) zera pendingTransfer/Direction/Since nos DOIS lados', () => {
+    // ⭐ 29/11: o auto-par saiu do import OFX pro pareador de lei (OFX, PDF e manual)
+    const code = readFileSync(root('lib/transfers/pareador-de-lei.ts'), 'utf-8')
+    expect(code).toMatch(/where: \{ id: \{ in: \[p\.debitoId, p\.creditoId\] \} \},\s*data: \{ pendingTransfer: false, pendingTransferDirection: null, pendingTransferSince: null \}/)
   })
 })
 

@@ -24,7 +24,7 @@ const mock = ler('docs/mocks/conciliacao-mock.html')
 const fila = ler('components/conciliacao/fila-escolher-na-mao.tsx')
 const card = ler('components/conciliacao/escolher-na-mao-card.tsx')
 const stats = ler('components/conciliacao/stats-do-mock.tsx')
-const pagina = ler('app/(dashboard)/conciliacao/page.tsx')
+const pagina = ler('app/(dashboard)/conciliacao/antiga/page.tsx')
 const tela = fila + card + stats
 
 /**

@@ -231,7 +231,7 @@ describe('⛔⛔ o gesto tem UMA porta de gravação', () => {
 
   it('⛔⛔ e a ROTA declara os campos — o que o zod não declara SOME em silêncio', () => {
     /** ⚠️ a cicatriz do `empresaId` do lote (23/09) */
-    const rota = semComentario(ler('app/api/conciliacao/resolver/route.ts'))
+    const rota = semComentario(ler('lib/conciliacao/schema-do-resolver.ts') + ler('app/api/conciliacao/resolver/route.ts'))
     expect(rota).toMatch(/contractId: z\./)
     expect(rota).toMatch(/competencia: z\./)
   })

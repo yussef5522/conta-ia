@@ -15,6 +15,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { getAuthContext } from '@/lib/auth/rbac'
 import { handleApiError } from '@/lib/api/handle-error'
+import { logAudit } from '@/lib/audit'
+import { recordIgnored } from '@/lib/transfers/suggestion-events'
 
 interface Params { params: Promise<{ groupId: string }> }
 
@@ -92,6 +94,23 @@ export async function POST(request: NextRequest, { params }: Params) {
         })
       }
     })
+
+    /**
+     * ⭐ R79 (29/11) — o desfazer também LOGA (por linha), e quando o dono diz "não é par" o par
+     * vira IGNORADO: o pareador de lei não o re-sugere nem re-casa sozinho na próxima chegada.
+     */
+    const corpo = (await request.json().catch(() => null)) as { naoEPar?: boolean } | null
+    for (const t of txs) {
+      await logAudit(ctx, {
+        action: 'UPDATE', entityType: 'Transaction', entityId: t.id,
+        metadata: { gesto: 'DESFAZER_PAR', efeito: 'par desfeito — as duas linhas voltaram pra caixa', transferGroupId: groupId, origem: 'unpair' },
+      }).catch(() => {})
+    }
+    if (corpo?.naoEPar && txs.length === 2) {
+      const deb = txs.find((t) => t.transferDirection === 'OUT')
+      const cre = txs.find((t) => t.transferDirection === 'IN')
+      if (deb && cre) await recordIgnored(prisma, companyId, [{ debitTxId: deb.id, creditTxId: cre.id }]).catch(() => {})
+    }
 
     return NextResponse.json({
       ok: true,

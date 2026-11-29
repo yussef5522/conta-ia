@@ -127,7 +127,7 @@ describe('⛔⛔⛔ A EXIGÊNCIA APONTA PRO CONTROLE (a régua de 23/09)', () =>
   it('⭐⭐ e a régua da tela é a MESMA do servidor (REGRA 4)', () => {
     expect(CAIXA, 'a tela ganhou régua própria de diferença — ela ofereceria o que o servidor recusa')
       .toContain('avaliarDiferenca(linha, round2(linha - d.valor), motivoDif !== null)')
-    const rota = semComentario(ler('app/api/conciliacao/resolver/route.ts'))
+    const rota = semComentario(ler('lib/conciliacao/schema-do-resolver.ts') + ler('app/api/conciliacao/resolver/route.ts'))
     expect(rota).toContain('motivoDaDiferenca: z.enum')
   })
 

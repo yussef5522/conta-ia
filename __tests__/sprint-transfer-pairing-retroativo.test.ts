@@ -178,35 +178,42 @@ describe('Sprint Transfer-Pairing-Retroativo — own-entity signals', () => {
 // ============================================================================
 // 4) Integração: presença do auto-pareamento no importer
 // ============================================================================
-describe('Sprint Transfer-Pairing-Retroativo — integração importer OFX', () => {
+/**
+ * ⭐ 29/11/2026 — R76 (lei `docs/conciliacao-referencia.html`): o pareador PRÓPRIO do OFX
+ * (HIGH + nameMatchOk, gravação própria, sem rastro) SAIU. O import chama o PAREADOR DE LEI —
+ * a MESMA função do PDF e do lançamento manual — e o par automático passa a ser SÓ camada 1.
+ * O comportamento (camada 1 casa e loga; o resto vira sugestão) é provado contra o banco em
+ * `lib/conciliacao/__tests__/equivalencia-da-mesa.integration.test.ts`.
+ */
+describe('Sprint Transfer-Pairing-Retroativo — integração importer OFX (R76: pareador de lei)', () => {
   const PATH = join(__dirname, '..', 'app/api/contas-bancarias/[id]/importar-ofx/route.ts')
-  const code = readFileSync(PATH, 'utf-8')
+  const code = readFileSync(PATH, 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+  const lib = readFileSync(join(__dirname, '..', 'lib/transfers/pareador-de-lei.ts'), 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
 
-  it('importa scanRetroativo dinamicamente após createMany', () => {
-    expect(code).toMatch(/import\(['"]@\/lib\/transfers\/scan-retroativo['"]\)/)
+  it('importa o pareador de lei dinamicamente após o createMany, com as linhas DESTE import', () => {
+    expect(code).toMatch(/import\(['"]@\/lib\/transfers\/pareador-de-lei['"]\)/)
+    expect(code).toContain("parearNaChegada(conta.companyId, chegaram.map((t) => t.id), 'OFX')")
   })
 
-  it('inclui sociosPF nas refs (via loadOwnEntityRefs)', () => {
-    // Sprint Owner Detection (28/06/2026): refatorado pra usar helper
-    // centralizado loadOwnEntityRefs (que internamente faz select de
-    // sociosPF.nome e .cpf). Caller ficou DRY — assertion atualizada.
-    expect(code).toMatch(/loadOwnEntityRefs/)
+  it('⛔ nenhum pareador próprio sobrou no import (nem scanRetroativo, nem gravação de par à mão)', () => {
+    expect(code).not.toMatch(/scanRetroativo\(/)
+    expect(code).not.toMatch(/transferDirection:\s*'OUT'/)
   })
 
-  it('gate: SOMENTE HIGH + nameMatchOk auto-pareia', () => {
-    expect(code).toMatch(/level === 'HIGH' && p\.nameMatchOk/)
+  it('gate: SÓ a camada 1 casa sozinha (o resto é sugestão na mesa)', () => {
+    expect(lib).toContain('if (!p.camada1) continue')
   })
 
   it('falha silenciosa: try/catch ao redor pra não matar import', () => {
-    expect(code).toMatch(/IMPORT-OFX\] auto-pareamento falhou/)
+    expect(code).toMatch(/IMPORT-OFX\] pareador de lei falhou/)
   })
 
   it('reporta transferenciasAutoPareadas na response', () => {
     expect(code).toMatch(/transferenciasAutoPareadas:\s*autoPairedCount/)
   })
 
-  it('rollback parcial: se 1 lado pareou e outro não, desfaz', () => {
-    expect(code).toMatch(/transferGroupId:\s*null,\s+transferDirection:\s*null/)
+  it('a gravação é a porta do /parear (os dois lados numa $transaction — sem meio par)', () => {
+    expect(lib).toContain('await applyTransferCandidate(')
   })
 })
 

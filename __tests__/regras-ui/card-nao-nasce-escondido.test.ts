@@ -32,7 +32,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const raiz = process.cwd()
-const PAGINA = 'app/(dashboard)/conciliacao/page.tsx'
+const PAGINA = 'app/(dashboard)/conciliacao/antiga/page.tsx'
 const fonte = readFileSync(join(raiz, PAGINA), 'utf-8')
 
 /**

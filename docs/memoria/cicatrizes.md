@@ -4156,3 +4156,25 @@ leitores. Só a DIFERENÇA (+4.391,10) vai pra fila, com o destino dado pelo don
 `capital-de-terceiros` contou **34.565.466,24** na 1ª rodada. Guard estrutural novo (lido SEM
 comentário): nenhum `...whereFluxoCaixa(` no repo. **Porta que vira async: procurar o SPREAD, não só
 a chamada** — o `tsc` só pega quem usa a Promise como valor.
+
+## ⛔⛔⛔ O PAR DE 2.500 QUE O SISTEMA NÃO VIU — O FORMATO DO ARQUIVO DECIDIA SE O PAR EXISTIA (29/11/2026)
+
+**O caso:** PIX −2.500 do banrisul (OFX, 27/11) × entrada +2.500 do banco caixa (PDF, chegou 29/11).
+A aba "aguardando par" ficou em 0. **Duas causas medidas:** (1) o pareador automático só rodava
+no import **OFX** — o PDF não rodava NADA, e quando o lado novo chegava depois o lado velho já tinha
+passado; (2) o motor das sugestões exigia CNPJ/CPF ou palavra de transferência no texto — e
+"PIX - CACULA MIX" × "CRED PIX QR COD EST" não tinham nenhum dos dois. O PIX de 4.400 casou porque
+o memo do Sicredi carregava o CNPJ — e casou **sem deixar linha no audit_log**.
+
+**A cura (R76, lei `docs/conciliacao-referencia.html`):** UM pareador (`lib/transfers/pareador-de-lei.ts`)
+chamado em TODA chegada (OFX, PDF, manual). Par = **dinheiro** (valor ±0,015 · direções opostas ·
+duas contas PJ da casa · D±3); texto só AUMENTA a confiança. Automático SÓ camada 1, gravado pela
+porta do /parear (`applyTransferCandidate`) e SEMPRE logado (autor "sistema"); o resto é ⇄ na mesa.
+⚠️ **Mudança declarada:** o auto-par próprio do OFX (HIGH + nameMatchOk, ~12 banrisul↔stone/mês, e o
+PJ↔PF com equity) saiu — esses pares viram sugestão ⇄ de um clique.
+
+⛔⛔ **A LIÇÃO DURA — "a casca muda, as portas não" se PROVA, não se promete (R87).** A mesa nova tem
+um harness que roda CADA gesto em dois mundos idênticos (corpo do botão velho × corpo da mesa) e
+compara o banco campo a campo, ids trocados por papel — e o desfazer de cada um. Ele pegou 2
+diferenças reais antes do deploy: o desfazer da avulsa não passava pela porta `DESFAZER_AVULSA`
+(faltava o rastro dela) e o desfazer do estorno deixava a marca na saída original.

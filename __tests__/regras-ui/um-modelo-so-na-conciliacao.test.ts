@@ -24,7 +24,7 @@ const semComentario = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(
 
 const LOTE = ler('components/conciliacao/lote-sugerido.tsx')
 const CAIXA = ler('components/conciliacao/caixa-de-entrada.tsx')
-const PAGINA = ler('app/(dashboard)/conciliacao/page.tsx')
+const PAGINA = ler('app/(dashboard)/conciliacao/antiga/page.tsx')
 
 describe('⛔⛔ 1. UM MODELO SÓ — nenhuma decisão fora do chassi ≍', () => {
   it('⭐ o LOTE é PAINEL do cartão da linha — nunca um cartão dele', () => {

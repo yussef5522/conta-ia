@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { prisma } from '@/lib/db'
 import { getAuthContext } from '@/lib/auth/rbac'
 import { handleApiError } from '@/lib/api/handle-error'
-import { applyTransferCandidate } from '@/lib/conciliation/active-transfer-detector'
+import { aplicarParComRastro } from '@/lib/transfers/pareador-de-lei'
 import { recordConfirmed, recordIgnored } from '@/lib/transfers/suggestion-events'
 
 const schema = z.object({
@@ -100,12 +100,11 @@ export async function POST(request: NextRequest, { params }: Params) {
         continue
       }
 
-      await applyTransferCandidate({
-        debit: { ...d },
-        credit: { ...c },
-        confidence: pair.confidence ?? 0.85,
-        matchType: pair.matchType ?? 'WITHIN_3DAYS',
-        daysApart: 0,
+      // ⭐ R79 (29/11) — a MESMA gravação (`applyTransferCandidate`) + o rastro por linha, sempre.
+      await aplicarParComRastro(prisma, {
+        companyId, debitoId: d.id, creditoId: c.id, confianca: pair.confidence ?? 0.85,
+        autor: { id: ctx.user.id, nome: ctx.user.name, email: ctx.user.email },
+        gesto: 'PAREAR_TRANSFERENCIA', origem: 'parear',
       })
       confirmed.push({ debitTxId: pair.debitId, creditTxId: pair.creditId, confidence: pair.confidence ?? 0.85 })
       aplicadas++

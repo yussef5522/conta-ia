@@ -96,7 +96,7 @@ describe('⛔⛔ 2. ARQUIVO INENCONTRÁVEL = VERMELHO', () => {
      * ⚠️ A cicatriz de 25/09: dois gestos novos ficaram MORTOS por dias porque o `z.enum` da
      * rota repetia a lista à mão. O enum é derivado, e a volta entra por `ACOES_DE_VOLTA`.
      */
-    const ROTA = semComentario(ler('app/api/conciliacao/resolver/route.ts'))
+    const ROTA = semComentario(ler('lib/conciliacao/schema-do-resolver.ts') + ler('app/api/conciliacao/resolver/route.ts'))
     expect(ROTA).toContain('ACOES_ACEITAS')
     const CAIXA_LIB = semComentario(ler('lib/conciliacao/caixa-de-entrada.ts'))
     expect(CAIXA_LIB).toMatch(/ACOES_ACEITAS\s*=\s*\[\.\.\.TODAS_AS_ACOES,\s*\.\.\.ACOES_DE_VOLTA\]/)
