@@ -4204,3 +4204,19 @@ sem a promessa.
 confere; juros/multa = filho ADJUSTMENT `dif-<conta>` da linha → DRE conta, saldo/fluxo não; cartão idem) ·
 painel do sócio na mesa · `sub-portas.ts` (contrato+parcela+vencimento; aporte + acumulado) · equivalência
 18/18 com juros, desconto e distribuição · `pagarContas` porta única (individual = lote = efetivar).
+
+## ⛔⛔ A TABELA VELHA SOB AS FAIXAS NOVAS — "PELE NOVA" QUE ERA A LINHA ANTIGA (30/11/2026)
+
+**O caso:** a v3 de contas a pagar foi ao ar com hero, radar e faixas coloridas — mas as LINHAS embaixo eram a
+`PayableTable` velha com `leiV3`: "⚠ sem banco" 3× por linha (selo na descrição + coluna + valor), favorecido
+repetido na descrição, valor quebrando em duas linhas, e a aba "Todas" abrindo nas pagas de JUNHO com "1/12".
+O dono viu no print de 15h02. ⭐ Cura (R96–R98): `lib/contas-pagar/lista-da-lei.ts` — `linhaDaLei` é o modelo
+ÚNICO de qualquer linha; grupos por rolagem contínua com `ordem=lei` na rota; `paramsDoGrupo` é a porta única
+de lista E de "todas do filtro".
+**Achados no caminho:** (1) o guard pegou "CASPER - CASPER" — tirar o favorecido UMA vez deixava a cópia;
+(2) "selecionar todas do filtro" e "duplicar visão" moravam DENTRO da tabela/abas que morreram — só a
+conferência R95 função a função os achou (nenhum teste antigo apontava). (3) a visão "A vencer 7d" usava o dia
+UTC (às 22h BRT já era amanhã) — corrigida na lib compartilhada.
+**Lição:** ⛔ *trocar a pele por cima de um componente velho não é trocar o componente* — o guard tem que
+renderizar a LINHA e contar no texto visível (aria-label não é tela). ⛔ Ao matar um componente, listar o que
+ele fazia SOZINHO (cabeçalho, seleção, menu) antes de apagar — função escondida em componente morto morre junto.

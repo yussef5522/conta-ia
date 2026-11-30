@@ -10,13 +10,11 @@
 //   5.0.3.0c — Command palette (Cmd+K) + edit inline + density toggle + aging
 //   5.0.3.0d — Polish: E2E + mobile + a11y
 
-import { useEffect, useState, useCallback, useMemo, Suspense } from 'react'
+import { useEffect, useState, useCallback, useMemo, useRef, Suspense } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
   Plus,
-  ChevronLeft,
-  ChevronRight,
   Clock,
   Upload,
 } from 'lucide-react'
@@ -57,20 +55,18 @@ import {
 import { HeroDasContas } from '@/components/contas-pagar/lei/HeroDasContas'
 import { BannerSemCategoria, DeOutrasTelas, PainelRecorrenciaFolha, HistoricoDaConta } from '@/components/contas-pagar/lei/PecasDaLei'
 import type { Radar } from '@/lib/contas-pagar/radar'
-import { PECAS } from '@/lib/contas-pagar/pele-das-contas'
+import { PECAS, PELE_CONTAS } from '@/lib/contas-pagar/pele-das-contas'
 import {
   DropdownMenu as MenuDaNova, DropdownMenuContent as MenuDaNovaConteudo, DropdownMenuItem as MenuDaNovaItem, DropdownMenuTrigger as MenuDaNovaGatilho,
 } from '@/components/ui/dropdown-menu'
 import { reguaDoCaixaNaSelecao } from '@/lib/contas-pagar/regua-do-caixa-na-selecao'
 import { formatBRL } from '@/lib/format/money'
 import {
-  PayableFilters,
   EMPTY_FILTERS,
   isFilterActive,
   type PayableFilterState,
 } from '@/components/contas-pagar/PayableFilters'
 import {
-  PayableTable,
   type PayableRow,
 } from '@/components/contas-pagar/PayableTable'
 import {
@@ -83,8 +79,13 @@ import { MarcarPagaDialog } from '@/components/contas-pagar/MarcarPagaDialog'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { fetchJson } from '@/lib/http/fetch-json'
+import { FiltroDaMesa } from '@/components/contas-pagar/lei/FiltroDaMesa'
+import { ListaDaLei } from '@/components/contas-pagar/lei/ListaDaLei'
+import {
+  abaDoEscopo, gruposDaAba, contagemDasAbas, corpoDoDeclarar, lerFechados, paramsDoGrupo, CHAVE_DOS_GRUPOS,
+  type Aba, type Grupo, type ColunaDaLei,
+} from '@/lib/contas-pagar/lista-da-lei'
 // Sprint 5.0.3.0b — Power features
-import { SavedViewTabs } from '@/components/contas-pagar/SavedViewTabs'
 import { BulkActionsBar } from '@/components/contas-pagar/BulkActionsBar'
 import { MarkPaidBulkDialog } from '@/components/contas-pagar/MarkPaidBulkDialog'
 import { ExportButton } from '@/components/contas-pagar/ExportButton'
@@ -189,13 +190,6 @@ const EMPTY_KPIS: KPIs = {
 function faixaDaUrl(v: string | null): FaixaLegada | undefined {
   return v && ehFaixaLegada(v) ? v : undefined
 }
-
-// Sprint 5.0.3.2 — Feature flag pra esconder UI das tabs Saved Views.
-// Backend (model SavedView, endpoints, hooks, modais) continua INTOCADO.
-// Sprint 5.0.4.0 RELATÓRIOS vai reusar o componente em outra tela
-// (basta flipar pra true em outro callsite, OU true aqui novamente).
-// ⭐ lei v3 (30/11) — R95: as visões salvas voltam à vista (a lei as lista entre os filtros)
-const SHOW_SAVED_VIEWS_TABS_IN_CONTAS_PAGAR = true
 
 export default function ContasAPagarPage() {
   return (
@@ -358,6 +352,21 @@ function ContasAPagarInner() {
   const [folhaAberta, setFolhaAberta] = useState(false)
   const [barraV3, setBarraV3] = useState<'conta' | 'categoria' | null>(null)
   const [escolhaV3, setEscolhaV3] = useState('')
+  // ⭐⭐ lei v5 (R96–R98) — a mesa da tabela e a lista dos 4 grupos-placar
+  const [versao, setVersao] = useState(0)
+  const [coluna, setColuna] = useState<{ c: ColunaDaLei; dir: 'asc' | 'desc' } | null>(null)
+  const [linhaAberta, setLinhaAberta] = useState<string | null>(null)
+  const [fechados, setFechados] = useState<Set<Grupo>>(() => new Set())
+  const [totaisDosGrupos, setTotaisDosGrupos] = useState<Partial<Record<Grupo, { n: number; v: number }>>>({})
+  const linhasVistas = useRef(new Map<string, PayableRow>())
+  // ⭐ R97 — os grupos LEMBRAM aberto/fechado (por navegador; sem storage, todos abertos)
+  useEffect(() => {
+    try { setFechados(lerFechados(window.localStorage.getItem(CHAVE_DOS_GRUPOS))) } catch { /* sem storage: todos abertos */ }
+  }, [])
+  const gravarFechados = useCallback((n: Set<Grupo>) => {
+    setFechados(n)
+    try { window.localStorage.setItem(CHAVE_DOS_GRUPOS, JSON.stringify([...n])) } catch { /* sem storage */ }
+  }, [])
   // ⭐ o radar e o "dar nome" releem junto com a lista (pagou, lançou a folha, ligou repetição → o número muda)
   useEffect(() => {
     if (!empresaId) return
@@ -448,7 +457,7 @@ function ContasAPagarInner() {
           if (field === 'dueDate') return { ...r, dueDate: prevValue as string }
           if (field === 'categoryId') {
             // Não temos snapshot completo de category aqui — recarrega
-            void fetchItems()
+            recarregar()
             return r
           }
           return r
@@ -479,12 +488,14 @@ function ContasAPagarInner() {
   const updateRowOptimistic = useCallback(
     (rowId: string, partial: Partial<PayableRow>) => {
       setItems((prev) => prev.map((r) => (r.id === rowId ? { ...r, ...partial } : r)))
+      setVersao((v) => v + 1)
     },
     [],
   )
   const removeRowsOptimistic = useCallback((rowIds: string[]) => {
     const idSet = new Set(rowIds)
     setItems((prev) => prev.filter((r) => !idSet.has(r.id)))
+    setVersao((v) => v + 1)
     // Limpa seleção se estavam selecionadas
     setSelection((prev) => {
       const next = { ...prev }
@@ -569,29 +580,6 @@ function ContasAPagarInner() {
     setConfirmDeleteView(null)
   }
 
-  // editCellAdapter pra PayableTable (formato esperado)
-  const editCellAdapter = useMemo(
-    () => ({
-      isEditing: (rowId: string, field: EditableField) =>
-        editCellApi.isEditing(rowId, field),
-      isSaving: (rowId: string, field: EditableField) =>
-        editCellApi.isEditing(rowId, field) &&
-        editCellApi.status === 'saving',
-      hasError: (rowId: string, field: EditableField) =>
-        cellErrors[rowId]?.has(field) === true,
-      startEdit: editCellApi.startEdit,
-      save: (
-        rowId: string,
-        field: EditableField,
-        newValue: unknown,
-        prevValue: unknown,
-      ) => {
-        void editCellApi.save(rowId, field, newValue, prevValue)
-      },
-      cancel: editCellApi.cancel,
-    }),
-    [editCellApi, cellErrors],
-  )
 
   // IDs selecionadas (derivado do RowSelection state do @tanstack/react-table)
   const selectedIds = useMemo(
@@ -628,19 +616,6 @@ function ContasAPagarInner() {
     currentFilters: filters as Partial<PayableFilterStateExt>,
     urlViewParam,
   })
-
-  function handleSelectView(id: SavedViewId) {
-    const next = applyView(id, new Date())
-    // Mapeia PayableFilterStateExt → PayableFilterState (q preservado)
-    setFilters({
-      q: filters.q, // mantém busca
-      dataDe: next.dataDe,
-      dataAte: next.dataAte,
-      status: next.status,
-      vencidasOnly: next.vencidasOnly,
-    })
-    setPage(1)
-  }
 
   // Carrega empresas
   useEffect(() => {
@@ -710,6 +685,14 @@ function ContasAPagarInner() {
     mes,
   ])
 
+  /** ⭐ lei v5 — os params dos GRUPOS: o filtro inteiro, menos o escopo e o status (cada grupo põe os dele) */
+  const paramsDosGrupos = useCallback(() => {
+    const qs = paramsDoFiltro()
+    qs.delete('escopo')
+    qs.delete('status')
+    return qs
+  }, [paramsDoFiltro])
+
   const fetchItems = useCallback(async () => {
     if (!empresaId) {
       setLoading(false)
@@ -719,7 +702,8 @@ function ContasAPagarInner() {
     try {
       const qs = paramsDoFiltro()
       qs.set('page', String(page))
-      qs.set('limit', '50')
+      // ⭐ lei v5 — esta chamada é a MEDIDA dos cartões/abas; as linhas vêm dos grupos (rolagem contínua)
+      qs.set('limit', '1')
 
       const { ok, data, message } = await fetchJson<{
         items: typeof items
@@ -763,6 +747,82 @@ function ContasAPagarInner() {
     void fetchItems()
   }, [fetchItems])
 
+  /** ⭐ depois de qualquer gesto: os cartões E os grupos se releem (a mesma régua dos dois lados) */
+  const recarregar = useCallback(() => {
+    void fetchItems()
+    setVersao((v) => v + 1)
+  }, [fetchItems])
+
+  const aba: Aba = abaDoEscopo(filters.escopo)
+  function abrirGrupo(g: Grupo) {
+    if (!fechados.has(g)) return
+    const n = new Set(fechados); n.delete(g); gravarFechados(n)
+  }
+  function alternarGrupo(g: Grupo) {
+    const n = new Set(fechados)
+    if (n.has(g)) n.delete(g); else n.add(g)
+    gravarFechados(n)
+  }
+  function recolherOuAbrir() {
+    const gs = gruposDaAba(aba)
+    const todos = gs.every((g) => fechados.has(g))
+    const n = new Set(fechados)
+    for (const g of gs) { if (todos) n.delete(g); else n.add(g) }
+    gravarFechados(n)
+  }
+  function irParaALista() {
+    setTimeout(() => document.getElementById('lista-da-lei')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60)
+  }
+  /** ⭐ R96 — a aba É o escopo (a mesma régua do cartão); escolher um estado abre o grupo dele */
+  function escolherAba(a: Aba) {
+    setFilters({ ...filters, escopo: a === 'TODAS' ? undefined : a, faixa: undefined, vencidasOnly: false })
+    setActiveCustomId(null)
+    setPage(1)
+    if (a !== 'TODAS') abrirGrupo(a)
+  }
+  const guardarValores = useCallback((pares: Array<{ id: string; amount: number }>) => {
+    setValorPorId((prev) => {
+      const next = { ...prev }
+      for (const par of pares) next[par.id] = par.amount
+      return next
+    })
+  }, [])
+  const guardarLinhas = useCallback((rows: PayableRow[]) => {
+    for (const r of rows) linhasVistas.current.set(r.id, r)
+  }, [])
+  const guardarTotal = useCallback((g: Grupo, t: { n: number; v: number } | null) => {
+    setTotaisDosGrupos((prev) => {
+      const next = { ...prev }
+      if (t) next[g] = t; else delete next[g]
+      return next
+    })
+  }, [])
+  /** ⭐ R96 — o total do filtro = Σ dos grupos mostrados (por construção, o MESMO número das faixas) */
+  const totalDoFiltro = useMemo(() => {
+    const gs = gruposDaAba(aba)
+    if (gs.some((g) => !totaisDosGrupos[g])) return null
+    const n = gs.reduce((acc, g) => acc + totaisDosGrupos[g]!.n, 0)
+    const v = gs.reduce((acc, g) => acc + totaisDosGrupos[g]!.v, 0)
+    return { n, v: Math.round(v * 100) / 100 }
+  }, [aba, totaisDosGrupos])
+
+  /** ⭐ os gestos da LINHA da lei — as MESMAS portas do lote (`set_category` · `set_account`) */
+  async function gestoDaLinha(corpo: Record<string, unknown>, titulo: string) {
+    if (!empresaId) return
+    const r = await fetchJson<{ success: number; puladas?: number }>(`/api/empresas/${empresaId}/contas-pagar/bulk`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo),
+    })
+    if (!r.ok) { toast({ variant: 'destructive', title: 'Não gravou', description: r.message ?? '' }); return }
+    toast({ title: titulo })
+    recarregar()
+  }
+  async function darNomeNaLinha(row: PayableRow, categoryId: string) {
+    await gestoDaLinha({ action: 'set_category', transactionIds: [row.id], categoryId }, 'Categoria dada')
+  }
+  async function declararNaLinha(row: PayableRow, bankAccountId: string) {
+    await gestoDaLinha(corpoDoDeclarar(row.id, bankAccountId), 'Conta de saída declarada — entrou no DRE')
+  }
+
   /**
    * ⭐⭐ SELECIONAR TODAS = **O FILTRO INTEIRO**, não a página.
    *
@@ -778,16 +838,25 @@ function ContasAPagarInner() {
     if (!empresaId) return
     setSelecionandoTodas(true)
     try {
-      const { ok, data, message } = await fetchJson<SelecaoDoFiltro>(
-        `/api/contas-a-pagar/ids?${paramsDoFiltro()}`,
-      )
-      if (!ok || !data) {
-        toast({
-          variant: 'destructive',
-          title: 'Não consegui marcar todas do filtro',
-          description: message ?? 'Tenta de novo.',
-        })
-        return
+      /**
+       * ⭐ lei v5 — "todas do filtro" = a UNIÃO dos grupos que a lista mostra, cada um pedido pela
+       * MESMA porta da lista (`paramsDoGrupo`) — senão o gesto marcaria um conjunto que a tela não mostra.
+       */
+      const partes: SelecaoDoFiltro[] = []
+      for (const g of gruposDaAba(aba)) {
+        const r = await fetchJson<SelecaoDoFiltro>(`/api/contas-a-pagar/ids?${paramsDoGrupo(paramsDosGrupos(), g, filters.status, aba === 'PAGA' ? filters.escopo : undefined)}`)
+        if (!r.ok || !r.data) {
+          toast({ variant: 'destructive', title: 'Não consegui marcar todas do filtro', description: r.message ?? 'Tenta de novo.' })
+          return
+        }
+        partes.push(r.data)
+      }
+      const data: SelecaoDoFiltro = {
+        pares: partes.flatMap((x) => x.pares),
+        totalNoFiltro: partes.reduce((a, x) => a + x.totalNoFiltro, 0),
+        truncado: partes.some((x) => x.truncado),
+        foraDoTeto: partes.reduce((a, x) => a + x.foraDoTeto, 0),
+        teto: partes[0]?.teto ?? 0,
       }
       setSelecaoDoFiltro(data)
       setValorPorId((prev) => {
@@ -802,7 +871,7 @@ function ContasAPagarInner() {
       setSelecionandoTodas(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [empresaId, paramsDoFiltro])
+  }, [empresaId, paramsDosGrupos, aba, filters.status, filters.escopo])
 
   /**
    * ⭐ O estado do checkbox do cabeçalho — quem sabe é a PÁGINA, que tem a seleção.
@@ -924,7 +993,7 @@ function ContasAPagarInner() {
         title: 'Conta duplicada',
         description: 'Edite a nova conta com os detalhes finais.',
       })
-      void fetchItems()
+      recarregar()
     } catch {
       toast({ variant: 'destructive', title: 'Erro de rede' })
     }
@@ -1029,7 +1098,7 @@ function ContasAPagarInner() {
     })
     if (!r.ok) { toast({ variant: 'destructive', title: 'Não agendou', description: r.message ?? '' }); return }
     toast({ title: 'Repetição ligada', description: `${r.data?.geradas ?? 0} próximas geradas — editáveis` })
-    void fetchItems()
+    recarregar()
   }
 
   /** ⭐ lei v3 — os gestos novos da barra: declarar conta de saída (das pagas sem conta) · mudar categoria */
@@ -1044,14 +1113,14 @@ function ContasAPagarInner() {
     if (!r.ok) { toast({ variant: 'destructive', title: 'Não gravou', description: r.message ?? '' }); return }
     toast({ title: barraV3 === 'conta' ? 'Conta de saída declarada' : 'Categoria trocada', description: `${r.data?.success ?? 0} conta(s)${r.data?.puladas ? ` · ${r.data.puladas} em aberto ficam pro pagar` : ''}` })
     setBarraV3(null); setEscolhaV3(''); setSelection({})
-    void fetchItems()
+    recarregar()
   }
 
   /** ⭐ lei v3 — exportar a SELEÇÃO (o CSV da casa, recortado pelos ids marcados) */
   function exportarSelecao() {
     if (!empresaId || selectedIds.length === 0) return
     const linhas = [['vencimento', 'favorecido', 'descrição', 'categoria', 'valor'].join(';')]
-    const porId = new Map(items.map((r) => [r.id, r]))
+    const porId = linhasVistas.current // ⭐ lei v5 — as linhas que os grupos trouxeram
     for (const id of selectedIds) {
       const r = porId.get(id)
       if (!r) continue
@@ -1146,6 +1215,8 @@ function ContasAPagarInner() {
   function filtrarPagasDoMes() {
     setFilters({ ...EMPTY_FILTERS, status: 'TODOS', escopo: 'PAGA' })
     setPage(1)
+    abrirGrupo('PAGA')
+    irParaALista()
   }
 
   const empresaZerada = useMemo(
@@ -1161,13 +1232,11 @@ function ContasAPagarInner() {
 
   return (
     <div className="space-y-6 pb-20">
+      {/* ⭐ R96a (lei v5) — título LIMPO: o "X contas no filtro" morreu daqui; o total do filtro mora
+          na mesa da tabela, do lado dos filtros que o produzem */}
       <Header
         title="Contas a Pagar"
-        description={
-          empresaId
-            ? `${paginacao.total} conta${paginacao.total !== 1 ? 's' : ''} no filtro`
-            : 'Selecione uma empresa pra ver as contas a pagar'
-        }
+        description={empresaId ? undefined : 'Selecione uma empresa pra ver as contas a pagar'}
       >
         {/* ⭐⭐ A PORTA DA LIXEIRA (20/09) — e ela fica SEMPRE, não só quando há algo
             removido: *fila zerada esconde o TRABALHO, nunca a FERRAMENTA* (12/09). Foi a
@@ -1221,25 +1290,10 @@ function ContasAPagarInner() {
           Sprint 5.0.4.0 RELATÓRIOS vai reativar o componente em outra tela —
           basta flipar a flag pra true. Todo o backend (model SavedView, 5
           endpoints CRUD, hooks, modais NewView/RenameView) continua intacto. */}
-      {SHOW_SAVED_VIEWS_TABS_IN_CONTAS_PAGAR && empresaId && !loading && (
-        <SavedViewTabs
-          activeViewId={activeViewId}
-          activeCustomId={activeCustomId}
-          customViews={savedViewsApi.views}
-          onSelectSystem={(id) => {
-            setActiveCustomId(null)
-            handleSelectView(id)
-          }}
-          onSelectCustom={handleSelectCustom}
-          onNew={() => setNewViewOpen(true)}
-          onRename={(view) => setRenamingView(view)}
-          onDuplicate={async (id) => {
-            const dup = await savedViewsApi.duplicate(id)
-            if (dup) toast({ title: 'View duplicada' })
-          }}
-          onDelete={(view) => setConfirmDeleteView(view)}
-        />
-      )}
+      {/* ⛔ R96b (lei v5) — a fileira de abas soltas do topo (Todas · Vencidas · A vencer 7d · Pagas no mês ·
+          + Nova · filtro custom) MORREU DAQUI: virou o segmentado da mesa da tabela (`FiltroDaMesa`). As visões
+          salvas e o filtro custom vivem no "mais ⌄"; o "A vencer 7d" é o atalho "7d" do período; o "+ Nova"
+          duplicado morreu (a função vive no "+ Nova conta"). */}
 
       {/* ⛔⛔⛔ A TABELA DE AGING SAIU DA TELA (13/09/2026) — decisão do dono.
           *"Meu negócio paga em DIAS, não carrego dívida de 90 dias — 100% sempre vai estar
@@ -1303,6 +1357,8 @@ function ContasAPagarInner() {
                 q: '',
               })
               setPage(1)
+              // ⭐ R96c/R97 — o cartão FILTRA e abre o grupo inteiro, aqui mesmo
+              if (e) { abrirGrupo(e); irParaALista() }
             }}
             pagas={{
               // ⭐ o rótulo diz o RECORTE: cartão de fluxo sem o período é um número que não
@@ -1329,129 +1385,71 @@ function ContasAPagarInner() {
               onDarNome={() => { setFilters({ ...filters, escopo: undefined, faixa: undefined, status: 'PENDING', semCategoria: true, q: '' }); setPage(1) }} />
           )}
 
-          {/* Filtros */}
-          <Card>
-            <CardContent className="py-3">
-              <PayableFilters
-                value={filters}
-                onChange={(f) => {
-                  setFilters(f)
-                  setPage(1)
-                }}
-                onClear={clearFilters}
-                total={paginacao.total}
-                /* ⭐⭐ item 1 do dono: *"ao lado de «81 contas no filtro» entra o valor"* —
-                   agregado do SERVIDOR sobre o filtro INTEIRO, nunca a soma da página. */
-                totalValor={paginacao.totalValor}
-              />
-            </CardContent>
-          </Card>
-
-          {/* Tabela / Empty states */}
-          {items.length === 0 ? (
-            empresaZerada ? (
-              <PayableEmptyState kind="zerada" empresaId={empresaId} />
-            ) : qDebounced ? (
-              <PayableEmptyState
-                kind="buscaVazia"
-                query={qDebounced}
-                onClearQuery={() => setFilters({ ...filters, q: '' })}
-              />
-            ) : (
-              <PayableEmptyState
-                kind="filtroVazio"
-                onClearFilters={clearFilters}
-              />
-            )
+          {/* ⭐⭐⭐ R96 + R97 + R98 (lei v5) — o filtro MORA NA MESA DA TABELA e a lista é os 4 grupos-placar
+              empilhados, cada um aberto INTEIRO por rolagem contínua; toda linha é a linha da lei.
+              ⛔ A tabela velha e a paginação "1/12" morreram desta tela (a antiga vive em /antiga até 07/12). */}
+          {empresaZerada ? (
+            <PayableEmptyState kind="zerada" empresaId={empresaId} />
           ) : (
-            <PayableTable
-              rows={items}
-              selection={selection}
-              onSelectionChange={setSelection}
-              /* ⭐ o subtotal do cabeçalho de seção é o da FAIXA INTEIRA (o MESMO número do
-                 chip), nunca a soma das linhas da página — e quando a página corta a faixa,
-                 o cabeçalho DIZ. */
-              totaisPorEstado={medidasDoTempo}
-              /* ⭐⭐ "selecionar todas" = O FILTRO INTEIRO (item 3). O estado vem da PÁGINA,
-                 que é quem tem a seleção; a tabela só desenha o checkbox. */
-              selecaoDoFiltro={{
-                estado: estadoDaSelecaoDoFiltro,
-                marcarTodas: () => void marcarTodasDoFiltro(),
-                limpar: () => setSelection({}),
-              }}
-              density={tablePrefs.effectiveDensity}
-              hiddenColumns={
-                // Sprint 5.0.3.0d (d3) — Em mobile, esconde colunas secundárias
-                // por default. User pode reabrir via dropdown "Colunas".
-                tablePrefs.isMobile
-                  ? Array.from(
-                      new Set([
-                        ...tablePrefs.prefs.columnHidden,
-                        'paymentDate',
-                        'description',
-                        'category',
-                      ]),
-                    )
-                  : tablePrefs.prefs.columnHidden
-              }
-              columnOrder={tablePrefs.prefs.columnOrder}
-              categoryOptions={categoryOptions}
-              editCell={editCellAdapter}
-              onColumnOrderChange={tablePrefs.setColumnOrder}
-              disableDrag={tablePrefs.isMobile}
-              onEfetivar={(row) =>
-                setEfetivar({
-                  id: row.id,
-                  description: row.description,
-                  amount: row.amount,
-                  bankAccount: row.bankAccount
-                    ? { id: row.bankAccount.id }
-                    : null,
-                })
-              }
-              onEdit={(row) => setEditar(row)}
-              onMarkPaid={(row) => setMarkPaid(row)}
-              onMarkUnpaid={handleMarkUnpaid}
-              onDuplicate={handleDuplicate}
-              onDelete={(row) => setConfirmDelete(row)}
-              /* ⭐ lei v3 (30/11) — conta de saída, faixas coloridas que recolhem, origem na cara, menu 6 → 8 */
-              leiV3
-              onHistorico={(row) => setHistorico(row)}
-              onAgendarRepeticao={(row) => void agendarRepeticao(row)}
-            />
-          )}
-
-          {/* Paginação */}
-          {paginacao.totalPages > 1 && (
-            <div className="flex items-center justify-between">
-              <p className="text-sm text-muted-foreground">
-                {paginacao.total} {paginacao.total === 1 ? 'conta' : 'contas'}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="h-8 w-8"
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => p - 1)}
-                  aria-label="Página anterior"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-                <span className="text-sm">
-                  {page} / {paginacao.totalPages}
-                </span>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="h-8 w-8"
-                  disabled={page >= paginacao.totalPages}
-                  onClick={() => setPage((p) => p + 1)}
-                  aria-label="Próxima página"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-              </div>
+            <div id="lista-da-lei" className="rounded-[20px] bg-white px-3 pb-4 pt-[14px] md:rounded-[24px] md:px-[22px] md:pt-[18px]" style={{ boxShadow: PELE_CONTAS.sh }}>
+              <FiltroDaMesa
+                aba={aba}
+                contagens={contagemDasAbas(medidasDoTempo, { contagem: kpis.countPagas, total: kpis.totalPagas })}
+                onAba={escolherAba}
+                q={filters.q}
+                onQ={(q) => setFilters({ ...filters, q })}
+                dataDe={filters.dataDe}
+                dataAte={filters.dataAte}
+                onPeriodo={(x) => setFilters({ ...filters, ...x })}
+                status={filters.status}
+                onStatus={(st) => setFilters({ ...filters, status: st })}
+                recorte={filters.escopo}
+                onRecorte={(e) => setFilters({ ...filters, escopo: e })}
+                visoes={savedViewsApi.views}
+                visaoAtiva={activeCustomId}
+                onVisao={handleSelectCustom}
+                onNovaVisao={() => setNewViewOpen(true)}
+                onRenomearVisao={(v) => setRenamingView(v)}
+                onDuplicarVisao={async (v) => { const dup = await savedViewsApi.duplicate(v.id); if (dup) toast({ title: 'Visão duplicada' }) }}
+                onApagarVisao={(v) => setConfirmDeleteView(v)}
+                ativo={isFilterActive(filters)}
+                onLimpar={clearFilters}
+                todosRecolhidos={gruposDaAba(aba).every((g) => fechados.has(g))}
+                onRecolher={recolherOuAbrir}
+                total={totalDoFiltro}
+              />
+              <ListaDaLei
+                empresaId={empresaId}
+                grupos={gruposDaAba(aba)}
+                paramsBase={paramsDosGrupos}
+                status={filters.status}
+                recorteDasPagas={aba === 'PAGA' ? filters.escopo : undefined}
+                coluna={coluna}
+                onColuna={setColuna}
+                versao={versao}
+                fechados={fechados}
+                onAlternar={alternarGrupo}
+                selection={selection}
+                onSelection={setSelection}
+                onValores={guardarValores}
+                onLinhas={guardarLinhas}
+                onTotal={guardarTotal}
+                pagasMeta={{ mes, conciliadas: kpis.countPagasConciliadas, semVinculo: kpis.countPagasSemVinculo }}
+                categorias={categoryOptions.map((c) => ({ id: c.id, name: c.name, type: (c as { type?: string }).type }))}
+                contas={bankAccounts.map((b) => ({ id: b.id, name: b.name }))}
+                abrirLinha={linhaAberta}
+                onAbrirLinha={setLinhaAberta}
+                onEdit={(row) => setEditar(row)}
+                onMarkPaid={(row) => setMarkPaid(row)}
+                onMarkUnpaid={handleMarkUnpaid}
+                onEfetivar={(row) => setEfetivar({ id: row.id, description: row.description, amount: row.amount, bankAccount: row.bankAccount ? { id: row.bankAccount.id } : null })}
+                onAgendarRepeticao={(row) => void agendarRepeticao(row)}
+                onDuplicate={handleDuplicate}
+                onDelete={(row) => setConfirmDelete(row)}
+                onCategoria={darNomeNaLinha}
+                onDeclarar={declararNaLinha}
+                selecaoDoFiltro={{ estado: estadoDaSelecaoDoFiltro, marcarTodas: () => void marcarTodasDoFiltro(), limpar: () => setSelection({}) }}
+              />
             </div>
           )}
 
@@ -1459,7 +1457,7 @@ function ContasAPagarInner() {
           <DeOutrasTelas empresaId={empresaId} />
           {/* ⭐ R91 — o mês que se repete: repetição oferecida + folha em lote */}
           <PainelRecorrenciaFolha empresaId={empresaId} categorias={categoryOptions.map((c) => ({ id: c.id, name: c.name, type: (c as { type?: string }).type }))}
-            onMudou={() => void fetchItems()} folhaAberta={folhaAberta} onFolhaAberta={setFolhaAberta} />
+            onMudou={() => recarregar()} folhaAberta={folhaAberta} onFolhaAberta={setFolhaAberta} />
         </>
       )}
 
@@ -1514,7 +1512,7 @@ function ContasAPagarInner() {
         open={!!editar}
         conta={editar}
         onClose={() => setEditar(null)}
-        onSaved={() => void fetchItems()}
+        onSaved={() => recarregar()}
       />
 
       {/* Sprint 5.0.3.0a-fix — Modal Marcar como paga (sem banco) */}
@@ -1588,6 +1586,7 @@ function ContasAPagarInner() {
             ),
           )
           setSelection({})
+          recarregar()
         }}
       />
 

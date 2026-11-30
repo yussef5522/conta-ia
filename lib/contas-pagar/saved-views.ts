@@ -8,6 +8,7 @@
 // (ou substitui — semântica decidida no hook useSavedView).
 
 import type { PayableFilterState } from '@/components/contas-pagar/PayableFilters'
+import { chaveDoDiaEmBrasilia } from '@/lib/datas/relogio-de-brasilia'
 
 /** IDs estáveis das 4 views — usados em URL `?view=<id>`. */
 export type SavedViewId = 'todas' | 'vencidas' | 'a-vencer-7d' | 'pagas-mes'
@@ -99,8 +100,10 @@ export const SAVED_VIEWS: ReadonlyArray<SavedViewDef> = [
     name: 'A vencer 7d',
     buildFilters: (now) => ({
       q: '',
-      dataDe: formatISODate(now),
-      dataAte: formatISODate(addDays(now, 7)),
+      // ⭐ R92/R96 (30/11) — o dia do BRASIL (às 22h de BRT o UTC já é amanhã); o atalho "7d" da
+      // barra da lei v5 é ESTA mesma função
+      dataDe: formatISODate(chaveDoDiaEmBrasilia(now)),
+      dataAte: formatISODate(addDays(chaveDoDiaEmBrasilia(now), 7)),
       status: 'PENDING',
       vencidasOnly: false,
       dataField: 'dueDate',

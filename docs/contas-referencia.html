@@ -2,11 +2,24 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>CONTAS A PAGAR (financeiro) — referência v3 APROVADA</title>
+<title>CONTAS A PAGAR (financeiro) — referência v5 APROVADA</title>
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
-CONTAS A PAGAR — ARQUIVO-LEI (referência v3 APROVADA) · 30/11/2026
-APROVADA pelo dono em 30/11/2026 00h48 — "ok vamos fazer".
+CONTAS A PAGAR — ARQUIVO-LEI (referência v5) · 30/11/2026
+v3 APROVADA pelo dono em 30/11 00h48 ("ok vamos fazer") e NO AR (8e37aaa4).
+v4 = pente de 02h12 (R96 — filtros descem pra mesa da tabela, título limpo).
+v5 = pente de 15h02 nos prints da tela viva (R97 + R98): a aba "Todas" abre nas
+PAGAS DE JUNHO com 12 páginas de paginação, e as linhas são a TABELA VELHA
+("sem banco" 3× por linha, favorecido duplicado na descrição, valor quebrando
+em duas linhas). Dataset da lei segue congelado no print de 00h25; os números
+vivos de 15h02 (82 sem vínculo, 100 sem categoria) só confirmam as curas.
++ pente de 15h10 ("parece texto, nada destacado — financeiro precisa ver número
+e data muito bem; olha Conta Azul e os líderes"): FAIXA DE GRUPO VIRA PLACAR —
+ícone no círculo do estado, nome forte, período visível, contagem em pílula e
+TOTAL GRANDE à direita na cor do estado; nas linhas, vencimento 15px, valor
+16px e atraso em pílula. Números e datas se veem de longe.
+EMENDA ÚNICA R96+R97+R98+PLACARES VIVOS — APROVADA pelo dono em 30/11 15h16
+("agora sim vamos fazer").
 Campanha: contas a pagar nível mesa OU MAIOR + ponte com a mesa 100% verificada.
 Pele: LÍNGUA CLARA DA CASA (família Cartões v3). R84 é exclusiva da conciliação.
 v2 = pente do dono em 30/11 00h25 (print da tela VIVA): "tem coisas que não tem
@@ -36,6 +49,45 @@ R95 — A TELA NOVA NUNCA TEM MENOS (lei do pente de 30/11). TODA função da te
      Pagamento · aviso "sem banco". Porta nova só se SOMA (histórico, agendar
      repetição, folha em lote, declarar conta de saída, mudar categoria em
      lote). Prova: lista de ações de hoje ⊆ lista da tela nova, pino a pino.
+
+R96 — O FILTRO MORA NA MESA DA TABELA (emenda de 02h12, padrão dos líderes:
+     QuickBooks abas Unpaid/Paid coladas na grade de bills; Xero refresh das
+     bills com abas All/Awaiting/Repeating/Paid + busca na própria tabela;
+     Ramp e Relay: filtros e busca numa faixa só sobre a lista).
+     (a) TÍTULO LIMPO: o contador "X contas no filtro" embaixo do título MORRE
+         — zero significado ali; o total que vale (contas · R$) mora na barra
+         de filtros, do lado dos filtros que o produzem.
+     (b) UMA FAIXA SÓ, COLADA NA TABELA: as abas soltas do topo (Todas ·
+         Vencidas · A vencer 7d · Pagas no mês · FILTRO CUSTOM) DESCEM e viram
+         o segmentado da barra de filtros, junto da busca, do período e do
+         status — nada de duas fileiras de filtro separadas por tela inteira.
+         Abas: Todas · Vencidas · Hoje · A vencer · Pagas no mês (com conta em
+         cada uma). O "A vencer 7d" de hoje vive como atalho DENTRO do período
+         (hoje · 7 dias · este mês · DATA ESPECÍFICA de → até). Visões salvas
+         e filtro custom vivem em "mais filtros ⌄". A duplicata "+ Nova" da
+         fileira de abas morre — a função vive no botão "+ Nova conta" (regra
+         das 3 Vendas: função vive, duplicata morre). R95 segue inteira: toda
+         função de hoje atravessa, só muda de ENDEREÇO.
+     (c) Os 4 cartões do hero também filtram (clicar = abrir o grupo).
+
+R97 — UM CLIQUE ABRE TUDO NA MESMA TELA (pente de 15h02). A lista é os QUATRO
+     grupos empilhados NESTA ordem: VENCIDAS → VENCE HOJE → A VENCER → PAGAS.
+     Clicar na faixa do grupo (ou no cartão do hero) abre o grupo INTEIRO na
+     mesma tela — rolagem contínua, nada de "1/12": A PAGINAÇÃO DE PÁGINAS
+     MORRE. Dentro do grupo a ordem serve ao dono: vencidas = maior atraso
+     primeiro; hoje e a vencer = mais próximas primeiro; PAGAS = MAIS RECENTES
+     primeiro (hoje a aba Todas abre nos adiantamentos de JUNHO — o avesso).
+     "Todas" = os 4 grupos, cada um com sua faixa e total, pagas por último.
+
+R98 — A LINHA DA LEI VALE PRA TODA LINHA (pente de 15h02). A tabela velha
+     MORRE de vez — nada de reaproveitar as linhas antigas sob faixas novas.
+     Toda linha, em todo grupo, é a linha desta referência: pill de estado ·
+     VENCEU dd/mm + atraso · FAVORECIDO forte com chips embaixo (a descrição
+     só aparece quando acrescenta algo — favorecido duplicado morre) ·
+     PAGAMENTO · categoria em chip · conta de saída (o aviso "⚠ sem banco"
+     aparece UMA vez só por linha — hoje aparece três) · valor tabular que
+     NUNCA quebra linha · ações (lupa · ⋯ · seleção). Linha paga mostra a
+     data de pagamento e a conta de saída de verdade (cofre incluso).
 
 R88 — A PONTE INTEIRA NA MESA. A busca manual entrega o MESMO quadro do palpite:
      diferença declarada (quanto, por quê) + atraso declarado — nada de zerar
@@ -136,11 +188,11 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
 .hero::before{content:"";position:absolute;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,rgba(190,18,60,.10),transparent 65%);top:-200px;left:-80px}
 .hgrid{display:grid;grid-template-columns:1fr 1fr 1.1fr 1.25fr;gap:13px;position:relative;margin-bottom:15px}
 .hstat{border-radius:18px;padding:14px 18px;cursor:pointer;transition:transform .15s;position:relative;overflow:hidden}
-.hstat::after{content:"";position:absolute;width:150px;height:150px;border-radius:50%;top:-70px;right:-40px;background:radial-gradient(circle,rgba(255,255,255,.55),transparent 70%)}
+.hstat::after{content:"";position:absolute;width:210px;height:210px;border-radius:50%;top:-100px;right:-50px;background:radial-gradient(circle,rgba(255,255,255,.75),transparent 70%)}
 .hstat:hover{transform:translateY(-2px)}
 .hstat .hl{font-size:10.5px;font-weight:800;letter-spacing:.09em;color:var(--ink2);display:flex;align-items:center;gap:7px}
-.hstat .hl .ic{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;color:#fff;flex:0 0 auto}
-.hstat .hv{font-size:26px;font-weight:800;letter-spacing:-.02em;margin-top:5px}
+.hstat .hl .ic{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;color:#fff;flex:0 0 auto;box-shadow:0 4px 10px rgba(10,15,30,.25)}
+.hstat .hv{font-size:28px;font-weight:800;letter-spacing:-.02em;margin-top:5px;position:relative;z-index:1}
 .hstat .hs{font-size:11.5px;color:var(--ink2);margin-top:2px}
 .hstat .hs .ver{font-weight:800}
 .hstat .hs .warn{color:var(--amb);font-weight:800}
@@ -155,7 +207,7 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
 .rdays{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;align-items:end}
 .rday{text-align:center;cursor:pointer}
 .rbarw{height:86px;display:flex;align-items:flex-end;justify-content:center;margin-bottom:7px}
-.rbar{width:46px;border-radius:9px 9px 4px 4px;background:linear-gradient(180deg,#6366F1,#4F46E5);min-height:4px;position:relative}
+.rbar{width:46px;border-radius:9px 9px 4px 4px;background:linear-gradient(180deg,#818CF8,#4F46E5 60%,#7C3AED);min-height:4px;position:relative;box-shadow:0 5px 12px rgba(79,70,229,.3)}
 .rday.hoje .rbar{background:linear-gradient(180deg,#F59E0B,#D97706);box-shadow:0 6px 16px rgba(217,119,6,.35)}
 .rbar .rv{position:absolute;top:-19px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:800;color:var(--ink2);white-space:nowrap}
 .rday .rd{font-size:11.5px;font-weight:700;color:var(--ink2)}
@@ -163,15 +215,19 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
 .rday .rn{font-size:10.5px;color:var(--ink3)}
 .rday.hoje .rhoje{display:inline-block;font-size:9px;font-weight:800;letter-spacing:.08em;background:var(--amb);color:#fff;border-radius:999px;padding:1px 6px;margin-left:4px;vertical-align:1px}
 /* banner sem categoria */
-.scat{display:flex;align-items:center;gap:12px;background:var(--ambbg);border-radius:16px;padding:11px 16px;margin-bottom:14px;box-shadow:var(--sh)}
+.scat{display:flex;align-items:center;gap:12px;background:linear-gradient(120deg,#FEF3C7,#FBE49B 60%,#FEF3C7);border-radius:16px;padding:11px 16px;margin-bottom:14px;box-shadow:var(--sh);outline:1.5px solid rgba(180,83,9,.22)}
 .scat .si{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#F59E0B,#B45309);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;flex:0 0 auto}
 .scat b{color:var(--amb)}
 .scat .sgo{margin-left:auto;font-size:12.5px;font-weight:800;color:var(--amb);cursor:pointer;white-space:nowrap}
 /* lista + filtros (R95: busca, período, status, total do filtro) */
 .lista{background:var(--card);border-radius:24px;box-shadow:var(--sh);padding:18px 22px 16px;margin-bottom:16px}
 .filtros{display:flex;align-items:center;gap:10px;margin-bottom:13px;flex-wrap:wrap}
-.busca{display:flex;align-items:center;gap:8px;background:#F3F4F8;border-radius:12px;padding:9px 13px;min-width:430px}
-.busca input{border:0;background:none;outline:none;font:inherit;color:var(--ink);width:120px}
+.tabseg{display:flex;background:#F3F4F8;border-radius:12px;padding:4px;gap:2px}
+.tseg{font-size:12.5px;font-weight:700;color:var(--ink2);padding:7px 12px;border-radius:9px;cursor:pointer;white-space:nowrap}
+.tseg b{font-weight:800}
+.tseg.on{background:#fff;color:var(--ros);box-shadow:var(--sh)}
+.busca{display:flex;align-items:center;gap:8px;background:#F3F4F8;border-radius:12px;padding:9px 13px;min-width:265px}
+.busca input{border:0;background:none;outline:none;font:inherit;color:var(--ink);width:70px}
 .busca .bq{color:var(--ink3);font-size:13px}
 .fsel{font-size:12.5px;font-weight:700;color:var(--ink2);background:#F3F4F8;border-radius:12px;padding:9px 14px;cursor:pointer;white-space:nowrap}
 .fsel b{color:var(--ink)}
@@ -183,41 +239,49 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
 .lhead span{cursor:pointer;white-space:nowrap}
 .lhead .sv{color:#C2C8D6;font-weight:400}
 /* grupos com total e seleção (R95) */
-.ghead{display:flex;align-items:center;gap:11px;padding:11px 14px;font-size:12.5px;cursor:pointer;border-radius:12px;margin:8px 0 3px}
+.ghead{display:flex;align-items:center;gap:12px;padding:13px 16px;cursor:pointer;border-radius:16px;margin:10px 0 4px;position:relative;overflow:hidden;box-shadow:var(--sh)}
+.ghead::after{content:"";position:absolute;width:260px;height:260px;border-radius:50%;top:-130px;right:60px;background:radial-gradient(circle,rgba(255,255,255,.65),transparent 70%);pointer-events:none}
 .ghead .gck{width:17px;height:17px;border-radius:50%;border:1.5px solid rgba(10,15,30,.25);flex:0 0 auto;background:rgba(255,255,255,.6)}
-.ghead .gt{font-weight:800;letter-spacing:.06em;font-size:13px}
-.ghead .gt.ros{color:var(--ros)}
-.ghead .gn{color:var(--ink2)}
-.ghead .gn b{color:var(--ink);font-size:13.5px}
-.ghead .gfold{margin-left:auto;color:var(--ink2);font-weight:800}
-.ghead.g-ros{background:var(--rosbg)}
-.ghead.g-amb{background:var(--ambbg)}
-.ghead.g-ind{background:var(--indbg)}
+.ghead .gic{width:34px;height:34px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;flex:0 0 auto;position:relative;z-index:1}
+.ghead .gname{display:flex;flex-direction:column}
+.ghead .gt{font-weight:800;letter-spacing:-.01em;font-size:14.5px}
+.ghead .gsub{font-size:10.5px;font-weight:700;color:var(--ink2);margin-top:1px}
+.ghead .gcount{margin-left:auto;font-size:11.5px;font-weight:800;background:#fff;border-radius:999px;padding:5px 12px;color:var(--ink2);white-space:nowrap;box-shadow:0 2px 8px rgba(10,15,30,.10);position:relative;z-index:1}
+.ghead .gtot{text-align:right;position:relative;z-index:1}
+.ghead .gtot b{font-size:22px;font-weight:800;letter-spacing:-.02em}
+.ghead .gfold{color:var(--ink2);font-weight:800;font-size:15px;position:relative;z-index:1}
+.ghead.g-ros{background:linear-gradient(120deg,#FDE8EC,#FAD0DB 70%,#FDE8EC);outline:2px solid rgba(190,18,60,.28)} .g-ros .gic{background:linear-gradient(135deg,#F43F5E,#BE123C);box-shadow:0 5px 14px rgba(190,18,60,.4)} .g-ros .gt{color:var(--ros)} .g-ros .gtot b{color:var(--ros)}
+.ghead.g-amb{background:linear-gradient(120deg,#FEF3C7,#FCE5A3 70%,#FEF3C7);outline:2px solid rgba(180,83,9,.28)} .g-amb .gic{background:linear-gradient(135deg,#F59E0B,#B45309);box-shadow:0 5px 14px rgba(180,83,9,.4)} .g-amb .gt{color:#92400E} .g-amb .gtot b{color:#92400E}
+.ghead.g-ind{background:linear-gradient(120deg,#EEF0FF,#DDE2FF 70%,#EEF0FF);outline:2px solid rgba(79,70,229,.25)} .g-ind .gic{background:linear-gradient(135deg,#6366F1,#4F46E5);box-shadow:0 5px 14px rgba(79,70,229,.4)} .g-ind .gt{color:#3730A3} .g-ind .gtot b{color:#3730A3}
+.ghead.g-ver{background:linear-gradient(120deg,#D6F2EC,#C0EBDD 70%,#D6F2EC);outline:2px solid rgba(15,118,110,.25)} .g-ver .gic{background:linear-gradient(135deg,#34D399,#0F766E);box-shadow:0 5px 14px rgba(15,118,110,.35)} .g-ver .gt{color:var(--ver)} .g-ver .gtot b{color:var(--ver)}
+.declara{font-size:11.5px;font-weight:800;color:#fff;background:linear-gradient(135deg,#F59E0B,#B45309);border-radius:999px;padding:5px 11px;cursor:pointer;white-space:nowrap;box-shadow:0 4px 12px rgba(180,83,9,.4)}
 /* linhas */
 .lrow{display:grid;grid-template-columns:92px 80px 1fr 95px 165px 140px 110px 148px;gap:11px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:12px;position:relative}
 .lrow:hover{background:#F8F9FC}
 .lrow.vcd{box-shadow:inset 3px 0 0 #E11D48}
-.pill{font-size:10.5px;font-weight:800;letter-spacing:.05em;border-radius:999px;padding:4px 10px;white-space:nowrap;display:inline-block}
-.p-ros{background:var(--rosbg);color:var(--ros)} .p-amb{background:var(--ambbg);color:var(--amb)}
-.p-ind{background:var(--indbg);color:#3730A3} .p-ver{background:var(--verbg);color:var(--ver)}
+.pill{font-size:10.5px;font-weight:800;letter-spacing:.05em;border-radius:999px;padding:4px 11px;white-space:nowrap;display:inline-block;color:#fff}
+.p-ros{background:linear-gradient(135deg,#F43F5E,#BE123C);box-shadow:0 3px 9px rgba(190,18,60,.35)}
+.p-amb{background:linear-gradient(135deg,#F59E0B,#B45309);box-shadow:0 3px 9px rgba(180,83,9,.35)}
+.p-ind{background:linear-gradient(135deg,#6366F1,#4F46E5);box-shadow:0 3px 9px rgba(79,70,229,.35)}
+.p-ver{background:linear-gradient(135deg,#34D399,#0F766E);box-shadow:0 3px 9px rgba(15,118,110,.3)}
 .venc{font-size:12.5px}
-.venc b{display:block;font-size:13.5px}
-.venc .at{font-size:10.5px;font-weight:800;color:var(--ros)}
+.venc b{display:block;font-size:15px}
+.venc .at{font-size:10.5px;font-weight:800;color:var(--ros);background:var(--rosbg);border-radius:999px;padding:1px 7px;display:inline-block;margin-top:2px}
 .quem{min-width:0}
 .quem b{font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .quem .sub{font-size:11.5px;color:var(--ink3);margin-top:1px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .pgto{font-size:12.5px;color:var(--ink3);text-align:center}
 .chip{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:800;letter-spacing:.04em;border-radius:999px;padding:3px 9px;white-space:nowrap}
-.c-nf{background:var(--verbg);color:var(--ver)} .c-man{background:#EEF0F6;color:var(--ink2)}
-.c-folha{background:var(--indbg);color:#3730A3} .c-emp{background:var(--roxbg);color:#6D28D9}
-.c-fat{background:#E7F0FE;color:#1D4ED8} .c-rec{background:var(--ambbg);color:var(--amb)}
-.c-warn{background:var(--ambbg);color:var(--amb)}
+.c-nf{background:linear-gradient(135deg,#D6F2EC,#B8E9D8);color:var(--ver)} .c-man{background:#EEF0F6;color:var(--ink2)}
+.c-folha{background:linear-gradient(135deg,#EEF0FF,#DCE1FF);color:#3730A3} .c-emp{background:linear-gradient(135deg,#F4EDFF,#E7DBFE);color:#6D28D9}
+.c-fat{background:linear-gradient(135deg,#E7F0FE,#D3E3FD);color:#1D4ED8} .c-rec{background:linear-gradient(135deg,#FEF3C7,#FCE7A8);color:var(--amb)}
+.c-warn{background:linear-gradient(135deg,#FEF3C7,#FCE7A8);color:var(--amb)}
 .cat{font-size:12px;font-weight:700;color:var(--ink2);background:#F3F4F8;border-radius:999px;padding:5px 11px;display:inline-block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cat.ok{background:var(--verbg);color:var(--ver)}
 .cat.falta{background:var(--ambbg);color:var(--amb);font-weight:800;cursor:pointer}
 .conta-sai{font-size:12px;color:var(--ink2)}
 .conta-sai .nd{color:var(--ink3)}
-.val{font-size:14.5px;font-weight:800;text-align:right;color:var(--ros)}
+.val{font-size:16px;font-weight:800;text-align:right;color:var(--ros)}
 .aces{display:flex;align-items:center;gap:7px;justify-content:flex-end}
 .aces .lupa,.aces .tres{width:26px;height:26px;border-radius:8px;background:#F3F4F8;color:var(--ink2);display:flex;align-items:center;justify-content:center;font-size:13px;cursor:pointer;flex:0 0 auto}
 .ck{width:17px;height:17px;border-radius:50%;border:1.5px solid #C9CEDB;display:inline-block;position:relative;flex:0 0 auto;cursor:pointer}
@@ -260,14 +324,14 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
 .osum{font-size:12px;color:var(--ink2);margin-top:9px}
 .osum b{color:var(--ink)}
 /* footer seleção (R95: simulação do saldo de hoje) */
-.lfoot{display:flex;align-items:center;gap:14px;background:var(--ink);color:#fff;border-radius:16px;padding:11px 16px;margin-top:14px;flex-wrap:wrap}
+.lfoot{display:flex;align-items:center;gap:14px;background:linear-gradient(120deg,#0B1220,#1B2341 70%,#0B1220);color:#fff;border-radius:16px;padding:12px 16px;margin-top:14px;flex-wrap:wrap;box-shadow:0 10px 30px rgba(10,15,30,.35)}
 .lfoot .ln{font-size:13px}
 .lfoot .ln b{font-size:14px}
 .lfoot .saldo{font-size:12.5px;color:#AEB6CC;background:rgba(255,255,255,.07);border-radius:999px;padding:6px 13px}
 .lfoot .saldo b{color:#FCA5B4}
 .lfoot .saldo .ok{color:#6EE7B7}
 .lbtn{font-size:12.5px;font-weight:800;border-radius:999px;padding:8px 15px;cursor:pointer;background:rgba(255,255,255,.14);color:#fff;white-space:nowrap}
-.lbtn.go{background:#10B981;color:#04281C}
+.lbtn.go{background:linear-gradient(135deg,#34D399,#0E9F6E);color:#04281C;box-shadow:0 4px 14px rgba(16,185,129,.45)}
 .lbtn.del{background:rgba(225,29,72,.25);color:#FCA5B4}
 .lfoot .lsp{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
 /* grids baixo */
@@ -332,7 +396,7 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
 <div class="page" id="w1">
   <div class="mast">
     <h1>Contas a pagar</h1>
-    <span class="vpill">REFERÊNCIA V3</span>
+    <span class="vpill">REFERÊNCIA V5</span>
     <span class="chip c-nf" style="font-size:10px">R95: NADA DE HOJE SE PERDE</span>
     <div class="acts">
       <span class="abtn">contas removidas</span>
@@ -391,11 +455,18 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
   <!-- A LISTA -->
   <div class="lista">
     <div class="filtros">
-      <div class="busca"><span class="bq">⌕</span><input value="48.112" readonly><span class="chip c-nf">nº da nota acha → CASPER ✓ (R93)</span></div>
-      <span class="fsel num">Vencimento · <b>Selecionar período</b> ⌄</span>
-      <span class="fsel">Status · <b>Pendentes</b> ⌄</span>
-      <span class="fsel">Visões salvas ⌄</span>
-      <span class="colapsa">− recolher grupos</span>
+      <div class="tabseg num">
+        <span class="tseg" style="color:var(--ink2)">Todas</span>
+        <span class="tseg on">Vencidas <b>44</b></span>
+        <span class="tseg">Hoje <b>31</b></span>
+        <span class="tseg">A vencer <b>72</b></span>
+        <span class="tseg">Pagas no mês</span>
+      </div>
+      <div class="busca"><span class="bq">⌕</span><input value="48.112" readonly><span class="chip c-nf">nota → CASPER ✓</span></div>
+      <span class="fsel num"><b>01/11 → 30/11</b> · hoje · 7d ⌄</span>
+      <span class="fsel"><b>Pendentes</b> ⌄</span>
+      <span class="fsel">mais ⌄</span>
+      <span class="colapsa">−</span>
       <span class="ftot num"><b>147 contas</b> · R$ 184.971,84</span>
     </div>
 
@@ -404,7 +475,7 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
     </div>
 
     <!-- grupo VENCIDAS -->
-    <div class="ghead g-ros"><span class="gck"></span><span class="gt ros">VENCIDAS · ATÉ 29/11</span><span class="gn num">44 contas · <b>R$ 44.947,92</b></span><span class="gfold">−</span></div>
+    <div class="ghead g-ros"><span class="gck"></span><span class="gic">!</span><span class="gname"><span class="gt">VENCIDAS</span><span class="gsub num">até 29/11 · maior atraso primeiro</span></span><span class="gcount num">44 contas</span><span class="gtot num"><b>R$ 44.947,92</b></span><span class="gfold">−</span></div>
 
     <!-- luz casa yussef (linha do print, menu da linha ABERTO) -->
     <div class="lrow vcd">
@@ -507,11 +578,35 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
       <span class="aces"><span class="lupa">⌕</span><span class="tres">⋯</span><span class="ck"></span></span>
     </div>
 
-    <div class="mais num">mais 17 vencidas · R$ 7.489,39 →</div>
+    <div class="mais num">abrir as outras 17 aqui mesmo · R$ 7.489,39 ⌄ <span style="color:var(--ink3);font-weight:600">· rolagem contínua, sem páginas</span></div>
 
     <!-- grupos recolhidos (R95: colapsar existe hoje, fica) -->
-    <div class="ghead g-amb"><span class="gck"></span><span class="gt" style="color:var(--amb)">VENCE HOJE · SEG 30/11</span><span class="gn num">31 contas · <b>R$ 24.126,95</b></span><span class="gfold">+</span></div>
-    <div class="ghead g-ind"><span class="gck"></span><span class="gt" style="color:#3730A3">A VENCER · A PARTIR DE 01/12</span><span class="gn num">72 contas · <b>R$ 115.896,97</b> · semana 43.055,14</span><span class="gfold">+</span></div>
+    <div class="ghead g-amb"><span class="gck"></span><span class="gic">◷</span><span class="gname"><span class="gt">VENCE HOJE</span><span class="gsub num">segunda · 30/11</span></span><span class="gcount num">31 contas</span><span class="gtot num"><b>R$ 24.126,95</b></span><span class="gfold">+</span></div>
+    <div class="ghead g-ind"><span class="gck"></span><span class="gic">▤</span><span class="gname"><span class="gt">A VENCER</span><span class="gsub num">a partir de 01/12 · semana 43.055,14</span></span><span class="gcount num">72 contas</span><span class="gtot num"><b>R$ 115.896,97</b></span><span class="gfold">+</span></div>
+
+    <!-- grupo PAGAS (R97: por último, mais recentes primeiro; R98: linha da lei também na paga) -->
+    <div class="ghead g-ver"><span class="gck"></span><span class="gic">✓</span><span class="gname"><span class="gt">PAGAS · NOVEMBRO</span><span class="gsub num">278 conciliadas · 79 sem vínculo ⚠ · mais recentes primeiro</span></span><span class="gcount num">357 contas</span><span class="gtot num"><b>R$ 362.075,88</b></span><span class="gfold">−</span></div>
+    <div class="lrow">
+      <span><span class="pill p-ver">PAGA</span></span>
+      <span class="venc num"><b>28/11</b></span>
+      <span class="quem"><b>ENTREGADOR DELIVERY — EVANDRO</b><span class="sub"><span class="chip c-man">MANUAL</span></span></span>
+      <span class="pgto num">28/11</span>
+      <span><span class="cat ok">Salários</span></span>
+      <span class="conta-sai num">caixa loja/cofre ✓</span>
+      <span class="val num" style="color:var(--ink)">105,00</span>
+      <span class="aces"><span class="lupa">⌕</span><span class="tres">⋯</span><span class="ck"></span></span>
+    </div>
+    <div class="lrow">
+      <span><span class="pill p-ver">PAGA</span></span>
+      <span class="venc num"><b>26/11</b></span>
+      <span class="quem"><b>conta de 651,00 — paga sem conta de saída</b><span class="sub"><span class="amostra">FORA DO DRE ATÉ DECLARAR</span></span></span>
+      <span class="pgto num">26/11</span>
+      <span><span class="cat">—</span></span>
+      <span class="conta-sai"><span class="chip c-warn">⚠ sem banco</span></span>
+      <span class="val num" style="color:var(--ink)">651,00</span>
+      <span class="aces"><span class="declara">declarar conta de saída</span></span>
+    </div>
+    <div class="mais num">mais 355 pagas, das mais recentes pras antigas ⌄ <span style="color:var(--ink3);font-weight:600">· junho nunca mais abre primeiro</span></div>
 
     <!-- DE OUTRAS TELAS (R89 adaptador) -->
     <div class="outras">
@@ -712,6 +807,39 @@ function marcarPaga(contas){
 function efetivarSemLinha(){ return {casavel:true, desfazer:true, estado:'paga — aguardando extrato'}; }
 const SEM_VINCULO = {noCard:79, raioX:{efetivadasTrancadas:78, v:42611.47}, destravam:'replantio com dump conferido'};
 
+/* R96 — o filtro mora na mesa da tabela (emenda 02h12) */
+const FILTRO_BAR = {coladaNaTabela:true, tituloTemContador:false,
+  abas:{todas:true, vencidas:44, hoje:31, aVencer:72, pagasNoMes:true},
+  itens:['abas de status com conta','busca (nome, valor, vencimento, nº da nota)',
+         'período com DATA ESPECÍFICA de → até + atalhos hoje/7d/mês',
+         'status pendentes','mais filtros: visões salvas + filtro custom',
+         'recolher grupos','total do filtro (contas · R$)'],
+  duplicataMorta:'"+ Nova" da fileira de abas — a função vive no botão Nova conta',
+  funcoesDeHoje:['todas','vencidas','a vencer 7d','pagas no mês','busca','período',
+                 'status','visões salvas','filtro custom','total do filtro']};
+
+/* R97 — um clique abre tudo na mesma tela (pente 15h02) */
+const LISTA_GRUPOS = {ordem:['vencidas','vence hoje','a vencer','pagas'],
+  cliqueNaFaixa:'abre o grupo INTEIRO na mesma tela — rolagem contínua',
+  paginacaoDePaginas:false,                      // o "1/12" morre
+  ordemDentro:{vencidas:'maior atraso primeiro', hoje:'mais próximas primeiro',
+               aVencer:'mais próximas primeiro', pagas:'MAIS RECENTES primeiro'},
+  todasAbreEm:'vencidas no topo — nunca nas pagas de junho'};
+
+/* faixa-placar (pente 15h10) + vida (pente 15h13): língua Cartões v3 com força */
+const FAIXA_PLACAR = {icone:true, nomeForte:true, periodoVisivel:true,
+  contagemEmPilula:true, totalGrande:'22px à direita na cor do estado',
+  linhas:{vencimento:'15px', valor:'16px', atrasoEmPilula:true}};
+const VIDA = {placaresComGradienteGlowEOutline:true, pilulasDeEstadoGradienteTextoBranco:true,
+  chipsDeOrigemComGradiente:true, barrasIndigoRoxoComSombra:true,
+  botoesComGlow:['marcar pagas','declarar conta de saída','ligar'], heroGlowMaior:true};
+
+/* R98 — a linha da lei vale pra toda linha (pente 15h02) */
+const LINHA_DA_LEI = {valeParaTodaLinha:true, tabelaVelha:'morre',
+  avisoSemBancoPorLinha:1,                       // hoje aparece 3×
+  favorecidoDuplicadoNaDescricao:false, valorQuebraLinha:false,
+  linhaPagaMostra:['data de pagamento','conta de saída (cofre incluso)']};
+
 /* pente 00h43: zero cartaz de lei na tela — a tela é produto; prosa mora aqui no spec.
    R88 mora na MESA (quadro da diferença + sub-portas abrem lá); R90 vive nos gestos. */
 const TELA_LIMPA = {cardsDeProsaNaTela:0,
@@ -852,6 +980,31 @@ function rodaPinos(){
 
   ok('P27 zero cartaz de lei na tela — R88 mora na mesa, R90 vive nos gestos (pente 00h43)',
      TELA_LIMPA.cardsDeProsaNaTela===0 && TELA_LIMPA.ondeAsLeisAparecem.length>=4);
+
+  ok('P28 R96: filtro numa faixa só colada na tabela, título SEM contador, abas = tela viva (44/31/72), toda função de hoje com endereço',
+     FILTRO_BAR.coladaNaTabela===true && FILTRO_BAR.tituloTemContador===false &&
+     FILTRO_BAR.abas.vencidas===TELA_VIVA.vencidas.n && FILTRO_BAR.abas.hoje===TELA_VIVA.hoje.n &&
+     FILTRO_BAR.abas.aVencer===TELA_VIVA.aVencer.n && FILTRO_BAR.funcoesDeHoje.length===10 &&
+     FILTRO_BAR.itens.length===7 && !!FILTRO_BAR.duplicataMorta);
+
+  ok('P29 R97: 4 grupos na ordem vencidas→hoje→a vencer→pagas, clique abre o grupo inteiro na MESMA tela, paginação morre, pagas das mais recentes',
+     LISTA_GRUPOS.ordem.join('→')==='vencidas→vence hoje→a vencer→pagas' &&
+     LISTA_GRUPOS.paginacaoDePaginas===false && LISTA_GRUPOS.cliqueNaFaixa.includes('mesma tela') &&
+     LISTA_GRUPOS.ordemDentro.pagas.includes('RECENTES') && LISTA_GRUPOS.todasAbreEm.includes('vencidas'));
+
+  ok('P30 R98: linha da lei em TODA linha — tabela velha morre, sem-banco 1× por linha, favorecido não duplica, valor não quebra, paga mostra pagamento+conta',
+     LINHA_DA_LEI.valeParaTodaLinha===true && LINHA_DA_LEI.tabelaVelha==='morre' &&
+     LINHA_DA_LEI.avisoSemBancoPorLinha===1 && LINHA_DA_LEI.favorecidoDuplicadoNaDescricao===false &&
+     LINHA_DA_LEI.valorQuebraLinha===false && LINHA_DA_LEI.linhaPagaMostra.length===2);
+
+  ok('P31 faixa de grupo é PLACAR — ícone, nome forte, período, contagem em pílula, total 22px na cor do estado; linhas com vencimento 15px e valor 16px (pente 15h10)',
+     FAIXA_PLACAR.icone && FAIXA_PLACAR.nomeForte && FAIXA_PLACAR.periodoVisivel &&
+     FAIXA_PLACAR.contagemEmPilula && FAIXA_PLACAR.totalGrande.includes('22px') &&
+     FAIXA_PLACAR.linhas.vencimento==='15px' && FAIXA_PLACAR.linhas.valor==='16px' && FAIXA_PLACAR.linhas.atrasoEmPilula===true);
+
+  ok('P32 vida da língua Cartões v3 — placares com gradiente+glow+outline, pílulas de estado em gradiente com texto branco, chips com gradiente, barras indigo→roxo, botões com glow (pente 15h13)',
+     VIDA.placaresComGradienteGlowEOutline && VIDA.pilulasDeEstadoGradienteTextoBranco &&
+     VIDA.chipsDeOrigemComGradiente && VIDA.barrasIndigoRoxoComSombra && VIDA.botoesComGlow.length===3 && VIDA.heroGlowMaior);
 
   const falhas = P.filter(p=>p.startsWith('✗'));
   return P.join('\n') + '\n' + (falhas.length? '✗ '+falhas.length+' PINO(S) FALHARAM':'PINOS OK — '+P.length+'/'+P.length);

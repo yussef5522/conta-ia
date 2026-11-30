@@ -8,7 +8,7 @@
  */
 import type { EscopoEmAberto, MedidaDoTempo } from '@/lib/contas-pagar/rotulo-do-tempo'
 import type { Radar } from '@/lib/contas-pagar/radar'
-import { CARTOES_DO_HERO, HERO_FUNDO, PELE_CONTAS, RADAR } from '@/lib/contas-pagar/pele-das-contas'
+import { CARTOES_DO_HERO, HERO_FUNDO, HERO_VIDA, PELE_CONTAS, RADAR } from '@/lib/contas-pagar/pele-das-contas'
 
 const brl = (n: number) => `R$ ${n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const mil = (n: number) => Math.round(n).toLocaleString('pt-BR')
@@ -36,17 +36,20 @@ export function HeroDasContas({ medidas, escopoAtivo, onEscolherEscopo, pagas, r
       <button type="button" onClick={onClick} data-testid={testId} data-cartao-hero={k} aria-pressed={ativo}
         className="relative overflow-hidden rounded-[18px] px-[18px] py-[14px] text-left transition-transform hover:-translate-y-0.5"
         style={{ background: c.fundo, outline: ativo ? `3px solid ${c.ver}` : c.contorno, outlineOffset: 0 }}>
-        <div className="flex items-center gap-[7px] text-[10.5px] font-extrabold tracking-[.09em]" style={{ color: PELE_CONTAS.ink2 }}>
-          <span className="flex h-[22px] w-[22px] flex-none items-center justify-center rounded-full text-[11px] text-white" style={{ background: c.icone }}>{c.marca}</span>
+        {/* ⭐ v5 — o brilho branco do canto (`.hstat::after`) */}
+        <span aria-hidden className="pointer-events-none absolute right-[-50px] top-[-100px] h-[210px] w-[210px] rounded-full" style={{ background: HERO_VIDA.brilhoDoCartao }} data-brilho-do-cartao />
+        <div className="relative flex items-center gap-[7px] text-[10.5px] font-extrabold tracking-[.09em]" style={{ color: PELE_CONTAS.ink2 }}>
+          <span className="flex h-[24px] w-[24px] flex-none items-center justify-center rounded-full text-[11px] text-white" style={{ background: c.icone, boxShadow: HERO_VIDA.sombraDoIcone }}>{c.marca}</span>
           <span className="truncate">{rotulo}</span>
         </div>
-        <div className="mt-[5px] text-[19px] font-extrabold tabular-nums tracking-[-.02em] md:text-[26px]" style={{ color: c.valor }}>{valor}</div>
-        <div className="mt-[2px] text-[10.5px] tabular-nums md:text-[11.5px]" style={{ color: PELE_CONTAS.ink2 }}>{sub}</div>
+        <div className="relative z-[1] mt-[5px] whitespace-nowrap text-[19px] font-extrabold tabular-nums tracking-[-.02em] md:text-[28px]" style={{ color: c.valor }} data-valor-do-hero>{valor}</div>
+        <div className="relative mt-[2px] text-[10.5px] tabular-nums md:text-[11.5px]" style={{ color: PELE_CONTAS.ink2 }}>{sub}</div>
       </button>
     )
   }
   return (
     <div className="relative mb-[14px] overflow-hidden rounded-[20px] px-4 pb-[14px] pt-4 md:rounded-[24px] md:px-[22px] md:pb-[18px] md:pt-5" style={{ background: HERO_FUNDO, boxShadow: PELE_CONTAS.sh }} data-hero-contas>
+      <span aria-hidden className="pointer-events-none absolute left-[-80px] top-[-200px] h-[420px] w-[420px] rounded-full" style={{ background: HERO_VIDA.brilhoDoHero }} />
       <div className="relative mb-[12px] grid grid-cols-2 gap-[9px] md:mb-[15px] md:grid-cols-[1fr_1fr_1.1fr_1.25fr] md:gap-[13px]">
         {ORDEM.map((e) => {
           const m = medidas[e]
@@ -78,7 +81,7 @@ export function HeroDasContas({ medidas, escopoAtivo, onEscolherEscopo, pagas, r
             {radar.dias.map((d) => (
               <div key={d.dia} className="text-center" data-dia-radar={d.dia} data-hoje={d.hoje || undefined}>
                 <div className="mb-[7px] flex h-[60px] items-end justify-center md:h-[86px]">
-                  <div className="relative w-[34px] rounded-[9px_9px_4px_4px] md:w-[46px]" style={{ height: `${Math.max(4, Math.round((d.v / maxDia) * 66))}px`, background: d.hoje ? RADAR.hoje : RADAR.barra, boxShadow: d.hoje ? RADAR.hojeSombra : undefined }}>
+                  <div className="relative w-[34px] rounded-[9px_9px_4px_4px] md:w-[46px]" style={{ height: `${Math.max(4, Math.round((d.v / maxDia) * 66))}px`, background: d.hoje ? RADAR.hoje : RADAR.barra, boxShadow: d.hoje ? RADAR.hojeSombra : RADAR.barraSombra }}>
                     <span className="absolute left-1/2 top-[-17px] -translate-x-1/2 whitespace-nowrap text-[9.5px] font-extrabold tabular-nums md:top-[-19px] md:text-[11px]" style={{ color: PELE_CONTAS.ink2 }}>{d.v ? mil(d.v) : '—'}</span>
                   </div>
                 </div>

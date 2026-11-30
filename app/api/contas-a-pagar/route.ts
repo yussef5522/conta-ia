@@ -17,6 +17,7 @@ import {
 } from '@/lib/contas-pagar/list-filters'
 import { notasDeOrigem, type NotaDeOrigem } from '@/lib/stock/ponte/nota-de-origem'
 import { whereDoStatus } from '@/lib/contas-pagar/escopo'
+import { ordemDoGrupo, ordemDaColuna } from '@/lib/contas-pagar/lista-da-lei'
 import {
   ESCOPOS_EM_ABERTO,
   rotuloDoEscopo,
@@ -79,7 +80,35 @@ export async function GET(request: NextRequest) {
     // ⚠️ a LISTA recebe o mês JÁ RESOLVIDO — se ela caísse no default por conta própria,
     // card e lista poderiam recortar meses diferentes (o defeito que este sprint fecha)
     const whereList = buildPayableListWhere({ ...input, mes: mesDoRecorte }, now)
-    const orderBy = buildPayableOrderBy(input)
+    const orderBy = input.coluna
+      ? ordemDaColuna(input.coluna, input.sortDir)
+      : input.ordem === 'lei' && input.escopo ? ordemDoGrupo(input.escopo) : buildPayableOrderBy(input)
+    const incluir = {
+      category: { select: { id: true, name: true, color: true } },
+      supplier: { select: { id: true, razaoSocial: true, nomeFantasia: true } },
+      employee: { select: { id: true, nome: true } },
+      bankAccount: { select: { id: true, name: true, bankName: true, accountType: true } },
+    }
+    /**
+     * ⭐ R97 — o GRUPO da lista da lei: só as linhas (lote da rolagem contínua) + o total do grupo
+     * pelo MESMO `whereList`. ⛔ Nada de KPI aqui: os cartões têm a chamada deles.
+     */
+    if (input.soLinhas) {
+      const [linhas, totalG, somaG] = await Promise.all([
+        prisma.transaction.findMany({ where: whereList, orderBy: orderBy as never, skip: (input.page - 1) * input.limit, take: input.limit, include: incluir }),
+        prisma.transaction.count({ where: whereList }),
+        prisma.transaction.aggregate({ where: whereList, _sum: { amount: true } }),
+      ])
+      let notasG = new Map<string, NotaDeOrigem>()
+      try {
+        const ids = linhas.filter((t) => t.origin === 'ESTOQUE_NF').map((t) => t.id)
+        if (ids.length) notasG = await notasDeOrigem(empresaId, ids, prisma)
+      } catch { /* sem link, nunca sem lista */ }
+      return NextResponse.json({
+        items: linhas.map((t) => ({ ...t, notaOrigem: notasG.get(t.id) ?? null })),
+        paginacao: { total: totalG, totalValor: somaG._sum.amount ?? 0, page: input.page, limit: input.limit, totalPages: Math.max(1, Math.ceil(totalG / input.limit)) },
+      })
+    }
 
     // Sprint 5.0.3.1 (Bug #2) — KPIs respeitam dataDe/dataAte do filtro do user.
     // Removida limpeza de dataDe/dataAte/dataField; mantém limpeza de
@@ -135,7 +164,7 @@ export async function GET(request: NextRequest) {
     ] = await Promise.all([
         prisma.transaction.findMany({
           where: whereList,
-          orderBy,
+          orderBy: orderBy as never,
           skip: (input.page - 1) * input.limit,
           take: input.limit,
           include: {

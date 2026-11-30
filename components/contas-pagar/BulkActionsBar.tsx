@@ -97,7 +97,7 @@ export function BulkActionsBar({
       data-testid="bulk-actions-bar"
       data-lei-v3={leiV3 ? '' : undefined}
       // ⭐ lei v3 — a barra escura da referência (lfoot: fundo tinta, saldo em cinza-claro)
-      style={leiV3 ? { background: BARRA_DA_SELECAO.fundo, color: PECAS.tintaClara } : undefined}
+      style={leiV3 ? { background: BARRA_DA_SELECAO.fundo, color: PECAS.tintaClara, boxShadow: BARRA_DA_SELECAO.sombra } : undefined}
     >
       {/**
        * ⭐⭐ O MIOLO SEGUE O TETO DA TELA (`.barra .in{max-width:1440px;margin:0 auto;
@@ -164,6 +164,8 @@ export function BulkActionsBar({
           data-testid="bulk-mark-paid"
           aria-label="Marcar como pagas"
           className="min-h-9"
+          // ⭐ v5 — o botão verde com glow (`.lbtn.go`)
+          style={leiV3 ? { background: BARRA_DA_SELECAO.go, color: BARRA_DA_SELECAO.goTinta, boxShadow: BARRA_DA_SELECAO.goSombra, fontWeight: 800 } : undefined}
         >
           <Check className="h-3.5 w-3.5 sm:mr-1.5" />
           <span className="hidden sm:inline">{leiV3 ? 'marcar pagas — entra no DRE' : 'Marcar como pagas'}</span>

@@ -157,6 +157,16 @@ export const listPayableSchema = z.object({
   // Sort
   sortBy: sortByEnum.default('dueDate'),
   sortDir: z.enum(['asc', 'desc']).default('asc'),
+  /**
+   * ⭐ R97 (lei v5, 30/11) — `ordem=lei`: a ordem DENTRO do grupo é a da lei (`ordemDoGrupo`:
+   * vencidas = maior atraso, hoje/a vencer = mais próximas, pagas = mais recentes). Sem ele, vale
+   * a coluna clicada (`sortBy`/`sortDir`) — ordenar por toda coluna segue vivo (R95).
+   */
+  ordem: z.enum(['lei']).optional(),
+  /** ⭐ R95 — a coluna clicada no cabeçalho da linha da lei (vence a ordem da lei; usa `sortDir`) */
+  coluna: z.enum(['estado', 'vence', 'favorecido', 'pagamento', 'categoria', 'conta', 'valor']).optional(),
+  /** ⭐ R97 — o grupo da lista só precisa das LINHAS + total do grupo (os cartões vêm de outra chamada) */
+  soLinhas: z.enum(['1']).optional(),
 })
 
 export type ListPayableInput = z.infer<typeof listPayableSchema>

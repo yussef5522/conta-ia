@@ -126,6 +126,8 @@ todo gesto da mesa monta o corpo por `corpoDoGesto` e grava pelo `/api/conciliac
 `pagarContas`: EFFECTED + conta de saída OBRIGATÓRIA; banco = "aguardando extrato" casável, cofre = RECONCILED; desfazer na
 cara). Juros/multa declarados viram DESPESA FINANCEIRA (filho `dif-<conta>` da linha: DRE conta, saldo não). Parcela/fatura na
 lista só por LEITURA (`de-outras-telas.ts`, nunca cria conta). Prova de equivalência cobre as SUB-TELAS, não só a gravação.
+**v5 (R96–R98, 30/11 15h16):** a lista é os 4 grupos-placar (vencidas→hoje→a vencer→pagas) por rolagem contínua, sem
+página; grupo e "todas do filtro" pedem pela MESMA porta (`paramsDoGrupo` em `lista-da-lei.ts`); toda linha é `linhaDaLei`.
 
 **REGRA 1** teste que falha antes e passa depois · **REGRA 2** feature só está pronta se o
 dono VÊ na tela (o clique é dele) · **REGRA 3** teste EXECUTA o comportamento, nunca grep de
