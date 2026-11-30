@@ -142,7 +142,8 @@ describe('a mesa no USO (sem comentário)', () => {
   const LINHA = ler('components/conciliacao/mesa/linha-da-mesa.tsx')
   const PAGINA = ler('app/(dashboard)/conciliacao/page.tsx')
   it('R87 — os gestos saem pelas portas de hoje (resolver, /parear, unpair, fila do fluxo) e o corpo pela régua única', () => {
-    expect(MESA).toContain("postar<{ efeito?: string; deepLink?: string; consequencia?: { titulo: string; ondeReabrir: string } | null }>('/api/conciliacao/resolver', e.corpo)")
+    // ⭐ R88 (30/11) — a consequência traz o TIPO (a ponte abre o painel do sócio): mesma porta
+    expect(MESA).toContain("tipoDeRetirada?: 'PRO_LABORE' | 'DISTRIBUICAO' | null } | null }>('/api/conciliacao/resolver', e.corpo)")
     expect(MESA).toContain('/conciliation/apply-active-transfers`')
     expect(MESA).toContain('/unpair`')
     expect(MESA).toContain('/fluxo-caixa/fila`')

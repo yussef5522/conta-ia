@@ -13,6 +13,7 @@ import { efetivarSchema } from '@/lib/validations/contas-ap-ar'
 import { buildEffectivePatch, canTransition, LifecycleValidationError, type Lifecycle } from '@/lib/lifecycle'
 import { logAudit } from '@/lib/audit'
 import { reAncorarContas } from '@/lib/balance/recalcular'
+import { pagarContas, PagarError } from '@/lib/contas-pagar/pagar'
 
 interface Params {
   params: Promise<{ id: string }>
@@ -32,6 +33,8 @@ export async function PATCH(request: NextRequest, { params }: Params) {
         supplier: { select: { companyId: true } },
         customer: { select: { companyId: true } },
         category: { select: { companyId: true } },
+        // ⭐ R91 (30/11) — salário da folha em lote é ligado SÓ ao funcionário: sem isto, 422
+        employee: { select: { companyId: true } },
       },
     })
     if (!tx) {
@@ -53,7 +56,8 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       tx.bankAccount?.companyId ??
       tx.supplier?.companyId ??
       tx.customer?.companyId ??
-      tx.category?.companyId
+      tx.category?.companyId ??
+      tx.employee?.companyId
     if (!companyId) {
       return NextResponse.json(
         { erro: 'Não foi possível resolver empresa da transação' },
@@ -74,6 +78,29 @@ export async function PATCH(request: NextRequest, { params }: Params) {
         { erro: 'Conta bancária não pertence à empresa' },
         { status: 404 },
       )
+    }
+
+    /**
+     * ⭐⭐⭐ R90 (30/11) — conta A PAGAR efetivada vai pela porta única (`pagarContas`): fica paga MAS
+     * casável ("aguardando extrato") e com desfazer. ⛔ Antes: RECONCILED sem linha = trancada.
+     */
+    if (tx.lifecycle === 'PAYABLE') {
+      try {
+        await pagarContas(prisma, ctx, { companyId, ids: [id], paymentDate: data.paymentDate, bankAccountId: data.bankAccountId, via: 'efetivar' })
+      } catch (e) {
+        if (e instanceof PagarError) return NextResponse.json({ erro: e.message, code: e.code }, { status: e.status })
+        throw e
+      }
+      const transaction = await prisma.transaction.findUnique({
+        where: { id },
+        include: {
+          category: { select: { id: true, name: true, color: true } },
+          supplier: { select: { id: true, razaoSocial: true } },
+          customer: { select: { id: true, razaoSocial: true } },
+          bankAccount: { select: { id: true, name: true, bankName: true } },
+        },
+      })
+      return NextResponse.json({ transaction })
     }
 
     let patch

@@ -30,6 +30,7 @@
  * ⭐ E ele é um estado de verdade porque muda a AÇÃO: vencida já passou, a pagar ainda dá
  * tempo, e *hoje* é o dia em que o dono precisa fazer alguma coisa antes do banco fechar.
  */
+import { chaveDoDiaEmBrasilia } from '@/lib/datas/relogio-de-brasilia'
 import { janelaDoMes } from '@/lib/periodo/mes-corrente'
 
 export type StatusDaConta = 'VENCIDA' | 'VENCE_HOJE' | 'A_PAGAR' | 'PAGA'
@@ -64,8 +65,8 @@ export const ehFluxo = (s: EscopoDaLista): boolean =>
  * O relógio só EXIBE; quem decide é a data, e a data é a do fuso de quem paga.
  */
 export function inicioDoDiaBrasil(now: Date = new Date()): Date {
-  const br = new Date(now.getTime() - 3 * 60 * 60 * 1000) // UTC−3
-  return new Date(Date.UTC(br.getUTCFullYear(), br.getUTCMonth(), br.getUTCDate()))
+  // ⭐ R92 (30/11) — o calendário de America/Sao_Paulo (não um −3 cravado)
+  return chaveDoDiaEmBrasilia(now)
 }
 
 /**

@@ -29,6 +29,7 @@
 
 import { Check, Trash2, X, Wallet } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { BARRA_DA_SELECAO, PECAS } from '@/lib/contas-pagar/pele-das-contas'
 import { formatBRL } from '@/lib/format/money'
 import type { ReguaDoCaixaNaSelecao } from '@/lib/contas-pagar/regua-do-caixa-na-selecao'
 
@@ -53,6 +54,8 @@ interface Props {
   onMarkPaid: () => void
   onDelete: () => void
   onClear: () => void
+  /** ⭐ lei v3 (30/11) — a barra soma (R95): declarar conta de saída · mudar categoria · exportar seleção */
+  leiV3?: { onDeclararConta: () => void; onMudarCategoria: () => void; onExportar: () => void }
 }
 
 const TOM = {
@@ -77,6 +80,7 @@ export function BulkActionsBar({
   onMarkPaid,
   onDelete,
   onClear,
+  leiV3,
 }: Props) {
   const tom = TOM[regua.tom]
 
@@ -91,6 +95,9 @@ export function BulkActionsBar({
         animate-in slide-in-from-bottom-2 duration-200
       `}
       data-testid="bulk-actions-bar"
+      data-lei-v3={leiV3 ? '' : undefined}
+      // ⭐ lei v3 — a barra escura da referência (lfoot: fundo tinta, saldo em cinza-claro)
+      style={leiV3 ? { background: BARRA_DA_SELECAO.fundo, color: PECAS.tintaClara } : undefined}
     >
       {/**
        * ⭐⭐ O MIOLO SEGUE O TETO DA TELA (`.barra .in{max-width:1440px;margin:0 auto;
@@ -159,8 +166,15 @@ export function BulkActionsBar({
           className="min-h-9"
         >
           <Check className="h-3.5 w-3.5 sm:mr-1.5" />
-          <span className="hidden sm:inline">Marcar como pagas</span>
+          <span className="hidden sm:inline">{leiV3 ? 'marcar pagas — entra no DRE' : 'Marcar como pagas'}</span>
         </Button>
+        {leiV3 && (
+          <>
+            <Button size="sm" variant="outline" onClick={leiV3.onDeclararConta} className="min-h-9" data-testid="bulk-declarar-conta">declarar conta de saída</Button>
+            <Button size="sm" variant="outline" onClick={leiV3.onMudarCategoria} className="min-h-9" data-testid="bulk-mudar-categoria">mudar categoria</Button>
+            <Button size="sm" variant="outline" onClick={leiV3.onExportar} className="min-h-9" data-testid="bulk-exportar">exportar</Button>
+          </>
+        )}
 
         <Button
           size="sm"

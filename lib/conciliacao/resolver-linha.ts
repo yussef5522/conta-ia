@@ -264,7 +264,7 @@ async function executarGesto(input: ResolverInput, db: PrismaClient): Promise<Re
       try {
         // ⭐ 24/11 — a diferença A MAIOR declarada no card vai pela MESMA porta (o motivo da lista fechada)
         const dam = input.diferencaAceita !== undefined && input.motivoDaDiferenca
-          ? { valor: Math.abs(input.diferencaAceita), motivo: textoDoMotivo(input.motivoDaDiferenca, input.motivoLivre) }
+          ? { valor: Math.abs(input.diferencaAceita), motivo: textoDoMotivo(input.motivoDaDiferenca, input.motivoLivre), chave: input.motivoDaDiferenca }
           : null
         const r = await casarPagamentoDeCartao({ companyId: input.companyId, cardId: input.cardId, txId: tx.id, invoiceMonth: input.invoiceMonth, diferencaAMaior: dam }, db)
         // ⭐ o efeito NOMEIA a fatura que baixou — "marquei como pagamento" não seria efeito

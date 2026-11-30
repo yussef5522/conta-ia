@@ -20,6 +20,7 @@ import {
   buildCSVFilename,
   type ExportRow,
 } from '@/lib/contas-pagar/csv-export'
+import { idsDaNota } from '@/lib/contas-pagar/busca'
 
 interface Params {
   params: Promise<{ id: string }>
@@ -60,6 +61,8 @@ export async function GET(request: NextRequest, { params }: Params) {
       limit: EXPORT_MAX_ROWS,
       page: 1,
     })
+    // ⭐ R93 (30/11) — o export exporta o que a busca achou (nº da nota incluso)
+    if (input.q?.trim()) input.idsDaNota = await idsDaNota(prisma, empresaId, input.q)
 
     const where = buildPayableListWhere(input, new Date())
     const orderBy = buildPayableOrderBy(input)

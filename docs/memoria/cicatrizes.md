@@ -4178,3 +4178,29 @@ um harness que roda CADA gesto em dois mundos idênticos (corpo do botão velho 
 compara o banco campo a campo, ids trocados por papel — e o desfazer de cada um. Ele pegou 2
 diferenças reais antes do deploy: o desfazer da avulsa não passava pela porta `DESFAZER_AVULSA`
 (faltava o rastro dela) e o desfazer do estorno deixava a marca na saída original.
+
+## ⛔⛔⛔ A PROVA 15/15 QUE NÃO VIA AS SUB-TELAS — E AS 78 "TRANCADAS" QUE ERAM DO COFRE (30/11/2026)
+
+**O caso (dossiê da ponte mesa ↔ contas a pagar):** a equivalência da mesa (R87) deu 15/15 e mesmo assim
+dois furos passaram: (1) a busca manual ZERAVA diferença e atraso (`linha-da-mesa.tsx:158`) e travava o OK
+ao centavo — o 110 × 135 do dono não tinha caminho, embora o servidor aceitasse; (2) "distribuição de
+lucros" pela mesa gravava a categoria e deixava a retirada pela metade (o `WithdrawalPanel` não abria —
+a consequência `PONTE_PJ_PF` virava texto na faixa). E o servidor aceitava "juros" com diferença
+NEGATIVA, e a diferença declarada virava só texto: os juros não existiam no DRE.
+
+**Causa medida:** a prova comparava o CORPO e o banco depois de a escolha estar pronta — ela recebia
+contrato/parcela/contas de mão beijada. ***Prova de equivalência que não passa pela sub-tela prova a
+porta, não o caminho até ela.***
+
+**A lição dura nº 2 (o DADO decidiu):** a lei pedia o resgate das "79 sem vínculo → viram casáveis". Medido
+em prod (read-only): as 78 efetivadas sem linha de novembro eram TODAS do `caixa loja/cofre` (CASH: 59
+manuais 37.368,71 + 19 da NF 5.242,76) — dinheiro físico não tem extrato; "casável" seria prometer um par
+que nunca chega. O 79º era o bug real: 1 PAYABLE com `paymentDate` (651,00), a "marcar como paga"
+individual que nunca virava EFFECTED (fora do DRE). O resgate virou função idempotente que só pega
+efetivada pelo BANCO (`WHERE_PAGA_TRANCADA`): em prod, 0. O cartão diz "X conciliadas · Y sem vínculo",
+sem a promessa.
+
+**Cura:** `quadro-da-diferenca.ts` (UM quadro pro palpite e pra busca) · `diferenca-financeira.ts` (sinal
+confere; juros/multa = filho ADJUSTMENT `dif-<conta>` da linha → DRE conta, saldo/fluxo não; cartão idem) ·
+painel do sócio na mesa · `sub-portas.ts` (contrato+parcela+vencimento; aporte + acumulado) · equivalência
+18/18 com juros, desconto e distribuição · `pagarContas` porta única (individual = lote = efetivar).

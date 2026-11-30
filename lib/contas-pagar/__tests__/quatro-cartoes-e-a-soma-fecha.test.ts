@@ -21,7 +21,9 @@ const ler = (p: string) => readFileSync(join(process.cwd(), p), 'utf-8')
 /** ⚠️ sem comentário: o arquivo que DOCUMENTA a remoção não pode ser o que a reprova */
 const semComentario = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
 
-const PAGINA = 'app/(dashboard)/contas-a-pagar/page.tsx'
+// ⭐ 30/11 — a tela dos cartões do tempo vive em /antiga até 07/12; a nova herda estes invariantes no
+// guard da lei v3 (`contas-bate-com-a-lei.test.tsx`)
+const PAGINA = 'app/(dashboard)/contas-a-pagar/antiga/page.tsx'
 const ROTA = 'app/api/contas-a-pagar/route.ts'
 
 /** ⭐ 23h de São Paulo do dia 13 — o servidor em UTC já diz 14 */

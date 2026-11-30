@@ -27,6 +27,7 @@ interface ContaPagamento {
 }
 
 import { formatBRL } from '@/lib/format/money'
+import { diaEmBrasilia } from '@/lib/datas/relogio-de-brasilia'
 
 interface Props {
   open: boolean
@@ -55,7 +56,7 @@ interface Props {
 }
 
 function todayISO(): string {
-  return new Date().toISOString().slice(0, 10)
+  return diaEmBrasilia()
 }
 
 export function MarkPaidBulkDialog({
@@ -193,8 +194,7 @@ export function MarkPaidBulkDialog({
           {/* Sprint Caixa — Pagar com (opcional) */}
           <div className="space-y-1.5">
             <Label htmlFor="bulk-pay-account">
-              Pagar com{' '}
-              <span className="font-normal text-muted-foreground">— opcional</span>
+              Saiu de qual conta?
             </Label>
             <select
               id="bulk-pay-account"
@@ -206,7 +206,8 @@ export function MarkPaidBulkDialog({
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
               data-testid="bulk-pay-account"
             >
-              <option value="">Não definir conta agora</option>
+              {/* ⭐ R90 (30/11) — sem conta de saída a despesa não entra no DRE: a escolha é obrigatória */}
+              <option value="">escolha — banco ou caixa/cofre</option>
               <optgroup label="Bancos">
                 {contas
                   .filter((c) => c.accountType !== 'CASH')
@@ -279,7 +280,7 @@ export function MarkPaidBulkDialog({
           </Button>
           <Button
             onClick={executar}
-            disabled={loading || !date}
+            disabled={loading || !date || !bankAccountId}
             type="button"
             data-testid="bulk-mark-paid-confirm"
           >

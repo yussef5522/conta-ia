@@ -1,0 +1,902 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>CONTAS A PAGAR (financeiro) — referência v3 APROVADA</title>
+<!--
+═══════════════════════════════════════════════════════════════════════════════
+CONTAS A PAGAR — ARQUIVO-LEI (referência v3 APROVADA) · 30/11/2026
+APROVADA pelo dono em 30/11/2026 00h48 — "ok vamos fazer".
+Campanha: contas a pagar nível mesa OU MAIOR + ponte com a mesa 100% verificada.
+Pele: LÍNGUA CLARA DA CASA (família Cartões v3). R84 é exclusiva da conciliação.
+v2 = pente do dono em 30/11 00h25 (print da tela VIVA): "tem coisas que não tem
+na tela nova e tela nova tem que ter MAIS opções, não é menos" → virou a R95.
+Números desta lei = os do print vivo (fecham ao centavo com o raio-X do dossiê:
+44.947,92 + 24.126,95 = 69.074,87 e 44 + 31 = 75 — pino P2).
+v3 = pente de 30/11 00h43: (1) CARTAZ DE LEI FORA DA TELA — os cards "PAGAR TEM
+UM EFEITO SÓ" e "A PONTE 110×135" eram prosa na UI ("não dá para entender nada…
+nenhum sistema gigante do mundo tem isso"); prosa na UI é fracasso de sistema
+(lei do dono). R88 MORA NA MESA (tela de conciliação) — o quadro da diferença e
+as sub-portas abrem LÁ; R90 é comportamento — aparece onde o gesto acontece
+(botão "marcar pagas — entra no DRE", estado casável, desfazer), nunca em card.
+As leis seguem valendo inteiras NO SPRINT; só não têm cartaz.
+(2) VENCE HOJE e A VENCER ganham o MESMO destaque de VENCIDAS — os três estados
+são o nome da tela: hero com os três tingidos em peso igual + faixas de grupo
+coloridas na lista.
+
+── LEIS NOVAS ──────────────────────────────────────────────────────────────────
+
+R95 — A TELA NOVA NUNCA TEM MENOS (lei do pente de 30/11). TODA função da tela
+     de hoje atravessa viva: + Nova conta a pagar · Importar Excel · Exportar
+     CSV · Imprimir · contas removidas (lixeira) · busca · período · status ·
+     ordenar por TODA coluna · grupos com total e seleção do grupo · colapsar
+     grupos · menu completo da linha (editar · marcar como paga · procurar no
+     extrato · efetivar com banco · duplicar · excluir) · lupa por linha ·
+     seleção com SIMULAÇÃO DO SALDO ("saldo hoje → pagando fica") · coluna
+     Pagamento · aviso "sem banco". Porta nova só se SOMA (histórico, agendar
+     repetição, folha em lote, declarar conta de saída, mudar categoria em
+     lote). Prova: lista de ações de hoje ⊆ lista da tela nova, pino a pino.
+
+R88 — A PONTE INTEIRA NA MESA. A busca manual entrega o MESMO quadro do palpite:
+     diferença declarada (quanto, por quê) + atraso declarado — nada de zerar
+     campos no caminho (hoje linha-da-mesa.tsx:158 apaga diferença e atraso).
+     O OK não exige centavo igual quando a diferença está declarada (162-163
+     ganha o quadro; o servidor JÁ aceita — a mesa é que não oferece).
+     O SINAL CONFERE com o motivo: juros/multa = pagou A MAIS; desconto = pagou
+     A MENOS; sinal errado a mesa recusa e diz porquê (reconcile.ts:250-252
+     hoje aceita "juros" pagando a menos). A diferença declarada como juros/
+     multa VIRA lançamento de DESPESA FINANCEIRA no DRE, com rastro apontando
+     conta e linha do banco (reconcile.ts:296-334 hoje joga fora — mesmo furo
+     já topado nos cartões: entra junto). E as SUB-PORTAS abrem pela mesa
+     iguaizinhas à tela antiga: distribuição de lucros abre o painel do sócio
+     (sócio · retirou ou já gastou · confirmar), empréstimo abre o escolhedor
+     de contrato e parcela, investimento abre o aporte MOSTRANDO O ACUMULADO.
+     A prova de equivalência (R87) passa a cobrir as sub-telas gesto a gesto —
+     foi por não cobrir que os furos passaram na 15/15.
+
+R89 — TUDO QUE VENCE NUMA TELA SÓ. Parcelas de empréstimo e faturas de cartão
+     aparecem AQUI como linhas, por ADAPTADOR DE LEITURA: origem na cara
+     (chip EMPRÉSTIMO / FATURA) e ação pela porta própria (pagar parcela →
+     porta única dos empréstimos; ver fatura → tela de cartões).
+     ⛔ NUNCA viram contas de verdade — seria o dobro no DRE.
+     Hoje vencem invisíveis a esta tela: 15 parcelas (59.933,37 em 60 dias)
+     e 4 faturas de novembro (17.043,00).
+
+R90 — PAGAR TEM UM EFEITO SÓ. Marcar paga — uma ou em lote — faz O MESMO:
+     conta paga, DRE realizado (hoje a individual SOME do DRE e o lote acerta;
+     dois caminhos viram um). Efetivada SEM linha do banco continua CASÁVEL:
+     quando o extrato chegar, a mesa oferece o par (hoje tranca pra sempre).
+     O card PAGAS da tela viva mostra a ferida: 357 pagas · 278 conciliadas ·
+     79 SEM VÍNCULO — essas 79 viram casáveis (raio-X: 78 efetivadas trancadas,
+     42.611,47; destravam no replantio com dump conferido). Desfazer na cara,
+     sempre. "Paguei por fora" declara a origem (cofre, dinheiro) e vira saída
+     de verdade na conta certa.
+
+R91 — O MÊS QUE SE REPETE SE LANÇA EM LOTE. Folha: as 22 contas de salário
+     entram de UMA vez — repete a do mês passado ou cola a lista — cada uma
+     ligada ao funcionário (hoje: digitadas uma a uma, 9 minutos no rastro;
+     tiele e tauan do print moram aí). Recorrentes: o sistema DETECTA quem
+     repete (33 fornecedores; 9 certeiros ≥5 meses) e OFERECE agendar —
+     o dono liga, nunca sozinho, tudo com rastro e editável.
+
+R92 — RELÓGIO DE BRASÍLIA. Toda data desta tela no fuso do dono: status,
+     filtros, diálogos e sugestões. Lançar conta às 22h não sugere mais
+     "amanhã" (hoje o diálogo vive em UTC e pula o dia depois das 21h —
+     e o dono trabalha depois da meia-noite: print é de 00h25).
+
+R93 — BUSCA ACHA SEMPRE (filha da R86). O campo de hoje já PROMETE
+     "fornecedor, descrição, nota…" — agora a nota ACHA de verdade (hoje o
+     nº da nota não retorna nada). Zero resultado diz porquê e oferece criar
+     avulsa na mesma porta.
+
+R94 — LINHA CONTA SUA HISTÓRIA. Toda conta mostra de onde veio (origem:
+     NF ✓ · manual · folha · recorrência) e por onde andou (nasceu da NF ·
+     categoria dada · paga pela mesa) — o rastro JÁ EXISTE no banco;
+     a tela é que não mostra. Entra no menu da linha: "histórico".
+
+── O QUE FICA DO MOTOR (MANTER — agora sob a R95, com prova) ──────────────────
+     status calculado ✓ · lixeira que restaura ✓ · visões salvas ✓ ·
+     filtros ricos ✓ · excluir de verdade ✓ · grupos com total ✓ ·
+     ordenação ✓ · simulação do saldo ✓ · importar Excel ✓ · imprimir ✓.
+     Fichado SEM lei (não morde hoje): efetivar 422 com conta só-funcionário.
+
+── HERDADAS APLICADAS ─────────────────────────────────────────────────────────
+     S15 tela muda · S17/S19 todo número se prova · S18 celular nunca esconde
+     dinheiro · S22 incompleto declarado ("amostra") · S24 largura da área
+     útil · R66 linhas compactas, detalhe sob clique · R75 resolve-se AQUI,
+     zero prosa · R85 categoria mesma porta + frequentes primeiro ·
+     R87 a casca muda, as portas não (equivalência c/ sub-telas).
+
+ESPECIFICAÇÃO EXECUTÁVEL: último <script> — roda em node (PINOS) e no browser.
+═══════════════════════════════════════════════════════════════════════════════
+-->
+<style>
+:root{
+  --bg:#F4F5F7;--card:#fff;--ink:#0B1220;--ink2:#5A6475;--ink3:#8B93A3;--line:#E9EBF1;
+  --ind:#4F46E5;--indbg:#EEF0FF;--rox:#7C3AED;--roxbg:#F4EDFF;
+  --amb:#B45309;--ambbg:#FEF3C7;--ver:#0F766E;--verbg:#D6F2EC;
+  --ros:#BE123C;--rosbg:#FDE8EC;
+  --mesa:#0D1424;--papel:#FBF6EC;--okc:#10B981;
+  --sh:0 1px 2px rgba(10,15,30,.05),0 10px 28px rgba(10,15,30,.07);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro Text",Inter,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;padding:26px 0 60px}
+.page{width:1600px;margin:0 auto 46px;background:var(--bg);border-radius:30px;padding:26px 30px 34px;box-shadow:0 20px 60px rgba(10,15,30,.12)}
+.num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+/* masthead + ações do topo (R95) */
+.mast{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.mast h1{font-size:21px;letter-spacing:-.02em}
+.mast .vpill{font-size:10.5px;font-weight:800;letter-spacing:.08em;background:var(--ink);color:#fff;border-radius:999px;padding:4px 11px}
+.acts{margin-left:auto;display:flex;gap:8px;align-items:center}
+.abtn{font-size:12.5px;font-weight:700;color:var(--ink2);background:#fff;border-radius:999px;padding:8px 14px;cursor:pointer;box-shadow:var(--sh)}
+.abtn.prim{background:linear-gradient(135deg,#4F46E5,#6D28D9);color:#fff;font-weight:800}
+.abtn.prim .sub{font-weight:600;opacity:.8}
+/* hero */
+.hero{background:linear-gradient(135deg,#FDF1F4 0%,#FDF6EC 48%,#F7F8FC 100%);border-radius:24px;box-shadow:var(--sh);padding:20px 22px 18px;margin-bottom:14px;position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,rgba(190,18,60,.10),transparent 65%);top:-200px;left:-80px}
+.hgrid{display:grid;grid-template-columns:1fr 1fr 1.1fr 1.25fr;gap:13px;position:relative;margin-bottom:15px}
+.hstat{border-radius:18px;padding:14px 18px;cursor:pointer;transition:transform .15s;position:relative;overflow:hidden}
+.hstat::after{content:"";position:absolute;width:150px;height:150px;border-radius:50%;top:-70px;right:-40px;background:radial-gradient(circle,rgba(255,255,255,.55),transparent 70%)}
+.hstat:hover{transform:translateY(-2px)}
+.hstat .hl{font-size:10.5px;font-weight:800;letter-spacing:.09em;color:var(--ink2);display:flex;align-items:center;gap:7px}
+.hstat .hl .ic{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;color:#fff;flex:0 0 auto}
+.hstat .hv{font-size:26px;font-weight:800;letter-spacing:-.02em;margin-top:5px}
+.hstat .hs{font-size:11.5px;color:var(--ink2);margin-top:2px}
+.hstat .hs .ver{font-weight:800}
+.hstat .hs .warn{color:var(--amb);font-weight:800}
+.hstat.vcd{background:linear-gradient(135deg,#FDE8EC,#FAD2DC);outline:2.5px solid rgba(190,18,60,.35)} .hstat.vcd .hv{color:var(--ros)} .hstat.vcd .hs .ver{color:var(--ros)}
+.hstat.hj{background:linear-gradient(135deg,#FEF3C7,#FCE9AC);outline:2.5px solid rgba(180,83,9,.35)} .hstat.hj .hv{color:#92400E} .hstat.hj .hs .ver{color:var(--amb)}
+.hstat.av{background:linear-gradient(135deg,#EEF0FF,#DFE4FF);outline:2.5px solid rgba(79,70,229,.3)} .hstat.av .hv{color:#3730A3} .hstat.av .hs .ver{color:var(--ind)}
+.hstat.pg{background:linear-gradient(135deg,#D6F2EC,#C3EBDF)} .hstat.pg .hv{color:var(--ver)} .hstat.pg .hs .ver{color:var(--ver)}
+/* radar */
+.radar{position:relative;background:rgba(255,255,255,.65);border-radius:18px;padding:13px 18px 11px}
+.radar .rt{font-size:11px;font-weight:800;letter-spacing:.1em;color:var(--ink3);margin-bottom:10px;display:flex;gap:8px;align-items:baseline}
+.radar .rt .rsum{margin-left:auto;font-weight:700;color:var(--ink2);letter-spacing:0;font-size:12px}
+.rdays{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;align-items:end}
+.rday{text-align:center;cursor:pointer}
+.rbarw{height:86px;display:flex;align-items:flex-end;justify-content:center;margin-bottom:7px}
+.rbar{width:46px;border-radius:9px 9px 4px 4px;background:linear-gradient(180deg,#6366F1,#4F46E5);min-height:4px;position:relative}
+.rday.hoje .rbar{background:linear-gradient(180deg,#F59E0B,#D97706);box-shadow:0 6px 16px rgba(217,119,6,.35)}
+.rbar .rv{position:absolute;top:-19px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:800;color:var(--ink2);white-space:nowrap}
+.rday .rd{font-size:11.5px;font-weight:700;color:var(--ink2)}
+.rday.hoje .rd{color:var(--amb)}
+.rday .rn{font-size:10.5px;color:var(--ink3)}
+.rday.hoje .rhoje{display:inline-block;font-size:9px;font-weight:800;letter-spacing:.08em;background:var(--amb);color:#fff;border-radius:999px;padding:1px 6px;margin-left:4px;vertical-align:1px}
+/* banner sem categoria */
+.scat{display:flex;align-items:center;gap:12px;background:var(--ambbg);border-radius:16px;padding:11px 16px;margin-bottom:14px;box-shadow:var(--sh)}
+.scat .si{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#F59E0B,#B45309);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;flex:0 0 auto}
+.scat b{color:var(--amb)}
+.scat .sgo{margin-left:auto;font-size:12.5px;font-weight:800;color:var(--amb);cursor:pointer;white-space:nowrap}
+/* lista + filtros (R95: busca, período, status, total do filtro) */
+.lista{background:var(--card);border-radius:24px;box-shadow:var(--sh);padding:18px 22px 16px;margin-bottom:16px}
+.filtros{display:flex;align-items:center;gap:10px;margin-bottom:13px;flex-wrap:wrap}
+.busca{display:flex;align-items:center;gap:8px;background:#F3F4F8;border-radius:12px;padding:9px 13px;min-width:430px}
+.busca input{border:0;background:none;outline:none;font:inherit;color:var(--ink);width:120px}
+.busca .bq{color:var(--ink3);font-size:13px}
+.fsel{font-size:12.5px;font-weight:700;color:var(--ink2);background:#F3F4F8;border-radius:12px;padding:9px 14px;cursor:pointer;white-space:nowrap}
+.fsel b{color:var(--ink)}
+.ftot{margin-left:auto;font-size:13px;color:var(--ink2)}
+.ftot b{color:var(--ink)}
+.colapsa{font-size:11.5px;font-weight:800;color:var(--ind);background:var(--indbg);border-radius:999px;padding:6px 12px;cursor:pointer;white-space:nowrap}
+/* cabeçalho ordenável (R95) */
+.lhead{display:grid;grid-template-columns:92px 80px 1fr 95px 165px 140px 110px 148px;gap:11px;font-size:10.5px;font-weight:800;letter-spacing:.08em;color:var(--ink3);padding:4px 12px 8px;border-bottom:1px solid var(--line)}
+.lhead span{cursor:pointer;white-space:nowrap}
+.lhead .sv{color:#C2C8D6;font-weight:400}
+/* grupos com total e seleção (R95) */
+.ghead{display:flex;align-items:center;gap:11px;padding:11px 14px;font-size:12.5px;cursor:pointer;border-radius:12px;margin:8px 0 3px}
+.ghead .gck{width:17px;height:17px;border-radius:50%;border:1.5px solid rgba(10,15,30,.25);flex:0 0 auto;background:rgba(255,255,255,.6)}
+.ghead .gt{font-weight:800;letter-spacing:.06em;font-size:13px}
+.ghead .gt.ros{color:var(--ros)}
+.ghead .gn{color:var(--ink2)}
+.ghead .gn b{color:var(--ink);font-size:13.5px}
+.ghead .gfold{margin-left:auto;color:var(--ink2);font-weight:800}
+.ghead.g-ros{background:var(--rosbg)}
+.ghead.g-amb{background:var(--ambbg)}
+.ghead.g-ind{background:var(--indbg)}
+/* linhas */
+.lrow{display:grid;grid-template-columns:92px 80px 1fr 95px 165px 140px 110px 148px;gap:11px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:12px;position:relative}
+.lrow:hover{background:#F8F9FC}
+.lrow.vcd{box-shadow:inset 3px 0 0 #E11D48}
+.pill{font-size:10.5px;font-weight:800;letter-spacing:.05em;border-radius:999px;padding:4px 10px;white-space:nowrap;display:inline-block}
+.p-ros{background:var(--rosbg);color:var(--ros)} .p-amb{background:var(--ambbg);color:var(--amb)}
+.p-ind{background:var(--indbg);color:#3730A3} .p-ver{background:var(--verbg);color:var(--ver)}
+.venc{font-size:12.5px}
+.venc b{display:block;font-size:13.5px}
+.venc .at{font-size:10.5px;font-weight:800;color:var(--ros)}
+.quem{min-width:0}
+.quem b{font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.quem .sub{font-size:11.5px;color:var(--ink3);margin-top:1px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pgto{font-size:12.5px;color:var(--ink3);text-align:center}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:800;letter-spacing:.04em;border-radius:999px;padding:3px 9px;white-space:nowrap}
+.c-nf{background:var(--verbg);color:var(--ver)} .c-man{background:#EEF0F6;color:var(--ink2)}
+.c-folha{background:var(--indbg);color:#3730A3} .c-emp{background:var(--roxbg);color:#6D28D9}
+.c-fat{background:#E7F0FE;color:#1D4ED8} .c-rec{background:var(--ambbg);color:var(--amb)}
+.c-warn{background:var(--ambbg);color:var(--amb)}
+.cat{font-size:12px;font-weight:700;color:var(--ink2);background:#F3F4F8;border-radius:999px;padding:5px 11px;display:inline-block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cat.ok{background:var(--verbg);color:var(--ver)}
+.cat.falta{background:var(--ambbg);color:var(--amb);font-weight:800;cursor:pointer}
+.conta-sai{font-size:12px;color:var(--ink2)}
+.conta-sai .nd{color:var(--ink3)}
+.val{font-size:14.5px;font-weight:800;text-align:right;color:var(--ros)}
+.aces{display:flex;align-items:center;gap:7px;justify-content:flex-end}
+.aces .lupa,.aces .tres{width:26px;height:26px;border-radius:8px;background:#F3F4F8;color:var(--ink2);display:flex;align-items:center;justify-content:center;font-size:13px;cursor:pointer;flex:0 0 auto}
+.ck{width:17px;height:17px;border-radius:50%;border:1.5px solid #C9CEDB;display:inline-block;position:relative;flex:0 0 auto;cursor:pointer}
+.ck.on{background:var(--ind);border-color:var(--ind)}
+.ck.on::after{content:"✓";color:#fff;font-size:11px;font-weight:800;position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.mais{font-size:13px;font-weight:700;color:var(--ind);padding:11px 12px;cursor:pointer}
+/* menu da linha (R95: as 6 de hoje + 2 novas) */
+.rmenu{position:absolute;right:46px;top:40px;z-index:30;background:#fff;border-radius:16px;box-shadow:0 6px 16px rgba(10,15,30,.10),0 24px 60px rgba(10,15,30,.18);padding:8px;width:265px}
+.rmenu .mi{display:flex;align-items:center;gap:10px;font-size:13.5px;font-weight:600;color:var(--ink);padding:8px 11px;border-radius:10px;cursor:pointer}
+.rmenu .mi:hover{background:#F3F4F8}
+.rmenu .mi .mic{width:17px;text-align:center;color:var(--ink3);font-size:13px}
+.rmenu .mi .novo{margin-left:auto;font-size:9px;font-weight:800;letter-spacing:.06em;background:var(--verbg);color:var(--ver);border-radius:999px;padding:2px 7px}
+.rmenu .mi.del{color:var(--ros)} .rmenu .mi.del .mic{color:var(--ros)}
+.rmenu .sep{height:1px;background:var(--line);margin:5px 8px}
+/* acordeão */
+.lexp{display:none;grid-column:1/-1;background:#F8F9FC;border-radius:14px;padding:13px 16px;margin:2px 4px 8px}
+.lrow.aberta + .lexp{display:block}
+.lexp .xr{display:flex;gap:14px;align-items:center;padding:5px 0;font-size:13px;border-bottom:1px dashed var(--line)}
+.lexp .xr:last-child{border:0}
+.lexp .xr .xv{margin-left:auto;font-weight:700}
+.lexp .xnote{font-size:12px;color:var(--ink2);margin-top:8px}
+.lexp .xnote b{color:var(--ink)}
+.amostra{font-size:9.5px;font-weight:800;letter-spacing:.07em;background:#EEF0F6;color:var(--ink3);border-radius:999px;padding:2px 7px}
+.hist{font-size:12px;color:var(--ink2);line-height:1.8}
+.hist .hdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#C9CEDB;margin-right:7px}
+.hist .hdot.v{background:var(--ver)}
+/* menu dar nome */
+.catmenu{display:none;grid-column:1/-1;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;margin:0 4px 8px;box-shadow:var(--sh)}
+.catmenu.aberto{display:flex;gap:8px;flex-wrap:wrap}
+.copt{font-size:12.5px;font-weight:700;background:#F3F4F8;border-radius:999px;padding:7px 13px;cursor:pointer}
+.copt.freq{background:var(--verbg);color:var(--ver)}
+.copt.buscar{background:var(--indbg);color:#3730A3}
+/* de outras telas */
+.outras{margin-top:14px;border-top:2px solid var(--line);padding-top:12px}
+.outras .ot{font-size:11px;font-weight:800;letter-spacing:.1em;color:var(--ink3);display:flex;gap:10px;align-items:baseline;margin-bottom:8px}
+.outras .ot .veto{font-size:10.5px;letter-spacing:.03em;color:var(--ros);font-weight:800}
+.orow{display:grid;grid-template-columns:92px 80px 1fr 95px 165px 140px 110px 148px;gap:11px;align-items:center;padding:10px 12px;border-radius:12px;background:linear-gradient(90deg,#FBFAFF,#fff)}
+.orow .acao{font-size:12.5px;font-weight:800;color:var(--rox);cursor:pointer;text-align:right;white-space:nowrap}
+.orow+.orow{margin-top:6px}
+.osum{font-size:12px;color:var(--ink2);margin-top:9px}
+.osum b{color:var(--ink)}
+/* footer seleção (R95: simulação do saldo de hoje) */
+.lfoot{display:flex;align-items:center;gap:14px;background:var(--ink);color:#fff;border-radius:16px;padding:11px 16px;margin-top:14px;flex-wrap:wrap}
+.lfoot .ln{font-size:13px}
+.lfoot .ln b{font-size:14px}
+.lfoot .saldo{font-size:12.5px;color:#AEB6CC;background:rgba(255,255,255,.07);border-radius:999px;padding:6px 13px}
+.lfoot .saldo b{color:#FCA5B4}
+.lfoot .saldo .ok{color:#6EE7B7}
+.lbtn{font-size:12.5px;font-weight:800;border-radius:999px;padding:8px 15px;cursor:pointer;background:rgba(255,255,255,.14);color:#fff;white-space:nowrap}
+.lbtn.go{background:#10B981;color:#04281C}
+.lbtn.del{background:rgba(225,29,72,.25);color:#FCA5B4}
+.lfoot .lsp{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+/* grids baixo */
+.cols{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;margin-bottom:16px;align-items:start}
+.card{background:var(--card);border-radius:24px;box-shadow:var(--sh);padding:20px 22px}
+.card h2{font-size:12px;letter-spacing:.11em;color:var(--ink3);margin-bottom:13px;display:flex;align-items:center;gap:8px}
+.card h2 .dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto}
+.card h2 .lei{margin-left:auto;font-size:10px;font-weight:800;background:#F3F4F8;color:var(--ink2);border-radius:999px;padding:3px 9px;letter-spacing:.05em}
+/* recorrência */
+.recrow{display:grid;grid-template-columns:1fr 110px 86px 92px;gap:10px;align-items:center;padding:9px 10px;border-bottom:1px solid var(--line);font-size:13px}
+.recrow:last-of-type{border:0}
+.recrow .rnome b{display:block;font-size:13.5px}
+.recrow .rnome span{font-size:11px;color:var(--ink3)}
+.recrow .rv{font-weight:700;text-align:right}
+.recrow .rd{font-size:12px;color:var(--ink2);text-align:center}
+.ligar{font-size:11.5px;font-weight:800;color:#fff;background:linear-gradient(135deg,#4F46E5,#7C3AED);border-radius:999px;padding:6px 0;text-align:center;cursor:pointer}
+.ligada{font-size:11.5px;font-weight:800;color:var(--ver);background:var(--verbg);border-radius:999px;padding:6px 0;text-align:center}
+.recnota{font-size:12px;color:var(--ink2);margin-top:10px;line-height:1.6}
+.recnota b{color:var(--ink)}
+.folha{margin-top:14px;background:linear-gradient(135deg,#EEF0FF,#F7F5FF);border-radius:16px;padding:13px 15px}
+.folha b{font-size:13.5px}
+.folha p{font-size:12.5px;color:var(--ink2);margin-top:4px;line-height:1.55}
+.folha .fbtns{display:flex;gap:8px;margin-top:9px}
+.fbtn{font-size:12px;font-weight:800;border-radius:999px;padding:7px 13px;cursor:pointer;background:#fff;color:#3730A3;box-shadow:var(--sh)}
+/* phone */
+.page.phone{width:434px;padding:20px 22px 28px}
+.ph{width:390px;margin:0 auto}
+.ph .mast h1{font-size:17px}
+.ph .mast .abtn.prim{padding:7px 12px;font-size:11.5px;margin-left:auto}
+.ph .hero{padding:16px 16px 14px;border-radius:20px}
+.ph .hgrid{grid-template-columns:1fr 1fr;gap:9px;margin-bottom:12px}
+.ph .hstat{padding:11px 13px;border-radius:14px}
+.ph .hstat .hv{font-size:19px}
+.ph .hstat .hs{font-size:10.5px}
+.ph .radar{padding:11px 12px 9px;overflow-x:auto}
+.ph .rdays{grid-template-columns:repeat(7,52px);gap:7px;width:max-content}
+.ph .rbar{width:34px}
+.ph .rbarw{height:60px}
+.ph .rbar .rv{font-size:9.5px;top:-16px}
+.ph .lista{padding:13px 14px 12px;border-radius:20px}
+.ph .ltophone{display:flex;gap:7px;margin-bottom:8px;flex-wrap:wrap}
+.ph .fsel{padding:7px 11px;font-size:11.5px}
+.ph .prow{display:flex;align-items:center;gap:10px;padding:11px 4px;border-bottom:1px solid var(--line)}
+.ph .prow .pq{min-width:0;flex:1}
+.ph .prow .pq b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph .prow .pq .sub{font-size:11px;color:var(--ink3);margin-top:1px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ph .prow .pv{text-align:right}
+.ph .prow .pv b{display:block;font-size:14.5px;color:var(--ros)}
+.ph .prow .pv .pill{margin-top:3px}
+.ph .pfoot{background:var(--ink);border-radius:14px;padding:10px 13px;margin-top:12px;color:#fff}
+.ph .pfoot .pf1{font-size:12.5px;font-weight:800}
+.ph .pfoot .pf2{font-size:11px;color:#AEB6CC;margin:3px 0 8px}
+.ph .pfoot .pf2 b{color:#FCA5B4}
+.ph .pfoot .pfb{display:flex;gap:7px}
+.ph .pfoot .lbtn{flex:1;text-align:center;padding:7px 0;font-size:11.5px}
+.ph .scat{padding:9px 12px;font-size:12.5px}
+</style>
+</head>
+<body>
+
+<!-- ═════════ TELÃO (S24: container 1600) ═════════ -->
+<div class="page" id="w1">
+  <div class="mast">
+    <h1>Contas a pagar</h1>
+    <span class="vpill">REFERÊNCIA V3</span>
+    <span class="chip c-nf" style="font-size:10px">R95: NADA DE HOJE SE PERDE</span>
+    <div class="acts">
+      <span class="abtn">contas removidas</span>
+      <span class="abtn">⇩ Exportar CSV</span>
+      <span class="abtn">⎙ Imprimir</span>
+      <span class="abtn">⇪ Importar Excel</span>
+      <span class="abtn prim">+ Nova conta <span class="sub">· avulsa · folha em lote · recorrente ⌄</span></span>
+    </div>
+  </div>
+
+  <!-- HERO: os 4 cartões da tela viva + radar -->
+  <div class="hero">
+    <div class="hgrid">
+      <div class="hstat vcd">
+        <div class="hl"><span class="ic" style="background:linear-gradient(135deg,#F43F5E,#BE123C)">!</span>VENCIDAS · ATÉ 29/11</div>
+        <div class="hv num">R$ 44.947,92</div>
+        <div class="hs num">44 contas · <span class="ver">ver →</span></div>
+      </div>
+      <div class="hstat hj">
+        <div class="hl"><span class="ic" style="background:linear-gradient(135deg,#F59E0B,#B45309)">◷</span>VENCE HOJE · SEG 30/11</div>
+        <div class="hv num">R$ 24.126,95</div>
+        <div class="hs num">31 contas · <span class="ver">ver →</span></div>
+      </div>
+      <div class="hstat av">
+        <div class="hl"><span class="ic" style="background:linear-gradient(135deg,#6366F1,#4F46E5)">▤</span>A VENCER · A PARTIR DE 01/12</div>
+        <div class="hv num">R$ 115.896,97</div>
+        <div class="hs num">72 contas · semana: 27 · 43.055,14 · <span class="ver">ver →</span></div>
+      </div>
+      <div class="hstat pg">
+        <div class="hl"><span class="ic" style="background:linear-gradient(135deg,#34D399,#0F766E)">✓</span>PAGAS · NOVEMBRO</div>
+        <div class="hv num">R$ 362.075,88</div>
+        <div class="hs num">357 contas · 278 conciliadas · <span class="warn">79 sem vínculo → viram casáveis</span></div>
+      </div>
+    </div>
+    <div class="radar">
+      <div class="rt">O RADAR DA SEMANA <span class="rsum num">ter→dom = 27 contas · R$ 43.055,14 · além da semana: 45 · 72.841,83</span></div>
+      <div class="rdays">
+        <div class="rday hoje"><div class="rbarw"><div class="rbar" style="height:66px"><span class="rv num">24.127</span></div></div><div class="rd">SEG 30<span class="rhoje">HOJE</span></div><div class="rn num">31 contas</div></div>
+        <div class="rday"><div class="rbarw"><div class="rbar" style="height:34px"><span class="rv num">12.410</span></div></div><div class="rd">TER 01</div><div class="rn num">7 contas</div></div>
+        <div class="rday"><div class="rbarw"><div class="rbar" style="height:11px"><span class="rv num">3.980</span></div></div><div class="rd">QUA 02</div><div class="rn num">3 contas</div></div>
+        <div class="rday"><div class="rbarw"><div class="rbar" style="height:27px"><span class="rv num">9.665</span></div></div><div class="rd">QUI 03</div><div class="rn num">6 contas</div></div>
+        <div class="rday"><div class="rbarw"><div class="rbar" style="height:24px"><span class="rv num">8.722</span></div></div><div class="rd">SEX 04</div><div class="rn num">5 contas</div></div>
+        <div class="rday"><div class="rbarw"><div class="rbar" style="height:18px"><span class="rv num">6.387</span></div></div><div class="rd">SÁB 05</div><div class="rn num">4 contas</div></div>
+        <div class="rday"><div class="rbarw"><div class="rbar" style="height:5px"><span class="rv num">1.890</span></div></div><div class="rd">DOM 06</div><div class="rn num">2 contas</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- banner sem categoria (R85/R75) -->
+  <div class="scat">
+    <span class="si">98</span>
+    <span class="num"><b>98 contas sem categoria · R$ 127.860,98</b> — todas nascidas da nota. Dar nome é aqui na linha.</span>
+    <span class="sgo" id="scat-live" data-n="98" data-v="127860.98">dar nome agora →</span>
+  </div>
+
+  <!-- A LISTA -->
+  <div class="lista">
+    <div class="filtros">
+      <div class="busca"><span class="bq">⌕</span><input value="48.112" readonly><span class="chip c-nf">nº da nota acha → CASPER ✓ (R93)</span></div>
+      <span class="fsel num">Vencimento · <b>Selecionar período</b> ⌄</span>
+      <span class="fsel">Status · <b>Pendentes</b> ⌄</span>
+      <span class="fsel">Visões salvas ⌄</span>
+      <span class="colapsa">− recolher grupos</span>
+      <span class="ftot num"><b>147 contas</b> · R$ 184.971,84</span>
+    </div>
+
+    <div class="lhead">
+      <span>STATUS <i class="sv">⇅</i></span><span>VENCEU <i class="sv">⇅</i></span><span>FAVORECIDO · DESCRIÇÃO <i class="sv">⇅</i></span><span style="text-align:center">PAGAMENTO <i class="sv">⇅</i></span><span>CATEGORIA <i class="sv">⇅</i></span><span>CONTA DE SAÍDA <i class="sv">⇅</i></span><span style="text-align:right">VALOR <i class="sv">⇅</i></span><span style="text-align:right">AÇÕES</span>
+    </div>
+
+    <!-- grupo VENCIDAS -->
+    <div class="ghead g-ros"><span class="gck"></span><span class="gt ros">VENCIDAS · ATÉ 29/11</span><span class="gn num">44 contas · <b>R$ 44.947,92</b></span><span class="gfold">−</span></div>
+
+    <!-- luz casa yussef (linha do print, menu da linha ABERTO) -->
+    <div class="lrow vcd">
+      <span><span class="pill p-ros">VENCIDA</span></span>
+      <span class="venc num"><b>18/11</b><span class="at">12 dias</span></span>
+      <span class="quem"><b>luz casa yussef</b><span class="sub"><span class="chip c-man">MANUAL</span></span></span>
+      <span class="pgto">—</span>
+      <span><span class="cat ok">Energia Elétrica</span></span>
+      <span class="conta-sai"><span class="chip c-warn">⚠ sem banco</span></span>
+      <span class="val num">− 259,92</span>
+      <span class="aces"><span class="lupa">⌕</span><span class="tres">⋯</span><span class="ck on"></span></span>
+      <div class="rmenu">
+        <div class="mi"><span class="mic">✎</span>Editar</div>
+        <div class="mi"><span class="mic">✓</span>Marcar como paga</div>
+        <div class="mi"><span class="mic">⌕</span>Procurar no extrato…</div>
+        <div class="mi"><span class="mic">🏦</span>Efetivar com banco…</div>
+        <div class="mi"><span class="mic">🕓</span>Histórico da conta<span class="novo">NOVO R94</span></div>
+        <div class="mi"><span class="mic">⟳</span>Agendar repetição<span class="novo">NOVO R91</span></div>
+        <div class="mi"><span class="mic">⧉</span>Duplicar</div>
+        <div class="sep"></div>
+        <div class="mi del"><span class="mic">🗑</span>Excluir</div>
+      </div>
+    </div>
+
+    <!-- FOLHA (grupo R91) -->
+    <div class="lrow vcd" data-exp="folha">
+      <span><span class="pill p-ros">VENCIDA</span></span>
+      <span class="venc num"><b>23/11</b><span class="at">7 dias</span></span>
+      <span class="quem"><b>FOLHA DE NOVEMBRO — 22 pessoas</b><span class="sub"><span class="chip c-folha">FOLHA · LOTE</span> lançada de uma vez, ligada ao funcionário</span></span>
+      <span class="pgto">—</span>
+      <span><span class="cat ok">Salários</span></span>
+      <span class="conta-sai"><span class="nd">a declarar — banco ou cofre?</span></span>
+      <span class="val num">− 17.944,89</span>
+      <span class="aces"><span class="lupa">⌕</span><span class="tres">⋯</span><span class="ck"></span></span>
+    </div>
+    <div class="lexp">
+      <div class="xr num">tiele <span class="amostra">AMOSTRA — 2 de 22</span><span class="xv">1.100,00</span></div>
+      <div class="xr num">tauan <span style="color:var(--ink3);font-size:12px">· mais 20 pessoas</span><span class="xv">950,00</span></div>
+      <div class="xnote">pagou do <b>cofre</b>? marca "paguei por fora" e a saída nasce na conta CAIXA DINHEIRO (R90) — nada some do DRE.</div>
+    </div>
+
+    <!-- CASPER (R94 história) -->
+    <div class="lrow vcd aberta" data-exp="casper">
+      <span><span class="pill p-ros">VENCIDA</span></span>
+      <span class="venc num"><b>24/11</b><span class="at">6 dias</span></span>
+      <span class="quem"><b>CASPER ALIMENTOS</b><span class="sub"><span class="chip c-nf">NF 48.112 ✓</span> maior credor: 3 notas abertas · 19.416,21</span></span>
+      <span class="pgto">—</span>
+      <span><span class="cat ok">MP Alimentos</span></span>
+      <span class="conta-sai"><span class="nd">—</span></span>
+      <span class="val num">− 8.218,47</span>
+      <span class="aces"><span class="lupa">⌕</span><span class="tres">⋯</span><span class="ck"></span></span>
+    </div>
+    <div class="lexp" style="display:block">
+      <div class="hist num">
+        <span class="hdot v"></span>nasceu da <b>NF 48.112</b> — entrada de mercadoria 19/11, 14h02 (Yussef)<br>
+        <span class="hdot v"></span>categoria <b>MP Alimentos</b> dada pelo palpite da nota 19/11 ✓<br>
+        <span class="hdot"></span>aguardando pagamento — quando casar na mesa, a linha do banco aparece aqui (R94)
+      </div>
+    </div>
+
+    <!-- CEEE -->
+    <div class="lrow vcd">
+      <span><span class="pill p-ros">VENCIDA</span></span>
+      <span class="venc num"><b>25/11</b><span class="at">5 dias</span></span>
+      <span class="quem"><b>CEEE EQUATORIAL — energia</b><span class="sub"><span class="chip c-man">MANUAL</span><span class="chip c-rec">REPETE TODO MÊS → agendar?</span></span></span>
+      <span class="pgto">—</span>
+      <span><span class="cat ok">Despesa fixa</span></span>
+      <span class="conta-sai"><span class="chip c-warn">⚠ sem banco</span></span>
+      <span class="val num">− 2.142,05</span>
+      <span class="aces"><span class="lupa">⌕</span><span class="tres">⋯</span><span class="ck"></span></span>
+    </div>
+
+    <!-- BORTOLAZZO (dar nome inline R85) -->
+    <div class="lrow vcd" id="bort">
+      <span><span class="pill p-ros">VENCIDA</span></span>
+      <span class="venc num"><b>26/11</b><span class="at">4 dias</span></span>
+      <span class="quem"><b>BOLETO BORTOLAZZO BEBIDAS</b><span class="sub"><span class="chip c-nf">NF 51.004 ✓</span> reconhecido na mesa · conf. 96</span></span>
+      <span class="pgto">—</span>
+      <span><span class="cat falta" id="bort-cat">dar nome ⌄</span></span>
+      <span class="conta-sai"><span class="nd">—</span></span>
+      <span class="val num">− 5.479,20</span>
+      <span class="aces"><span class="lupa">⌕</span><span class="tres">⋯</span><span class="ck"></span></span>
+    </div>
+    <div class="catmenu" id="bort-menu">
+      <span class="copt freq" data-cat="MP Bebidas">MP Bebidas · frequente deste credor</span>
+      <span class="copt" data-cat="MP Alimentos">MP Alimentos</span>
+      <span class="copt" data-cat="Despesa fixa">Despesa fixa</span>
+      <span class="copt buscar">buscar categoria…</span>
+    </div>
+
+    <!-- VALONI -->
+    <div class="lrow vcd">
+      <span><span class="pill p-ros">VENCIDA</span></span>
+      <span class="venc num"><b>28/11</b><span class="at">2 dias</span></span>
+      <span class="quem"><b>VALONI EMBALAGENS</b><span class="sub"><span class="chip c-nf">NF 50.887 ✓</span></span></span>
+      <span class="pgto">—</span>
+      <span><span class="cat ok">MP Embalagens</span></span>
+      <span class="conta-sai"><span class="nd">—</span></span>
+      <span class="val num">− 3.414,00</span>
+      <span class="aces"><span class="lupa">⌕</span><span class="tres">⋯</span><span class="ck"></span></span>
+    </div>
+
+    <div class="mais num">mais 17 vencidas · R$ 7.489,39 →</div>
+
+    <!-- grupos recolhidos (R95: colapsar existe hoje, fica) -->
+    <div class="ghead g-amb"><span class="gck"></span><span class="gt" style="color:var(--amb)">VENCE HOJE · SEG 30/11</span><span class="gn num">31 contas · <b>R$ 24.126,95</b></span><span class="gfold">+</span></div>
+    <div class="ghead g-ind"><span class="gck"></span><span class="gt" style="color:#3730A3">A VENCER · A PARTIR DE 01/12</span><span class="gn num">72 contas · <b>R$ 115.896,97</b> · semana 43.055,14</span><span class="gfold">+</span></div>
+
+    <!-- DE OUTRAS TELAS (R89 adaptador) -->
+    <div class="outras">
+      <div class="ot">TAMBÉM VENCE — DE OUTRAS TELAS <span class="veto">⛔ nunca viram contas (dobro no DRE) — linha de leitura, ação na porta própria</span></div>
+      <div class="orow">
+        <span><span class="pill p-ind">PARCELA</span></span>
+        <span class="venc num"><b>15/12</b></span>
+        <span class="quem"><b>Parcela 16/48 — Sicredi C41022227-1</b><span class="sub"><span class="chip c-emp">EMPRÉSTIMO</span> agenda sagrada dos contratos</span></span>
+        <span class="pgto">—</span>
+        <span><span class="cat">Parcela de contrato</span></span>
+        <span class="conta-sai num">Sicredi CC</span>
+        <span class="val num" style="color:var(--ink)">4.147,07</span>
+        <span class="acao">pagar parcela →</span>
+      </div>
+      <div class="orow">
+        <span><span class="pill p-ind">FATURA</span></span>
+        <span class="venc num"><b>11/12</b></span>
+        <span class="quem"><b>Fatura Banrisul Mastercard</b><span class="sub"><span class="chip c-fat">FATURA</span> fecha 05/12</span></span>
+        <span class="pgto">—</span>
+        <span><span class="cat">Fatura de cartão</span></span>
+        <span class="conta-sai num">Banrisul CC</span>
+        <span class="val num" style="color:var(--ink)">11.321,03</span>
+        <span class="acao">ver fatura →</span>
+      </div>
+      <div class="osum num">escondidas desta tela hoje: <b>15 parcelas · 59.933,37</b> nos próximos 60 dias + <b>4 faturas de novembro · 17.043,00</b> — entram todas como linhas destas.</div>
+    </div>
+
+    <!-- footer seleção (R95: simulação do saldo da tela viva) -->
+    <div class="lfoot">
+      <span class="ln num" id="lote-ln"><b>1 conta selecionada · R$ 259,92</b></span>
+      <span class="saldo num" id="lote-saldo">saldo hoje <b>− 56.546,21</b> → pagando fica <b>− 56.806,13</b></span>
+      <span class="lsp">
+        <span class="lbtn go">✓ marcar pagas — entra no DRE</span>
+        <span class="lbtn">declarar conta de saída</span>
+        <span class="lbtn">mudar categoria</span>
+        <span class="lbtn">exportar</span>
+        <span class="lbtn del">🗑 excluir</span>
+        <span class="lbtn" style="background:none">× limpar</span>
+      </span>
+    </div>
+  </div>
+
+  <!-- pente 00h43: os cards de lei "A PONTE 110×135" (R88 — mora na MESA) e
+       "PAGAR TEM UM EFEITO SÓ" (R90 — vive nos gestos) SAÍRAM DA TELA.
+       As leis valem inteiras no sprint; prosa na UI é fracasso de sistema. -->
+
+  <!-- RECORRÊNCIA (R91 — painel funcional, os bilionários têm) -->
+  <div class="cols" style="grid-template-columns:1fr">
+    <div class="card">
+      <h2><span class="dot" style="background:var(--rox)"></span>O MÊS QUE SE REPETE — 33 DETECTADOS · 9 CERTEIROS <span class="lei">R91</span></h2>
+      <div class="recrow num"><span class="rnome"><b>ALUGUEL — IMOBILIÁRIA REAL</b><span>8 meses seguidos · dia 05</span></span><span class="rv">8.500,00</span><span class="rd">dia 05</span><span class="ligar">ligar</span></div>
+      <div class="recrow num"><span class="rnome"><b>CEEE EQUATORIAL — energia</b><span>8 meses · entre 23 e 26</span></span><span class="rv">~2.100</span><span class="rd">dia 25</span><span class="ligar">ligar</span></div>
+      <div class="recrow num"><span class="rnome"><b>CONTADOR — TACTUS</b><span>7 meses · dia 10</span></span><span class="rv">1.890,00</span><span class="rd">dia 10</span><span class="ligada">ligada ✓</span></div>
+      <div class="recrow num"><span class="rnome"><b>CORSAN — água</b><span>6 meses · dia 18</span></span><span class="rv">~640</span><span class="rd">dia 18</span><span class="ligar">ligar</span></div>
+      <div class="recnota num"><b>ligar</b> gera as 3 próximas — editáveis, com rastro, valor "~" quando varia (S22). O dono liga; <b>nunca sozinho</b>. Repetiu 2×, a tela oferece. Hoje: recorrência existe no código e tem <b>0 uso</b>.</div>
+      <div class="folha num"><b>FOLHA EM LOTE — 22 salários de uma vez</b><p>repete a folha do mês passado ou cola a lista; cada conta nasce ligada ao funcionário. Hoje: 22 contas digitadas uma a uma em 19/11 — 9 minutos no rastro (tiele e tauan do teu print moram aí).</p><div class="fbtns"><span class="fbtn">repetir folha de outubro →</span><span class="fbtn">colar lista</span></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═════════ CELULAR (S18) ═════════ -->
+<div class="page phone" id="w2">
+  <div class="ph">
+    <div class="mast" style="margin-bottom:12px"><h1>Contas a pagar</h1><span class="vpill">CELULAR</span><span class="abtn prim">+ Nova ⌄</span></div>
+    <div class="hero">
+      <div class="hgrid">
+        <div class="hstat vcd"><div class="hl">VENCIDAS</div><div class="hv num">44.947,92</div><div class="hs num">44 contas</div></div>
+        <div class="hstat hj"><div class="hl">HOJE · SEG 30</div><div class="hv num">24.126,95</div><div class="hs num">31 contas</div></div>
+        <div class="hstat av"><div class="hl">A VENCER</div><div class="hv num">115.896,97</div><div class="hs num">72 · semana 43.055,14</div></div>
+        <div class="hstat pg"><div class="hl">PAGAS · NOV</div><div class="hv num">362.075,88</div><div class="hs num">79 sem vínculo ⚠</div></div>
+      </div>
+      <div class="radar">
+        <div class="rt">A SEMANA</div>
+        <div class="rdays">
+          <div class="rday hoje"><div class="rbarw"><div class="rbar" style="height:44px"><span class="rv num">24.127</span></div></div><div class="rd">SEG</div></div>
+          <div class="rday"><div class="rbarw"><div class="rbar" style="height:23px"><span class="rv num">12.410</span></div></div><div class="rd">TER</div></div>
+          <div class="rday"><div class="rbarw"><div class="rbar" style="height:8px"><span class="rv num">3.980</span></div></div><div class="rd">QUA</div></div>
+          <div class="rday"><div class="rbarw"><div class="rbar" style="height:18px"><span class="rv num">9.665</span></div></div><div class="rd">QUI</div></div>
+          <div class="rday"><div class="rbarw"><div class="rbar" style="height:16px"><span class="rv num">8.722</span></div></div><div class="rd">SEX</div></div>
+          <div class="rday"><div class="rbarw"><div class="rbar" style="height:12px"><span class="rv num">6.387</span></div></div><div class="rd">SÁB</div></div>
+          <div class="rday"><div class="rbarw"><div class="rbar" style="height:4px"><span class="rv num">1.890</span></div></div><div class="rd">DOM</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="scat"><span class="si">98</span><span class="num"><b>98 sem categoria</b> · 127.860,98</span><span class="sgo">dar nome →</span></div>
+    <div class="lista">
+      <div class="ltophone"><span class="fsel"><b>Pendentes</b> ⌄</span><span class="fsel">período ⌄</span><span class="fsel">⌕ nota 48.112 ✓</span></div>
+      <div class="prow"><span class="ck on"></span><span class="pq"><b>luz casa yussef</b><span class="sub"><span class="chip c-warn">sem banco</span>18/11 · 12d</span></span><span class="pv num"><b>259,92</b><span class="pill p-ros">VENCIDA</span></span></div>
+      <div class="prow"><span class="ck"></span><span class="pq"><b>FOLHA DE NOVEMBRO — 22</b><span class="sub"><span class="chip c-folha">LOTE</span>23/11 · 7d</span></span><span class="pv num"><b>17.944,89</b><span class="pill p-ros">VENCIDA</span></span></div>
+      <div class="prow"><span class="ck"></span><span class="pq"><b>BORTOLAZZO BEBIDAS</b><span class="sub"><span class="cat falta" style="font-size:10.5px;padding:3px 9px">dar nome</span></span></span><span class="pv num"><b>5.479,20</b><span class="pill p-ros">VENCIDA</span></span></div>
+      <div class="prow"><span class="ck"></span><span class="pq"><b>Parcela 16/48 · Sicredi</b><span class="sub"><span class="chip c-emp">EMPRÉSTIMO</span>15/12 · porta única</span></span><span class="pv num"><b style="color:var(--ink)">4.147,07</b><span class="pill p-ind">PARCELA</span></span></div>
+      <div class="mais num" style="padding:9px 2px">mais 17 vencidas · 7.489,39 →</div>
+      <div class="pfoot">
+        <div class="pf1 num">1 selecionada · R$ 259,92</div>
+        <div class="pf2 num">saldo hoje −56.546,21 → pagando fica <b>−56.806,13</b></div>
+        <div class="pfb"><span class="lbtn go">✓ marcar paga</span><span class="lbtn">conta de saída</span><span class="lbtn">🗑</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════ ESPECIFICAÇÃO EXECUTÁVEL — CONTAS A PAGAR referência v2 ═══════════════
+   Roda em node (PINOS) e no browser (render + fiação).
+   Números = print VIVO do dono (30/11/2026 00h25) + dossiê do raio-X (30/11, read-only). */
+
+const TELA_VIVA = {                        // os 4 cartões do print
+  vencidas:{n:44, v:44947.92},             // até 29/11
+  hoje:{n:31, v:24126.95},                 // seg 30/11
+  aVencer:{n:72, v:115896.97},             // a partir de 01/12
+  pagasNov:{n:357, v:362075.88, conciliadas:278, semVinculo:79},
+  filtro:{n:147, v:184971.84},
+  saldoHoje:-56546.21                      // da barra de seleção do print
+};
+
+const RAIOX = {vencidasComHoje:{n:75, v:69074.87}};   // dossiê da manhã
+
+const RADAR = [
+  {d:'SEG 30', hoje:true, n:31, v:24126.95},
+  {d:'TER 01', n:7, v:12410.33},
+  {d:'QUA 02', n:3, v:3980.00},
+  {d:'QUI 03', n:6, v:9665.47},
+  {d:'SEX 04', n:5, v:8721.89},
+  {d:'SÁB 05', n:4, v:6387.45},
+  {d:'DOM 06', n:2, v:1890.00}
+];
+const ALEM_DA_SEMANA = {n:45, v:72841.83};
+
+const VENCIDAS_MOSTRADAS = [
+  {quem:'luz casa yussef', venc:'18/11', atraso:12, v:259.92, origem:'manual', cat:'Energia Elétrica', semBanco:true, sel:true},
+  {quem:'FOLHA DE NOVEMBRO', venc:'23/11', atraso:7, v:17944.89, origem:'folha', lote:true, pessoas:22, cat:'Salários', amostra:['tiele','tauan'], sel:false},
+  {quem:'CASPER ALIMENTOS', venc:'24/11', atraso:6, v:8218.47, origem:'nf', nf:'48.112', cat:'MP Alimentos', credorMes:{notas:3, v:19416.21}, sel:false},
+  {quem:'CEEE EQUATORIAL', venc:'25/11', atraso:5, v:2142.05, origem:'manual', cat:'Despesa fixa', recorrente:true, semBanco:true, sel:false},
+  {quem:'BOLETO BORTOLAZZO BEBIDAS', venc:'26/11', atraso:4, v:5479.20, origem:'nf', nf:'51.004', cat:null, sel:false,
+   cats:['MP Bebidas · frequente','MP Alimentos','Despesa fixa','buscar categoria…']},
+  {quem:'VALONI EMBALAGENS', venc:'28/11', atraso:2, v:3414.00, origem:'nf', nf:'50.887', cat:'MP Embalagens', sel:false}
+];
+const VENCIDAS_RESTO = {n:17, v:7489.39};
+
+const SEM_CATEGORIA = {n:98, v:127860.98};
+
+/* R95 — a tela nova NUNCA tem menos: as listas de hoje ⊆ as novas */
+const TOPO_HOJE  = ['nova conta a pagar','importar excel','exportar csv','imprimir','contas removidas'];
+const TOPO_NOVO  = [...TOPO_HOJE,'folha em lote','recorrente'];
+const MENU_HOJE  = ['editar','marcar como paga','procurar no extrato','efetivar com banco','duplicar','excluir'];
+const MENU_NOVO  = ['editar','marcar como paga','procurar no extrato','efetivar com banco','histórico da conta','agendar repetição','duplicar','excluir'];
+const COLS_HOJE  = ['status','vencimento','pagamento','favorecido','descrição','categoria','valor'];
+const COLS_NOVO  = {ordenaveis:['status','vencimento','pagamento','favorecido','descrição','categoria','valor','conta de saída'], gruposComTotal:true, colapsar:true, selecaoDeGrupo:true, lupaPorLinha:true, avisoSemBanco:true, visoesSalvas:true, lixeira:true};
+const FOOT_HOJE  = ['marcar como pagas','excluir','limpar','simulação do saldo'];
+const FOOT_NOVO  = [...FOOT_HOJE,'declarar conta de saída','mudar categoria','exportar seleção'];
+
+function simulaSaldo(selecionadas){        // a joia da tela viva: fica na lei
+  const soma = selecionadas.reduce((s,c)=>s+c.v,0);
+  return {soma:Math.round(soma*100)/100, pagandoFica:Math.round((TELA_VIVA.saldoHoje - soma)*100)/100};
+}
+
+/* R89 — adaptador de LEITURA: nunca cria conta */
+const ADAPTADOR = {
+  criaConta:false,
+  linhas:[
+    {tipo:'parcela', quem:'Parcela 16/48 — Sicredi C41022227-1', vence:'15/12', v:4147.07, origem:'EMPRÉSTIMO', acaoPorta:'pagar parcela → porta única'},
+    {tipo:'fatura',  quem:'Fatura Banrisul Mastercard',          vence:'11/12', v:11321.03, origem:'FATURA',     acaoPorta:'ver fatura → tela de cartões'}
+  ],
+  escondidasHoje:{parcelas60d:{n:15, v:59933.37}, faturasNov:{n:4, v:17043.00}}
+};
+
+/* R88 — a ponte: caso 110×135 */
+const PONTE = {banco:135.00, conta:110.00, atrasoDias:10};
+function quadroDiferenca(caminho){
+  return {campos:['diferença (quanto e por quê)','atraso declarado','motivo com sinal conferido'],
+          diferenca:+(PONTE.banco - PONTE.conta).toFixed(2), atrasoDias:PONTE.atrasoDias, caminho};
+}
+function sinalConfere(motivo, diferenca){
+  if(motivo==='juros'||motivo==='multa'||motivo==='juros+multa') return diferenca>0;
+  if(motivo==='desconto') return diferenca<0;
+  return true;
+}
+function destinoDiferenca(motivo, diferenca){
+  const fin = (motivo==='juros'||motivo==='multa'||motivo==='juros+multa');
+  return {lancamento: fin?'DESPESA_FINANCEIRA':'ajuste declarado', valor:Math.abs(diferenca), dre:fin, rastro:true};
+}
+const TELA_ANTIGA = {
+  distribuicao:['sócio','retirou ou já gastou','confirmar'],
+  emprestimo:['contrato','parcela'],
+  investimento:['destino','aporte','acumulado mostrado']
+};
+function abrePelaMesa(porta){ return {painel:TELA_ANTIGA[porta], inline:true}; }
+const EQUIVALENCIA = {gestoAGesto:true, telaVelhaDias:7,
+  cobre:['pagar ao centavo','pagar com juros declarados','pagar com desconto',
+         'distribuição de lucros','parcela de empréstimo','aporte de investimento',
+         'conta avulsa','desfazer de cada um']};
+
+/* R90 — pagar tem um efeito só */
+function marcarPaga(contas){
+  const lista = Array.isArray(contas)?contas:[contas];
+  return {caminho:'um-so', dre:'realizado', contas:lista.length};
+}
+function efetivarSemLinha(){ return {casavel:true, desfazer:true, estado:'paga — aguardando extrato'}; }
+const SEM_VINCULO = {noCard:79, raioX:{efetivadasTrancadas:78, v:42611.47}, destravam:'replantio com dump conferido'};
+
+/* pente 00h43: zero cartaz de lei na tela — a tela é produto; prosa mora aqui no spec.
+   R88 mora na MESA (quadro da diferença + sub-portas abrem lá); R90 vive nos gestos. */
+const TELA_LIMPA = {cardsDeProsaNaTela:0,
+  ondeAsLeisAparecem:['botão "marcar pagas — entra no DRE"','estado casável + desfazer na linha',
+                      'quadro da diferença NA MESA (R88)','menu da linha','ⓘ']};
+function pagueiPorFora(origem){ return {saidaNaConta:origem, dre:'realizado', rastro:true}; }
+
+/* R91 — lote e recorrência */
+function loteFolha(pessoas){ return {criadas:pessoas, ligadasAFuncionario:true, total:17944.89}; }
+const RECORRENTES = {candidatos:33, certeiros:9, usoHoje:0};
+function ligarRecorrencia(){ return {geraProximas:3, editaveis:true, auto:false, rastro:true}; }
+
+/* R92 — relógio de Brasília */
+function relogioBrasilia(iso){
+  const d = new Date(iso);
+  return new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',year:'numeric'}).format(d);
+}
+
+/* R93 — busca acha sempre */
+function busca(q){
+  const achaNF = VENCIDAS_MOSTRADAS.find(c=>c.nf===q);
+  if(achaNF) return {acha:true, quem:achaNF.quem, por:'nº da nota'};
+  const achaNome = VENCIDAS_MOSTRADAS.find(c=>c.quem.toLowerCase().includes(String(q).toLowerCase()));
+  if(achaNome) return {acha:true, quem:achaNome.quem, por:'nome'};
+  return {acha:false, motivo:'nenhuma das 147 abertas tem esse nome, valor, vencimento ou nº de nota', criarAvulsa:true};
+}
+
+/* R94 — linha conta sua história */
+function historia(conta){
+  if(conta.origem==='nf') return ['nasceu da NF '+conta.nf,'categoria dada pelo palpite da nota','paga → linha do banco aparece aqui'];
+  if(conta.origem==='folha') return ['folha lançada em lote','ligada ao funcionário','paga → origem declarada'];
+  return ['criada à mão','categoria dada','paga'];
+}
+
+const r2 = x => Math.round(x*100)/100;
+
+/* ───────── PINOS ───────── */
+function rodaPinos(){
+  const P = [];
+  const ok = (nome,cond)=>P.push((cond?'✓':'✗ FALHOU')+' '+nome);
+  const T = TELA_VIVA;
+
+  ok('P1 tela viva fecha ao centavo: 44.947,92 + 24.126,95 + 115.896,97 = 184.971,84 e 44+31+72 = 147',
+     r2(T.vencidas.v+T.hoje.v+T.aVencer.v)===T.filtro.v && T.vencidas.n+T.hoje.n+T.aVencer.n===T.filtro.n);
+
+  ok('P2 o print e o raio-X batem: vencidas+hoje = 69.074,87 · 75 (o dossiê contava junto)',
+     r2(T.vencidas.v+T.hoje.v)===RAIOX.vencidasComHoje.v && T.vencidas.n+T.hoje.n===RAIOX.vencidasComHoje.n);
+
+  ok('P3 pagas: 278 conciliadas + 79 sem vínculo = 357',
+     T.pagasNov.conciliadas+T.pagasNov.semVinculo===T.pagasNov.n);
+
+  const sem = RADAR.filter(d=>!d.hoje);
+  ok('P4 radar: hoje = cartão HOJE · ter→dom 43.055,14/27 · além 72.841,83/45 fecham o A VENCER',
+     RADAR[0].v===T.hoje.v && RADAR[0].n===T.hoje.n &&
+     r2(sem.reduce((s,d)=>s+d.v,0))===43055.14 && sem.reduce((s,d)=>s+d.n,0)===27 &&
+     r2(43055.14+ALEM_DA_SEMANA.v)===T.aVencer.v && 27+ALEM_DA_SEMANA.n===T.aVencer.n);
+
+  const mostradas = r2(VENCIDAS_MOSTRADAS.reduce((s,c)=>s+c.v,0));
+  const nMostradas = VENCIDAS_MOSTRADAS.reduce((s,c)=>s+(c.pessoas||1),0);
+  ok('P5 vencidas: mostradas '+mostradas+' + resto '+VENCIDAS_RESTO.v+' = '+T.vencidas.v,
+     r2(mostradas+VENCIDAS_RESTO.v)===T.vencidas.v && nMostradas+VENCIDAS_RESTO.n===T.vencidas.n);
+
+  ok('P6 R95 topo: as 5 ações de hoje atravessam vivas (+2 novas)',
+     TOPO_HOJE.every(a=>TOPO_NOVO.includes(a)) && TOPO_NOVO.length===7);
+
+  ok('P7 R95 menu da linha: as 6 de hoje atravessam vivas (+histórico, +agendar repetição)',
+     MENU_HOJE.every(a=>MENU_NOVO.includes(a)) && MENU_NOVO.length===8);
+
+  ok('P8 R95 colunas: todas as de hoje ordenáveis + grupos com total, colapsar, seleção de grupo, lupa, sem-banco, visões, lixeira',
+     COLS_HOJE.every(c=>COLS_NOVO.ordenaveis.includes(c)) && COLS_NOVO.gruposComTotal && COLS_NOVO.colapsar &&
+     COLS_NOVO.selecaoDeGrupo && COLS_NOVO.lupaPorLinha && COLS_NOVO.avisoSemBanco && COLS_NOVO.visoesSalvas && COLS_NOVO.lixeira);
+
+  ok('P9 R95 barra de seleção: as 4 de hoje atravessam (+3 novas)',
+     FOOT_HOJE.every(a=>FOOT_NOVO.includes(a)) && FOOT_NOVO.length===7);
+
+  const sim = simulaSaldo(VENCIDAS_MOSTRADAS.filter(c=>c.sel));
+  ok('P10 simulação do saldo = o print: 259,92 selecionada · −56.546,21 → pagando fica −56.806,13',
+     sim.soma===259.92 && sim.pagandoFica===-56806.13);
+
+  ok('P11 adaptador NUNCA cria conta + toda linha tem origem e porta',
+     ADAPTADOR.criaConta===false && ADAPTADOR.linhas.every(l=>l.origem && l.acaoPorta));
+
+  ok('P12 escondidas hoje declaradas: 15 parcelas 59.933,37 + 4 faturas 17.043,00',
+     ADAPTADOR.escondidasHoje.parcelas60d.v===59933.37 && ADAPTADOR.escondidasHoje.faturasNov.v===17043.00);
+
+  const qp = quadroDiferenca('palpite'), qm = quadroDiferenca('busca-manual');
+  ok('P13 quadro da busca manual = quadro do palpite (campo a campo), diferença '+qm.diferenca,
+     JSON.stringify(qp.campos)===JSON.stringify(qm.campos) && qm.diferenca===25 && qm.atrasoDias===10);
+
+  ok('P14 sinal confere: juros exige A MAIS, desconto A MENOS',
+     sinalConfere('juros+multa',25)===true && sinalConfere('juros',-25)===false &&
+     sinalConfere('desconto',-25)===true && sinalConfere('desconto',25)===false);
+
+  const dd = destinoDiferenca('juros+multa',25);
+  ok('P15 diferença de juros/multa vira DESPESA FINANCEIRA no DRE com rastro',
+     dd.lancamento==='DESPESA_FINANCEIRA' && dd.dre===true && dd.rastro===true && dd.valor===25);
+
+  ok('P16 sub-portas pela mesa = tela antiga (sócio · contrato/parcela · aporte+acumulado)',
+     ['distribuicao','emprestimo','investimento'].every(p=>JSON.stringify(abrePelaMesa(p).painel)===JSON.stringify(TELA_ANTIGA[p])));
+
+  ok('P17 equivalência cobre as sub-telas gesto a gesto ('+EQUIVALENCIA.cobre.length+' gestos)',
+     EQUIVALENCIA.gestoAGesto && EQUIVALENCIA.cobre.length>=8 &&
+     ['distribuição de lucros','parcela de empréstimo','aporte de investimento'].every(g=>EQUIVALENCIA.cobre.includes(g)));
+
+  ok('P18 pagar tem UM caminho: individual e lote dão DRE realizado',
+     marcarPaga({}).dre==='realizado' && marcarPaga([{},{}]).dre==='realizado' && marcarPaga({}).caminho===marcarPaga([{},{}]).caminho);
+
+  const ef = efetivarSemLinha();
+  ok('P19 efetivada sem linha: casável + desfazer · card diz 79 sem vínculo · raio-X 78 trancadas (42.611,47)',
+     ef.casavel===true && ef.desfazer===true && SEM_VINCULO.noCard===79 && SEM_VINCULO.raioX.efetivadasTrancadas===78 && SEM_VINCULO.raioX.v===42611.47);
+
+  ok('P20 paguei por fora declara origem (cofre) e entra no DRE',
+     pagueiPorFora('CAIXA DINHEIRO').saidaNaConta==='CAIXA DINHEIRO' && pagueiPorFora('CAIXA DINHEIRO').dre==='realizado');
+
+  const lf = loteFolha(22);
+  ok('P21 folha em lote: 22 criadas, ligadas ao funcionário, total 17.944,89',
+     lf.criadas===22 && lf.ligadasAFuncionario===true && lf.total===VENCIDAS_MOSTRADAS[1].v);
+
+  ok('P22 recorrência: 33 candidatos, 9 certeiros, liga gera 3 editáveis e NUNCA sozinha',
+     RECORRENTES.candidatos===33 && RECORRENTES.certeiros===9 && ligarRecorrencia().auto===false && ligarRecorrencia().geraProximas===3);
+
+  const br = relogioBrasilia('2026-11-30T23:47:00-03:00');
+  const utc = new Date('2026-11-30T23:47:00-03:00').toISOString().slice(0,10);
+  ok('P23 relógio de Brasília: 23h47 de 30/11 = '+br+' (em UTC seria '+utc+')',
+     br==='30/11/2026' && utc==='2026-12-01');
+
+  const b1 = busca('48.112'), b0 = busca('zzz-inexistente');
+  ok('P24 busca acha pela nota (48.112 → CASPER) e o zero diz porquê + criar avulsa',
+     b1.acha && b1.quem==='CASPER ALIMENTOS' && b1.por==='nº da nota' && !b0.acha && !!b0.motivo && b0.criarAvulsa===true);
+
+  const bort = VENCIDAS_MOSTRADAS.find(c=>c.quem.includes('BORTOLAZZO'));
+  const depois = {n:SEM_CATEGORIA.n-1, v:r2(SEM_CATEGORIA.v-bort.v)};
+  ok('P25 dar nome inline: 98→'+depois.n+' e 127.860,98→'+depois.v+' ao vivo, mesma porta (frequentes primeiro)',
+     bort.cat===null && bort.cats[0].includes('frequente') && depois.n===97 && depois.v===122381.78);
+
+  const h = historia(VENCIDAS_MOSTRADAS[2]);
+  ok('P26 linha conta sua história (≥3 atos, nasce na NF)', h.length>=3 && h[0].includes('48.112'));
+
+  ok('P27 zero cartaz de lei na tela — R88 mora na mesa, R90 vive nos gestos (pente 00h43)',
+     TELA_LIMPA.cardsDeProsaNaTela===0 && TELA_LIMPA.ondeAsLeisAparecem.length>=4);
+
+  const falhas = P.filter(p=>p.startsWith('✗'));
+  return P.join('\n') + '\n' + (falhas.length? '✗ '+falhas.length+' PINO(S) FALHARAM':'PINOS OK — '+P.length+'/'+P.length);
+}
+
+/* ───────── fiação do mock (browser) ───────── */
+function wire(){
+  const fmt = n => n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+  document.querySelectorAll('#w1 .lrow[data-exp]').forEach(r=>{
+    r.addEventListener('click',e=>{ if(e.target.closest('.ck')||e.target.closest('.cat')||e.target.closest('.aces'))return; r.classList.toggle('aberta'); });
+  });
+
+  const bortCat = document.getElementById('bort-cat'), menu = document.getElementById('bort-menu');
+  if(bortCat) bortCat.addEventListener('click',e=>{ e.stopPropagation(); menu.classList.toggle('aberto'); });
+  if(menu) menu.querySelectorAll('.copt[data-cat]').forEach(o=>o.addEventListener('click',()=>{
+    bortCat.textContent = o.dataset.cat; bortCat.classList.remove('falta'); bortCat.classList.add('ok');
+    menu.classList.remove('aberto');
+    const live = document.getElementById('scat-live');
+    const n = (+live.dataset.n)-1, v = Math.round(((+live.dataset.v)-5479.20)*100)/100;
+    live.dataset.n=n; live.dataset.v=v;
+    const scat = live.closest('.scat');
+    scat.querySelector('b').textContent = n+' contas sem categoria · R$ '+fmt(v);
+    scat.querySelector('.si').textContent = n;
+    live.textContent = 'dar nome agora → ('+n+' faltam)';
+  }));
+
+  // seleção com simulação do saldo ao vivo (R95/P10 na tela)
+  const atualizaLote = ()=>{
+    const sel=[...document.querySelectorAll('#w1 .lista .lrow .ck.on')];
+    const soma=sel.reduce((s,ck)=>{
+      const v=ck.closest('.lrow').querySelector('.val').textContent.replace(/[−\s]/g,'').replace(/\./g,'').replace(',','.');
+      return s+parseFloat(v);
+    },0);
+    const fica = -56546.21 - soma;
+    document.getElementById('lote-ln').innerHTML='<b>'+sel.length+' conta'+(sel.length===1?'':'s')+' selecionada'+(sel.length===1?'':'s')+' · R$ '+fmt(soma)+'</b>';
+    document.getElementById('lote-saldo').innerHTML='saldo hoje <b>− 56.546,21</b> → pagando fica <b>'+(fica<0?'− ':'')+fmt(Math.abs(fica))+'</b>';
+  };
+  document.querySelectorAll('#w1 .lista .lrow .ck').forEach(ck=>ck.addEventListener('click',e=>{
+    e.stopPropagation(); ck.classList.toggle('on'); atualizaLote();
+  }));
+}
+
+if(typeof document!=='undefined'){ console.log(rodaPinos()); wire(); }
+else console.log(rodaPinos());
+</script>
+</body>
+</html>

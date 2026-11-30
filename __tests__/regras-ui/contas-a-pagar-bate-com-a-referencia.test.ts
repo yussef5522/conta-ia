@@ -36,7 +36,9 @@ const raiz = process.cwd()
 const ler = (p: string) => readFileSync(join(raiz, p), 'utf8')
 
 const REF = ler('docs/contas-a-pagar-referencia.html')
-const PAGE = ler('app/(dashboard)/contas-a-pagar/page.tsx')
+// ⭐ 30/11 — a tela da lei v2 MUDOU de pasta (vive em /antiga até 07/12); a tela nova responde à lei v3
+// (`__tests__/regras-ui/contas-bate-com-a-lei.test.tsx`, que herda estes invariantes)
+const PAGE = ler('app/(dashboard)/contas-a-pagar/antiga/page.tsx')
 const TABELA = ler('components/contas-pagar/PayableTable.tsx')
 const BARRA = ler('components/contas-pagar/BulkActionsBar.tsx')
 const CARTOES = ler('components/contas-pagar/CartoesDoTempo.tsx')
@@ -205,7 +207,12 @@ describe('P1 · A BARRA — contagem, TOTAL gigante, régua do caixa e limpar', 
     const gestos = [...limpo.matchAll(/<Button[\s\S]*?data-testid="bulk-([a-z-]+)"/g)]
       .map((m) => m[1])
       .sort()
-    expect(gestos, 'a barra ganhou/perdeu gesto nesta fatia').toEqual(['clear', 'delete', 'mark-paid'])
+    /**
+     * ⚠️ REAPONTADO em 30/11 pela LEI v3 APROVADA (P9, `docs/contas-referencia.html`): a barra SOMA
+     * três gestos — declarar conta de saída · mudar categoria · exportar seleção — e eles só nascem
+     * na tela nova (`leiV3`). A lista segue EXATA: nascer um quarto sem lei morde aqui.
+     */
+    expect(gestos, 'a barra ganhou/perdeu gesto fora da lei').toEqual(['clear', 'declarar-conta', 'delete', 'exportar', 'mark-paid', 'mudar-categoria'])
   })
 })
 

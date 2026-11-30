@@ -15,6 +15,7 @@ import { handleApiError } from '@/lib/api/handle-error'
 import { logAudit, diffFields } from '@/lib/audit'
 import { contaAPagarUpdateSchema } from '@/lib/validations/contas-ap-ar'
 import { isInPayableScope } from '@/lib/contas-pagar/lifecycle-scope'
+import { pagarContas, desfazerPagamento, PagarError } from '@/lib/contas-pagar/pagar'
 
 interface Params {
   params: Promise<{ id: string }>
@@ -82,6 +83,29 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 
     const body = await request.json()
     const data = contaAPagarUpdateSchema.parse(body)
+
+    /**
+     * ⭐⭐⭐ R90 (30/11) — PAGAR E DESPAGAR SÃO GESTOS, não edição de campo: vão pela porta única.
+     * ⛔ Antes, "marcar como paga" aqui gravava só `paymentDate` e deixava PAYABLE — a conta sumia do
+     * DRE realizado (o lote fazia certo; dois caminhos, dois efeitos). E desmarcar uma efetivada
+     * era proibido (CANNOT_UNMARK_PAID_EFFECTED) — sem desfazer.
+     */
+    try {
+      if (data.paymentDate && antiga.lifecycle === 'PAYABLE') {
+        await pagarContas(prisma, ctx, {
+          companyId, ids: [id], paymentDate: data.paymentDate,
+          bankAccountId: data.bankAccountId ?? antiga.bankAccountId, via: 'individual',
+        })
+        return NextResponse.json({ conta: await carregarPayable(id) })
+      }
+      if (data.paymentDate === null && antiga.paymentDate && antiga.lifecycle === 'EFFECTED') {
+        await desfazerPagamento(prisma, ctx, { companyId, id })
+        return NextResponse.json({ conta: await carregarPayable(id) })
+      }
+    } catch (e) {
+      if (e instanceof PagarError) return NextResponse.json({ erro: e.message, code: e.code }, { status: e.status })
+      throw e
+    }
 
     // Regra: limpar paymentDate quando JÁ TEM bankAccount é "desfazer efetivação"
     // — requer reverter saldo. Bloqueamos aqui pra forçar fluxo explícito

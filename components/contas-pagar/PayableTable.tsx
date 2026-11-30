@@ -66,7 +66,10 @@ import {
   Copy,
   Trash2,
   Banknote,
+  History,
+  Repeat,
 } from 'lucide-react'
+import { FAIXA_DO_GRUPO, CHIP_DE_ORIGEM, origemDaConta } from '@/lib/contas-pagar/pele-das-contas'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Badge } from '@/components/ui/badge'
@@ -104,6 +107,9 @@ export interface PayableRow {
   bankAccount: { id: string; name: string; bankName: string | null } | null
   /** ⭐ veio da ponte do estoque? então dá pra abrir a NOTA que gerou esta conta (30/08) */
   notaOrigem?: { nfeId: string; nNF: string | null; href: string } | null
+  /** ⭐ lei v3 (30/11) — de onde veio (R94); só a tela nova lê */
+  origin?: string | null
+  recurringScheduleId?: string | null
 }
 
 /**
@@ -116,6 +122,15 @@ export interface PayableRow {
  * ⚠️ `stopPropagation` porque a linha inteira é clicável (abre o painel da conta): sem
  * isso o clique no link abriria as duas coisas ao mesmo tempo.
  */
+/** ⭐ lei v3 (R94) — de onde veio, na cara (a NF já tem o link dela) */
+function ChipDeOrigem({ row }: { row: PayableRow }) {
+  const o = origemDaConta(row)
+  if (o === 'NF') return null
+  const c = CHIP_DE_ORIGEM[o]
+  const txt = o === 'FOLHA' ? 'FOLHA · LOTE' : o === 'REPETE' ? 'REPETE' : 'MANUAL'
+  return <span className="ml-1.5 shrink-0 whitespace-nowrap rounded-full px-[7px] py-px text-[9.5px] font-extrabold tracking-[.04em]" style={{ background: c.fundo, color: c.tinta }} data-chip-origem={o}>{txt}</span>
+}
+
 function LinkNotaOrigem({ nota }: { nota: NonNullable<PayableRow['notaOrigem']> }) {
   return (
     <a
@@ -162,6 +177,11 @@ interface Props {
   onDuplicate?: (row: PayableRow) => void
   /** Excluir (com ConfirmDialog no parent) — Sprint 5.0.3.0a-fix */
   onDelete?: (row: PayableRow) => void
+  /** ⭐ lei v3 (30/11) — R94 histórico da conta e R91 agendar repetição (menu da linha: 6 → 8) */
+  onHistorico?: (row: PayableRow) => void
+  onAgendarRepeticao?: (row: PayableRow) => void
+  /** ⭐ lei v3 — a coluna CONTA DE SAÍDA, as faixas coloridas que recolhem e os chips de origem */
+  leiV3?: boolean
   selection: RowSelectionState
   onSelectionChange: (s: RowSelectionState) => void
   // Sprint 5.0.3.0c (c2) — Density + column visibility/order
@@ -274,10 +294,15 @@ export function PayableTable({
   disableDrag = false,
   totaisPorEstado,
   selecaoDoFiltro,
+  onHistorico,
+  onAgendarRepeticao,
+  leiV3 = false,
 }: Props) {
   const [sorting, setSorting] = useState<SortingState>([
     { id: 'dueDate', desc: false },
   ])
+  /** ⭐ lei v3 — as faixas recolhidas (R95: colapsar grupos) */
+  const [recolhidas, setRecolhidas] = useState<Set<string>>(new Set())
 
   // Sprint 5.0.3.0c (c2) — Visibility state derivado de hiddenColumns
   const columnVisibility: VisibilityState = Object.fromEntries(
@@ -429,6 +454,7 @@ export function PayableTable({
                 aria={`Editar descrição de ${favorecidoLabel(r)}`}
               />
               {r.notaOrigem && <LinkNotaOrigem nota={r.notaOrigem} />}
+              {leiV3 && <ChipDeOrigem row={r} />}
             </span>
           )
         }
@@ -436,6 +462,7 @@ export function PayableTable({
           <span className="max-w-[280px] inline-flex items-center text-muted-foreground">
             <span className="truncate">{r.description}</span>
             {r.notaOrigem && <LinkNotaOrigem nota={r.notaOrigem} />}
+            {leiV3 && <ChipDeOrigem row={r} />}
           </span>
         )
       },
@@ -484,6 +511,18 @@ export function PayableTable({
         )
       },
     },
+    ...(leiV3 ? [{
+      id: 'contaSaida',
+      header: 'Conta de saída',
+      accessorFn: (row: PayableRow) => row.bankAccount?.name ?? '',
+      cell: ({ row }: { row: { original: PayableRow } }) => {
+        const r = row.original
+        if (r.bankAccount) return <span className="whitespace-nowrap text-[12px] text-muted-foreground" data-conta-saida>{r.bankAccount.name}</span>
+        return r.paymentDate
+          ? <span className="whitespace-nowrap rounded-full px-[9px] py-[3px] text-[10.5px] font-extrabold" style={{ background: 'var(--fam-ambar-bg)', color: 'var(--fam-ambar-ink)' }} data-conta-saida="sem-banco">⚠ sem banco</span>
+          : <span className="whitespace-nowrap text-[12px] text-muted-foreground/70" data-conta-saida="a-declarar">a declarar</span>
+      },
+    } as ColumnDef<PayableRow>] : []),
     {
       id: 'amount',
       header: () => <span className="block text-right">Valor</span>,
@@ -631,6 +670,18 @@ export function PayableTable({
                     Efetivar com banco…
                   </DropdownMenuItem>
                 )}
+                {onHistorico && (
+                  <DropdownMenuItem onSelect={() => onHistorico(row.original)} data-testid="row-action-historico">
+                    <History className="mr-2 h-3.5 w-3.5" />
+                    Histórico da conta
+                  </DropdownMenuItem>
+                )}
+                {onAgendarRepeticao && !row.original.recurringScheduleId && (
+                  <DropdownMenuItem onSelect={() => onAgendarRepeticao(row.original)} data-testid="row-action-agendar">
+                    <Repeat className="mr-2 h-3.5 w-3.5" />
+                    Agendar repetição
+                  </DropdownMenuItem>
+                )}
                 {onDuplicate && (
                   <DropdownMenuItem
                     onSelect={() => onDuplicate(row.original)}
@@ -718,6 +769,12 @@ export function PayableTable({
    * 5.0.3.0c). O `-1` tira a célula da tarja, que tem `<td>` próprio.
    */
   const colunasVisiveis = table.getVisibleLeafColumns().length
+  /** ⭐ lei v3 — as linhas das faixas recolhidas não desenham (o cabeçalho com o total fica) */
+  const escondidas = useMemo(() => {
+    const out = new Set<string>()
+    for (const sc of secoes ?? []) if (recolhidas.has(sc.escopo)) for (const id of sc.ids) out.add(id)
+    return out
+  }, [secoes, recolhidas])
 
   // Sprint 5.0.3.0d (d1) — Setup do drag column reorder
   const FIXED_COLUMNS = ['select', 'status', 'amount', 'actions']
@@ -805,8 +862,10 @@ export function PayableTable({
               <Fragment key={row.id}>
                 {secao && (
                   <tr
-                    className="border-y bg-muted/50"
+                    className={leiV3 ? 'border-y' : 'border-y bg-muted/50'}
+                    style={leiV3 ? { background: FAIXA_DO_GRUPO[secao.escopo as keyof typeof FAIXA_DO_GRUPO]?.fundo } : undefined}
                     data-testid={`secao-${secao.escopo}`}
+                    data-faixa-colorida={leiV3 ? secao.escopo : undefined}
                   >
                     <td className="w-1 p-0" aria-hidden="true" />
                     <td colSpan={colunasVisiveis} className="px-3 py-1.5">
@@ -830,7 +889,8 @@ export function PayableTable({
                           aria-label={`Selecionar a faixa ${secao.rotulo}`}
                           onClick={(e) => e.stopPropagation()}
                         />
-                        <span className="text-[11px] font-semibold uppercase tracking-wide">
+                        <span className="text-[11px] font-semibold uppercase tracking-wide"
+                          style={leiV3 ? { color: FAIXA_DO_GRUPO[secao.escopo as keyof typeof FAIXA_DO_GRUPO]?.titulo, fontWeight: 800 } : undefined}>
                           {secao.rotulo}
                         </span>
                         <span className="text-[11px] text-muted-foreground tabular-nums">
@@ -843,11 +903,17 @@ export function PayableTable({
                             </span>
                           )}
                         </span>
+                        {leiV3 && (
+                          <button type="button" className="ml-auto px-2 text-[13px] font-extrabold text-muted-foreground"
+                            onClick={(e) => { e.stopPropagation(); setRecolhidas((x) => { const n = new Set(x); if (n.has(secao.escopo)) n.delete(secao.escopo); else n.add(secao.escopo); return n }) }}
+                            aria-label={recolhidas.has(secao.escopo) ? `abrir a faixa ${secao.rotulo}` : `recolher a faixa ${secao.rotulo}`}
+                            data-recolher={secao.escopo}>{recolhidas.has(secao.escopo) ? '+' : '−'}</button>
+                        )}
                       </div>
                     </td>
                   </tr>
                 )}
-              <tr
+              {!escondidas.has(row.original.id) && <tr
                 className={`group border-b last:border-0 hover:bg-muted/30 transition-colors cursor-pointer ${
                   row.getIsSelected() ? 'bg-primary/5' : ''
                 } ${i % 2 === 1 ? 'bg-muted/10' : ''}`}
@@ -875,7 +941,7 @@ export function PayableTable({
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                   </td>
                 ))}
-              </tr>
+              </tr>}
               </Fragment>
               )
             })}

@@ -7,6 +7,7 @@
  * do dono (R83), as REGRAS vivas (R80), as categorias FREQUENTES do tipo (R85) e TODAS as contas
  * abertas pra busca (R86, sem paginação escondendo conta).
  */
+import { WHERE_PAGA_CASAVEL } from '@/lib/contas-pagar/pagar'
 import type { PrismaClient } from '@prisma/client'
 import { lerCaixa, paraLei } from './leitura-da-caixa'
 import { estacaoDaLinha, comoFoiResolvida } from './caixa-de-entrada'
@@ -17,6 +18,8 @@ export interface RastroDaLinha { quem: string; quando: string; gesto: string; ef
 export interface ContaAberta {
   id: string; tipo: 'PAGAR' | 'RECEBER'; descricao: string; valor: number; vencimento: string | null
   fornecedor: string | null; origem: 'NF' | 'MANUAL'; categoria: string | null
+  /** ⭐ R90 — paga por banco, esperando a linha do extrato (casável) */
+  aguardandoExtrato?: boolean
 }
 export interface RegraDaMesa { id: string; padrao: string; tipoMatch: string; categoria: string | null; categoryId: string | null; vezes: number; ativa: boolean; fonte: string }
 export interface Ritmo { porDia: number; recorde: number; porMinuto: number; dias: number }
@@ -156,9 +159,12 @@ export async function lerExtrasDaMesa(db: PrismaClient, empresaId: string, agora
   // ── R86: TODAS as contas abertas (a pagar E a receber) — sem teto escondendo conta ──
   const abertasDb = await db.transaction.findMany({
     where: {
-      lifecycle: { in: ['PAYABLE', 'RECEIVABLE'] }, status: 'PENDING', paymentDate: null,
-      reconciledWithId: null, reconciledFrom: { none: {} },
-      OR: [{ bankAccount: { companyId: empresaId } }, { supplier: { companyId: empresaId } }, { customer: { companyId: empresaId } }, { category: { companyId: empresaId } }],
+      // ⭐ R90 (30/11) — a conta PAGA por banco sem linha ("aguardando extrato") também casa aqui
+      OR: [
+        { lifecycle: { in: ['PAYABLE', 'RECEIVABLE'] }, status: 'PENDING', paymentDate: null, reconciledWithId: null, reconciledFrom: { none: {} } },
+        WHERE_PAGA_CASAVEL,
+      ],
+      AND: [{ OR: [{ bankAccount: { companyId: empresaId } }, { supplier: { companyId: empresaId } }, { customer: { companyId: empresaId } }, { category: { companyId: empresaId } }] }],
     },
     select: {
       id: true, lifecycle: true, description: true, amount: true, dueDate: true, date: true, origin: true,
@@ -172,6 +178,7 @@ export async function lerExtrasDaMesa(db: PrismaClient, empresaId: string, agora
     vencimento: (c.dueDate ?? c.date)?.toISOString().slice(0, 10) ?? null,
     fornecedor: c.supplier?.nomeFantasia ?? c.supplier?.razaoSocial ?? null,
     origem: c.origin === 'ESTOQUE_NF' ? 'NF' : 'MANUAL', categoria: c.category?.name ?? null,
+    ...(c.lifecycle === 'EFFECTED' ? { aguardandoExtrato: true } : {}),
   }))
 
   return { pares, desconhecidos, rastro, arquivadas, ritmo, regras, frequentes, abertas }

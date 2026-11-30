@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/select'
 import { useToast } from '@/components/ui/use-toast'
 import { formatBRL } from '@/lib/format/money'
+import { diaEmBrasilia } from '@/lib/datas/relogio-de-brasilia'
 
 export interface PayableForEfetivar {
   id: string
@@ -56,7 +57,7 @@ export function EfetivarDialog({
 }: Props) {
   const { toast } = useToast()
   const [bankId, setBankId] = useState('')
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState(diaEmBrasilia())
   const [loading, setLoading] = useState(false)
 
   // Sprint 15 FASE 2 — MOVIDO de setState-no-corpo-do-render pra useEffect.

@@ -4,6 +4,7 @@
 // Extraído pra TESTAR isoladamente (sem DB) — protege contra regressão
 // em filtro multi-tenant / multi-select / período / busca textual.
 
+import { orDaBusca } from './busca'
 import { z } from 'zod'
 import { whereDoStatus } from './escopo'
 import { FAIXAS_LEGADAS, type FaixaLegada } from './faixa-legada'
@@ -146,6 +147,10 @@ export const listPayableSchema = z.object({
 
   // Busca + valor
   q: z.string().optional(),
+  /** ⭐ R93 — as contas da NF com o nº buscado (a rota resolve; não vem da query string) */
+  idsDaNota: z.array(z.string()).optional(),
+  /** ⭐ lei v3 — "dar nome": as abertas sem categoria */
+  semCategoria: z.enum(['true', 'false']).optional().transform((v) => v === 'true'),
   valorMin: z.coerce.number().optional(),
   valorMax: z.coerce.number().optional(),
 
@@ -300,6 +305,8 @@ export function buildPayableListWhere(
     where.employeeId = { in: input.employeeIds }
   if (input.categoryIds?.length)
     where.categoryId = { in: input.categoryIds }
+  // ⭐ lei v3 (30/11) — o banner "dar nome": só as SEM categoria (R85, a categoria se dá na linha)
+  else if (input.semCategoria) where.categoryId = null
   if (input.bankAccountIds?.length)
     where.bankAccountId = { in: input.bankAccountIds }
   if (input.origins?.length) where.origin = { in: input.origins }
@@ -323,6 +330,8 @@ export function buildPayableListWhere(
           },
         },
         { employee: { nome: { contains: q, mode: 'insensitive' } } },
+        // ⭐ R93 (30/11) — valor, vencimento e Nº DA NOTA (ids resolvidos pela rota: `idsDaNota`)
+        ...orDaBusca(q, input.idsDaNota ?? [], now),
       ],
     })
   }

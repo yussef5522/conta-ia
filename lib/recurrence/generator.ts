@@ -34,6 +34,8 @@ export async function generateRecurringTransactions(options?: {
   referenceDate?: Date
   windowDays?: number
   companyId?: string // se setado, processa só essa empresa
+  /** ⭐ R91 (30/11) — ligar UMA repetição gera só as dela (nunca adianta as outras) */
+  scheduleId?: string
 }): Promise<GenerateResult> {
   const referenceDate = options?.referenceDate ?? new Date()
   const windowDays = options?.windowDays ?? DEFAULT_WINDOW_DAYS
@@ -50,6 +52,7 @@ export async function generateRecurringTransactions(options?: {
 
   const where: Record<string, unknown> = { active: true }
   if (options?.companyId) where.companyId = options.companyId
+  if (options?.scheduleId) where.id = options.scheduleId
 
   const schedules = await prisma.recurringSchedule.findMany({ where })
 

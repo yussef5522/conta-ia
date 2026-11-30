@@ -44,6 +44,7 @@ import { linhaCitaOEmissor, INICIO_DO_MODULO } from '@/lib/credit-card-pj/ciclo'
 import { diaDoBrasil } from '@/lib/margem/dia'
 import { sugereJurosCheque, padraoDaDescricao, categoriaDosJurosDeCheque } from '@/lib/loans/cheque-especial'
 import { CONTRATO_VISIVEL } from '@/lib/loans/ficha'
+import { WHERE_PAGA_CASAVEL } from '@/lib/contas-pagar/pagar'
 
 const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const dia = (d: Date) => d.toISOString().slice(0, 10).split('-').reverse().join('/')
@@ -156,8 +157,11 @@ export async function palpitesDaCaixa(
   const janela = 45 * 86_400_000
   const contas = await db.transaction.findMany({
     where: {
-      lifecycle: 'PAYABLE', status: 'PENDING',
-      OR: [{ supplier: { companyId: empresaId } }, { bankAccount: { companyId: empresaId } }, { category: { companyId: empresaId } }],
+      // ⭐ R90 (30/11) — a paga "aguardando extrato" é candidata como a aberta (o reconcile ORPHAN casa)
+      AND: [
+        { OR: [{ lifecycle: 'PAYABLE', status: 'PENDING' }, WHERE_PAGA_CASAVEL] },
+        { OR: [{ supplier: { companyId: empresaId } }, { bankAccount: { companyId: empresaId } }, { category: { companyId: empresaId } }] },
+      ],
       dueDate: { gte: new Date(Math.min(...datas) - janela), lte: new Date(Math.max(...datas) + janela) },
     },
     select: {

@@ -1,0 +1,50 @@
+/**
+ * ⭐ R88 — as sub-portas da mesa = tela antiga, campo a campo (lei P16).
+ * A régua de referência aqui é a CÓPIA do que `components/conciliacao/caixa-de-entrada.tsx` monta
+ * (contrato :292-299, aporte :1478-1483); a mesa usa `sub-portas.ts`. Mudou um lado → vermelho.
+ */
+import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'fs'
+import { opcoesDeContrato, opcoesDeAporte, PAINEIS_DA_TELA_ANTIGA } from '../sub-portas'
+
+const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+const dia = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
+const loans = [
+  { id: 'k1', lender: 'Sicredi', contractNumber: 'C41022227-1', proximaParcelaNumero: 16, proximaParcelaDate: '2026-12-15T00:00:00.000Z', proximaParcelaValor: 4147.07 },
+  { id: 'k2', lender: 'Banrisul', contractNumber: null, proximaParcelaNumero: 3, proximaParcelaDate: null, proximaParcelaValor: null },
+  { id: 'k3', lender: 'Quitado', contractNumber: 'X', proximaParcelaNumero: null },
+]
+const invs = [
+  { id: 'i1', nome: 'Consórcio Banco Caixa', valorParcela: 669.31, totalAportado: 8031.72, aportes: 12 },
+  { id: 'i2', nome: 'Título Sicredi', valorParcela: 300, totalAportado: 0, aportes: 0 },
+]
+
+describe('⭐ R88 — sub-portas da mesa', () => {
+  it('contrato: o MESMO menu da tela antiga (nome, parcela, vencimento, valor) e o MESMO alvo', () => {
+    const velho = loans.filter((l) => l.proximaParcelaNumero != null).map((l) => ({
+      id: l.id, parcela: l.proximaParcelaNumero!, nome: `${l.lender}${l.contractNumber ? ` · ${l.contractNumber}` : ''}`,
+      detalhe: `parcela ${l.proximaParcelaNumero}${l.proximaParcelaDate ? ` · vence ${dia(l.proximaParcelaDate.slice(0, 10))}` : ''}${l.proximaParcelaValor != null ? ` · ${brl(l.proximaParcelaValor)}` : ''}`,
+    }))
+    expect(opcoesDeContrato(loans)).toEqual(velho)
+    expect(opcoesDeContrato(loans)[0].detalhe).toBe(`parcela 16 · vence 15/12 · ${brl(4147.07)}`)
+  })
+  it('aporte: destino · parcela · ACUMULADO (o que distingue dois contratos)', () => {
+    const o = opcoesDeAporte(invs)
+    expect(o[0].detalhe).toBe(`${brl(669.31)}/mês · já aportado ${brl(8031.72)} em 12`)
+    expect(o[1].detalhe).toBe(`${brl(300)}/mês · primeiro aporte`)
+  })
+  it('os painéis da lei', () => {
+    expect(PAINEIS_DA_TELA_ANTIGA.distribuicao).toEqual(['sócio', 'retirou ou já gastou', 'confirmar'])
+  })
+  it('USO (sem comentário): a mesa abre o WithdrawalPanel na consequência PONTE_PJ_PF e monta as opções pela régua única', () => {
+    const sem = (p: string) => readFileSync(p, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+    const mesa = sem('components/conciliacao/mesa/mesa-de-dois-livros.tsx')
+    expect(mesa).toMatch(/r\.consequencia\?\.tipo === 'PONTE_PJ_PF'\)\s*\{\s*setPonte\(/)
+    expect(mesa).toMatch(/<WithdrawalPanel[\s\S]*?pjTransactionId=\{ponte\.linha\.id\}[\s\S]*?pjAmount=\{ponte\.linha\.valor\}[\s\S]*?pjDescription=\{ponte\.linha\.descricao\}[\s\S]*?initialKind=\{ponte\.tipo \?\? undefined\}/)
+    expect(mesa).toMatch(/contratos: opcoesDeContrato\(/)
+    expect(mesa).toMatch(/investimentos: opcoesDeAporte\(/)
+    const linha = sem('components/conciliacao/mesa/linha-da-mesa.tsx')
+    expect(linha).toMatch(/quadroDaDiferenca\(\{ caminho: 'busca-manual'/)
+    expect(linha).toMatch(/if \(qm\) return qm\.respondido \? g\(acao, \{ contaIds: marcadas \}, `casada com 1 conta`, \{ diferenca: qm\.escolhas\.diferenca/)
+  })
+})

@@ -25,6 +25,7 @@ import {
 } from '@/lib/contas-pagar/rotulo-do-tempo'
 import { saldoDeCaixaAgora } from '@/lib/balance/serie-de-saldo'
 import { mesCorrente } from '@/lib/periodo/mes-corrente'
+import { idsDaNota } from '@/lib/contas-pagar/busca'
 
 export async function POST(request: NextRequest) {
   try {
@@ -69,6 +70,8 @@ export async function GET(request: NextRequest) {
     const input = listPayableSchema.parse(
       Object.fromEntries(sp.entries()),
     )
+    // ⭐ R93 (30/11) — o nº da nota acha de verdade (a rota resolve os ids; o where é síncrono)
+    if (input.q?.trim()) input.idsDaNota = await idsDaNota(prisma, empresaId, input.q)
 
     const now = new Date()
     // ⭐ o mês vem da tela; sem ele, o corrente — nunca "desde sempre"

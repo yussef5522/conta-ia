@@ -122,6 +122,11 @@ todo gesto da mesa monta o corpo por `corpoDoGesto` e grava pelo `/api/conciliac
 `equivalencia-da-mesa.integration.test.ts`, banco campo a campo). Par de transferência = UM pareador
 (`pareador-de-lei.ts`) em TODA chegada (OFX/PDF/manual); automático só camada 1 e sempre logado.
 
+**CONTAS A PAGAR v3 (R88–R95, 30/11)** — lei `docs/contas-referencia.html`. PAGAR tem UMA porta (`lib/contas-pagar/pagar.ts`
+`pagarContas`: EFFECTED + conta de saída OBRIGATÓRIA; banco = "aguardando extrato" casável, cofre = RECONCILED; desfazer na
+cara). Juros/multa declarados viram DESPESA FINANCEIRA (filho `dif-<conta>` da linha: DRE conta, saldo não). Parcela/fatura na
+lista só por LEITURA (`de-outras-telas.ts`, nunca cria conta). Prova de equivalência cobre as SUB-TELAS, não só a gravação.
+
 **REGRA 1** teste que falha antes e passa depois · **REGRA 2** feature só está pronta se o
 dono VÊ na tela (o clique é dele) · **REGRA 3** teste EXECUTA o comportamento, nunca grep de
 string (*grep não distingue "refatorei" de "quebrei"*) · **REGRA 6** o caso NEGATIVO

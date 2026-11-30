@@ -28,6 +28,7 @@ import {
 } from '@/lib/contas-pagar/list-filters'
 import { recortarSelecao, TETO_DO_LOTE } from '@/lib/contas-pagar/selecao-do-filtro'
 import { mesCorrente } from '@/lib/periodo/mes-corrente'
+import { idsDaNota } from '@/lib/contas-pagar/busca'
 
 export async function GET(request: NextRequest) {
   try {
@@ -46,6 +47,8 @@ export async function GET(request: NextRequest) {
     ctx.requirePermission('transaction.view')
 
     const input = listPayableSchema.parse(Object.fromEntries(sp.entries()))
+    // ⭐ R93 (30/11) — a seleção "todas" acha o MESMO que a lista (nº da nota incluso)
+    if (input.q?.trim()) input.idsDaNota = await idsDaNota(prisma, empresaId, input.q)
     const now = new Date()
     const mesDoRecorte = input.mes ?? mesCorrente(now)
     const where = buildPayableListWhere({ ...input, mes: mesDoRecorte }, now)

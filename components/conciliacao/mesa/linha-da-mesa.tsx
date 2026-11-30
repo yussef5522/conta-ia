@@ -12,8 +12,8 @@ import { useMemo, useState } from 'react'
 import { PELE, ACABAMENTO, seloDoBanco } from '@/lib/conciliacao/pele-da-mesa'
 import { fmt, fmtR, somaFecha, buscarAbertas, porqueZero, opcoesDaCategoria, PESO_DA_CONFIANCA, tipoDoOk, ACAO_TRANSFERENCIA } from '@/lib/conciliacao/regua-da-mesa'
 import { corpoDoGesto, type EscolhasDoGesto } from '@/lib/conciliacao/prontos'
-import { avaliarDiferenca, MOTIVOS_DA_DIFERENCA, type MotivoDaDiferenca } from '@/lib/conciliacao/regua-da-diferenca'
-import { avaliarDistanciaDeDatas } from '@/lib/conciliacao/regua-da-data'
+import { MOTIVOS_DA_DIFERENCA, type MotivoDaDiferenca } from '@/lib/conciliacao/regua-da-diferenca'
+import { quadroDaDiferenca, type Quadro } from '@/lib/conciliacao/quadro-da-diferenca'
 import { podeDisparar } from '@/lib/conciliacao/categoria-antes-do-gesto'
 import { secoesDoMenu, type CategoriaDoMenu } from '@/lib/conciliacao/categorias-do-gesto'
 import { perguntaAntesDeQuitar, type FaturaPraQuitar } from '@/lib/credit-card-pj/faturas-pra-quitar'
@@ -21,6 +21,7 @@ import type { AcaoDoBalcao } from '@/lib/conciliacao/caixa-de-entrada'
 import type { PalpiteDaLinha } from '@/lib/conciliacao/palpite-da-linha'
 import type { ParSugerido } from '@/lib/transfers/pareador-de-lei'
 import type { ContaAberta } from '@/lib/conciliacao/mesa-extras'
+import type { OpcaoDeContrato, OpcaoDeAporte } from '@/lib/conciliacao/sub-portas'
 
 export interface LinhaDaCaixaDTO {
   id: string; tipo: string; valor: number; data: string; descricao: string; conta: string | null
@@ -33,8 +34,8 @@ export interface ApoioDaMesa {
   frequentes: { EXPENSE: string[]; INCOME: string[] }
   abertas: ContaAberta[]
   cartoes: { id: string; nome: string; faturas: FaturaPraQuitar[] }[]
-  contratos: { id: string; parcela: number; nome: string }[]
-  investimentos: { id: string; nome: string; valorParcela: number }[]
+  contratos: OpcaoDeContrato[]
+  investimentos: OpcaoDeAporte[]
   linhasPorId: Map<string, LinhaDaCaixaDTO>
 }
 /** o que a mesa manda executar — o container faz o POST e cuida do desfazer */
@@ -111,19 +112,14 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
   const freq = opcoesDaCategoria(validas, apoio.frequentes[tipoCat])
   const p = alt ? null : l.palpite
 
-  // ── as réguas do OK do palpite — as MESMAS do botão velho ──
-  const vd = useMemo(() => {
+  // ── ⭐ R88 — o QUADRO da diferença: UMA régua pro palpite e pra busca manual (P13) ──
+  const qp: Quadro | null = useMemo(() => {
     const d = p?.alvoDetalhe
     if (!d || typeof d.valor !== 'number') return null
-    return avaliarDiferenca(valor, Math.round((valor - d.valor) * 100) / 100, motivo !== null)
-  }, [p?.alvoDetalhe, valor, motivo])
-  const difRespondida = !vd || vd.degrau === 'FECHA' || vd.degrau === 'RECUSA' || vd.podeFechar
-  const vdata = useMemo(() => {
-    const venc = p?.alvoDetalhe?.vencimento
-    if (!venc) return null
-    return avaliarDistanciaDeDatas(new Date(l.data), new Date(venc), atrasoOk ? undefined : null)
-  }, [p?.alvoDetalhe?.vencimento, l.data, atrasoOk])
-  const dataRespondida = !vdata || vdata.degrau !== 'PERGUNTA' || atrasoOk
+    return quadroDaDiferenca({ caminho: 'palpite', valorDaLinha: valor, valorDaConta: d.valor, dataDaLinha: l.data, vencimentoDaConta: d.vencimento ?? null, motivo, livre, atrasoOk })
+  }, [p?.alvoDetalhe, valor, l.data, motivo, livre, atrasoOk])
+  // ⚠️ RECUSA (acima do teto) segue como no botão velho: o OK vai e o servidor diz porquê
+  const quadroRespondido = !qp || qp.respondido || (qp.vd.degrau === 'RECUSA' && !qp.perguntaAtraso)
 
   const faturaDoPalpite = p?.acao === 'PGTO_CARTAO'
     ? apoio.cartoes.find((k) => k.id === p.alvo.cardId)?.faturas.find((f) => f.invoiceMonth === p.alvo.invoiceMonth)
@@ -132,10 +128,16 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
 
   const escolhas = (extra: Partial<EscolhasDoGesto> = {}): EscolhasDoGesto => ({
     categoryId: categoria,
-    diferenca: vd && motivo && (vd.degrau === 'OFERECE' || vd.degrau === 'PERGUNTA') ? { valor: vd.diferenca, motivo, livre } : null,
-    distanciaAceita: vdata && vdata.degrau === 'PERGUNTA' && atrasoOk ? vdata.dias : null,
+    diferenca: qp?.escolhas.diferenca ? { ...qp.escolhas.diferenca, livre } : null,
+    distanciaAceita: qp?.escolhas.distanciaAceita ?? null,
     ...extra,
   })
+
+  // ── ⭐ R88 — a busca manual com UMA conta marcada ganha o MESMO quadro ──
+  const contaUnica = marcadas.length === 1 ? apoio.abertas.find((a) => a.id === marcadas[0]) : undefined
+  const qm: Quadro | null = alt === 'CASAR' && contaUnica
+    ? quadroDaDiferenca({ caminho: 'busca-manual', valorDaLinha: valor, valorDaConta: contaUnica.valor, dataDaLinha: l.data, vencimentoDaConta: contaUnica.vencimento, motivo, livre, atrasoOk })
+    : null
 
   // ── o que o OK faz AGORA (null = falta resposta) ──
   const execucao: Execucao | null = (() => {
@@ -145,7 +147,7 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
     }
     if (p) {
       const temCategoria = !!categoria || typeof p.alvo.categoryId === 'string' || ((p.acao === 'CASAR_PAGAR' || p.acao === 'CASAR_RECEBER') && !!l.categoriaDaConta && !pedeCategoria)
-      if (!podeDisparar(p.acao, temCategoria) || !difRespondida || !dataRespondida) return null
+      if (!podeDisparar(p.acao, temCategoria) || !quadroRespondido) return null
       if (pedeCategoria && !categoria) return null
       if (pergunta.tipo === 'JA_PAGA' && !pagaOk) return null
       if (pergunta.tipo !== 'DIRETO' && pergunta.excesso > 0 && !(motivo && (motivo !== 'OUTRO' || livre.trim().length > 1))) return null
@@ -159,9 +161,12 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
     const nomeCat = validas.find((c) => c.id === categoria)?.name ?? ''
     switch (alt) {
       case 'CASAR': {
+        const acao = l.sentido === 'SAIDA' ? 'CASAR_PAGAR' : 'CASAR_RECEBER'
+        // ⭐ uma conta: o quadro decide (diferença declarada + atraso declarado) — nunca mais zera
+        if (qm) return qm.respondido ? g(acao, { contaIds: marcadas }, `casada com 1 conta`, { diferenca: qm.escolhas.diferenca ? { ...qm.escolhas.diferenca, livre } : null, distanciaAceita: qm.escolhas.distanciaAceita }) : null
         const s = somaFecha(marcadas.map((id) => apoio.abertas.find((a) => a.id === id)?.valor ?? 0), valor)
         if (!marcadas.length || !s.fecha) return null
-        return g(l.sentido === 'SAIDA' ? 'CASAR_PAGAR' : 'CASAR_RECEBER', { contaIds: marcadas }, `casada com ${marcadas.length} conta${marcadas.length > 1 ? 's' : ''}`)
+        return g(acao, { contaIds: marcadas }, `casada com ${marcadas.length} conta${marcadas.length > 1 ? 's' : ''}`)
       }
       case 'CATEGORIA': {
         if (!categoria) return null
@@ -241,6 +246,25 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
     </div>
   )
 
+  /** ⭐ R88 — o quadro (palpite e busca manual desenham ESTE) */
+  const quadroUI = (q: Quadro) => (q.perguntaDiferenca || q.perguntaAtraso || q.vd.degrau === 'RECUSA') ? (
+    <div className="mt-2 text-[11.5px]" style={{ color: ACABAMENTO.evAmb.cor }} data-quadro-diferenca={q.caminho}>
+      {(q.perguntaDiferenca || q.vd.degrau === 'RECUSA') && <div>{q.vd.frase}</div>}
+      {q.perguntaDiferenca && (
+        <div className="mt-1 flex flex-wrap gap-1">{MOTIVOS_DA_DIFERENCA.map((m) => (
+          <button key={m.chave} type="button" onClick={() => setMotivo(m.chave)} className="rounded-full px-2 py-[2px] text-[10.5px] font-bold" data-motivo={m.chave}
+            style={{ background: motivo === m.chave ? PELE.ok : PELE.banco, color: motivo === m.chave ? ACABAMENTO.okGoTinta : PELE.ink2 }}>{m.rotulo}</button>
+        ))}</div>
+      )}
+      {q.perguntaDiferenca && motivo === 'OUTRO' && <input value={livre} onChange={(e) => setLivre(e.target.value)} className="mt-1 h-7 w-full rounded-[8px] px-2" style={{ background: PELE.banco, color: PELE.ink }} placeholder="o que é a diferença?" />}
+      {q.porqueDoSinal && <div className="mt-1 font-bold" style={{ color: PELE.ros2 }} data-sinal-recusa>{q.porqueDoSinal}</div>}
+      {q.destino?.dre && <div className="mt-1" data-destino-financeiro><Selo t={`${fmt(q.destino.valor)} → despesa financeira`} tom="amb" /></div>}
+      {q.perguntaAtraso && q.vdata && (
+        <label className="mt-2 flex items-center gap-2 font-bold"><input type="checkbox" checked={atrasoOk} onChange={(e) => setAtrasoOk(e.target.checked)} data-atraso /> {q.vdata.frase}</label>
+      )}
+    </div>
+  ) : null
+
   const perguntaDaFatura = (q: ReturnType<typeof perguntaAntesDeQuitar>) => q.tipo === 'DIRETO' ? null : (
     <div className="mt-2 rounded-[10px] p-2 text-[11.5px]" style={{ background: ACABAMENTO.evAmb.bg, color: ACABAMENTO.evAmb.cor }} data-pergunta-fatura>
       {q.tipo === 'JA_PAGA' && (
@@ -306,19 +330,7 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
             {p.alvoDetalhe?.descricao && p.detalhe && <Selo t={p.detalhe.slice(0, 60)} tom="rox" />}
             {casar && l.categoriaDaConta && <Selo t={`herda da conta: ${l.categoriaDaConta}`} />}
           </div>
-          {vd && (vd.degrau === 'OFERECE' || vd.degrau === 'PERGUNTA') && (
-            <div className="mt-2 text-[11.5px]" style={{ color: ACABAMENTO.evAmb.cor }}>{vd.frase}
-              <div className="mt-1 flex flex-wrap gap-1">{MOTIVOS_DA_DIFERENCA.map((m) => (
-                <button key={m.chave} type="button" onClick={() => setMotivo(m.chave)} className="rounded-full px-2 py-[2px] text-[10.5px] font-bold"
-                  style={{ background: motivo === m.chave ? PELE.ok : PELE.banco, color: motivo === m.chave ? ACABAMENTO.okGoTinta : PELE.ink2 }}>{m.rotulo}</button>
-              ))}</div>
-            </div>
-          )}
-          {vdata && vdata.degrau === 'PERGUNTA' && (
-            <label className="mt-2 flex items-center gap-2 text-[11.5px] font-bold" style={{ color: ACABAMENTO.evAmb.cor }}>
-              <input type="checkbox" checked={atrasoOk} onChange={(e) => setAtrasoOk(e.target.checked)} /> {vdata.frase}
-            </label>
-          )}
+          {qp && quadroUI(qp)}
           {p.acao === 'PGTO_CARTAO' && perguntaDaFatura(pergunta)}
           {(pedeCategoria || (casar && !l.categoriaDaConta) || (!casar && !podeDisparar(p.acao, !!categoria || typeof p.alvo.categoryId === 'string'))) && (
             <div className="mt-2 text-[11.5px]" style={{ color: ACABAMENTO.evAmb.cor }}>a conta não tem categoria — diga qual é (ela fica gravada na conta):{seletorDeCategoria}</div>
@@ -377,6 +389,7 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
             {somaMarcadas.fecha ? <span style={{ color: ACABAMENTO.pos }}>soma fecha o valor ✓</span> : <span style={{ color: ACABAMENTO.evAmb.cor }}>falta {fmt(somaMarcadas.falta)}</span>}
             <b className="ml-auto tabular-nums">{fmt(somaMarcadas.soma)} de {fmt(valor)}</b>
           </div>
+          {qm && quadroUI(qm)}
         </div>
       )}
       {(alt === 'CATEGORIA' || alt === 'AVULSA' || alt === 'ESTORNO') && seletorDeCategoria}
@@ -387,11 +400,11 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
         </select>
       )}
       {alt === 'PARCELA' && (
-        <div className="mt-2 flex flex-wrap gap-[5px]">{apoio.contratos.map((c) => <button key={c.id} type="button" onClick={() => setAlvoEscolhido(c.id)} className="rounded-full px-[9px] py-[3px] text-[10.5px] font-extrabold" style={alvoEscolhido === c.id ? { background: PELE.ok, color: ACABAMENTO.okGoTinta } : { background: ACABAMENTO.ev.bg, color: ACABAMENTO.ev.cor }}>{c.nome} · parcela {c.parcela}</button>)}
+        <div className="mt-2 flex flex-col gap-[4px]" data-sub-porta="emprestimo"><span className="text-[11px] font-bold" style={{ color: PELE.ink3 }}>qual parcela esta linha paga?</span>{apoio.contratos.map((c) => <button key={c.id} type="button" onClick={() => setAlvoEscolhido(c.id)} data-contrato={c.id} className="flex items-baseline gap-2 rounded-[10px] px-[10px] py-[6px] text-left text-[12px] font-extrabold" style={alvoEscolhido === c.id ? { background: PELE.ok, color: ACABAMENTO.okGoTinta } : { background: ACABAMENTO.ev.bg, color: ACABAMENTO.ev.cor }}>{c.nome}<span className="text-[11px] font-semibold opacity-80">{c.detalhe}</span></button>)}
           {apoio.contratos.length === 0 && <span className="text-[11.5px]" style={{ color: PELE.ink2 }}>nenhum contrato com parcela aberta</span>}</div>
       )}
       {alt === 'APORTE' && (
-        <div className="mt-2 flex flex-wrap gap-[5px]">{apoio.investimentos.map((c) => <button key={c.id} type="button" onClick={() => setAlvoEscolhido(c.id)} className="rounded-full px-[9px] py-[3px] text-[10.5px] font-extrabold" style={alvoEscolhido === c.id ? { background: PELE.ok, color: ACABAMENTO.okGoTinta } : { background: ACABAMENTO.ev.bg, color: ACABAMENTO.ev.cor }}>{c.nome} · {fmt(c.valorParcela)}</button>)}
+        <div className="mt-2 flex flex-col gap-[4px]" data-sub-porta="investimento"><span className="text-[11px] font-bold" style={{ color: PELE.ink3 }}>em qual contrato este dinheiro entrou?</span>{apoio.investimentos.map((c) => <button key={c.id} type="button" onClick={() => setAlvoEscolhido(c.id)} data-investimento={c.id} className="flex items-baseline gap-2 rounded-[10px] px-[10px] py-[6px] text-left text-[12px] font-extrabold" style={alvoEscolhido === c.id ? { background: PELE.ok, color: ACABAMENTO.okGoTinta } : { background: ACABAMENTO.ev.bg, color: ACABAMENTO.ev.cor }}>{c.nome}<span className="text-[11px] font-semibold opacity-80" data-acumulado>{c.detalhe}</span></button>)}
           {apoio.investimentos.length === 0 && <span className="text-[11.5px]" style={{ color: PELE.ink2 }}>nenhum contrato de investimento ativo</span>}</div>
       )}
       {alt === 'FATURA' && (

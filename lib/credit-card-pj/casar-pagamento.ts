@@ -9,6 +9,8 @@
 
 import type { PrismaClient, Prisma } from '@prisma/client'
 import { formatBRL } from '@/lib/format/money'
+import { lancarDiferencaFinanceira, apagarDiferencaFinanceira } from '@/lib/conciliacao/diferenca-financeira'
+import type { MotivoDaDiferenca } from '@/lib/conciliacao/regua-da-diferenca'
 import { resolvePaidInvoiceMonth } from './resolve-paid-month'
 import { contaDaFatura, excessoDoPagamento, datasDoCiclo, type EstadoCiclo } from './ciclo'
 import { faturaNetTotal } from './fatura-net-total'
@@ -61,7 +63,7 @@ export async function casarPagamentoDeCartao(
      * juros, tarifa). O dono diz o QUE são os R$ a mais — o valor EXATO que a tela mostrou.
      * ⛔ Sem a declaração a porta RECUSA (antes passava calado e a fatura virava "Paga").
      */
-    diferencaAMaior?: { valor: number; motivo: string; livre?: string | null } | null
+    diferencaAMaior?: { valor: number; motivo: string; livre?: string | null; chave?: MotivoDaDiferenca | null } | null
   },
   db: Db,
 ): Promise<CasarPagamentoResultado> {
@@ -70,7 +72,7 @@ export async function casarPagamentoDeCartao(
 
   const tx = await db.transaction.findFirst({
     where: { id: input.txId, bankAccount: { companyId: input.companyId } },
-    select: { id: true, type: true, amount: true, categoryId: true, isCardPayment: true, businessCreditCardId: true, paidInvoiceMonth: true, notes: true },
+    select: { id: true, type: true, amount: true, date: true, bankAccountId: true, categoryId: true, isCardPayment: true, businessCreditCardId: true, paidInvoiceMonth: true, notes: true },
   })
   if (!tx) throw new CasarPagamentoError('Transação não encontrada.')
   // ⛔ o sentido manda: crédito não paga fatura. A mesma lei do balcão, na FONTE.
@@ -150,6 +152,16 @@ export async function casarPagamentoDeCartao(
       await db.faturaCartaoPJ.create({ data: { companyId: input.companyId, cardId: input.cardId, mes: paidInvoiceMonth, origem: 'BACKFILL', fechamento: new Date(d.fechamento + 'T12:00:00Z'), vencimento: new Date(d.vencimento + 'T12:00:00Z'), acrescimo, acrescimoMotivo: motivo } })
     }
   }
+  /**
+   * ⭐⭐ R88 (30/11) — o MESMO destino da conta a pagar: juros/multa declarados na fatura viram
+   * DESPESA FINANCEIRA (filho da linha, fora do saldo e do fluxo; dentro do DRE). Antes eram só texto.
+   */
+  if (excesso > 0 && input.diferencaAMaior?.chave) {
+    await lancarDiferencaFinanceira(db as never, {
+      companyId: input.companyId, linha: { id: tx.id, bankAccountId: tx.bankAccountId, date: tx.date, amount: tx.amount },
+      donoId: `cartao-${tx.id}`, descricaoDoDono: `fatura ${paidInvoiceMonth} do cartão`, valor: excesso, motivo: input.diferencaAMaior.chave,
+    })
+  }
   // ⭐ o pino `casar()` da lei generalizado a N pagamentos (`pagoDaFatura` = min(Σ, total)):
   // a fatura sai do gesto já Paga/Parcial — lida do MESMO vínculo que a tela lê
   const f = await estadoDaFatura(db, input.cardId, paidInvoiceMonth)
@@ -215,6 +227,8 @@ export async function desfazerCasamentoDeCartao(
     const ok = await db.category.findFirst({ where: { id: categoria, companyId: input.companyId }, select: { id: true } })
     if (!ok) categoria = null
   }
+  // ⭐ R88 — o filho de juros/multa da fatura sai junto
+  await apagarDiferencaFinanceira(db as never, `cartao-${tx.id}`, input.companyId)
   await db.transaction.update({
     where: { id: tx.id },
     data: {

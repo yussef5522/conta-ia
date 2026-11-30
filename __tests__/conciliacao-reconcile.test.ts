@@ -24,6 +24,8 @@ vi.mock('@/lib/db', () => ({
       fn({
         transaction: {
           update: (...args: unknown[]) => updateMock(...args),
+          // ⭐ R88 (30/11) — o undo procura o filho de juros/multa deste casar (aqui: nenhum)
+          findMany: async () => [],
         },
       }),
   },

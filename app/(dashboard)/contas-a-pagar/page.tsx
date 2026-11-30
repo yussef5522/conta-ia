@@ -54,7 +54,13 @@ import {
   avisoDoTeto,
   type SelecaoDoFiltro,
 } from '@/lib/contas-pagar/selecao-do-filtro'
-import { CartoesDoTempo } from '@/components/contas-pagar/CartoesDoTempo'
+import { HeroDasContas } from '@/components/contas-pagar/lei/HeroDasContas'
+import { BannerSemCategoria, DeOutrasTelas, PainelRecorrenciaFolha, HistoricoDaConta } from '@/components/contas-pagar/lei/PecasDaLei'
+import type { Radar } from '@/lib/contas-pagar/radar'
+import { PECAS } from '@/lib/contas-pagar/pele-das-contas'
+import {
+  DropdownMenu as MenuDaNova, DropdownMenuContent as MenuDaNovaConteudo, DropdownMenuItem as MenuDaNovaItem, DropdownMenuTrigger as MenuDaNovaGatilho,
+} from '@/components/ui/dropdown-menu'
 import { reguaDoCaixaNaSelecao } from '@/lib/contas-pagar/regua-do-caixa-na-selecao'
 import { formatBRL } from '@/lib/format/money'
 import {
@@ -188,7 +194,8 @@ function faixaDaUrl(v: string | null): FaixaLegada | undefined {
 // Backend (model SavedView, endpoints, hooks, modais) continua INTOCADO.
 // Sprint 5.0.4.0 RELATÓRIOS vai reusar o componente em outra tela
 // (basta flipar pra true em outro callsite, OU true aqui novamente).
-const SHOW_SAVED_VIEWS_TABS_IN_CONTAS_PAGAR = false
+// ⭐ lei v3 (30/11) — R95: as visões salvas voltam à vista (a lei as lista entre os filtros)
+const SHOW_SAVED_VIEWS_TABS_IN_CONTAS_PAGAR = true
 
 export default function ContasAPagarPage() {
   return (
@@ -345,6 +352,19 @@ function ContasAPagarInner() {
   const [confirmDelete, setConfirmDelete] = useState<PayableRow | null>(null)
   // Sprint 5.0.3.0b — bulk action dialogs
   const [bulkMarkPaidOpen, setBulkMarkPaidOpen] = useState(false)
+  // ⭐ lei v3 (30/11) — o radar, o histórico da linha, a folha e os gestos novos da barra
+  const [radar, setRadar] = useState<Radar | null>(null)
+  const [historico, setHistorico] = useState<PayableRow | null>(null)
+  const [folhaAberta, setFolhaAberta] = useState(false)
+  const [barraV3, setBarraV3] = useState<'conta' | 'categoria' | null>(null)
+  const [escolhaV3, setEscolhaV3] = useState('')
+  // ⭐ o radar e o "dar nome" releem junto com a lista (pagou, lançou a folha, ligou repetição → o número muda)
+  useEffect(() => {
+    if (!empresaId) return
+    let vivo = true
+    void fetchJson<Radar>(`/api/empresas/${empresaId}/contas-pagar/radar`).then((r) => { if (vivo && r.ok && r.data) setRadar(r.data) })
+    return () => { vivo = false }
+  }, [empresaId, items])
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false)
   const { toast } = useToast()
 
@@ -675,8 +695,10 @@ function ContasAPagarInner() {
     if (filters.faixa) qs.set('faixa', filters.faixa)
     qs.set('mes', mes)
     if (filters.vencidasOnly) qs.set('vencidasOnly', 'true')
+    if (filters.semCategoria) qs.set('semCategoria', 'true')
     return qs
   }, [
+    filters.semCategoria,
     empresaId,
     qDebounced,
     filters.dataDe,
@@ -993,6 +1015,56 @@ function ContasAPagarInner() {
     }
   }
 
+  /**
+   * ⭐ R91 (30/11) — "agendar repetição" na linha: o DONO liga a repetição DESTE fornecedor, com o
+   * valor e o dia desta conta (mesma porta do painel). Nunca sozinho.
+   */
+  async function agendarRepeticao(row: PayableRow) {
+    if (!empresaId) return
+    if (!row.supplier) { toast({ variant: 'destructive', title: 'Repetição pede fornecedor', description: 'Edite a conta e diga o fornecedor.' }); return }
+    const dia = row.dueDate ? Math.min(28, Number(row.dueDate.slice(8, 10))) : 10
+    const r = await fetchJson<{ geradas: number }>(`/api/empresas/${empresaId}/contas-pagar/recorrencia`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ supplierId: row.supplier.id, valor: row.amount, dia, categoryId: row.category?.id ?? null, aproximado: false }),
+    })
+    if (!r.ok) { toast({ variant: 'destructive', title: 'Não agendou', description: r.message ?? '' }); return }
+    toast({ title: 'Repetição ligada', description: `${r.data?.geradas ?? 0} próximas geradas — editáveis` })
+    void fetchItems()
+  }
+
+  /** ⭐ lei v3 — os gestos novos da barra: declarar conta de saída (das pagas sem conta) · mudar categoria */
+  async function executarBarraV3() {
+    if (!empresaId || !barraV3 || !escolhaV3 || selectedIds.length === 0) return
+    const corpo = barraV3 === 'conta'
+      ? { action: 'set_account', transactionIds: selectedIds, bankAccountId: escolhaV3 }
+      : { action: 'set_category', transactionIds: selectedIds, categoryId: escolhaV3 }
+    const r = await fetchJson<{ success: number; puladas?: number }>(`/api/empresas/${empresaId}/contas-pagar/bulk`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo),
+    })
+    if (!r.ok) { toast({ variant: 'destructive', title: 'Não gravou', description: r.message ?? '' }); return }
+    toast({ title: barraV3 === 'conta' ? 'Conta de saída declarada' : 'Categoria trocada', description: `${r.data?.success ?? 0} conta(s)${r.data?.puladas ? ` · ${r.data.puladas} em aberto ficam pro pagar` : ''}` })
+    setBarraV3(null); setEscolhaV3(''); setSelection({})
+    void fetchItems()
+  }
+
+  /** ⭐ lei v3 — exportar a SELEÇÃO (o CSV da casa, recortado pelos ids marcados) */
+  function exportarSelecao() {
+    if (!empresaId || selectedIds.length === 0) return
+    const linhas = [['vencimento', 'favorecido', 'descrição', 'categoria', 'valor'].join(';')]
+    const porId = new Map(items.map((r) => [r.id, r]))
+    for (const id of selectedIds) {
+      const r = porId.get(id)
+      if (!r) continue
+      linhas.push([r.dueDate?.slice(0, 10) ?? '', r.supplier?.nomeFantasia ?? r.supplier?.razaoSocial ?? r.employee?.nome ?? '', r.description, r.category?.name ?? '', r.amount.toFixed(2).replace('.', ',')].map((c) => `"${String(c).replace(/"/g, '""')}"`).join(';'))
+    }
+    const blob = new Blob([`\ufeff${linhas.join('\n')}`], { type: 'text/csv;charset=utf-8' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = `contas-selecionadas-${selectedIds.length}.csv`
+    a.click()
+    URL.revokeObjectURL(a.href)
+  }
+
   // Sprint 5.0.3.0b — Bulk actions
   async function executeBulkDelete() {
     if (selectedIds.length === 0 || !empresaId) return
@@ -1125,15 +1197,23 @@ function ContasAPagarInner() {
             <span className="hidden sm:inline">Importar Excel</span>
           </Link>
         </Button>
-        <Button size="sm" asChild disabled={!empresaId}>
-          <Link
-            href={`/contas-a-pagar/nova${empresaId ? `?empresaId=${empresaId}` : ''}`}
-            aria-label="Nova conta a pagar"
-          >
-            <Plus className="h-3.5 w-3.5 sm:mr-1.5" />
-            <span className="hidden sm:inline">Nova conta a pagar</span>
-          </Link>
-        </Button>
+        {/* ⭐ lei v3 (30/11) — "+ Nova conta · avulsa · folha em lote · recorrente ⌄" (a avulsa é a de hoje) */}
+        <MenuDaNova>
+          <MenuDaNovaGatilho asChild>
+            <Button size="sm" disabled={!empresaId} aria-label="Nova conta a pagar" data-testid="nova-conta-menu"
+              style={{ background: PECAS.novaConta, color: PECAS.tintaClara }}>
+              <Plus className="h-3.5 w-3.5 sm:mr-1.5" />
+              <span className="hidden sm:inline">Nova conta <span className="font-semibold opacity-80">· avulsa · folha em lote · recorrente ⌄</span></span>
+            </Button>
+          </MenuDaNovaGatilho>
+          <MenuDaNovaConteudo align="end" className="w-56">
+            <MenuDaNovaItem asChild data-testid="nova-avulsa">
+              <Link href={`/contas-a-pagar/nova${empresaId ? `?empresaId=${empresaId}` : ''}`}>Nova conta a pagar (avulsa)</Link>
+            </MenuDaNovaItem>
+            <MenuDaNovaItem data-testid="nova-folha" onSelect={() => { setFolhaAberta(true); setTimeout(() => document.getElementById('folha-em-lote')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50) }}>Folha em lote</MenuDaNovaItem>
+            <MenuDaNovaItem data-testid="nova-recorrente" onSelect={() => document.getElementById('painel-recorrencia')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Recorrente</MenuDaNovaItem>
+          </MenuDaNovaConteudo>
+        </MenuDaNova>
       </Header>
 
       {/* Sprint 5.0.3.2 — UI das tabs Saved Views ESCONDIDA em /contas-a-pagar
@@ -1199,10 +1279,10 @@ function ContasAPagarInner() {
               mantê-lo ao lado delas seria a mesma conta contada 2× — o defeito que matou o
               *"a vencer (3d)"* em 13/09. O total em aberto segue à vista (é a Σ dos cartões).
               ⭐ O rótulo adulto (nome + data) vem MEDIDO do servidor; a tela ecoa. */}
-          <CartoesDoTempo
+          <HeroDasContas
             medidas={medidasDoTempo}
-            escopoAtivo={filters.escopo}
             totalEmAberto={kpis.totalVenceHoje + kpis.totalPendente + kpis.totalVencido}
+            escopoAtivo={filters.escopo}
             onEscolherEscopo={(e) => {
               /**
                * ⚠️ O cartão recorta o que está EM ABERTO, então ele manda `status: 'TODOS'`
@@ -1235,11 +1315,19 @@ function ContasAPagarInner() {
                * ⛔ Ela é APENSADA à contagem, nunca substituta: deixar o detalhe tomar o
                * lugar dela abriria a porta pros dois números divergirem.
                */
-              detalhe: `${kpis.countPagasConciliadas} conciliadas com o banco · ${kpis.countPagasSemVinculo} sem vínculo`,
+              // ⭐ lei v3 — "X conciliadas · Y sem vínculo" (nada promete o que não entrega)
+              conciliadas: kpis.countPagasConciliadas,
+              semVinculo: kpis.countPagasSemVinculo,
               ativo: filters.escopo?.startsWith('PAGA') ?? false,
               onEscolher: filtrarPagasDoMes,
             }}
+            radar={radar}
           />
+          {/* ⭐ R85 — "dar nome": as abertas sem categoria; a categoria se dá AQUI, na linha */}
+          {radar && (
+            <BannerSemCategoria n={radar.semCategoria.n} v={radar.semCategoria.v}
+              onDarNome={() => { setFilters({ ...filters, escopo: undefined, faixa: undefined, status: 'PENDING', semCategoria: true, q: '' }); setPage(1) }} />
+          )}
 
           {/* Filtros */}
           <Card>
@@ -1326,6 +1414,10 @@ function ContasAPagarInner() {
               onMarkUnpaid={handleMarkUnpaid}
               onDuplicate={handleDuplicate}
               onDelete={(row) => setConfirmDelete(row)}
+              /* ⭐ lei v3 (30/11) — conta de saída, faixas coloridas que recolhem, origem na cara, menu 6 → 8 */
+              leiV3
+              onHistorico={(row) => setHistorico(row)}
+              onAgendarRepeticao={(row) => void agendarRepeticao(row)}
             />
           )}
 
@@ -1362,7 +1454,17 @@ function ContasAPagarInner() {
               </div>
             </div>
           )}
+
+          {/* ⭐ R89 — o que vence em OUTRAS telas, como linha de leitura (nunca vira conta) */}
+          <DeOutrasTelas empresaId={empresaId} />
+          {/* ⭐ R91 — o mês que se repete: repetição oferecida + folha em lote */}
+          <PainelRecorrenciaFolha empresaId={empresaId} categorias={categoryOptions.map((c) => ({ id: c.id, name: c.name, type: (c as { type?: string }).type }))}
+            onMudou={() => void fetchItems()} folhaAberta={folhaAberta} onFolhaAberta={setFolhaAberta} />
         </>
+      )}
+
+      {historico && empresaId && (
+        <HistoricoDaConta empresaId={empresaId} contaId={historico.id} titulo={historico.supplier?.nomeFantasia ?? historico.supplier?.razaoSocial ?? historico.employee?.nome ?? historico.description} onFechar={() => setHistorico(null)} />
       )}
 
       {/**
@@ -1419,13 +1521,16 @@ function ContasAPagarInner() {
       <MarcarPagaDialog
         open={!!markPaid}
         conta={markPaid}
+        /* ⭐ R90 (30/11) — pagar pede a conta de saída (a porta única exige: é o que põe no DRE) */
+        bankAccounts={bankAccounts}
         onClose={() => setMarkPaid(null)}
-        onDone={(paymentDateISO) => {
+        onDone={(paymentDateISO, bankAccountId) => {
           if (markPaid) {
             // Update OTIMISTA — sem refetch
             updateRowOptimistic(markPaid.id, {
               paymentDate: paymentDateISO,
               status: 'RECONCILED',
+              ...(bankAccountId ? { bankAccount: bankAccounts.find((b) => b.id === bankAccountId) ?? null } : {}),
             })
           }
         }}
@@ -1590,7 +1695,20 @@ function ContasAPagarInner() {
             onMarkPaid={() => setBulkMarkPaidOpen(true)}
             onDelete={() => setBulkDeleteOpen(true)}
             onClear={() => setSelection({})}
+            leiV3={{ onDeclararConta: () => { setBarraV3('conta'); setEscolhaV3('') }, onMudarCategoria: () => { setBarraV3('categoria'); setEscolhaV3('') }, onExportar: exportarSelecao }}
           />
+          {barraV3 && (
+            <div className="fixed bottom-[86px] left-1/2 z-50 flex w-[min(520px,92vw)] -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border bg-background p-3 shadow-lg" data-barra-v3={barraV3}>
+              <select value={escolhaV3} onChange={(e) => setEscolhaV3(e.target.value)} className="h-9 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm" aria-label={barraV3 === 'conta' ? 'conta de saída' : 'categoria'}>
+                <option value="">{barraV3 === 'conta' ? 'saiu de qual conta?' : 'qual categoria?'}</option>
+                {barraV3 === 'conta'
+                  ? bankAccounts.map((b) => <option key={b.id} value={b.id}>{b.name}{b.bankName ? ` · ${b.bankName}` : ''}</option>)
+                  : categoryOptions.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+              <Button size="sm" disabled={!escolhaV3} onClick={() => void executarBarraV3()} data-testid="barra-v3-confirmar">aplicar em {selectedIds.length}</Button>
+              <Button size="sm" variant="ghost" onClick={() => setBarraV3(null)}>×</Button>
+            </div>
+          )}
         </>
       )}
     </div>

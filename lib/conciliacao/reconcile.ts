@@ -34,6 +34,7 @@
 //   - Mesma empresa (multi-tenant)
 //   - ORPHAN: candidato.origin IN (IMPORT_EXCEL, MANUAL) — nunca OFX-vs-OFX
 
+import { sinalConfere, porqueDoSinal, lancarDiferencaFinanceira, apagarDiferencaFinanceira } from './diferenca-financeira'
 import { processadoraDaLinha, chaveDoPadrao } from './processadora-de-boleto'
 import { textoDoMotivo, type MotivoDaDiferenca } from './regua-da-diferenca'
 import { avaliarDistanciaDeDatas, JANELA_ESTENDIDA_DIAS } from './regua-da-data'
@@ -250,6 +251,14 @@ export async function reconcileTransactions(
     const diferencaConfirmada =
       input.diferencaAceita !== undefined &&
       Math.abs(input.diferencaAceita - diferencaReal) < AMOUNT_EQ_TOLERANCE
+    /**
+     * ⭐⭐ R88 (30/11) — O SINAL CONFERE COM O MOTIVO: juros/multa = pagou A MAIS; desconto = A MENOS.
+     * ⛔ Antes aceitava "juros" pagando a menos (o dossiê do 110 × 135) — o rastro mentia o sentido.
+     */
+    if (diferencaConfirmada && Math.abs(diferencaReal) >= AMOUNT_EQ_TOLERANCE && input.motivoDaDiferenca
+      && !sinalConfere(input.motivoDaDiferenca, diferencaReal)) {
+      throw new ReconciliationError(porqueDoSinal(input.motivoDaDiferenca, diferencaReal))
+    }
     if (Math.abs(diferencaReal) >= AMOUNT_EQ_TOLERANCE && !diferencaConfirmada) {
       throw new ReconciliationError(
         `Valor divergente — OFX R$ ${ofx.amount.toFixed(2)} vs candidato R$ ${candidate.amount.toFixed(2)}`
@@ -312,6 +321,21 @@ export async function reconcileTransactions(
   })()
 
   const updated = await prisma.$transaction(async (trx) => {
+    /**
+     * ⭐⭐⭐ R88 (30/11) — JUROS/MULTA DECLARADOS VIRAM DESPESA FINANCEIRA, no MESMO átomo do casar.
+     * ⛔ Antes a diferença virava só texto nas notas e o DRE perdia os juros. Só 1:1 (o N:1 do
+     * Find & Match tem os ajustes próprios — `adjustments` — e nunca passa por aqui).
+     */
+    if (!input.force && !input.allowMultiReconcile && ofx.type === 'DEBIT' && input.diferencaAceita !== undefined
+      && input.motivoDaDiferenca && Math.abs(input.diferencaAceita) >= AMOUNT_EQ_TOLERANCE) {
+      await lancarDiferencaFinanceira(trx, {
+        companyId: ofxCompanyId,
+        linha: { id: ofx.id, bankAccountId: ofx.bankAccountId, date: ofx.date, amount: ofx.amount },
+        donoId: candidate.id, descricaoDoDono: candidate.description, supplierId: candidate.supplierId,
+        valor: input.diferencaAceita, motivo: input.motivoDaDiferenca,
+        autor: { id: ctx.user?.id, name: ctx.user?.name, email: ctx.user?.email },
+      })
+    }
     if (candidateMode === 'CLASSIC') {
       // FLUXO ANTIGO Sprint 4.0.2 — PAYABLE/RECEIVABLE vira EFFECTED + link
       const candidateUpdated = await trx.transaction.update({
@@ -580,6 +604,8 @@ export async function undoReconciliation(
   const mode = metadata.mode ?? 'CLASSIC'
 
   const reverted = await prisma.$transaction(async (trx) => {
+    // ⭐ R88 — o filho de juros/multa que ESTE casar gerou sai junto (nunca fica órfão na linha)
+    await apagarDiferencaFinanceira(trx, candidateId, companyId, { id: ctx.user?.id, name: ctx.user?.name, email: ctx.user?.email })
     if (mode === 'CLASSIC') {
       const originalLifecycle = fieldsChanged.lifecycle?.before as
         | 'PAYABLE'

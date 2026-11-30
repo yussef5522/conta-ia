@@ -20,6 +20,7 @@ import { resolverLinha } from './resolver-linha'
 import { desfazerVinculoDeParcela } from '@/lib/loans/desfazer-vinculo'
 import { desfazerCasamentoDeCartao } from '@/lib/credit-card-pj/casar-pagamento'
 import { desfazerAporte } from '@/lib/investimentos/registrar-aporte'
+import { ehFilhoDaDiferenca } from './diferenca-financeira'
 import { statusFromCategoryId } from '@/lib/transacoes/needs-review'
 import { recomputeVendasSeVenda } from '@/lib/vendas/recompute-hook'
 
@@ -35,7 +36,7 @@ export async function desfazerNaMesa(
     where: { id: input.txId, bankAccount: { companyId: input.companyId } },
     select: {
       id: true, date: true, amount: true, categoryId: true, ignoredAt: true, isCardPayment: true, businessCreditCardId: true, transferGroupId: true,
-      reconciledFrom: { select: { id: true, origin: true } },
+      reconciledFrom: { select: { id: true, origin: true, reconcileGroupId: true } },
       loanInstallmentPayments: { select: { installment: { select: { number: true, loanId: true } } } },
       investmentContribution: { select: { id: true } },
     },
@@ -44,12 +45,14 @@ export async function desfazerNaMesa(
   if (tx.transferGroupId) throw new DesfazerDaMesaError('Transferência se desfaz pelo par (⇄ desfazer).')
 
   let efeito = ''
-  if (tx.reconciledFrom.length) {
-    if (tx.reconciledFrom.some((r) => r.origin === 'ADJUSTMENT')) {
+  // ⭐ R88 — o filho de juros/multa não é conta casada: sai junto com a conta dele (undoReconciliation)
+  const casadas = tx.reconciledFrom.filter((r) => !ehFilhoDaDiferenca(r))
+  if (casadas.length) {
+    if (casadas.some((r) => r.origin === 'ADJUSTMENT')) {
       throw new DesfazerDaMesaError('Esta conciliação tem ajuste — desfaça em "Já conciliadas" (desfazer grupo), que apaga o ajuste junto.')
     }
-    for (const c of tx.reconciledFrom) await undoReconciliation(c.id, ctx)
-    efeito = `conciliação desfeita (${tx.reconciledFrom.length} conta${tx.reconciledFrom.length === 1 ? '' : 's'} de volta em aberto)`
+    for (const c of casadas) await undoReconciliation(c.id, ctx)
+    efeito = `conciliação desfeita (${casadas.length} conta${casadas.length === 1 ? '' : 's'} de volta em aberto)`
   } else if (tx.loanInstallmentPayments.length) {
     const vistas = new Set<string>()
     for (const p of tx.loanInstallmentPayments) {

@@ -34,6 +34,17 @@ export const bulkActionSchema = z.discriminatedUnion('action', [
     action: z.literal('delete'),
     transactionIds: z.array(z.string().cuid()).min(1).max(TETO_DO_LOTE),
   }),
+  // ⭐ lei v3 (30/11) — a barra de seleção ganha: declarar conta de saída (das pagas sem conta) e mudar categoria
+  z.object({
+    action: z.literal('set_account'),
+    transactionIds: z.array(z.string().cuid()).min(1).max(TETO_DO_LOTE),
+    bankAccountId: z.string().cuid(),
+  }),
+  z.object({
+    action: z.literal('set_category'),
+    transactionIds: z.array(z.string().cuid()).min(1).max(TETO_DO_LOTE),
+    categoryId: z.string().cuid(),
+  }),
 ])
 
 export type BulkActionInput = z.infer<typeof bulkActionSchema>

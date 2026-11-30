@@ -207,7 +207,7 @@ export default function FaturaDoCartaoPage() {
     casarPagamento(txId)
   }
 
-  async function casarPagamento(txId: string, diferencaAMaior?: { valor: number; motivo: string }) {
+  async function casarPagamento(txId: string, diferencaAMaior?: { valor: number; motivo: string; chave?: string | null }) {
     setCasandoId(txId)
     try {
       const resp = await fetch(`/api/empresas/${params.id}/cartoes/${params.cardId}/casar-pagamento`, {
@@ -369,7 +369,7 @@ export default function FaturaDoCartaoPage() {
                 <p className="mt-1 text-[11px]">fica no histórico da conta e na fatura — ela vira PAGA com a diferença guardada</p>
                 <div className="mt-2 flex gap-2">
                   <button type="button" disabled={!motivoAMaior || (motivoAMaior === 'OUTRO' && livreAMaior.trim().length < 2) || casandoId === aMaior.txId}
-                    onClick={() => { const d = { valor: aMaior.excesso, motivo: textoDoMotivo(motivoAMaior, livreAMaior) }; setAMaior(null); casarPagamento(aMaior.txId, d) }}
+                    onClick={() => { const d = { valor: aMaior.excesso, motivo: textoDoMotivo(motivoAMaior, livreAMaior), chave: motivoAMaior }; setAMaior(null); casarPagamento(aMaior.txId, d) }}
                     className="h-7 rounded-[8px] px-3 text-[11.5px] font-extrabold disabled:opacity-40" style={{ background: 'var(--esc-indigo)', color: 'var(--esc-on)' }}>Casar e guardar a diferença</button>
                   <button type="button" onClick={() => setAMaior(null)} className="text-[11.5px] font-extrabold">cancelar</button>
                 </div>

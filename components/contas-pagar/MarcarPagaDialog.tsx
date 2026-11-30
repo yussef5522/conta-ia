@@ -22,6 +22,8 @@ import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/use-toast'
 import { formatBRL } from '@/lib/format/money'
 import type { PayableRow } from './PayableTable'
+import type { BankAccountOption } from './EfetivarDialog'
+import { diaEmBrasilia } from '@/lib/datas/relogio-de-brasilia'
 
 interface Props {
   open: boolean
@@ -29,22 +31,28 @@ interface Props {
   onClose: () => void
   /** Sprint contas-pagar/no-scroll-jump: callback recebe a data ISO escolhida
    *  pra que a página faça update otimista da row sem refetch. */
-  onDone: (paymentDateISO: string) => void
+  onDone: (paymentDateISO: string, bankAccountId?: string) => void
+  /**
+   * ⭐⭐ R90 (30/11) — de qual conta o dinheiro saiu (banco ou caixa/cofre). Pagar tem UM efeito:
+   * sem conta de saída a despesa não entra no DRE realizado, e o servidor recusa ensinando.
+   */
+  bankAccounts?: BankAccountOption[]
 }
 
 function todayISO(): string {
-  return new Date().toISOString().slice(0, 10)
+  return diaEmBrasilia()
 }
 
-export function MarcarPagaDialog({ open, conta, onClose, onDone }: Props) {
+export function MarcarPagaDialog({ open, conta, onClose, onDone, bankAccounts = [] }: Props) {
   const { toast } = useToast()
   const [date, setDate] = useState(todayISO())
   const [loading, setLoading] = useState(false)
+  const [contaDeSaida, setContaDeSaida] = useState('')
 
   // Reset data ao abrir
   useEffect(() => {
-    if (open) setDate(todayISO())
-  }, [open])
+    if (open) { setDate(todayISO()); setContaDeSaida(conta?.bankAccount?.id ?? '') }
+  }, [open, conta?.bankAccount?.id])
 
   async function executar() {
     if (!conta) return
@@ -54,7 +62,7 @@ export function MarcarPagaDialog({ open, conta, onClose, onDone }: Props) {
         method: 'PATCH',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ paymentDate: date }),
+        body: JSON.stringify({ paymentDate: date, ...(contaDeSaida ? { bankAccountId: contaDeSaida } : {}) }),
       })
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
@@ -69,7 +77,7 @@ export function MarcarPagaDialog({ open, conta, onClose, onDone }: Props) {
         title: 'Marcada como paga',
         description: conta.description,
       })
-      onDone(date)
+      onDone(date, contaDeSaida || undefined)
       onClose()
     } catch {
       toast({
@@ -89,8 +97,7 @@ export function MarcarPagaDialog({ open, conta, onClose, onDone }: Props) {
             <DialogHeader>
               <DialogTitle>Marcar como paga</DialogTitle>
               <DialogDescription>
-                Registra o pagamento sem mexer em saldo bancário. Pra debitar
-                de uma conta específica, use &quot;Efetivar pagamento&quot;.
+                Entra no DRE e sai do saldo da conta escolhida.
               </DialogDescription>
             </DialogHeader>
 
@@ -112,6 +119,16 @@ export function MarcarPagaDialog({ open, conta, onClose, onDone }: Props) {
                   data-testid="mark-paid-date"
                 />
               </div>
+              {bankAccounts.length > 0 && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="mark-paid-account">Saiu de qual conta?</Label>
+                  <select id="mark-paid-account" value={contaDeSaida} onChange={(e) => setContaDeSaida(e.target.value)}
+                    className="h-9 w-full rounded-md border bg-background px-2 text-sm" data-testid="mark-paid-account">
+                    <option value="">escolha — banco ou caixa/cofre</option>
+                    {bankAccounts.map((b) => <option key={b.id} value={b.id}>{b.name}{b.bankName ? ` · ${b.bankName}` : ''}</option>)}
+                  </select>
+                </div>
+              )}
             </div>
 
             <DialogFooter className="gap-2">
@@ -125,7 +142,7 @@ export function MarcarPagaDialog({ open, conta, onClose, onDone }: Props) {
               </Button>
               <Button
                 onClick={executar}
-                disabled={loading || !date}
+                disabled={loading || !date || (bankAccounts.length > 0 && !contaDeSaida)}
                 type="button"
                 data-testid="mark-paid-confirm"
               >

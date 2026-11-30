@@ -54,6 +54,8 @@ export interface PayableFilterState {
    */
   faixa?: FaixaLegada
   vencidasOnly: boolean
+  /** ⭐ lei v3 (30/11) — o banner "dar nome" recorta as sem categoria */
+  semCategoria?: boolean
 }
 
 export const EMPTY_FILTERS: PayableFilterState = {
@@ -73,6 +75,7 @@ export function isFilterActive(f: PayableFilterState): boolean {
     // ⚠️ a faixa conta como filtro ATIVO — senão o "limpar" não oferece saída de uma lista
     // recortada por chip, e o dono fica sem caminho de volta (a porta sem maçaneta)
     !!f.faixa ||
+    !!f.semCategoria ||
     f.vencidasOnly
   )
 }

@@ -17,6 +17,8 @@ import { fmt, fmtR, turboProximo, tempoRestante, acaoDaTecla, progressoDaCaixa, 
 import type { CategoriaDoMenu } from '@/lib/conciliacao/categorias-do-gesto'
 import type { ExtrasDaMesa } from '@/lib/conciliacao/mesa-extras'
 import type { FaturaPraQuitar } from '@/lib/credit-card-pj/faturas-pra-quitar'
+import { WithdrawalPanel } from '@/components/withdrawals/WithdrawalPanel'
+import { opcoesDeContrato, opcoesDeAporte, type EmprestimoDaLista, type InvestimentoDaLista } from '@/lib/conciliacao/sub-portas'
 import { LinhaDaMesa, alternativasDoSentido, type ApoioDaMesa, type Execucao, type LinhaDaCaixaDTO } from './linha-da-mesa'
 
 interface CaixaDTO { linhas: (LinhaDaCaixaDTO & { soPeloCaso?: boolean })[]; contadores: { saidas: number; entradas: number; arquivo: number; total: number } }
@@ -48,6 +50,8 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
   const [erros, setErros] = useState<Record<string, string>>({})
   const [pedeCat, setPedeCat] = useState<Record<string, boolean>>({})
   const [feitos, setFeitos] = useState<Feito[]>([])
+  /** ⭐ R88 — a retirada que o servidor abriu (PONTE_PJ_PF): o painel do sócio abre NA MESA, igual à tela antiga */
+  const [ponte, setPonte] = useState<{ linha: LinhaDaCaixaDTO; titulo: string; ondeReabrir: string; tipo: 'PRO_LABORE' | 'DISTRIBUICAO' | null } | null>(null)
   const [feitasNaSessao, setFeitasNaSessao] = useState(0)
   const [totalInicial, setTotalInicial] = useState<number | null>(null)
   const [busca, setBusca] = useState('')
@@ -79,14 +83,15 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
       const [c, k, e, iv] = await Promise.all([
         fetchComTimeout<{ categorias?: CategoriaDoMenu[] }>(`/api/empresas/${empresaId}/categorias?soAtivas=true`),
         fetchComTimeout<{ comFaturas?: { id: string; nome: string; faturas: FaturaPraQuitar[] }[] }>(`/api/empresas/${empresaId}/cartoes`),
-        fetchComTimeout<{ loans?: { id: string; lender: string; contractNumber: string | null; proximaParcelaNumero: number | null }[] }>(`/api/empresas/${empresaId}/emprestimos`),
-        fetchComTimeout<{ contratos?: { id: string; nome: string; valorParcela: number }[] }>(`/api/empresas/${empresaId}/investimentos`),
+        fetchComTimeout<{ loans?: EmprestimoDaLista[] }>(`/api/empresas/${empresaId}/emprestimos`),
+        fetchComTimeout<{ contratos?: InvestimentoDaLista[] }>(`/api/empresas/${empresaId}/investimentos`),
       ])
       setApoioBase({
         categorias: c.data?.categorias ?? [],
         cartoes: k.data?.comFaturas ?? [],
-        contratos: (e.data?.loans ?? []).filter((l) => l.proximaParcelaNumero != null).map((l) => ({ id: l.id, parcela: l.proximaParcelaNumero!, nome: `${l.lender}${l.contractNumber ? ` · ${l.contractNumber}` : ''}` })),
-        investimentos: (iv.data?.contratos ?? []).map((v) => ({ id: v.id, nome: v.nome, valorParcela: v.valorParcela })),
+        // ⭐ R88 — as MESMAS opções da tela antiga (contrato + parcela + vencimento; aporte + acumulado)
+        contratos: opcoesDeContrato(e.data?.loans ?? []),
+        investimentos: opcoesDeAporte(iv.data?.contratos ?? []),
       })
     })()
   }, [empresaId, carregar])
@@ -122,9 +127,14 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
       let desfazer: Feito['desfazer'] = null
       let consequencia: string | null = null
       if (e.tipo === 'GESTO') {
-        const r = await postar<{ efeito?: string; deepLink?: string; consequencia?: { titulo: string; ondeReabrir: string } | null }>('/api/conciliacao/resolver', e.corpo)
+        const r = await postar<{ efeito?: string; deepLink?: string; consequencia?: { tipo?: string; titulo: string; ondeReabrir: string; tipoDeRetirada?: 'PRO_LABORE' | 'DISTRIBUICAO' | null } | null }>('/api/conciliacao/resolver', e.corpo)
         desfazer = { tipo: 'GESTO', txId: l.id, categoriaAnterior }
-        consequencia = r.consequencia ? `${r.consequencia.titulo} → ${r.consequencia.ondeReabrir}` : null
+        // ⭐⭐ R88 — distribuição de lucros: o servidor devolve a ponte e o PAINEL DO SÓCIO abre aqui
+        // (sócio · retirou ou já gastou · confirmar). ⛔ Antes era só texto na faixa e a retirada ficava pela metade.
+        if (r.consequencia?.tipo === 'PONTE_PJ_PF') {
+          setPonte({ linha: l, titulo: r.consequencia.titulo, ondeReabrir: r.consequencia.ondeReabrir, tipo: r.consequencia.tipoDeRetirada ?? null })
+          consequencia = null
+        } else consequencia = r.consequencia ? `${r.consequencia.titulo} → ${r.consequencia.ondeReabrir}` : null
         const acao = String(e.corpo.acao)
         if ((acao === 'CATEGORIA' || acao === 'RECEBIMENTO_VENDA') && typeof e.corpo.categoryId === 'string') {
           historicoCategorias.current.push(`${l.conta}|${e.corpo.categoryId}`)
@@ -316,6 +326,29 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
       <div className="rounded-[26px] px-4 pb-[22px] pt-[22px] md:px-[30px]" style={{ background: modo === 'turbo' ? ACABAMENTO.fundoDoTurbo : ACABAMENTO.fundoDaMesa, color: PELE.tinta, boxShadow: PELE.sh }} data-pele="mesa">
         {topo}
         {faixa}
+        {ponte && (
+          <div className="mb-3 rounded-[18px] bg-white p-3 text-slate-900" data-ponte-do-socio>
+            <div className="mb-2 flex flex-wrap items-center gap-2 px-1 text-[13px]">
+              <b className="font-extrabold">{ponte.titulo}</b>
+              <span className="text-[12px] text-slate-500">{ponte.linha.descricao} · {fmtR(-Math.abs(ponte.linha.valor))}</span>
+              <button type="button" data-ponte-pular
+                onClick={() => { setFeitos((f) => [{ linhaId: ponte.linha.id, rotulo: 'retirada gravada · ponte pendente em Retiradas', quem: nomeDoDono, hora: hora(), desfazer: null, oferta: null, consequencia: ponte.ondeReabrir }, ...f].slice(0, 20)); setPonte(null) }}
+                className="ml-auto rounded-full border px-3 py-[5px] text-[12px] font-bold text-slate-500">pular — fica em Retiradas</button>
+            </div>
+            <WithdrawalPanel
+              empresaId={empresaId}
+              pjTransactionId={ponte.linha.id}
+              pjAmount={ponte.linha.valor}
+              pjDescription={ponte.linha.descricao}
+              initialKind={ponte.tipo ?? undefined}
+              onCancel={() => { setPonte(null); void carregar() }}
+              onConfirmed={() => {
+                setFeitos((f) => [{ linhaId: ponte.linha.id, rotulo: 'retirada na empresa + entrada no perfil PF · pontas vinculadas', quem: nomeDoDono, hora: hora(), desfazer: null, oferta: null, consequencia: null }, ...f].slice(0, 20))
+                setPonte(null); void carregar()
+              }}
+            />
+          </div>
+        )}
         {modo === 'turbo' ? turbo : (
           <>
             <div className="mx-[2px] mb-[10px] mt-[18px] hidden grid-cols-[1fr_92px_1fr] gap-[14px] min-[1100px]:grid">

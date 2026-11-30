@@ -66,6 +66,8 @@ const DIVIDA_DE_HEX = new Set<string>([
   'app/(auth)/login/page.tsx',
   'app/(dashboard)/conciliacao/antiga/page.tsx',
   'app/(dashboard)/contas-a-pagar/page.tsx',
+  // ⭐ 30/11 — a tela de hoje MUDOU de pasta (vive até 07/12): é a MESMA dívida, não cresceu
+  'app/(dashboard)/contas-a-pagar/antiga/page.tsx',
   'app/(dashboard)/dashboard/_components/CashflowMensalWidget.tsx',
   'app/(dashboard)/dashboard/_components/HeroKPIs.tsx',
   'app/(dashboard)/dashboard/_components/KPICard.tsx',
@@ -246,8 +248,8 @@ describe('⭐⭐⭐ a catraca do hex cravado', () => {
   it('⭐ a dívida de 14/10 tem o tamanho que foi medido', () => {
     expect(
       DIVIDA_DE_HEX.size,
-      'medida em 113 (14/10) → 112 (sininho) → 109 (produção, 15/10) → 107 (componentes da contagem) → 106 (painel de produção, lei v9, 13/11) → 101 (13/11, lei R1: Por pessoa, Relatórios, placar, ações do gerente e redesignar morreram com as telas velhas)',
-    ).toBe(101)
+      'medida em 113 (14/10) → 112 (sininho) → 109 (produção, 15/10) → 107 (componentes da contagem) → 106 (painel de produção, lei v9, 13/11) → 101 (13/11, lei R1: Por pessoa, Relatórios, placar, ações do gerente e redesignar morreram com as telas velhas) → 102 (30/11: a tela de contas de hoje mudou pra /antiga, MESMO código, sai em 07/12 e a conta volta a 101)',
+    ).toBe(102)
     expect(TELAS.length, 'o universo varrido').toBeGreaterThan(400)
   })
 })

@@ -79,7 +79,7 @@ const casarSchema = z.object({
     .optional()
     .nullable(),
   // ⭐ 24/11 — o pagamento a maior DECLARADO (o valor exato que a tela mostrou + o que são)
-  diferencaAMaior: z.object({ valor: z.number().positive(), motivo: z.string().trim().min(2).max(120), livre: z.string().trim().max(80).nullable().optional() }).nullable().optional(),
+  diferencaAMaior: z.object({ valor: z.number().positive(), motivo: z.string().trim().min(2).max(120), livre: z.string().trim().max(80).nullable().optional(), chave: z.enum(['JUROS', 'MULTA', 'TARIFA', 'DESCONTO', 'OUTRO']).nullable().optional() }).nullable().optional(),
 })
 
 export async function POST(request: NextRequest, { params }: Params) {
