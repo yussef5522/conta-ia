@@ -18,25 +18,77 @@ export const PELE = {
 export const ACABAMENTO = {
   fundoDaMesa: `radial-gradient(1200px 500px at 70% -10%,rgba(139,92,246,.10),transparent 60%),radial-gradient(900px 400px at 10% 110%,rgba(16,185,129,.07),transparent 60%),linear-gradient(180deg,${PELE.mesa2},${PELE.mesa})`,
   fundoDoTurbo: `radial-gradient(1000px 420px at 50% -20%,rgba(16,185,129,.12),transparent 60%),linear-gradient(180deg,#0F1830,${PELE.mesa})`,
-  okGo: 'linear-gradient(135deg,#34D399,#059669)', okGoTinta: '#04110B', okGoSombra: '0 0 0 6px rgba(16,185,129,.12),0 10px 26px rgba(16,185,129,.35)',
+  // ⭐ v3 (UP DE VIDA) — o OK é FAROL: radial com brilho de canto + glow de 34px
+  okGo: 'radial-gradient(circle at 32% 28%,#6EE7B7,#10B981 55%,#047857)', okGoTinta: '#04110B', okGoSombra: `0 0 0 7px rgba(16,185,129,.14),0 0 34px rgba(16,185,129,.5),0 12px 30px ${PELE.okglow}`,
   okRox: 'linear-gradient(135deg,#A78BFA,#7C3AED)', okRoxTinta: '#160B2E', okRoxSombra: '0 0 0 6px rgba(139,92,246,.14),0 10px 26px rgba(139,92,246,.35)',
-  barraFeitas: 'linear-gradient(90deg,#10B981,#059669)',
+  barraFeitas: 'linear-gradient(90deg,#34D399,#059669)', barraFeitasGlow: '0 0 14px rgba(16,185,129,.55)',
+  barraPares: 'linear-gradient(90deg,#A78BFA,#7C3AED)', barraParesGlow: '0 0 12px rgba(139,92,246,.5)',
+  trilho: 'rgba(255,255,255,.07)', trilhoInset: 'inset 0 1px 3px rgba(0,0,0,.35)',
   btnLote: 'linear-gradient(135deg,#10B981,#059669)', btnLoteSombra: '0 8px 24px rgba(16,185,129,.35)',
-  btnTurboFundo: 'rgba(139,92,246,.14)', btnTurboTinta: '#C4B5FD',
-  ev: { bg: '#E7F6EF', cor: '#047857' }, evAmb: { bg: '#FDF1DC', cor: '#92610A' }, evRox: { bg: '#F1EAFE', cor: '#6D28D9' }, evRos: { bg: '#FDE7EC', cor: '#BE123C' },
-  pos: '#047857', faixaFundo: 'rgba(16,185,129,.12)', faixaTinta: '#6EE7B7', vidro: 'rgba(255,255,255,.07)', vidro2: 'rgba(255,255,255,.05)',
+  btnTurboFundo: 'linear-gradient(135deg,#8B5CF6,#6D28D9)', btnTurboSombra: '0 8px 24px rgba(139,92,246,.4)', btnTurboTinta: '#C4B5FD',
+  // ⭐ v3 — os selos de evidência com gradiente
+  ev: { bg: 'linear-gradient(135deg,#E7F6EF,#CFEFDF)', cor: '#047857' }, evAmb: { bg: 'linear-gradient(135deg,#FDF1DC,#FAE5BC)', cor: '#92610A' },
+  evRox: { bg: 'linear-gradient(135deg,#F1EAFE,#E3D5FD)', cor: '#6D28D9' }, evRos: { bg: 'linear-gradient(135deg,#FDE7EC,#FBD3DD)', cor: '#BE123C' },
+  pos: '#047857', faixaFundo: 'linear-gradient(90deg,rgba(16,185,129,.2),rgba(16,185,129,.08))', faixaBorda: '1px solid rgba(16,185,129,.3)', faixaTinta: '#6EE7B7', vidro: 'rgba(255,255,255,.07)', vidro2: 'rgba(255,255,255,.05)',
   branco: '#fff', cbBorda: '#CBD5E1',
   banco_: {
     banrisul: 'linear-gradient(135deg,#0E2A66,#2E6BE0)', sicredi: 'linear-gradient(135deg,#0A3D2C,#1E8F63)',
-    stone: 'linear-gradient(135deg,#1F2937,#4B5563)', caixa: 'linear-gradient(135deg,#3C4654,#7A8699)',
+    stone: 'linear-gradient(135deg,#111827,#4B5563)', caixa: 'linear-gradient(135deg,#3C4654,#7A8699)',
+  },
+  /** ⭐ v3 — o glow de cada chip de banco (a cor dele) */
+  bancoGlow: {
+    banrisul: '0 3px 10px rgba(46,107,224,.45)', sicredi: '0 3px 10px rgba(30,143,99,.45)',
+    stone: '0 3px 10px rgba(75,85,99,.5)', caixa: '0 3px 10px rgba(122,134,153,.4)',
   },
 } as const
 
-/** o selo do banco pelo NOME da conta (o que o dono reconhece de longe) */
-export function seloDoBanco(nome: string | null): string {
+type Banco = keyof typeof ACABAMENTO.banco_
+function bancoDe(nome: string | null): Banco {
   const n = (nome ?? '').toLowerCase()
-  if (n.includes('banrisul')) return ACABAMENTO.banco_.banrisul
-  if (n.includes('sicredi')) return ACABAMENTO.banco_.sicredi
-  if (n.includes('stone')) return ACABAMENTO.banco_.stone
-  return ACABAMENTO.banco_.caixa
+  if (n.includes('banrisul')) return 'banrisul'
+  if (n.includes('sicredi')) return 'sicredi'
+  if (n.includes('stone')) return 'stone'
+  return 'caixa'
 }
+/** o selo do banco pelo NOME da conta (o que o dono reconhece de longe) */
+export function seloDoBanco(nome: string | null): string { return ACABAMENTO.banco_[bancoDe(nome)] }
+/** ⭐ v3 — o glow da cor do banco embaixo do chip */
+export function brilhoDoBanco(nome: string | null): string { return ACABAMENTO.bancoGlow[bancoDe(nome)] }
+
+/**
+ * ⭐⭐ v3 — UP DE VIDA + CLAREZA DE LEITURA (pentes de 30/11 21h02 e 21h06). A pele própria FICA
+ * (R84); estes são os valores do <style> da lei v3, copiados (o guard compara um por um).
+ */
+export const VIDA = {
+  /** os cartões dos livros FLUTUAM: gradiente + sombra funda + topo claro */
+  bancoFundo: 'linear-gradient(180deg,#FFFFFF,#F4F7FC)',
+  papelFundo: `linear-gradient(180deg,#FDF9F0,${PELE.papel})`,
+  cartaoSombra: '0 2px 5px rgba(0,0,0,.3),0 16px 36px rgba(0,0,0,.35),inset 0 1px 0 #fff',
+  /** o brilho que corre no chip do banco */
+  sheen: 'linear-gradient(115deg,transparent 30%,rgba(255,255,255,.35) 45%,transparent 60%)',
+  /** o FEIXE que liga o banco à resposta passando pelo OK */
+  feixe: 'linear-gradient(90deg,rgba(255,255,255,.05),rgba(16,185,129,.4),rgba(255,255,255,.05))',
+  /** a legenda debaixo do OK */
+  mk: '#AEB8D4',
+  /** as teclas do rodapé (legíveis, 12px) */
+  tecla: { fundo: 'rgba(255,255,255,.1)', borda: '#2A3A60', tinta: '#E8ECF6' },
+  /** as CAIXAS BRANCAS tituladas das portas, dentro do papel */
+  porta: { fundo: '#fff', sombra: '0 1px 3px rgba(10,15,30,.06)' },
+  tituloDaPorta: { ver: '#0F766E', amb: '#92400E', rox: '#6D28D9' },
+  /** a ETIQUETA DE MODO (a cor diz o TIPO da resposta num golpe) */
+  modo: {
+    ver: { fundo: 'linear-gradient(135deg,#34D399,#0F766E)', sombra: '0 3px 9px rgba(15,118,110,.35)' },
+    amb: { fundo: 'linear-gradient(135deg,#F59E0B,#B45309)', sombra: '0 3px 9px rgba(180,83,9,.35)' },
+    rox: { fundo: 'linear-gradient(135deg,#A78BFA,#7C3AED)', sombra: '0 3px 9px rgba(124,58,237,.35)' },
+    ros: { fundo: 'linear-gradient(135deg,#F43F5E,#BE123C)', sombra: '0 3px 9px rgba(190,18,60,.35)' },
+    ind: { fundo: 'linear-gradient(135deg,#6366F1,#4F46E5)', sombra: '0 3px 9px rgba(79,70,229,.35)' },
+  },
+  /** o porquê do quase-palpite (verde-azulado, à direita) */
+  porque: '#0F766E',
+  /** as MEDIDAS da leitura (px) — número contra número */
+  px: {
+    valorDoBanco: 26, valorNoPalco: 30, valorNoCelular: 24, descricaoDoBanco: 16,
+    alvo: 18, dinheiro: 20, sub: 13, farol: 66, farolNoPalco: 84, farolNoCelular: 64,
+    livros: 13, tecla: 12, teclas: 12.5, etiqueta: 10, chip: 20, chipTexto: 9.5, legenda: 11,
+  },
+} as const

@@ -5,6 +5,7 @@
  * estas funções (não contra as da referência). A tela só desenha o que esta régua decide.
  */
 import { parDeLei as parDeLeiDoDinheiro, type LinhaDoPar } from '@/lib/transfers/pareador-de-lei'
+import { numeroDeNota } from '@/lib/contas-pagar/busca'
 
 export const fmt = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 export const r2 = (n: number) => Math.round(n * 100) / 100
@@ -90,20 +91,79 @@ export function opcoesDaCategoria<T extends { id: string }>(validas: readonly T[
   return { frequentes: frequentes.map((id) => porId.get(id)).filter((c): c is T => !!c).slice(0, max), temBusca: true }
 }
 
-/** ⭐ R86 — a busca nas abertas: nome, valor ou vencimento; sem teto escondendo conta */
-export function buscarAbertas<T extends { descricao: string; fornecedor: string | null; valor: number; vencimento: string | null }>(todas: readonly T[], q: string): T[] {
+/**
+ * ⭐ R86 — a busca nas abertas: nome, valor, vencimento e (R99) Nº DA NOTA; sem teto escondendo conta.
+ * O nº da nota usa a MESMA leitura da busca de contas a pagar (`numeroDeNota`, R93): "51.340",
+ * "51340" e "nf 51340" acham a conta cuja chave tem o nNF 51340.
+ */
+export function buscarAbertas<T extends { descricao: string; fornecedor: string | null; valor: number; vencimento: string | null; nota?: string | null }>(todas: readonly T[], q: string): T[] {
   const t = q.trim().toLowerCase()
   if (!t) return [...todas]
   const num = Number(t.replace(/\./g, '').replace(',', '.'))
+  const nota = numeroDeNota(t)
   return todas.filter((c) =>
     c.descricao.toLowerCase().includes(t) || (c.fornecedor ?? '').toLowerCase().includes(t)
     || (!Number.isNaN(num) && num > 0 && Math.abs(c.valor - num) <= 0.01)
+    || (!!nota && !!c.nota && c.nota === nota)
     || (c.vencimento ?? '').includes(t) || (c.vencimento ? `${c.vencimento.slice(8, 10)}/${c.vencimento.slice(5, 7)}` : '').includes(t))
 }
 export function porqueZero(q: string, total: number): string {
   return total === 0
     ? 'Não há nenhuma conta aberta na empresa agora — se é uma despesa sem nota, arquive como avulsa.'
-    : `Nenhuma das ${total} contas abertas bate com «${q.trim()}» (nome, valor ou vencimento). Se não tem nota, crie como despesa avulsa.`
+    : `Nenhuma das ${total} contas abertas bate com «${q.trim()}» (nome, valor, vencimento ou nº da nota). Se não tem nota, crie como despesa avulsa.`
+}
+
+/**
+ * ⭐⭐ v3 CLAREZA — a ETIQUETA DE MODO abre toda resposta (o rótulo repetido "O SISTEMA RESPONDE"
+ * morreu dos cartões). A cor diz o TIPO num golpe; as cores moram em `VIDA.modo` (pele-da-mesa).
+ */
+export type ModoDaResposta = 'CASAR_CONTA' | 'CATEGORIA' | 'PAR' | 'REGRA_TUA' | 'SOMA_FECHA' | 'LIGA_2_LINHAS' | 'RESPONDER' | 'FEITA'
+export type TomDoModo = 'ver' | 'amb' | 'rox' | 'ind' | 'ros'
+export const ETIQUETAS: Readonly<Record<ModoDaResposta, { texto: string; tom: TomDoModo }>> = {
+  CASAR_CONTA: { texto: 'CASAR CONTA', tom: 'ver' },
+  CATEGORIA: { texto: 'CATEGORIA', tom: 'amb' },
+  PAR: { texto: 'PAR ⇄', tom: 'rox' },
+  REGRA_TUA: { texto: 'REGRA TUA', tom: 'ind' },
+  SOMA_FECHA: { texto: 'SOMA FECHA', tom: 'ver' },
+  LIGA_2_LINHAS: { texto: 'LIGA 2 LINHAS', tom: 'ver' },
+  RESPONDER: { texto: 'RESPONDER', tom: 'ros' },
+  FEITA: { texto: 'FEITA ✓', tom: 'ver' },
+}
+/** o gesto (palpite ou alternativa escolhida) → o MODO da resposta */
+export function modoDaResposta(x: {
+  feita?: boolean; par?: boolean; alt?: string | null; acao?: string | null; familia?: string | null
+  /** quantas contas a resposta soma (>1 = SOMA FECHA) */ contas?: number
+  /** o estorno liga a outra linha do extrato */ ligaLinha?: boolean
+}): ModoDaResposta {
+  if (x.feita) return 'FEITA'
+  const k = x.alt ?? null
+  if (!k && x.par) return 'PAR'
+  if (k) {
+    if (k === 'CASAR') return (x.contas ?? 0) > 1 ? 'SOMA_FECHA' : 'CASAR_CONTA'
+    if (k === 'TRANSFERENCIA') return 'PAR'
+    if (k === 'ESTORNO') return x.ligaLinha ? 'LIGA_2_LINHAS' : 'CATEGORIA'
+    if (k === 'CATEGORIA' || k === 'AVULSA') return 'CATEGORIA'
+    if (k === 'PARCELA' || k === 'FATURA' || k === 'APORTE') return 'CASAR_CONTA'
+    return 'RESPONDER'
+  }
+  const a = x.acao ?? null
+  if (!a) return 'RESPONDER'
+  if (/REGRA APRENDIDA/.test(x.familia ?? '')) return 'REGRA_TUA'
+  if (a === 'CASAR_PAGAR' || a === 'CASAR_RECEBER') return (x.contas ?? 1) > 1 ? 'SOMA_FECHA' : 'CASAR_CONTA'
+  if (a === 'ESTORNO') return x.ligaLinha ? 'LIGA_2_LINHAS' : 'CATEGORIA'
+  if (a === 'PARCELA_EMPRESTIMO' || a === 'PGTO_CARTAO' || a === 'APORTE_INVESTIMENTO') return 'CASAR_CONTA'
+  if (a === 'IGNORAR') return 'RESPONDER'
+  return 'CATEGORIA'
+}
+
+/**
+ * ⭐ R99 — a tecla "/" na linha SEM palpite (e na entrada sem par) busca CONTAS, não a mesa.
+ * Com palpite ou par, e na saída pra conta tua (R70), "/" segue buscando na mesa (R78 intacto).
+ */
+export function alvoDaBarra(l: { palpite: boolean; par: boolean; desconhecido: boolean; sentido: 'SAIDA' | 'ENTRADA' }): 'CONTAS' | 'MESA' {
+  if (l.palpite || l.par) return 'MESA'
+  if (l.desconhecido && l.sentido === 'SAIDA') return 'MESA'
+  return 'CONTAS'
 }
 
 /** ⭐ ZERAR A CAIXA — a barra do topo */

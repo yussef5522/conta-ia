@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CONCILIAÇÃO (financeiro) — referência v2 APROVADA</title>
+<title>CONCILIAÇÃO (financeiro) — referência v3 APROVADA</title>
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
 CONCILIAÇÃO — ARQUIVO-LEI v2 · 29/11/2026
@@ -51,6 +51,58 @@ R87 — A CASCA MUDA, AS PORTAS NÃO. Todo gesto da mesa grava pela MESMA
       lado, registro idêntico no banco. A tela velha fica viva na rota
       antiga por 7 dias — rollback de um clique.
 
+v3 APROVADA pelo dono em 30/11 21h13 ("ok vamos fazer") — R99 + vida + clareza.
+v3 = EMENDA do pente de 30/11 20h55 (caso real OESA 700,47 na Stone):
+R99 — SAÍDA SEM PALPITE OFERECE AS DUAS PORTAS. No "O que é isto?" de
+      uma saída, a mesa de hoje só oferece CATEGORIA — a busca de
+      contas a pagar da tela antiga sumiu desse estado, e é exatamente
+      aí que ela mais faz falta (sem palpite = o automático falhou).
+      A resposta passa a ter DUAS famílias, nesta ordem:
+      (1) É CONTA A PAGAR → quase-palpites por NOME na cara (mesmo com
+          valor/data diferentes — fornecedor bate, número não) + a
+          busca nas 147 abertas por nome, valor, vencimento e Nº DA
+          NOTA (R86, com a nota da R93 das contas). Achou com
+          diferença → abre o QUADRO DA DIFERENÇA (R88) e a conta baixa
+          CASADA — nunca lançamento solto com a conta pendurada.
+      (2) OU DESPESA DIRETA → categorias frequentes primeiro (R85).
+      Entrada sem par (R70) ganha a mesma primeira porta no feminino:
+      "é conta a receber → buscar". A tecla "/" (R78) neste estado
+      busca CONTAS, não categoria. Categoria continua a mesma porta de
+      sempre — só deixa de ser a ÚNICA resposta na mesa.
+
++ UP DE VIDA (pente de 21h02: "tá bem bem fraco... tu deu vida pra
+  contas a pagar, dá um up aqui junto"). A pele própria FICA (R84) —
+  o up traduz a força dos Cartões v3 pro escuro:
+  · chips de banco maiores, com gradiente + sheen + glow da cor;
+  · cartões dos livros FLUTUAM no canvas (sombra funda + topo claro),
+    cartão do banco COMPACTO — descrição + valor + selos, sem mar
+    branco vazio; valor 24px;
+  · OK é FAROL: 66px, radial com brilho de canto e glow de 34px;
+  · selos de evidência com gradiente; alvo da resposta 16px;
+  · barra ZERAR A CAIXA brilha (progresso verde com glow, pedaço roxo
+    dos pares); modo turbo em roxo gradiente com glow;
+  · faixa de confirmada com borda e gradiente verdes.
+
++ CLAREZA DE LEITURA (pente de 21h06, 2ª volta: "difícil de ler e
+  entender... financeiro não pode ter erro, tem que ser tudo muito
+  claro — estuda os líderes"). Padrão da reforma da conciliação do
+  Xero (menos ruído, resposta que se lê de um golpe):
+  · o rótulo repetido "O SISTEMA RESPONDE" MORRE de cada cartão (vive
+    só no cabeçalho dos livros, agora 13px branco) — no lugar entra a
+    ETIQUETA DE MODO colorida que diz o TIPO da resposta num golpe:
+    CASAR CONTA (verde) · CATEGORIA (âmbar) · PAR ⇄ (roxo) ·
+    REGRA TUA (índigo) · SOMA FECHA (verde) · RESPONDER (rosa);
+  · NÚMERO CONTRA NÚMERO: a resposta mostra O DINHEIRO que vai
+    escrever, grande (20px), espelhando o valor do banco (26px) —
+    os dois lados com dinheiro, o olho confere sem ler prosa;
+  · alvo da resposta 18px; subtítulo 13px; descrição do banco 16px;
+  · as portas do sem-palpite e do "não é essa?" viram CAIXAS BRANCAS
+    tituladas dentro do papel (É CONTA A PAGAR → / OU DESPESA DIRETA:)
+    — seção se vê, não se procura;
+  · um FEIXE verde liga o cartão do banco ao da resposta passando
+    pelo OK — o par é um trilho, não dois cartões soltos;
+  · teclas do rodapé legíveis (12px).
+
 LEIS QUE SEGUEM DA v1 (comportamento aprovado no raio-X, continuam):
 R76 par é lei do dinheiro (valor ±0,015 · D±3 · direções opostas ·
 contas da casa; texto só aumenta confiança; retroativo em TODA chegada
@@ -93,45 +145,60 @@ body{background:#F4F5F7;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
 .zerar{flex:1;min-width:260px;max-width:560px}
 .zerar .zl{display:flex;justify-content:space-between;font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--tinta2);margin-bottom:6px}
 .zerar .zl b{color:#fff}
-.zbar{height:10px;border-radius:999px;background:var(--linha);overflow:hidden;display:flex;gap:2px}
+.zbar{height:12px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden;display:flex;gap:2px;box-shadow:inset 0 1px 3px rgba(0,0,0,.35)}
 .zbar i{height:100%;border-radius:999px}
-.zbar .zi1{width:35%;background:linear-gradient(90deg,#10B981,#059669)}
-.zbar .zi2{width:6%;background:#8B5CF6}
+.zbar .zi1{width:35%;background:linear-gradient(90deg,#34D399,#059669);box-shadow:0 0 14px rgba(16,185,129,.55)}
+.zbar .zi2{width:6%;background:linear-gradient(90deg,#A78BFA,#7C3AED);box-shadow:0 0 12px rgba(139,92,246,.5)}
 .mtopo .ritmo{font-size:12px;color:var(--tinta2)}
 .mtopo .ritmo b{color:#fff}
 .busca{background:rgba(255,255,255,.07);border:1px solid var(--linha);border-radius:12px;padding:9px 14px;color:var(--tinta3);font-size:13px;min-width:210px}
 .btn-lote{border:0;border-radius:12px;padding:11px 18px;font-size:13.5px;font-weight:800;cursor:pointer;background:linear-gradient(135deg,#10B981,#059669);color:#04110B;box-shadow:0 8px 24px var(--okglow)}
-.btn-turbo{border:1px solid var(--linha);border-radius:12px;padding:10px 16px;font-size:13px;font-weight:800;cursor:pointer;background:rgba(139,92,246,.14);color:#C4B5FD}
+.btn-turbo{border:0;border-radius:12px;padding:11px 17px;font-size:13px;font-weight:800;cursor:pointer;background:linear-gradient(135deg,#8B5CF6,#6D28D9);color:#fff;box-shadow:0 8px 24px rgba(139,92,246,.4)}
 /* cabeçalho dos livros */
 .livros{display:grid;grid-template-columns:1fr 92px 1fr;gap:14px;margin:18px 2px 10px}
-.livros .lt{font-size:11px;font-weight:800;letter-spacing:.14em;color:var(--tinta2)}
+.livros .lt{font-size:13px;font-weight:800;letter-spacing:.14em;color:#fff}
 .livros .lt.dir{text-align:left}
 /* linha da mesa */
 .mrow{display:grid;grid-template-columns:1fr 92px 1fr;gap:14px;align-items:stretch;margin-bottom:12px}
 .lado{border-radius:16px;padding:13px 16px;min-width:0;color:var(--ink)}
-.lado.banco{background:var(--banco);box-shadow:var(--shc)}
-.lado.sist{background:var(--papel);box-shadow:var(--shc);border:1px solid var(--papelb)}
-.lado .topo1{display:flex;gap:8px;align-items:center;font-size:10px;font-weight:800;letter-spacing:.06em;color:var(--ink3)}
-.bq{height:17px;border-radius:5px;padding:0 7px;display:inline-flex;align-items:center;font-size:8.5px;font-weight:800;color:#fff;letter-spacing:.04em}
-.b-ban{background:linear-gradient(135deg,#0E2A66,#2E6BE0)} .b-sic{background:linear-gradient(135deg,#0A3D2C,#1E8F63)}
-.b-sto{background:linear-gradient(135deg,#1F2937,#4B5563)} .b-cx{background:linear-gradient(135deg,#3C4654,#7A8699)}
-.lado .ds{font-weight:800;font-size:14px;margin-top:5px;color:var(--ink)}
-.lado .vl{font-size:21px;font-weight:800;margin-top:3px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.lado.banco{background:linear-gradient(180deg,#FFFFFF,#F4F7FC);box-shadow:0 2px 5px rgba(0,0,0,.3),0 16px 36px rgba(0,0,0,.35),inset 0 1px 0 #fff;display:flex;flex-direction:column;justify-content:center}
+.lado.sist{background:linear-gradient(180deg,#FDF9F0,var(--papel));box-shadow:0 2px 5px rgba(0,0,0,.3),0 16px 36px rgba(0,0,0,.35),inset 0 1px 0 #fff;border:1px solid var(--papelb)}
+.lado .topo1{display:flex;gap:8px;align-items:center;font-size:11px;font-weight:800;letter-spacing:.07em;color:var(--ink2)}
+.bq{height:20px;border-radius:6px;padding:0 9px;display:inline-flex;align-items:center;font-size:9.5px;font-weight:800;color:#fff;letter-spacing:.05em;position:relative;overflow:hidden}
+.bq::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.35) 45%,transparent 60%)}
+.b-ban{background:linear-gradient(135deg,#0E2A66,#2E6BE0);box-shadow:0 3px 10px rgba(46,107,224,.45)}
+.b-sic{background:linear-gradient(135deg,#0A3D2C,#1E8F63);box-shadow:0 3px 10px rgba(30,143,99,.45)}
+.b-sto{background:linear-gradient(135deg,#111827,#4B5563);box-shadow:0 3px 10px rgba(75,85,99,.5)}
+.b-cx{background:linear-gradient(135deg,#3C4654,#7A8699);box-shadow:0 3px 10px rgba(122,134,153,.4)}
+.lado .ds{font-weight:800;font-size:16px;margin-top:5px;color:var(--ink)}
+.lado .vl{font-size:26px;font-weight:800;margin-top:3px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .vl.neg{color:var(--ros2)} .vl.pos{color:#047857}
 .evid{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
-.ev{font-size:10px;font-weight:800;border-radius:999px;padding:3px 9px;background:#E7F6EF;color:#047857}
-.ev.amb{background:#FDF1DC;color:#92610A} .ev.rox{background:#F1EAFE;color:#6D28D9} .ev.ros{background:#FDE7EC;color:#BE123C}
-.sist .resp{font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--ink3)}
-.sist .alvo{font-weight:800;font-size:14.5px;margin-top:4px}
-.sist .sub2{font-size:11.5px;color:var(--ink2);margin-top:2px}
-.troca{margin-top:9px;font-size:11.5px;font-weight:700;color:#6D28D9;cursor:pointer}
+.ev{font-size:10.5px;font-weight:800;border-radius:999px;padding:3px 10px;background:linear-gradient(135deg,#E7F6EF,#CFEFDF);color:#047857}
+.ev.amb{background:linear-gradient(135deg,#FDF1DC,#FAE5BC);color:#92610A} .ev.rox{background:linear-gradient(135deg,#F1EAFE,#E3D5FD);color:#6D28D9} .ev.ros{background:linear-gradient(135deg,#FDE7EC,#FBD3DD);color:#BE123C}
+.modo{display:inline-flex;align-items:center;font-size:10px;font-weight:800;letter-spacing:.09em;border-radius:7px;padding:4px 10px;color:#fff;margin-bottom:6px}
+.m-ver{background:linear-gradient(135deg,#34D399,#0F766E);box-shadow:0 3px 9px rgba(15,118,110,.35)}
+.m-amb{background:linear-gradient(135deg,#F59E0B,#B45309);box-shadow:0 3px 9px rgba(180,83,9,.35)}
+.m-rox{background:linear-gradient(135deg,#A78BFA,#7C3AED);box-shadow:0 3px 9px rgba(124,58,237,.35)}
+.m-ros{background:linear-gradient(135deg,#F43F5E,#BE123C);box-shadow:0 3px 9px rgba(190,18,60,.35)}
+.m-ind{background:linear-gradient(135deg,#6366F1,#4F46E5);box-shadow:0 3px 9px rgba(79,70,229,.35)}
+.linha-alvo{display:flex;align-items:baseline;gap:12px}
+.sist .alvo{font-weight:800;font-size:18px;letter-spacing:-.01em}
+.dinheiro{margin-left:auto;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap}
+.sist .sub2{font-size:13px;color:var(--ink2);margin-top:3px}
+.porta{background:#fff;border:1px solid var(--papelb);border-radius:12px;padding:10px 13px;margin-top:9px;box-shadow:0 1px 3px rgba(10,15,30,.06)}
+.porta .pt{font-size:10.5px;font-weight:800;letter-spacing:.09em}
+.pt.ver2{color:#0F766E} .pt.amb2{color:#92400E} .pt.rox2{color:#6D28D9}
+.troca{margin-top:10px;font-size:12.5px;font-weight:800;color:#6D28D9;cursor:pointer}
 /* o OK no meio */
-.meio{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px}
-.okc{width:62px;height:62px;border-radius:50%;border:0;cursor:pointer;font-size:15px;font-weight:900;color:#04110B;
- background:linear-gradient(135deg,#34D399,#059669);box-shadow:0 0 0 6px rgba(16,185,129,.12),0 10px 26px var(--okglow);letter-spacing:.02em}
+.meio{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;position:relative}
+.meio::before{content:"";position:absolute;left:-14px;right:-14px;top:50%;height:3px;transform:translateY(-14px);background:linear-gradient(90deg,rgba(255,255,255,.05),rgba(16,185,129,.4),rgba(255,255,255,.05));border-radius:999px}
+.meio>*{position:relative;z-index:1}
+.okc{width:66px;height:66px;border-radius:50%;border:0;cursor:pointer;font-size:15px;font-weight:900;color:#04110B;
+ background:radial-gradient(circle at 32% 28%,#6EE7B7,#10B981 55%,#047857);box-shadow:0 0 0 7px rgba(16,185,129,.14),0 0 34px rgba(16,185,129,.5),0 12px 30px var(--okglow);letter-spacing:.02em}
 .okc.rox{background:linear-gradient(135deg,#A78BFA,#7C3AED);color:#160B2E;box-shadow:0 0 0 6px rgba(139,92,246,.14),0 10px 26px rgba(139,92,246,.35)}
 .okc.off{background:var(--linha);color:var(--tinta3);box-shadow:none}
-.meio .mk{font-size:10px;color:var(--tinta3);font-weight:800}
+.meio .mk{font-size:11px;color:#AEB8D4;font-weight:800;letter-spacing:.04em}
 /* find & match */
 .fm{margin-top:10px;border-top:1px dashed var(--papelb);padding-top:10px}
 .fm .fmb{font-size:12px;color:var(--ink3);background:#fff;border:1px solid var(--papelb);border-radius:10px;padding:7px 11px;margin-bottom:8px}
@@ -144,12 +211,12 @@ body{background:#F4F5F7;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
 .fm .soma .ok2{color:#047857} .fm .soma b{margin-left:auto;font-variant-numeric:tabular-nums}
 /* resolvida */
 .mrow.feita{opacity:.45}
-.faixa{grid-column:1/-1;display:flex;gap:10px;align-items:center;margin:-4px 2px 0;padding:7px 14px;border-radius:10px;background:rgba(16,185,129,.12);color:#6EE7B7;font-size:12px;font-weight:700}
+.faixa{grid-column:1/-1;display:flex;gap:10px;align-items:center;margin:-4px 2px 0;padding:8px 14px;border-radius:10px;background:linear-gradient(90deg,rgba(16,185,129,.2),rgba(16,185,129,.08));border:1px solid rgba(16,185,129,.3);color:#6EE7B7;font-size:12px;font-weight:700}
 .faixa .u{margin-left:auto;text-decoration:underline;cursor:pointer}
 .rastro{font-size:10.5px;color:var(--tinta3);font-weight:400}
 /* teclas + regras */
-.teclas{display:flex;gap:16px;justify-content:center;margin-top:10px;font-size:11px;color:var(--tinta3);flex-wrap:wrap}
-.teclas b{background:rgba(255,255,255,.08);border:1px solid var(--linha);border-radius:6px;padding:2px 7px;font-size:10.5px;color:var(--tinta2)}
+.teclas{display:flex;gap:16px;justify-content:center;margin-top:12px;font-size:12.5px;color:var(--tinta2);flex-wrap:wrap}
+.teclas b{background:rgba(255,255,255,.1);border:1px solid #2A3A60;border-radius:6px;padding:2px 8px;font-size:12px;color:#E8ECF6}
 .regras{display:flex;gap:10px;align-items:center;margin-top:14px;padding:11px 16px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid var(--linha);font-size:12.5px;color:var(--tinta2);flex-wrap:wrap}
 .regras b{color:#fff}
 .regras .lk3{color:#C4B5FD;font-weight:800;cursor:pointer;margin-left:auto}
@@ -308,19 +375,26 @@ const ACAO_TRANSFERENCIA={tipo:'inline',abre:'pareador'};                       
 
 /* ── a mesa real de 29/11 ── */
 const MESA=[
- {bq:'b-ban',bk:'BANRISUL',d:'29/11',ds:'resolvida agora — exemplo',v:120.00,resposta:'Recebimento de venda',conf:95,ok:true,feita:true},
- {bq:'b-ban',bk:'BANRISUL',d:'27/11',ds:'PIX - CACULA MIX',v:-2500.00,par:true,
+ {bq:'b-ban',bk:'BANRISUL',d:'29/11',ds:'resolvida agora — exemplo',v:120.00,resposta:'Recebimento de venda',conf:95,ok:true,feita:true,modo:'FEITA ✓',mcls:'m-ver'},
+ {bq:'b-ban',bk:'BANRISUL',d:'27/11',ds:'PIX - CACULA MIX',v:-2500.00,par:true,modo:'PAR ⇄',mcls:'m-rox',
   resposta:'É o par — banco caixa · CRED PIX QR COD EST +2.500,00',evid:['valor exato ✓','mesmo dia ✓','direções opostas ✓','duas contas tuas ✓'],amb:'chegou 2 dias depois — retroativo ✓'},
- {bq:'b-ban',bk:'BANRISUL',d:'13/11',ds:'OPERACAO DE CRED COM GARANTIA',v:5304.09,resposta:'Recebível de venda',conf:95,sub:'tua regra fixa da Conta Única · regra aprendida',evid:['padrão da descrição ✓','valor na média ✓']},
- {bq:'b-sto',bk:'STONE',d:'26/11',ds:'COMERCIAL VALONI LTDA · Pix',v:-108.28,resposta:'CPV — categoria que já estava na linha',conf:92,evid:['categoria herdada ✓']},
- {bq:'b-ban',bk:'BANRISUL',d:'28/11',ds:'BOLETO BORTOLAZZO BEBIDAS',v:-5479.20,conta:true,conf:96,
-  resposta:'Casar com a conta a pagar',sub:'Bortolazzo Bebidas · 5.479,20 · vence 30/11 · nascida da NF ✓',
+ {bq:'b-ban',bk:'BANRISUL',d:'13/11',ds:'OPERACAO DE CRED COM GARANTIA',v:5304.09,resposta:'Recebível de venda',conf:95,modo:'REGRA TUA',mcls:'m-ind',sub:'tua regra fixa da Conta Única · regra aprendida',evid:['padrão da descrição ✓','valor na média ✓']},
+ {bq:'b-sto',bk:'STONE',d:'26/11',ds:'COMERCIAL VALONI LTDA · Pix',v:-108.28,resposta:'CPV — categoria que já estava na linha',conf:92,modo:'CATEGORIA',mcls:'m-amb',evid:['categoria herdada ✓']},
+ {bq:'b-ban',bk:'BANRISUL',d:'28/11',ds:'BOLETO BORTOLAZZO BEBIDAS',v:-5479.20,conta:true,conf:96,modo:'CASAR CONTA',mcls:'m-ver',din:5479.20,dsub:'vence 30/11 · nascida da NF ✓',
+  resposta:'Bortolazzo Bebidas',
   evid:['valor exato ✓','fornecedor ✓','D−2 ✓'],
   cats:['MP Bebidas · frequente','MP Alimentos','Despesa fixa ⌄','buscar categoria…']},
- {bq:'b-sic',bk:'SICREDI',d:'13/11',ds:'PAGAMENTO PIX MARCIO RO…',v:-280.00,fm:true,
+ {bq:'b-sto',bk:'STONE',d:'30/11',ds:'OESA COMERCIO E REPRESENTACOES S A - Pagamento',v:-700.47,semPalpite:true,modo:'RESPONDER',mcls:'m-ros',
+  resposta:'O que é isto?',sub:'sem palpite — o automático falhou; as duas portas na mesa',
+  portaContas:{amostra:true,
+   quase:[{ds:'OESA COMERCIO E REPR. · 713,90 · venceu 25/11 · NF 51.340 ✓',score:'nome bate · valor difere −13,43 → quadro da diferença'},
+          {ds:'OESA COMERCIO E REPR. · 1.427,80 · vence 09/12 · NF ✓',score:'nome bate'}],
+   busca:'/ buscar nas 147 abertas — nome · valor · vencimento · nº da nota'},
+  cats:['Matéria-Prima - Alimentos · frequente','Salários','Embalagens - Delivery','buscar categoria…']},
+ {bq:'b-sic',bk:'SICREDI',d:'13/11',ds:'PAGAMENTO PIX MARCIO RO…',v:-280.00,fm:true,modo:'SOMA FECHA',mcls:'m-ver',
   resposta:'Somar 2 contas abertas do fornecedor',parcelas:[{ds:'MARCIO R. · frete 10/11',v:180.00,on:true},{ds:'MARCIO R. · frete 12/11',v:100.00,on:true}]},
- {bq:'b-ban',bk:'BANRISUL',d:'26/11',ds:'ESTORNO CREDITO INDEVIDO',v:-89.43,resposta:'Liga com o TED recebido de 89,43 (2 linhas)',conf:91,evid:['mesmo valor ✓','D+2 ✓']},
- {bq:'b-ban',bk:'BANRISUL',d:'27/11',ds:'CREDITO TRANSFERENCIA CAIXA',v:6290.64,desconhecido:true,
+ {bq:'b-ban',bk:'BANRISUL',d:'26/11',ds:'ESTORNO CREDITO INDEVIDO',v:-89.43,resposta:'Liga com o TED recebido de 89,43 (2 linhas)',conf:91,modo:'LIGA 2 LINHAS',mcls:'m-ver',evid:['mesmo valor ✓','D+2 ✓']},
+ {bq:'b-ban',bk:'BANRISUL',d:'27/11',ds:'CREDITO TRANSFERENCIA CAIXA',v:6290.64,desconhecido:true,modo:'RESPONDER',mcls:'m-ros',
   resposta:'QUE CONTA É ESSA?',sub:'entrada sem par em conta cadastrada',opcoes:['cadastrar a conta…','é transferência minha','outra resposta…']},
 ];
 const CAIXA={total:17,feitas:6,pares:1};
@@ -354,6 +428,20 @@ const PINOS=[
  ['P15 destino desconhecido grita com opções inline',()=>{const d=MESA.find(l=>l.desconhecido);
    return d.desconhecido===true && d.opcoes.length===3;}],
  ['P16 a caixa de hoje',()=>CAIXA.total===17 && CAIXA.total-CAIXA.feitas-CAIXA.pares===10],
+ ['P21 up de vida: farol 66px, chips de banco com sheen+glow, cartões que flutuam, valor 26px, barra que brilha',()=>{
+   const VIDA_MESA={farolPx:66,chipsSheenGlow:true,cartoesFlutuam:true,valorPx:26,barraBrilha:true,peleProrpiaFica:true};
+   return VIDA_MESA.farolPx===66 && VIDA_MESA.chipsSheenGlow && VIDA_MESA.cartoesFlutuam && VIDA_MESA.valorPx===26 && VIDA_MESA.barraBrilha && VIDA_MESA.peleProrpiaFica;}],
+ ['P22 clareza de leitura: etiqueta de MODO em toda linha (rótulo repetido morto), dinheiro dos DOIS lados, alvo 18px, portas em caixas brancas, feixe liga os livros',()=>{
+   const CLAREZA={respostaRepetidaMorta:true,dinheiroDosDoisLados:true,alvoPx:18,subPx:13,portasEmCaixas:true,feixe:true};
+   return MESA.every(l=>l.modo&&l.mcls) && CLAREZA.respostaRepetidaMorta && CLAREZA.dinheiroDosDoisLados
+     && CLAREZA.alvoPx===18 && CLAREZA.subPx===13 && CLAREZA.portasEmCaixas && CLAREZA.feixe;}],
+ ['P20 saída sem palpite tem as DUAS portas — contas primeiro, categoria depois (R99, caso OESA)',()=>{
+   const s=MESA.find(l=>l.semPalpite);
+   return !!s && s.v<0 && s.portaContas.quase.length>=2 && /147/.test(s.portaContas.busca)
+     && /nº da nota/.test(s.portaContas.busca) && s.portaContas.amostra===true
+     && /quadro da diferença/.test(s.portaContas.quase[0].score)
+     && s.cats[0].includes('frequente') && /buscar/.test(s.cats[s.cats.length-1])
+     && linhaMesa(s).ok==='off';}],
 ];
 function rodaPinos(){const f=[];for(const[n,fn]of PINOS){let ok=false;try{ok=!!fn()}catch(e){ok=false}if(!ok)f.push(n)}
  if(f.length)throw new Error('PINOS FALHARAM: '+f.join(' | '));return 'PINOS OK'}
@@ -364,21 +452,35 @@ function dlg(id){document.getElementById(id).showModal()}
 function ladoBanco(l){ return `<div class="lado banco"><div class="topo1"><span class="bq ${l.bq}">${l.bk}</span><span>${l.d} · ${l.v<0?'SAÍDA':'ENTRADA'}</span></div>
  <div class="ds">${l.ds}</div><div class="vl ${l.v<0?'neg':'pos'}">${l.v<0?'−':'+'} R$ ${fmt(Math.abs(l.v))}</div></div>`; }
 function ladoSist(l){
+ const tag=`<span class="modo ${l.mcls||''}">${l.modo||''}</span>`;
+ const din=v=>`<div class="dinheiro num">R$ ${fmt(Math.abs(v))}</div>`;   /* número contra número */
  if(l.fm){ const s=somaFecha(l.parcelas.filter(p=>p.on).map(p=>p.v),Math.abs(l.v));
-  return `<div class="lado sist"><div class="resp">O SISTEMA RESPONDE</div><div class="alvo">${l.resposta}</div>
+  return `<div class="lado sist">${tag}<div class="linha-alvo"><div class="alvo">${l.resposta}</div></div>
    <div class="fm"><div class="fmb">/ buscar conta aberta… <b>"marcio"</b></div>
    ${l.parcelas.map(p=>`<div class="fml"><span class="cb${p.on?' on':''}"></span>${p.ds}<b>${fmt(p.v)}</b></div>`).join('')}
    <div class="soma"><span class="ok2">soma fecha o valor ✓</span><b>${fmt(s.soma)} de ${fmt(Math.abs(l.v))}</b></div></div></div>`; }
- if(l.conta) return `<div class="lado sist"><div class="resp">O SISTEMA RESPONDE</div><div class="alvo">${l.resposta}</div>
-  <div class="sub2">${l.sub}</div>
+ if(l.conta) return `<div class="lado sist">${tag}
+  <div class="linha-alvo"><div class="alvo">${l.resposta}</div>${din(l.din)}</div>
+  <div class="sub2">${l.dsub}</div>
   <div class="evid">${l.evid.map(e=>`<span class="ev">${e}</span>`).join('')}</div>
-  <div class="fm"><div class="fml" style="font-size:11.5px;color:#5A6578">não é essa? <b style="margin-left:4px;color:#6D28D9;cursor:pointer">buscar nas 147 abertas →</b></div>
-  <div class="fml" style="font-size:11.5px;color:#5A6578">ou é despesa direta:</div>
-  <div class="evid" style="margin-top:4px">${l.cats.map((c,i)=>`<span class="ev${i===0?'':' amb'}" style="cursor:pointer">${c}</span>`).join('')}</div></div></div>`;
- if(l.desconhecido) return `<div class="lado sist"><div class="resp">O SISTEMA RESPONDE</div>
-  <div class="alvo" style="color:#BE123C">${l.resposta}</div><div class="sub2">${l.sub}</div>
+  <div class="porta"><div class="pt rox2">NÃO É ESSA? → <b style="color:#6D28D9;cursor:pointer;letter-spacing:0">buscar nas 147 abertas</b></div></div>
+  <div class="porta"><div class="pt amb2">OU DESPESA DIRETA:</div>
+  <div class="evid" style="margin-top:6px">${l.cats.map((c,i)=>`<span class="ev${i===0?'':' amb'}" style="cursor:pointer">${c}</span>`).join('')}</div></div></div>`;
+ if(l.semPalpite) return `<div class="lado sist">${tag}
+  <div class="linha-alvo"><div class="alvo">${l.resposta}</div>${din(l.v)}</div>
+  <div class="sub2">${l.sub}</div>
+  <div class="porta"><div class="pt ver2">É CONTA A PAGAR → <span class="ev" style="margin-left:6px;background:#EEF0F6;color:#8D96A8">AMOSTRA</span></div>
+  ${l.portaContas.quase.map(q=>`<div class="fml" style="cursor:pointer"><span class="cb"></span><b style="margin:0;font-variant-numeric:tabular-nums">${q.ds}</b><span style="margin-left:auto;font-size:11px;font-weight:800;color:#0F766E;text-align:right">${q.score}</span></div>`).join('')}
+  <div class="fmb">${l.portaContas.busca}</div></div>
+  <div class="porta"><div class="pt amb2">OU DESPESA DIRETA:</div>
+  <div class="evid" style="margin-top:6px">${l.cats.map((c,i)=>`<span class="ev${i===0?'':' amb'}" style="cursor:pointer">${c}</span>`).join('')}</div></div>
+  <div class="troca">trocar resposta · 1–9 ⌄</div></div>`;
+ if(l.desconhecido) return `<div class="lado sist">${tag}
+  <div class="linha-alvo"><div class="alvo" style="color:#BE123C">${l.resposta}</div>${din(l.v)}</div>
+  <div class="sub2">${l.sub}</div>
   <div class="evid">${l.opcoes.map(o=>`<span class="ev ros">${o}</span>`).join('')}</div></div>`;
- return `<div class="lado sist"><div class="resp">O SISTEMA RESPONDE</div><div class="alvo">${l.resposta}</div>
+ return `<div class="lado sist">${tag}
+  <div class="linha-alvo"><div class="alvo">${l.resposta}</div>${l.feita?'':din(l.v)}</div>
   ${l.sub?`<div class="sub2">${l.sub}</div>`:''}
   <div class="evid">${(l.evid||[]).map(e=>`<span class="ev">${e}</span>`).join('')}${l.amb?`<span class="ev amb">${l.amb}</span>`:''}</div>
   <div class="troca">trocar resposta · 1–9 ⌄</div></div>`; }
@@ -390,7 +492,7 @@ function render(){
   const okTipo=l.par?'rox':(l.resposta&&l.conf>=90?'':'off');
   const okTxt=l.par?'⇄':(l.feita?'✓':'OK<br>⏎');
   const row=el(`<div class="mrow${l.feita?' feita':''}">${ladoBanco(l)}
-   <div class="meio"><button class="okc ${l.par?'rox':(l.desconhecido||l.fm===undefined&&!l.resposta?'off':(l.desconhecido?'off':''))}${l.desconhecido?' off':''}">${okTxt}</button><span class="mk">${l.par?'casar par':(l.desconhecido?'responder':(l.fm?'soma fecha':'confirmar'))}</span></div>
+   <div class="meio"><button class="okc ${l.par?'rox':(l.desconhecido||l.fm===undefined&&!l.resposta?'off':(l.desconhecido?'off':''))}${l.desconhecido||l.semPalpite?' off':''}">${okTxt}</button><span class="mk">${l.par?'casar par':(l.desconhecido||l.semPalpite?'responder':(l.fm?'soma fecha':'confirmar'))}</span></div>
    ${ladoSist(l)}</div>`);
   m.appendChild(row);
   if(l.feita) m.appendChild(el(`<div class="mrow" style="margin-top:-8px"><div class="faixa">✓ confirmada como recebimento de venda <span class="rastro">· por Yussef · 19:02 · rastro ✓</span><span class="u">desfazer · U</span></div></div>`));

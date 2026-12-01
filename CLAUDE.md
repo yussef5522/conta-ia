@@ -121,6 +121,9 @@ limite bancário (par "OPERACAO DE CRED", mesma conta, D/D+1) ficam FORA, declar
 todo gesto da mesa monta o corpo por `corpoDoGesto` e grava pelo `/api/conciliacao/resolver` (prova:
 `equivalencia-da-mesa.integration.test.ts`, banco campo a campo). Par de transferência = UM pareador
 (`pareador-de-lei.ts`) em TODA chegada (OFX/PDF/manual); automático só camada 1 e sempre logado.
+**v3 (R99, 30/11 21h13):** saída SEM palpite oferece DUAS portas (contas primeiro, categoria depois): quase-palpite POR NOME
+(`quase-palpite.ts`, corte = palavra DISTINTIVA do nome — razão social "COMERCIO/REPRESENTACOES" não identifica ninguém, medido)
+é OFERTA, abre o quadro R88; grava pela porta de sempre. Busca acha por nº da nota. Etiqueta de MODO no lugar do rótulo repetido.
 
 **CONTAS A PAGAR v3 (R88–R95, 30/11)** — lei `docs/contas-referencia.html`. PAGAR tem UMA porta (`lib/contas-pagar/pagar.ts`
 `pagarContas`: EFFECTED + conta de saída OBRIGATÓRIA; banco = "aguardando extrato" casável, cofre = RECONCILED; desfazer na

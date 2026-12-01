@@ -93,6 +93,11 @@ async function criarMundo(cnpj: string) {
   const pJuros = await conta_('PAYABLE', 110, 'CEEE EQUATORIAL fatura out', '2026-11-10', { supplierId: sup, categoryId: catMP })
   const pDesc = await conta_('PAYABLE', 120, 'BORTOLAZZO NF desconto', '2026-11-10', { supplierId: sup, categoryId: catMP })
   const catDist = await cat('Distribuição de lucros', 'EXPENSE', 'DISTRIBUICAO_LUCROS')
+  // ⭐⭐ R99 (30/11) — o caso OESA: contas a mais de 5% da linha (o palpite cala) + a entrada sem par
+  const supOesa = (await prisma.supplier.create({ data: { companyId, razaoSocial: 'OESA COMERCIO E REPRESENTACOES SA' }, select: { id: true } })).id
+  const pOesaDesc = await conta_('PAYABLE', 740, 'OESA COMERCIO E REPRESENTACOES SA — NF 51340 (parcela 001)', '2026-11-25', { supplierId: supOesa, categoryId: catMP })
+  const pOesaJuros = await conta_('PAYABLE', 665.01, 'OESA COMERCIO E REPRESENTACOES SA — NF 4086444 (parcela 001)', '2026-11-26', { supplierId: supOesa, categoryId: catMP })
+  const r2 = await conta_('RECEIVABLE', 650, 'CLIENTE ATACADO NF 77', '2026-11-20', { customerId: cli, categoryId: catVenda })
 
   const loanId = (await prisma.loan.create({
     data: {
@@ -128,13 +133,17 @@ async function criarMundo(cnpj: string) {
     retirada: await linha(banrisul, 'DEBIT', 3000, 'PIX ENVIADO SOCIO', '2026-11-25'),
     parD: await linha(banrisul, 'DEBIT', 2500, 'PIX - CACULA MIX', '2026-11-27'),
     parC: await linha(caixa, 'CREDIT', 2500, 'CRED PIX QR COD EST - Yussef', '2026-11-27', { origin: 'PDF' }),
+    oesaDesc: await linha(banrisul, 'DEBIT', 700.47, 'OESA COMERCIO E REPRESENTACOES S A - Pagamento', '2026-11-30'),
+    oesaJuros: await linha(banrisul, 'DEBIT', 700.47, 'OESA COMERCIO E REPRESENTACOES S A - Pagamento', '2026-11-30'),
+    entradaSemPar: await linha(banrisul, 'CREDIT', 650, 'CREDITO TRANSFERENCIA CLIENTE ATACADO', '2026-11-21'),
   }
   const papeis = new Map<string, string>([
     [companyId, 'EMPRESA'], [user.id, 'DONO'], [banrisul, 'BANRISUL'], [caixa, 'CAIXA'], [catTarifa, 'CAT_TARIFA'], [catVenda, 'CAT_VENDA'],
     [catMP, 'CAT_MP'], [catEstorno, 'CAT_ESTORNO'], [sup, 'FORN'], [cli, 'CLI'], [p1, 'P1'], [pN1, 'PN1'], [pN2, 'PN2'], [r1, 'R1'], [pSemCat, 'P_SEMCAT'], [pJuros, 'P_JUROS'], [pDesc, 'P_DESC'], [catDist, 'CAT_DIST'],
+    [supOesa, 'FORN_OESA'], [pOesaDesc, 'P_OESA_DESC'], [pOesaJuros, 'P_OESA_JUROS'], [r2, 'R2'],
     [loanId, 'LOAN'], [cardId, 'CARD'], [contractId, 'CONTRATO'], ...Object.entries(L).map(([k, v]) => [v, `L_${k}`] as [string, string]),
   ])
-  return { companyId, userId: user.id, ctx, banrisul, caixa, catTarifa, catVenda, catMP, catEstorno, catDist, p1, pN1, pN2, r1, pSemCat, pJuros, pDesc, loanId, cardId, contractId, L, papeis }
+  return { companyId, userId: user.id, ctx, banrisul, caixa, catTarifa, catVenda, catMP, catEstorno, catDist, p1, pN1, pN2, r1, pSemCat, pJuros, pDesc, pOesaDesc, pOesaJuros, r2, loanId, cardId, contractId, L, papeis }
 }
 
 /** ⭐ o retrato do banco do mundo, com cada id trocado pelo PAPEL (o que importa é a forma) */
@@ -221,6 +230,18 @@ const GESTOS: Gesto[] = [
     quadro: { caminho: 'busca-manual', valorDaLinha: 110, valorDaConta: 120, dataDaLinha: '2026-11-12T12:00:00Z', vencimentoDaConta: '2026-11-10T00:00:00Z', motivo: 'DESCONTO', atrasoOk: false },
   },
   { nome: 'distribuição de lucros (o passo 1; a ponte abre o painel do sócio)', acao: 'CATEGORIA', linha: 'retirada', alvo: () => ({}), categoria: (m) => m.catDist },
+  // ⭐⭐ R99 (30/11) — os gestos NOVOS da mesa: o sem-palpite oferece contas; a gravação é a de sempre
+  {
+    nome: 'R99 sem palpite → quase-palpite/busca → casa com DESCONTO declarado (OESA)', acao: 'CASAR_PAGAR', linha: 'oesaDesc', alvo: (m) => ({ contaId: m.pOesaDesc }),
+    velhoExtra: { diferencaAceita: -39.53, motivoDaDiferenca: 'DESCONTO' },
+    quadro: { caminho: 'busca-manual', valorDaLinha: 700.47, valorDaConta: 740, dataDaLinha: '2026-11-30T12:00:00Z', vencimentoDaConta: '2026-11-25T00:00:00Z', motivo: 'DESCONTO', atrasoOk: false },
+  },
+  {
+    nome: 'R99 sem palpite → casa com JUROS declarados (o par real da OESA, 665,01 + 35,46)', acao: 'CASAR_PAGAR', linha: 'oesaJuros', alvo: (m) => ({ contaId: m.pOesaJuros }),
+    velhoExtra: { diferencaAceita: 35.46, motivoDaDiferenca: 'JUROS' },
+    quadro: { caminho: 'busca-manual', valorDaLinha: 700.47, valorDaConta: 665.01, dataDaLinha: '2026-11-30T12:00:00Z', vencimentoDaConta: '2026-11-26T00:00:00Z', motivo: 'JUROS', atrasoOk: false },
+  },
+  { nome: 'R99 entrada sem par → é conta a receber (busca nas abertas)', acao: 'CASAR_RECEBER', linha: 'entradaSemPar', alvo: (m) => ({ contaId: m.r2 }) },
 ]
 
 /** a VOLTA de cada gesto pela porta VELHA (o que o "Desfazer" de cada tela chama) */
@@ -263,7 +284,7 @@ describe('⭐⭐⭐ R87 — cada gesto da MESA grava IDÊNTICO ao botão velho',
       // ⭐ o que a tela recebe de volta (a consequência abre o painel do sócio) é o MESMO
       expect(rMesa.consequencia ?? null).toEqual(rVelho.consequencia ?? null)
       if (g.linha === 'retirada') expect(rMesa.consequencia?.tipo).toBe('PONTE_PJ_PF')
-      if (g.linha === 'juros') expect(await prisma.transaction.count({ where: { reconciledWithId: B.L.juros, origin: 'ADJUSTMENT' } })).toBe(1)
+      if (g.linha === 'juros' || g.linha === 'oesaJuros') expect(await prisma.transaction.count({ where: { reconciledWithId: B.L[g.linha], origin: 'ADJUSTMENT' } })).toBe(1)
 
       // ⭐ o desfazer: porta velha em A, o "U" da mesa em B
       const velha = await desfazerPelaPortaVelha(A, g)

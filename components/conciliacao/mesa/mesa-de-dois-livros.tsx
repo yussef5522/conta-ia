@@ -12,14 +12,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { fetchComTimeout } from '@/lib/http/fetch-com-timeout'
-import { PELE, ACABAMENTO } from '@/lib/conciliacao/pele-da-mesa'
-import { fmt, fmtR, turboProximo, tempoRestante, acaoDaTecla, progressoDaCaixa, ofereceRegra } from '@/lib/conciliacao/regua-da-mesa'
+import { PELE, ACABAMENTO, VIDA } from '@/lib/conciliacao/pele-da-mesa'
+import { fmt, fmtR, turboProximo, tempoRestante, acaoDaTecla, progressoDaCaixa, ofereceRegra, alvoDaBarra } from '@/lib/conciliacao/regua-da-mesa'
 import type { CategoriaDoMenu } from '@/lib/conciliacao/categorias-do-gesto'
 import type { ExtrasDaMesa } from '@/lib/conciliacao/mesa-extras'
 import type { FaturaPraQuitar } from '@/lib/credit-card-pj/faturas-pra-quitar'
 import { WithdrawalPanel } from '@/components/withdrawals/WithdrawalPanel'
 import { opcoesDeContrato, opcoesDeAporte, type EmprestimoDaLista, type InvestimentoDaLista } from '@/lib/conciliacao/sub-portas'
-import { LinhaDaMesa, alternativasDoSentido, type ApoioDaMesa, type Execucao, type LinhaDaCaixaDTO } from './linha-da-mesa'
+import { LinhaDaMesa, EtiquetaDeModo, alternativasDoSentido, type ApoioDaMesa, type Execucao, type LinhaDaCaixaDTO } from './linha-da-mesa'
 
 interface CaixaDTO { linhas: (LinhaDaCaixaDTO & { soPeloCaso?: boolean })[]; contadores: { saidas: number; entradas: number; arquivo: number; total: number } }
 interface Feito { linhaId: string; rotulo: string; quem: string; hora: string; desfazer: { tipo: 'GESTO'; txId: string; categoriaAnterior: string | null } | { tipo: 'PAR'; groupId: string } | null; oferta?: { txId: string; categoryId: string; categoria: string; vezes: number } | null; consequencia?: string | null }
@@ -41,7 +41,7 @@ async function postar<T = Record<string, unknown>>(url: string, corpo: unknown):
 export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: string; nomeDoDono: string; abrir?: string | null }) {
   const [caixa, setCaixa] = useState<CaixaDTO | null>(null)
   const [extras, setExtras] = useState<ExtrasDaMesa | null>(null)
-  const [apoioBase, setApoioBase] = useState<Omit<ApoioDaMesa, 'linhasPorId' | 'frequentes' | 'abertas' | 'empresaId'>>({ categorias: [], cartoes: [], contratos: [], investimentos: [] })
+  const [apoioBase, setApoioBase] = useState<Omit<ApoioDaMesa, 'linhasPorId' | 'frequentes' | 'abertas' | 'empresaId' | 'quase'>>({ categorias: [], cartoes: [], contratos: [], investimentos: [] })
   const [erroDeCarga, setErroDeCarga] = useState<string | null>(null)
   const [modo, setModo] = useState<'mesa' | 'turbo'>('mesa')
   const [ativa, setAtiva] = useState(0)
@@ -117,7 +117,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
 
   const apoio: ApoioDaMesa = useMemo(() => ({
     ...apoioBase, empresaId, linhasPorId,
-    frequentes: extras?.frequentes ?? { EXPENSE: [], INCOME: [] }, abertas: extras?.abertas ?? [],
+    frequentes: extras?.frequentes ?? { EXPENSE: [], INCOME: [] }, abertas: extras?.abertas ?? [], quase: extras?.quase ?? {},
   }), [apoioBase, empresaId, linhasPorId, extras])
 
   // ── O GESTO ──
@@ -215,7 +215,13 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
       else if (a === 'ok' && linhaAtual) (document.querySelector(`[data-linha-mesa="${linhaAtual.id}"] [data-ok-botao]`) as HTMLButtonElement | null)?.click()
       else if (a === 'pular' && modo === 'turbo') setTurboI((i) => { const k = turboProximo(fila.map(() => ({ ok: false })), i); return k < 0 ? i : k })
       else if (a === 'desfazer') void desfazerUltimo()
-      else if (a === 'buscar') buscaRef.current?.focus()
+      else if (a === 'buscar') {
+        // ⭐ R99 — na linha SEM palpite (e na entrada sem par), "/" busca CONTAS, não a mesa
+        const p = linhaAtual ? parDaLinha.get(linhaAtual.id) : undefined
+        const contas = linhaAtual && alvoDaBarra({ palpite: !!linhaAtual.palpite, par: !!p, desconhecido: desconhecidos.has(linhaAtual.id), sentido: linhaAtual.sentido }) === 'CONTAS'
+          ? document.querySelector<HTMLElement>(`[data-linha-mesa="${linhaAtual.id}"] [data-busca-contas]`) : null
+        if (contas) contas.click(); else buscaRef.current?.focus()
+      }
       else if (a === 'lote') void confirmarProntos()
       else if (a === 'turbo') setModo((m) => (m === 'turbo' ? 'mesa' : 'turbo'))
       else if (a === 'trocar' && linhaAtual) {
@@ -225,7 +231,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [modo, fila, linhaAtual, desfazerUltimo, confirmarProntos])
+  }, [modo, fila, linhaAtual, desfazerUltimo, confirmarProntos, parDaLinha, desconhecidos])
 
   useEffect(() => { if (turboI >= fila.length) setTurboI(Math.max(0, fila.length - 1)) }, [fila.length, turboI])
   useEffect(() => {
@@ -252,8 +258,8 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
   )
 
   const faixa = ultimo && (
-    <div className="mb-3 flex flex-wrap items-center gap-[10px] rounded-[10px] px-[14px] py-[7px] text-[12px] font-bold" style={{ background: ACABAMENTO.faixaFundo, color: ACABAMENTO.faixaTinta }} data-faixa>
-      ✓ {ultimo.rotulo} <span className="text-[10.5px] font-normal" style={{ color: PELE.tinta3 }}>· por {ultimo.quem} · {ultimo.hora} · rastro ✓</span>
+    <div className="mb-3 flex flex-wrap items-center gap-[10px] rounded-[10px] px-[14px] py-[8px] text-[12px] font-bold" style={{ background: ACABAMENTO.faixaFundo, border: ACABAMENTO.faixaBorda, color: ACABAMENTO.faixaTinta }} data-faixa>
+      <EtiquetaDeModo modo="FEITA" /> {ultimo.rotulo} <span className="text-[10.5px] font-normal" style={{ color: PELE.tinta3 }}>· por {ultimo.quem} · {ultimo.hora} · rastro ✓</span>
       {ultimo.consequencia && <span className="text-[11px]" style={{ color: PELE.tinta }}>{ultimo.consequencia}</span>}
       {ultimo.oferta && (
         <span className="text-[11.5px]" style={{ color: PELE.tinta }} data-oferta-regra>confirmaste {ultimo.oferta.vezes}× «{ultimo.oferta.categoria}» nesta conta — virar regra?
@@ -270,15 +276,15 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
         <div className="mb-[6px] flex justify-between text-[11px] font-extrabold tracking-[.08em]" style={{ color: PELE.tinta2 }}>
           <span>ZERAR A CAIXA</span><b style={{ color: ACABAMENTO.branco }}>{prog.feitas} feitas · faltam {fila.length} de {total}</b>
         </div>
-        <div className="flex h-[10px] gap-[2px] overflow-hidden rounded-full" style={{ background: PELE.linha }}>
-          <i className="h-full rounded-full" style={{ width: `${prog.pctFeitas}%`, background: ACABAMENTO.barraFeitas }} />
-          <i className="h-full rounded-full" style={{ width: `${prog.pctPares}%`, background: PELE.rox }} />
+        <div className="flex h-[12px] gap-[2px] overflow-hidden rounded-full" style={{ background: ACABAMENTO.trilho, boxShadow: ACABAMENTO.trilhoInset }}>
+          <i className="h-full rounded-full" style={{ width: `${prog.pctFeitas}%`, background: ACABAMENTO.barraFeitas, boxShadow: ACABAMENTO.barraFeitasGlow }} />
+          <i className="h-full rounded-full" style={{ width: `${prog.pctPares}%`, background: ACABAMENTO.barraPares, boxShadow: ACABAMENTO.barraParesGlow }} />
         </div>
       </div>
       {ritmo && ritmo.dias > 0 && <span className="text-[12px]" style={{ color: PELE.tinta2 }}>teu ritmo: <b style={{ color: ACABAMENTO.branco }}>{fmt(ritmo.porDia).replace(/,00$/, '')}/dia</b> · recorde <b style={{ color: ACABAMENTO.branco }}>{ritmo.recorde}</b></span>}
       <input ref={buscaRef} value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="/ buscar valor, nome, banco…" data-busca-mesa
         className="min-w-[180px] rounded-[12px] border px-[14px] py-[9px] text-[13px]" style={{ background: ACABAMENTO.vidro, borderColor: PELE.linha, color: PELE.tinta }} />
-      <button type="button" onClick={() => setModo(modo === 'turbo' ? 'mesa' : 'turbo')} className="rounded-[12px] border px-4 py-[10px] text-[13px] font-extrabold" style={{ borderColor: PELE.linha, background: ACABAMENTO.btnTurboFundo, color: ACABAMENTO.btnTurboTinta }} data-btn-turbo>
+      <button type="button" onClick={() => setModo(modo === 'turbo' ? 'mesa' : 'turbo')} className="rounded-[12px] border-0 px-[17px] py-[11px] text-[13px] font-extrabold" style={{ background: ACABAMENTO.btnTurboFundo, boxShadow: ACABAMENTO.btnTurboSombra, color: ACABAMENTO.branco }} data-btn-turbo>
         {modo === 'turbo' ? '▦ mesa' : '⚡ modo turbo'}</button>
       <button type="button" disabled={!prontos.length} onClick={() => void confirmarProntos()} className="rounded-[12px] border-0 px-[18px] py-[11px] text-[13.5px] font-extrabold disabled:opacity-50" style={{ background: ACABAMENTO.btnLote, color: ACABAMENTO.okGoTinta, boxShadow: ACABAMENTO.btnLoteSombra }} data-btn-lote>
         ✓ confirmar {prontos.length} pronto{prontos.length === 1 ? '' : 's'} · L</button>
@@ -303,7 +309,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
       ) : (
         <div className="py-10 text-center text-[15px] font-bold" style={{ color: ACABAMENTO.faixaTinta }}>✓ caixa zerada — nada esperando decisão</div>
       )}
-      <div className="mt-[22px] flex flex-wrap justify-center gap-[14px] text-[12px]" style={{ color: PELE.tinta3 }}>
+      <div className="mt-[22px] flex flex-wrap justify-center gap-[14px]" style={{ fontSize: VIDA.px.tecla, color: PELE.tinta2 }} data-teclas-turbo>
         <span>⏎ confirma e puxa o próximo</span>
         <button type="button" onClick={() => setTurboI((i) => (i + 1 < fila.length ? i + 1 : i))}>S pular</button>
         <button type="button" onClick={() => void desfazerUltimo()}>U desfazer o último</button>
@@ -352,8 +358,8 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
         {modo === 'turbo' ? turbo : (
           <>
             <div className="mx-[2px] mb-[10px] mt-[18px] hidden grid-cols-[1fr_92px_1fr] gap-[14px] min-[1100px]:grid">
-              <span className="text-[11px] font-extrabold tracking-[.14em]" style={{ color: PELE.tinta2 }}>O BANCO DIZ</span><span />
-              <span className="text-[11px] font-extrabold tracking-[.14em]" style={{ color: PELE.tinta2 }}>O SISTEMA RESPONDE</span>
+              <span className="font-extrabold tracking-[.14em]" style={{ fontSize: VIDA.px.livros, color: ACABAMENTO.branco }}>O BANCO DIZ</span><span />
+              <span className="font-extrabold tracking-[.14em]" style={{ fontSize: VIDA.px.livros, color: ACABAMENTO.branco }}>O SISTEMA RESPONDE</span>
             </div>
             <div className="flex flex-col gap-3" data-linhas-da-mesa>
               {fila.map((l, i) => linha(l, i))}
@@ -375,7 +381,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
                       <span style={{ color: PELE.tinta3 }}>{a.data.slice(8, 10)}/{a.data.slice(5, 7)} · {a.conta}</span>
                       <b className="min-w-0 break-words">{a.descricao}</b>
                       <b className="tabular-nums">{fmtR(a.sentido === 'SAIDA' ? -a.valor : a.valor)}</b>
-                      <span style={{ color: ACABAMENTO.faixaTinta }}>{a.resolvidaComo}</span>
+                      <EtiquetaDeModo modo="FEITA" /><span style={{ color: ACABAMENTO.faixaTinta }}>{a.resolvidaComo}</span>
                       <span className="ml-auto text-[10.5px]" style={{ color: PELE.tinta3 }} data-rastro>{r ? `por ${r.quem} · ${new Date(r.quando).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${r.gesto.toLowerCase().replace(/_/g, ' ')}` : 'sem rastro (decisão anterior ao rastro)'}</span>
                     </div>
                   )
@@ -391,9 +397,9 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
           <button type="button" onClick={() => setRegrasAbertas(!regrasAbertas)} className="ml-auto font-extrabold" style={{ color: ACABAMENTO.btnTurboTinta }}>ver e editar {regrasAbertas ? '⌃' : '⌄'}</button>
           {regrasAbertas && <PainelDeRegras empresaId={empresaId} regras={regras} categorias={apoioBase.categorias} onMudou={() => void carregar()} />}
         </div>
-        <div className="mt-[10px] flex flex-wrap justify-center gap-4 text-[11px]" style={{ color: PELE.tinta3 }} data-teclas>
+        <div className="mt-3 flex flex-wrap justify-center gap-4" style={{ fontSize: VIDA.px.teclas, color: PELE.tinta2 }} data-teclas>
           {[['↓ ↑', 'navegar'], ['⏎', 'OK'], ['1–9', 'trocar resposta'], ['U', 'desfazer'], ['/', 'buscar'], ['L', 'lote'], ['⚡T', 'turbo']].map(([k, t]) => (
-            <span key={k}><b className="rounded-[6px] border px-[7px] py-[2px] text-[10.5px]" style={{ background: ACABAMENTO.vidro, borderColor: PELE.linha, color: PELE.tinta2 }}>{k}</b> {t}</span>
+            <span key={k}><b className="rounded-[6px] border px-2 py-[2px]" style={{ fontSize: VIDA.px.tecla, background: VIDA.tecla.fundo, borderColor: VIDA.tecla.borda, color: VIDA.tecla.tinta }}>{k}</b> {t}</span>
           ))}
         </div>
       </div>

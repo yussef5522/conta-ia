@@ -13,11 +13,14 @@ import { lerCaixa, paraLei } from './leitura-da-caixa'
 import { estacaoDaLinha, comoFoiResolvida } from './caixa-de-entrada'
 import { sugestoesDePar, diaDe, type ParSugerido } from '@/lib/transfers/pareador-de-lei'
 import { caraDeDestino } from '@/lib/fluxo-caixa/fila'
+import { quasePalpitesPorNome, type QuasePalpite } from './quase-palpite'
 
 export interface RastroDaLinha { quem: string; quando: string; gesto: string; efeito: string | null; sistema: boolean }
 export interface ContaAberta {
   id: string; tipo: 'PAGAR' | 'RECEBER'; descricao: string; valor: number; vencimento: string | null
   fornecedor: string | null; origem: 'NF' | 'MANUAL'; categoria: string | null
+  /** ⭐ R99 — o Nº DA NOTA (nNF da chave do vínculo do estoque, R93): a busca da mesa acha por ele */
+  nota?: string | null
   /** ⭐ R90 — paga por banco, esperando a linha do extrato (casável) */
   aguardandoExtrato?: boolean
 }
@@ -35,6 +38,8 @@ export interface ExtrasDaMesa {
   regras: RegraDaMesa[]
   frequentes: { EXPENSE: string[]; INCOME: string[] }
   abertas: ContaAberta[]
+  /** ⭐ R99 — os quase-palpites POR NOME de cada linha da caixa (oferta, nunca gesto) */
+  quase: Record<string, QuasePalpite[]>
 }
 
 /** ⭐ R83 — o ritmo REAL do dono, medido no rastro (nunca um número de catálogo) */
@@ -62,6 +67,11 @@ export function medirRitmo(momentos: readonly Date[]): Ritmo {
 }
 
 const GESTOS_DO_DONO = ['CASAR_PAGAR', 'CASAR_RECEBER', 'CATEGORIA', 'RECEBIMENTO_VENDA', 'PARCELA_EMPRESTIMO', 'APORTE_INVESTIMENTO', 'PGTO_CARTAO', 'ESTORNO', 'AVULSA_CONFIRMADA', 'IGNORAR', 'PAREAR_TRANSFERENCIA']
+
+/** o sentido da linha do banco (TRANSFER pela direção) — um lugar só nesta lib */
+function sentidoDe(r: { type: string }): 'SAIDA' | 'ENTRADA' {
+  return r.type === 'CREDIT' ? 'ENTRADA' : r.type === 'DEBIT' ? 'SAIDA' : (r as { transferDirection?: string }).transferDirection === 'IN' ? 'ENTRADA' : 'SAIDA'
+}
 
 function lerMeta(m: string | null): Record<string, unknown> {
   if (!m) return {}
@@ -118,7 +128,7 @@ export async function lerExtrasDaMesa(db: PrismaClient, empresaId: string, agora
     .slice(0, 40)
     .map((r) => ({
       id: r.id, data: diaDe(r.date), conta: nomeConta.get(r.bankAccountId ?? '') ?? null, descricao: r.description ?? '',
-      valor: Math.abs(r.amount), sentido: (r.type === 'CREDIT' ? 'ENTRADA' : r.type === 'DEBIT' ? 'SAIDA' : (r as { transferDirection?: string }).transferDirection === 'IN' ? 'ENTRADA' : 'SAIDA') as 'SAIDA' | 'ENTRADA',
+      valor: Math.abs(r.amount), sentido: sentidoDe(r),
       resolvidaComo: comoFoiResolvida(paraLei(r)),
     }))
 
@@ -181,5 +191,20 @@ export async function lerExtrasDaMesa(db: PrismaClient, empresaId: string, agora
     ...(c.lifecycle === 'EFFECTED' ? { aguardandoExtrato: true } : {}),
   }))
 
-  return { pares, desconhecidos, rastro, arquivadas, ritmo, regras, frequentes, abertas }
+  // ── R99: o Nº DA NOTA de cada aberta (o nNF mora nas posições 26–34 da chave, a régua da R93) ──
+  const links = abertas.length
+    ? await db.stockPayableLink.findMany({ where: { companyId: empresaId, transactionId: { in: abertas.map((a) => a.id) }, chave: { not: null } }, select: { transactionId: true, chave: true } })
+    : []
+  const notaDe = new Map(links.filter((k) => k.chave && k.chave.length === 44).map((k) => [k.transactionId, String(Number(k.chave!.slice(25, 34)))]))
+  for (const a of abertas) a.nota = notaDe.get(a.id) ?? null
+
+  // ── R99: os quase-palpites por NOME de cada linha da caixa (a tela mostra no sem-palpite) ──
+  const quase: Record<string, QuasePalpite[]> = {}
+  for (const r of rows) {
+    if (!naCaixa.has(r.id)) continue
+    const q = quasePalpitesPorNome({ descricao: r.description ?? '', valor: Math.abs(r.amount), data: diaDe(r.date), sentido: sentidoDe(r) }, abertas)
+    if (q.length) quase[r.id] = q
+  }
+
+  return { pares, desconhecidos, rastro, arquivadas, ritmo, regras, frequentes, abertas, quase }
 }

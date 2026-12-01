@@ -4220,3 +4220,22 @@ UTC (às 22h BRT já era amanhã) — corrigida na lib compartilhada.
 **Lição:** ⛔ *trocar a pele por cima de um componente velho não é trocar o componente* — o guard tem que
 renderizar a LINHA e contar no texto visível (aria-label não é tela). ⛔ Ao matar um componente, listar o que
 ele fazia SOZINHO (cabeçalho, seleção, menu) antes de apagar — função escondida em componente morto morre junto.
+
+## ⛔⛔ A RAZÃO SOCIAL QUE PASSAVA POR NOME — "COMERCIO" IDENTIFICAVA TODO MUNDO (30/11/2026)
+
+**O caso:** a OESA 700,47 da Stone caiu em "O que é isto?" só com categoria — e as 4 contas
+abertas da OESA (665,01 · 486,11 · 892,67 · 618,59, todas a mais de 5% do valor) estavam ali.
+O palpite exige valor ±5%; sem palpite, a mesa não oferecia conta nenhuma (R99 nasceu disso).
+
+**A medida que decidiu o corte (prod, leitura, 15 linhas sem palpite × 110 abertas):**
+jaroWinkler ≥ 0,85 → 8 ofertas (1 sem a palavra do nome); ≥ 0,65 → 33 ofertas, TODAS sem a
+palavra; "qualquer palavra identificadora" (`nomeDaContaBateComALinha`) → 18 ofertas, TODAS
+falso-amigo: "COMERCIO", "REPRESENTACOES" casavam fornecedor por razão social. Palavra DISTINTIVA
+(a 1ª fora da razão social) → 8 ofertas, 0 falso-amigo. Corte = distintiva; scoreMatch ordena.
+
+**⚠️ O achado que ficou de fora (motor de palpite, não é desta emenda):** a trava de falso-amigo
+do PALPITE (`nomeDaContaBateComALinha`) tem o mesmo furo — na prova, a VALONI COMERCIO E
+REPRESENTACOES com valor exato virou palpite pra linha da OESA. Pendente de decisão do dono.
+
+**Lição:** palavra que diz o TIPO de empresa não diz QUEM é. *"O nome bate" precisa da palavra
+que só aquele fornecedor tem* — senão é casar por assunto, que é palpite.
