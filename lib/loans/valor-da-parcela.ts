@@ -93,6 +93,16 @@ export function valorDaParcela(
     forecast.dueDate != null && forecast.dueDate.getTime() === nominal.dueDate.getTime()
   if (ehAProxima) {
     if (forecast.valor == null) {
+      // ⭐ R103(b)/S22 (01/12/2026): pós SEM parcela casada, mas o cronograma GRAVADO já traz o juro
+      // (cronograma do contrato lido do PDF — a estimativa do BANCO) → é ESTIMATIVA DECLARADA, nunca
+      // vazio. Agenda só-amortização (juro 0) segue "a apurar": dizer o nominal seria prometer menos.
+      if (nominal.interest > 0) {
+        return {
+          valor: nominal.payment,
+          valorEhPrevisto: true,
+          valorPorque: '~estimativa do banco no cronograma do contrato — o valor exato vem no extrato',
+        }
+      }
       return {
         valor: null,
         valorEhPrevisto: false,
