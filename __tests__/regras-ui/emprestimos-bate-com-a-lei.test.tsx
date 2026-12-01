@@ -19,6 +19,11 @@ import {
   HeroCarteira, Montanha, Compromisso, Podio, ChequeEspecial, LinhaContrato, DetalheDaLinha, SplitEmChips, CurvaRealAgenda,
 } from '@/components/emprestimos/visual'
 import { semComentarios } from './_leitura-de-fonte'
+import { ConferenciaDoContrato } from '@/app/(dashboard)/empresas/[id]/emprestimos/novo/conferencia-do-contrato'
+import { avisosDoContrato } from '@/lib/loans/avisos-do-contrato'
+import { montarCronogramaDoContrato } from '@/lib/loans/cronograma-do-contrato'
+import { normalizeExtraction } from '@/lib/loans/contract-extract'
+import { CONTRATO_BANRISUL_71128048 as C103 } from '@/lib/loans/__tests__/fixtures/banrisul-002100071128048'
 
 const ler = (rel: string) => readFileSync(join(process.cwd(), rel), 'utf8')
 const LEI = ler('docs/emprestimos-referencia.html')
@@ -30,13 +35,13 @@ const CARTEIRA_TELA = sem('app/(dashboard)/empresas/[id]/emprestimos/page.tsx')
 const DETALHE_TELA = sem('app/(dashboard)/empresas/[id]/emprestimos/[loanId]/page.tsx')
 
 describe('a lei é a aprovada', () => {
-  it('título EXATO', () => expect(LEI).toContain('<title>EMPRÉSTIMOS (financeiro) — referência v2 APROVADA</title>'))
+  it('título EXATO', () => expect(LEI).toContain('<title>EMPRÉSTIMOS (financeiro) — referência v3 APROVADA</title>'))
   it('as leis R54–R66 estão no header', () => {
     for (let r = 54; r <= 66; r++) expect(HEADER).toContain(`R${r} —`)
   })
 })
 
-describe('⭐⭐⭐ os 19 PINOS da lei, rodando contra a LIB', () => {
+describe('⭐⭐⭐ os 21 PINOS da lei, rodando contra a LIB', () => {
   const trecho = (de: string, ate: string) => {
     const a = SCRIPT.indexOf(de), b = SCRIPT.indexOf(ate)
     expect(a, `a lei perdeu o marco "${de}"`).toBeGreaterThan(-1)
@@ -74,7 +79,7 @@ describe('⭐⭐⭐ os 19 PINOS da lei, rodando contra a LIB', () => {
      ${pinos}
      return PINOS`,
   )(lib, cheque, ficha, lib.fmt, lib.fmtK, lib.r2)
-  it('a lei tem 19 pinos (o guard não passa por lista vazia)', () => expect(PINOS).toHaveLength(19))
+  it('a lei tem 21 pinos (o guard não passa por lista vazia) — P20/P21 são da R103', () => expect(PINOS).toHaveLength(21))
   for (const [nome, fn] of PINOS) it(`pino: ${nome}`, () => expect(fn()).toBe(true))
 })
 
@@ -307,5 +312,88 @@ describe('⛔ PORTA ÚNICA — um número só, um filtro só', () => {
       'app/api/empresas/[id]/emprestimos/route.ts', 'app/api/empresas/[id]/emprestimos/parcelas-do-mes/route.ts',
       'app/api/empresas/[id]/emprestimos/deteccao-pendentes/route.ts', 'lib/loans/auto-conciliacao.ts',
     ]) expect(sem(f), f).toMatch(/CONTRATO_VISIVEL|archivedAt:\s*null/)
+  })
+})
+
+describe('⭐⭐ R103 — TELA 4: a CONFERÊNCIA do contrato lido do PDF bate com a lei', () => {
+  const T4 = LEI.slice(LEI.indexOf('<section class="secao" id="t4">'), LEI.indexOf('</section>', LEI.indexOf('id="t4"')))
+  const textoDaLei = T4.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+  const ex = normalizeExtraction({
+    bank: 'Banrisul', contractNumber: C103.contractNumber, amortizationSystem: 'PRICE', rateType: 'POS', indexer: 'TR',
+    dataContratacao: C103.dataContratacao, dataLiberacao: C103.dataLiberacao, principal: C103.principal, valorFinanciado: C103.valorFinanciado,
+    iof: C103.iof, taxaPreMensal: C103.taxaPreMensal, nParcelas: 24, parcelasPagas: 0, especie: 'CEB Empréstimo', renovacao: true,
+    cetMensal: C103.cetMensal, valorLiquidacao: C103.valorLiquidacao, descontoQuitacao: C103.descontoQuitacao, parcelasAPagarLista: C103.parcelas,
+    warnings: ['indexer null'],
+  })
+  const avisos = avisosDoContrato(ex)
+  const html = renderToStaticMarkup(
+    <ConferenciaDoContrato
+      d={{
+        lender: 'Banrisul', contractNumber: C103.contractNumber, especie: ex.especie, renovacao: ex.renovacao, amortizationSystem: 'PRICE',
+        rateType: 'POS', indexer: 'TR', liberado: C103.principal, iof: C103.iof, tarifas: null, financiado: C103.valorFinanciado,
+        taxaPreMensal: C103.taxaPreMensal, cetMensal: C103.cetMensal, valorLiquidacao: C103.valorLiquidacao, descontoQuitacao: C103.descontoQuitacao,
+        dataLiberacao: C103.dataLiberacao, contaNome: 'banrisul', parcelas: C103.parcelas,
+        entrada: { amount: 608600, date: '2026-11-19T12:00:00.000Z', conciliada: true },
+      }}
+      avisos={avisos} salvando={false} corrigindo={false} onSalvar={() => {}} onCorrigir={() => {}}
+    />,
+  )
+  const texto = html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ')
+
+  it('as FRASES da lei estão na tela, por valor (lidas do arquivo, não lembradas)', () => {
+    const frases = [
+      'LIDO DO PDF ✓', 'CEB Empréstimo · PRICE pós · TR — renovação', '002100071128048',
+      'LIBERADO', '608.600,00', 'IOF FINANCIADO', '17.974,79', 'FINANCIADO', '626.574,79', '24 · dia 17', '17/01/27 → 17/12/28',
+      '1,5% a.m. + TR · CET 1,73%',
+      'Pós-fixado em TR: a parcela do mês é a estimativa do banco — o valor exato vem no extrato e casa na mesa como juros do contrato.',
+      'soma das 24: 776.456,13 ✓', 'liquidar hoje: 630.311,96 — desconto de antecipação, não é parcela',
+      '⇄ liga na entrada já conciliada: 608.600,00 · 19/11 (par da renovação) · contrato antigo do limite? a quitação vinculada é OFERECIDA — nunca sozinha',
+      '✓ conferir e salvar o cronograma do contrato', 'corrigir campo ⌄',
+    ]
+    for (const f of frases) {
+      expect(textoDaLei, `a lei não tem mais "${f}"`).toContain(f)
+      expect(texto, `a tela perdeu "${f}"`).toContain(f)
+    }
+  })
+  it('as linhas do cronograma que a lei mostra são as da tela (nº · vencimento · valor)', () => {
+    const linhas = [...T4.matchAll(/<span>(\d{3})<\/span><span>(\d{2}\/\d{2}\/\d{4})<\/span><b[^>]*>([\d.,]+)<\/b>/g)].map((m) => `${m[1]} ${m[2]} ${m[3]}`)
+    expect(linhas.length).toBeGreaterThanOrEqual(6)
+    for (const l of linhas) {
+      const [n, d, v] = l.split(' ')
+      expect(html).toMatch(new RegExp(`<span>${n}</span><span>${d.replace(/\//g, '\\/')}</span><b[^>]*>${v.replace(/\./g, '\\.')}</b>`))
+    }
+    // a tela mostra as 24 (rolagem), a lei abrevia o miolo
+    expect(html.match(/<span>0\d\d<\/span><span>\d{2}\/\d{2}\/\d{4}<\/span>/g)).toHaveLength(24)
+  })
+  it('tokens da TELA 4 por VALOR (lei → --emp-pdf-* no CSS claro) e a tela USA os tokens', () => {
+    const norm = (x: string) => x.replace(/\s+/g, '').toLowerCase()
+    const raiz = CSS.slice(CSS.lastIndexOf(':root {', CSS.indexOf('--emp-pdf-')), CSS.indexOf('}', CSS.indexOf('--emp-pdf-')))
+    const tok = (n: string) => norm(new RegExp(`--emp-pdf-${n}:\\s*([^;]+);`).exec(raiz)?.[1] ?? 'ausente')
+    const pares: Array<[string, string]> = [
+      ['chip-ban', 'linear-gradient(135deg,#0E2A66,#2E6BE0)'], ['lido', 'linear-gradient(135deg,#D6F2EC,#BDEBDC)'],
+      ['aviso', 'linear-gradient(120deg,#FEF3C7,#FBE49B)'], ['aviso-ink', '#92400E'],
+      ['renov', 'linear-gradient(120deg,#F4EDFF,#EDE3FE)'], ['renov-ink', '#6D28D9'],
+      ['salvar', 'linear-gradient(135deg,#34D399,#0E9F6E)'], ['salvar-ink', '#04281C'],
+    ]
+    for (const [n, v] of pares) {
+      expect(norm(T4), `a lei perdeu ${v}`).toContain(norm(v))
+      expect(tok(n), `--emp-pdf-${n}`).toBe(norm(v))
+      expect(html, `a tela não usa --emp-pdf-${n}`).toContain(`var(--emp-pdf-${n})`)
+    }
+  })
+  it('⛔ aviso é língua de gente: nada de camelCase/null na tela (o aviso cru do modelo não aparece)', () => {
+    expect(texto).not.toMatch(/[a-z][A-Z]|\bnull\b|indexer|rateType|parcelasAPagar/)
+  })
+  it('⛔ o cronograma mostrado é o GRAVADO: mesma lista que a porta monta (verbatim)', () => {
+    const gravado = montarCronogramaDoContrato({ liberado: C103.principal, dataLiberacao: C103.dataLiberacao, parcelas: C103.parcelas, posFixado: true })
+    expect(gravado.rows.map((r) => r.payment)).toEqual(C103.parcelas.map((p) => p.payment))
+  })
+  it('⛔ a página: sem prévia calculada no modo CONTRATO, salva pelo modo CONTRATO, e nenhum aviso cru', () => {
+    const PAGINA = sem('app/(dashboard)/empresas/[id]/emprestimos/novo/page.tsx')
+    expect(PAGINA).toMatch(/if \(modo === 'CONTRATO'\) return null/)
+    expect(PAGINA).toMatch(/modo: 'CONTRATO'/)
+    expect(PAGINA).toMatch(/<ConferenciaDoContrato\b/)
+    expect(PAGINA).not.toMatch(/\.warnings\b/)
+    expect(sem('app/(dashboard)/empresas/[id]/emprestimos/novo/conferencia-do-contrato.tsx')).not.toMatch(/\bR\d{2,3}\b/)
   })
 })

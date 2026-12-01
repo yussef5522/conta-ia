@@ -33,6 +33,9 @@ import { Header } from '@/components/layout/header'
 import { formatBRL } from '@/lib/format/money'
 import { fmtPercentValue, cleanFloat } from '@/lib/loans/format'
 import { solveEffectiveRate } from '@/lib/loans/effective-rate'
+import { avisosDoContrato, type AvisoDoContrato } from '@/lib/loans/avisos-do-contrato'
+import type { ContractExtraction } from '@/lib/loans/contract-extract'
+import { ConferenciaDoContrato, type DadosDaConferencia } from './conferencia-do-contrato'
 
 interface BankAccount {
   id: string
@@ -70,9 +73,15 @@ export default function NovoEmprestimoPage({
   const [linking, setLinking] = useState(false)
 
   // Modo "EM_ANDAMENTO" quando AI detectou parcelas pagas OU user marca manual
-  const [modo, setModo] = useState<'NOVO' | 'EM_ANDAMENTO'>('NOVO')
+  // ⭐ R103: 'CONTRATO' = o PDF trouxe o cronograma de um contrato novo → ele MANDA (sem PRICE por cima)
+  const [modo, setModo] = useState<'NOVO' | 'EM_ANDAMENTO' | 'CONTRATO'>('NOVO')
   const [aiExtracting, setAiExtracting] = useState(false)
-  const [aiWarnings, setAiWarnings] = useState<string[]>([])
+  // ⭐ R103 (1.3): só avisos em língua de gente (`avisosDoContrato`) — os crus do modelo vão pro log
+  const [avisosPdf, setAvisosPdf] = useState<AvisoDoContrato[]>([])
+  const [contratoLido, setContratoLido] = useState<ContractExtraction | null>(null)
+  const [corrigindo, setCorrigindo] = useState(false)
+  // R103 — a entrada do extrato da liberação (faixa roxa): undefined = consultando, null = não achou
+  const [entrada, setEntrada] = useState<{ amount: number; date: string; conciliada: boolean } | null | undefined>(undefined)
   // Sprint Fix-Previa: lista de parcelas futuras com payment LÍQUIDO (após
   // desconto). Vem do PDF e é enviada como paymentOverrides ao salvar.
   const [paymentOverrides, setPaymentOverrides] = useState<
@@ -100,7 +109,7 @@ export default function NovoEmprestimoPage({
     installmentsPaidBefore: '0',
     amortizationConstant: '',
     rateType: 'PRE' as 'PRE' | 'POS',
-    indexer: '' as '' | 'CDI' | 'SELIC' | 'IPCA',
+    indexer: '' as '' | 'CDI' | 'SELIC' | 'IPCA' | 'TR' | 'OUTRO',
     indexerPercent: '100',
     estimatedCorrectionMonthly: '0',
     futureCount: '',
@@ -114,9 +123,32 @@ export default function NovoEmprestimoPage({
     if (Object.keys(pre).length > 0) setForm((f) => ({ ...f, ...pre }))
   }, [])
 
+  // ⭐ R103 (1.6) — a conferência mostra a entrada em que a liberação vai LIGAR (mesma porta do vincular)
+  useEffect(() => {
+    if (modo !== 'CONTRATO' || !form.bankAccountId || !form.principal || !form.disbursementDate) {
+      setEntrada(undefined)
+      return
+    }
+    let vivo = true
+    const qs = new URLSearchParams({ contaId: form.bankAccountId, valor: form.principal, data: form.disbursementDate })
+    fetch(`/api/empresas/${empresaId}/emprestimos/liberacao-candidata?${qs}`, { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : { candidates: [] }))
+      .then((j) => {
+        if (vivo) setEntrada(j.candidates?.[0] ?? null)
+      })
+      .catch(() => {
+        if (vivo) setEntrada(null)
+      })
+    return () => {
+      vivo = false
+    }
+  }, [modo, empresaId, form.bankAccountId, form.principal, form.disbursementDate])
+
   async function handleUploadPdf(file: File) {
     setAiExtracting(true)
-    setAiWarnings([])
+    setAvisosPdf([])
+    setContratoLido(null)
+    setCorrigindo(false)
     try {
       const fd = new FormData()
       fd.append('file', file)
@@ -134,9 +166,15 @@ export default function NovoEmprestimoPage({
         })
         return
       }
-      const e = body.extraction
+      const e = body.extraction as ContractExtraction
       // Pré-preenche
       const next = { ...form }
+      // conta: só quando UMA conta da empresa tem o nome do banco (nunca chute entre várias)
+      if (!next.bankAccountId && e.bank) {
+        const b = e.bank.toLowerCase()
+        const doBanco = contas.filter((c) => `${c.name} ${c.bankName ?? ''}`.toLowerCase().includes(b))
+        if (doBanco.length === 1) next.bankAccountId = doBanco[0].id
+      }
       if (e.bank) next.lender = e.bank
       if (e.contractNumber) next.contractNumber = e.contractNumber
       if (e.amortizationSystem) next.amortizationSystem = e.amortizationSystem
@@ -190,6 +228,14 @@ export default function NovoEmprestimoPage({
           setPaymentOverrides([])
           setFixedPayment('')
         }
+      } else if (e.parcelasAPagarLista && e.parcelasAPagarLista.length > 0) {
+        // ⭐⭐ R103 — contrato NOVO com cronograma no PDF: O CONTRATO MANDA. Nada de PRICE por cima.
+        setModo('CONTRATO')
+        setContratoLido(e)
+        setPaymentOverrides([])
+        setFixedPayment('')
+        next.firstDueDate = e.parcelasAPagarLista[0].dueDate
+        next.termMonths = String(e.parcelasAPagarLista.length)
       } else {
         setModo('NOVO')
         setPaymentOverrides([])
@@ -197,13 +243,15 @@ export default function NovoEmprestimoPage({
         if (e.primeiraParcela) next.firstDueDate = e.primeiraParcela
       }
       setForm(next)
-      if (e.warnings && e.warnings.length > 0) setAiWarnings(e.warnings)
+      setAvisosPdf(Array.isArray(body.avisos) ? body.avisos : [])
       toast({
         title: 'Contrato lido pela IA',
         description:
-          e.parcelasPagas > 0
+          (e.parcelasPagas ?? 0) > 0
             ? `Empréstimo em andamento detectado: ${e.parcelasPagas} pagas, ${e.parcelasAPagar} a pagar. Confira antes de salvar.`
-            : 'Pré-preenchido. Confira antes de salvar.',
+            : e.parcelasAPagarLista.length > 0
+              ? `Cronograma do contrato lido: ${e.parcelasAPagarLista.length} parcelas. Confira e salve.`
+              : 'Pré-preenchido. Confira antes de salvar.',
       })
     } finally {
       setAiExtracting(false)
@@ -231,6 +279,8 @@ export default function NovoEmprestimoPage({
   //      amortização constante, juros pré ESTIMADO. NÃO mostra "total juros"
   //      fixo porque pós-fixado tem correção CDI variável.
   const preview = useMemo(() => {
+    // ⛔ R103: com o cronograma do contrato NÃO existe prévia calculada — a conferência mostra o contrato
+    if (modo === 'CONTRATO') return null
     const i = parseFloat(form.interestRateMonthly) / 100
 
     if (modo === 'EM_ANDAMENTO') {
@@ -450,6 +500,96 @@ export default function NovoEmprestimoPage({
     }
   }
 
+  // ⭐ R103 — os dados da CONFERÊNCIA: o form (que o dono pode corrigir) + o cronograma do contrato
+  const num = (v: string) => (v.trim() === '' || !isFinite(parseFloat(v)) ? null : parseFloat(v))
+  const conferencia: DadosDaConferencia | null = contratoLido
+    ? {
+        lender: form.lender,
+        contractNumber: form.contractNumber,
+        especie: contratoLido.especie,
+        renovacao: contratoLido.renovacao,
+        amortizationSystem: form.amortizationSystem,
+        rateType: form.rateType,
+        indexer: form.indexer,
+        liberado: num(form.principal),
+        iof: num(form.iof),
+        tarifas: num(form.tarifas),
+        financiado: contratoLido.valorFinanciado,
+        taxaPreMensal: num(form.interestRateMonthly) != null ? num(form.interestRateMonthly)! / 100 : null,
+        cetMensal: contratoLido.cetMensal,
+        valorLiquidacao: contratoLido.valorLiquidacao,
+        descontoQuitacao: contratoLido.descontoQuitacao,
+        dataLiberacao: form.disbursementDate || null,
+        contaNome: contas.find((c) => c.id === form.bankAccountId)?.name ?? null,
+        parcelas: contratoLido.parcelasAPagarLista.map((p) => ({ number: p.number, dueDate: p.dueDate, payment: p.payment })),
+        entrada,
+      }
+    : null
+  const avisosDaConferencia: AvisoDoContrato[] =
+    contratoLido && conferencia
+      ? [
+          ...(form.bankAccountId
+            ? []
+            : [{ texto: 'Escolha a conta bancária do contrato em "corrigir campo" antes de salvar.', bloqueia: true }]),
+          ...avisosDoContrato({
+            ...contratoLido,
+            principal: conferencia.liberado,
+            iof: conferencia.iof,
+            tarifas: conferencia.tarifas,
+            rateType: form.rateType,
+            indexer: (form.indexer || null) as ContractExtraction['indexer'],
+            dataLiberacao: conferencia.dataLiberacao,
+            dataContratacao: conferencia.dataLiberacao,
+          }),
+        ]
+      : []
+
+  async function salvarContrato() {
+    if (!conferencia || avisosDaConferencia.some((a) => a.bloqueia)) return
+    setSubmitting(true)
+    try {
+      const res = await fetch(`/api/empresas/${empresaId}/emprestimos`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          modo: 'CONTRATO',
+          bankAccountId: form.bankAccountId,
+          lender: form.lender.trim(),
+          contractNumber: form.contractNumber.trim() || null,
+          principal: conferencia.liberado,
+          iof: conferencia.iof ?? 0,
+          tarifas: conferencia.tarifas ?? 0,
+          financedAmount: conferencia.financiado,
+          interestRateMonthly: conferencia.taxaPreMensal ?? 0,
+          amortizationSystem: form.amortizationSystem,
+          rateType: form.rateType,
+          indexer: form.rateType === 'POS' ? form.indexer || null : null,
+          indexerPercent: form.rateType === 'POS' && form.indexerPercent ? parseFloat(form.indexerPercent) : null,
+          disbursementDate: form.disbursementDate,
+          parcelas: conferencia.parcelas,
+          cetMensal: conferencia.cetMensal,
+          liquidacaoReferencia: conferencia.valorLiquidacao,
+          liquidacaoReferenciaEm: conferencia.valorLiquidacao != null ? new Date().toISOString().slice(0, 10) : null,
+          notes: [contratoLido?.especie, contratoLido?.renovacao ? 'renovação' : null].filter(Boolean).join(' · ') || null,
+        }),
+      })
+      const body = await res.json()
+      if (!res.ok) {
+        toast({ variant: 'destructive', title: 'Não salvei o contrato', description: body.erro ?? `HTTP ${res.status}` })
+        return
+      }
+      const loanId = body.loan.id
+      setCreatedLoanId(loanId)
+      const cRes = await fetch(`/api/empresas/${empresaId}/emprestimos/${loanId}/linkar-liberacao`, { credentials: 'include' })
+      if (cRes.ok) setCandidates((await cRes.json()).candidates ?? [])
+      setStep('LINK_DISBURSEMENT')
+      toast({ title: 'Contrato salvo', description: `${body.loan.installments.length} parcelas do contrato gravadas` })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   async function linkar(txId: string) {
     if (!createdLoanId) return
     setLinking(true)
@@ -544,7 +684,7 @@ export default function NovoEmprestimoPage({
   }
 
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div className={`space-y-6 ${modo === 'CONTRATO' ? 'max-w-[1020px]' : 'max-w-3xl'}`}>
       <Header title="Novo empréstimo" description="Cadastre o financiamento + cronograma">
         <Link href={`/empresas/${empresaId}/emprestimos`}>
           <Button variant="ghost">
@@ -587,10 +727,10 @@ export default function NovoEmprestimoPage({
                 }}
               />
             </label>
-            {aiWarnings.length > 0 && (
+            {modo !== 'CONTRATO' && avisosPdf.length > 0 && (
               <ul className="text-xs text-amber-700 space-y-0.5 pt-1">
-                {aiWarnings.map((w, idx) => (
-                  <li key={idx}>⚠ {w}</li>
+                {avisosPdf.map((a, idx) => (
+                  <li key={idx}>⚠ {a.texto}</li>
                 ))}
               </ul>
             )}
@@ -633,6 +773,18 @@ export default function NovoEmprestimoPage({
         </Card>
       )}
 
+      {modo === 'CONTRATO' && conferencia && (
+        <ConferenciaDoContrato
+          d={conferencia}
+          avisos={avisosDaConferencia}
+          salvando={submitting}
+          corrigindo={corrigindo}
+          onSalvar={salvarContrato}
+          onCorrigir={() => setCorrigindo((v) => !v)}
+        />
+      )}
+
+      {(modo !== 'CONTRATO' || corrigindo) && (
       <form onSubmit={handleCreate} className="space-y-6">
         <Card>
           <CardContent className="p-5 space-y-4">
@@ -693,6 +845,58 @@ export default function NovoEmprestimoPage({
         </Card>
 
         {/* Card EM_ANDAMENTO específico — destaque saldo devedor */}
+        {modo === 'CONTRATO' && (
+          <Card>
+            <CardContent className="p-5 space-y-4">
+              <p className="text-sm font-medium">Taxa e indexador do contrato</p>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <Field label="Pré ou pós-fixado">
+                  <Select
+                    value={form.rateType}
+                    onValueChange={(v) =>
+                      setForm({ ...form, rateType: v as 'PRE' | 'POS', indexer: v === 'PRE' ? '' : form.indexer })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="PRE">Pré-fixado</SelectItem>
+                      <SelectItem value="POS">Pós-fixado (indexado)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </Field>
+                {form.rateType === 'POS' && (
+                  <Field label="Indexador">
+                    <Select
+                      value={form.indexer || undefined}
+                      onValueChange={(v) => setForm({ ...form, indexer: v as typeof form.indexer })}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Escolha" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="CDI">CDI</SelectItem>
+                        <SelectItem value="SELIC">SELIC</SelectItem>
+                        <SelectItem value="IPCA">IPCA</SelectItem>
+                        <SelectItem value="TR">TR</SelectItem>
+                        <SelectItem value="OUTRO">outro</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                )}
+                <Field label="Data da liberação">
+                  <Input
+                    type="date"
+                    value={form.disbursementDate}
+                    onChange={(e) => setForm({ ...form, disbursementDate: e.target.value })}
+                  />
+                </Field>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {modo === 'EM_ANDAMENTO' && (
           <Card className="border-primary/30 bg-primary/5">
             <CardContent className="p-5 space-y-4">
@@ -796,7 +1000,7 @@ export default function NovoEmprestimoPage({
                       <Select
                         value={form.indexer || 'CDI'}
                         onValueChange={(v) =>
-                          setForm({ ...form, indexer: v as 'CDI' | 'SELIC' | 'IPCA' })
+                          setForm({ ...form, indexer: v as typeof form.indexer })
                         }
                       >
                         <SelectTrigger>
@@ -806,6 +1010,8 @@ export default function NovoEmprestimoPage({
                           <SelectItem value="CDI">CDI</SelectItem>
                           <SelectItem value="SELIC">SELIC</SelectItem>
                           <SelectItem value="IPCA">IPCA</SelectItem>
+                          <SelectItem value="TR">TR</SelectItem>
+                          <SelectItem value="OUTRO">outro</SelectItem>
                         </SelectContent>
                       </Select>
                     </Field>
@@ -974,6 +1180,7 @@ export default function NovoEmprestimoPage({
           </Card>
         )}
 
+        {modo !== 'CONTRATO' && (
         <div className="flex justify-end gap-2">
           <Link href={`/empresas/${empresaId}/emprestimos`}>
             <Button type="button" variant="ghost">
@@ -991,7 +1198,9 @@ export default function NovoEmprestimoPage({
             )}
           </Button>
         </div>
+        )}
       </form>
+      )}
     </div>
   )
 }

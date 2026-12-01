@@ -836,6 +836,14 @@
   --emp-t-rox: linear-gradient(135deg,#F4EDFF 0%,#fff 58%);
   --emp-t-ver: linear-gradient(135deg,#E2F7F0 0%,#fff 58%);
   --emp-suave: #F7F8FC; --emp-trilho: #EDEFF4; --emp-neutro: #F1F2F7; --emp-grade: #ECEEF4;
+  /* R103 — TELA 4 (a conferência do contrato lido do PDF), por valor da lei */
+  --emp-pdf-chip-ban: linear-gradient(135deg,#0E2A66,#2E6BE0); --emp-pdf-chip-sic: linear-gradient(135deg,#23A574,#0F6A47);
+  --emp-pdf-chip-cax: linear-gradient(135deg,#D9812B,#A04E08); --emp-pdf-chip-outro: linear-gradient(135deg,#475569,#1E293B);
+  --emp-pdf-lido: linear-gradient(135deg,#D6F2EC,#BDEBDC);
+  --emp-pdf-aviso: linear-gradient(120deg,#FEF3C7,#FBE49B); --emp-pdf-aviso-ink: #92400E;
+  --emp-pdf-renov: linear-gradient(120deg,#F4EDFF,#EDE3FE); --emp-pdf-renov-ink: #6D28D9;
+  --emp-pdf-salvar: linear-gradient(135deg,#34D399,#0E9F6E); --emp-pdf-salvar-ink: #04281C;
+  --emp-pdf-neutro: #F3F4F8; --emp-pdf-falha: #B42318;
 }
 .dark {
   --emp-bg: #0b0e1c; --emp-card: #141a2e; --emp-ink: #E6EAF5; --emp-ink2: #A7B0C6; --emp-ink3: #7D869E;
@@ -847,6 +855,13 @@
   --emp-t-rox: linear-gradient(135deg,#251d47 0%,#141a2e 58%);
   --emp-t-ver: linear-gradient(135deg,#0f2e24 0%,#141a2e 58%);
   --emp-suave: #1a2036; --emp-trilho: #23283f; --emp-neutro: #1f2438; --emp-grade: #23283f;
+  --emp-pdf-lido: linear-gradient(135deg,#0f2e24,#13392d);
+  --emp-pdf-aviso: linear-gradient(120deg,#3a2a0c,#4a3610); --emp-pdf-aviso-ink: #FBBF24;
+  --emp-pdf-renov: linear-gradient(120deg,#251d47,#2e2358); --emp-pdf-renov-ink: #C4B5FD;
+  --emp-pdf-neutro: #1f2438; --emp-pdf-falha: #FB7185;
+  --emp-pdf-chip-ban: linear-gradient(135deg,#0E2A66,#2E6BE0); --emp-pdf-chip-sic: linear-gradient(135deg,#23A574,#0F6A47);
+  --emp-pdf-chip-cax: linear-gradient(135deg,#D9812B,#A04E08); --emp-pdf-chip-outro: linear-gradient(135deg,#475569,#1E293B);
+  --emp-pdf-salvar: linear-gradient(135deg,#34D399,#0E9F6E); --emp-pdf-salvar-ink: #04281C;
 }
 /* ⭐ --flx-* — FLUXO DE CAIXA v1 (28/11/2026, docs/fluxo-referencia.html R67–R75). O resto da paleta é a
    família --emp-* (mesmos valores na lei); aqui só as séries entrou × saiu, validadas no header da lei:

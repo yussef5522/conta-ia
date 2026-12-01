@@ -12,7 +12,8 @@ const MAX_OUTPUT_TOKENS = 8000
 const DEFAULT_TIMEOUT_MS = 60_000
 
 export type ContractRateType = 'PRE' | 'POS'
-export type ContractIndexer = 'CDI' | 'SELIC' | 'IPCA' | null
+// R103: TR (Banrisul pós-TR) e OUTRO entram — antes TR virava `null` e o dono via "indexer null".
+export type ContractIndexer = 'CDI' | 'SELIC' | 'IPCA' | 'TR' | 'OUTRO' | null
 export type ContractAmortizationSystem = 'PRICE' | 'SAC'
 
 export interface ContractInstallmentToPay {
@@ -67,7 +68,20 @@ export interface ContractExtraction {
   carencia: number | null
   /** Lista de parcelas A PAGAR (futuro) */
   parcelasAPagarLista: ContractInstallmentToPay[]
-  /** Avisos do parser (string vazia quando OK) */
+  /** R103: espécie do contrato como o banco escreve (ex.: "CEB Empréstimo") — informativo */
+  especie: string | null
+  /** R103: o contrato é RENOVAÇÃO/refinanciamento de outro (ex.: capital de giro renovado) */
+  renovacao: boolean
+  /** R103: CET mensal em decimal (0.0173 = 1,73% a.m.) — informativo */
+  cetMensal: number | null
+  /** R103: "valor para liquidação na data" — referência de QUITAÇÃO ANTECIPADA, não é parcela */
+  valorLiquidacao: number | null
+  /** R103: desconto de antecipação do descritivo — NÃO é parcela, não entra no cronograma */
+  descontoQuitacao: number | null
+  /**
+   * Avisos CRUS do modelo. ⛔ R103: NUNCA vão pra tela (saíam "indexer null", camelCase) — a rota
+   * os manda pro log e a tela mostra só `avisosDoContrato` (lib/loans/avisos-do-contrato.ts).
+   */
   warnings: string[]
 }
 
@@ -104,7 +118,7 @@ Estrutura exata:
   "contractNumber": string | null,
   "amortizationSystem": "PRICE" | "SAC" | null,
   "rateType": "PRE" | "POS" | null,
-  "indexer": "CDI" | "SELIC" | "IPCA" | null,
+  "indexer": "CDI" | "SELIC" | "IPCA" | "TR" | "OUTRO" | null,
   "indexerPercent": number | null,
   "dataContratacao": "YYYY-MM-DD" | null,
   "dataLiberacao": "YYYY-MM-DD" | null,
@@ -122,6 +136,11 @@ Estrutura exata:
   "saldoDevedorAtual": number | null,
   "amortizacaoConstante": number | null,
   "carencia": number | null,
+  "especie": string | null,
+  "renovacao": boolean,
+  "cetMensal": number | null,
+  "valorLiquidacao": number | null,
+  "descontoQuitacao": number | null,
   "parcelasAPagarLista": [
     { "number": int, "dueDate": "YYYY-MM-DD", "payment": number, "discount": number | null }
   ],
@@ -139,6 +158,13 @@ Regras importantes:
 6. parcelasAPagarLista: lista TODAS as parcelas A PAGAR (futuras). NÃO incluir as já pagas.
 7. carencia: N primeiras parcelas SEM amortização (só juros). Em SAC com carência, primeiras N parcelas têm amort=0.
 8. warnings: liste qualquer ambiguidade ou campo que precisou inferir.
+9. indexer: "TR" quando o contrato é corrigido pela Taxa Referencial (ex.: "PRICE PÓS · TR"); "OUTRO" quando há indexador que não é CDI/SELIC/IPCA/TR. Pós-fixado = rateType "POS".
+10. iof: o IOF TOTAL financiado — SOME "IOF" + "IOF adicional" quando o contrato separa os dois.
+11. principal: o valor LIBERADO ao cliente (sem IOF). valorFinanciado: liberado + IOF + tarifas.
+12. cetMensal: CET ao MÊS em decimal (1,73% a.m. = 0.0173).
+13. valorLiquidacao: "valor para liquidação"/"saldo para quitação" na data do documento. descontoQuitacao: o desconto de antecipação mostrado no descritivo. NENHUM dos dois é parcela.
+14. parcelasAPagarLista: "payment" é o valor CHEIO da parcela do cronograma. Em contrato NOVO (nenhuma paga) liste TODAS, da 1ª à última.
+15. especie: a espécie/produto como o banco escreve (ex.: "CEB Empréstimo"). renovacao: true quando o contrato diz que é RENOVAÇÃO/refinanciamento/repactuação de outro.
 
 Retorne APENAS o JSON, sem texto antes ou depois. Sem backticks.`
 
@@ -272,7 +298,8 @@ export function normalizeExtraction(raw: unknown): ContractExtraction {
   }
   const idx = (v: unknown): ContractIndexer => {
     const s = (typeof v === 'string' ? v : '').toUpperCase()
-    if (s === 'CDI' || s === 'SELIC' || s === 'IPCA') return s
+    if (s === 'CDI' || s === 'SELIC' || s === 'IPCA' || s === 'TR' || s === 'OUTRO') return s
+    if (s === 'TAXA REFERENCIAL') return 'TR'
     return null
   }
   const list: ContractInstallmentToPay[] = Array.isArray(obj.parcelasAPagarLista)
@@ -312,6 +339,11 @@ export function normalizeExtraction(raw: unknown): ContractExtraction {
     amortizacaoConstante: num(obj.amortizacaoConstante),
     carencia: num(obj.carencia),
     parcelasAPagarLista: list,
+    especie: str(obj.especie),
+    renovacao: obj.renovacao === true,
+    cetMensal: num(obj.cetMensal),
+    valorLiquidacao: num(obj.valorLiquidacao),
+    descontoQuitacao: num(obj.descontoQuitacao),
     warnings: Array.isArray(obj.warnings)
       ? (obj.warnings as unknown[]).filter((s): s is string => typeof s === 'string')
       : [],

@@ -9,13 +9,12 @@ import { prisma } from '@/lib/db'
 import { getAuthContext } from '@/lib/auth/rbac'
 import { handleApiError } from '@/lib/api/handle-error'
 import { exigeContaDoEmprestimo, MutuoSemContaError } from '@/lib/loans/exige-conta'
+import { candidatasDeLiberacao } from '@/lib/loans/candidatas-de-liberacao'
 
 interface Params {
   params: Promise<{ id: string; loanId: string }>
 }
 
-const WINDOW_DAYS = 15
-const AMOUNT_TOL_PCT = 0.05
 
 // ============================================================================
 // GET — sugestão de tx CREDIT pra liberação
@@ -41,48 +40,15 @@ export async function GET(request: NextRequest, { params }: Params) {
       return NextResponse.json({ erro: 'Outra empresa' }, { status: 403 })
     }
 
-    const ms = WINDOW_DAYS * 86400000
-    const minDate = new Date(loan.disbursementDate.getTime() - ms)
-    const maxDate = new Date(loan.disbursementDate.getTime() + ms)
-    const minAmt = loan.principal * (1 - AMOUNT_TOL_PCT)
-    const maxAmt = loan.principal * (1 + AMOUNT_TOL_PCT)
-
-    const candidates = await prisma.transaction.findMany({
-      where: {
-        bankAccountId: exigeContaDoEmprestimo(loan, 'vincular a liberação'),
-        type: 'CREDIT',
-        origin: 'OFX',
-        amount: { gte: minAmt, lte: maxAmt },
-        date: { gte: minDate, lte: maxDate },
-        loanDisbursement: null,
-      },
-      select: { id: true, date: true, amount: true, description: true },
-      orderBy: [{ date: 'asc' }, { amount: 'desc' }],
-      take: 20,
+    const candidates = await candidatasDeLiberacao(prisma, {
+      bankAccountId: exigeContaDoEmprestimo(loan, 'vincular a liberação'),
+      principal: loan.principal,
+      disbursementDate: loan.disbursementDate,
     })
-
-    const scored = candidates
-      .map((c) => {
-        const dDays = Math.abs(
-          (c.date.getTime() - loan.disbursementDate.getTime()) / 86400000,
-        )
-        const dAmount = Math.abs(c.amount - loan.principal)
-        // score simples: quanto MENOR melhor → ordenamos crescente
-        const score = dDays * 100 + dAmount
-        return { id: c.id, date: c.date, amount: c.amount, description: c.description, deltaDays: Math.round(dDays), score }
-      })
-      .sort((a, b) => a.score - b.score)
-      .slice(0, 5)
 
     return NextResponse.json({
       jaVinculada: !!loan.disbursementTransactionId,
-      candidates: scored.map((c) => ({
-        id: c.id,
-        date: c.date.toISOString(),
-        amount: c.amount,
-        description: c.description,
-        deltaDays: c.deltaDays,
-      })),
+      candidates,
     })
   } catch (error) {
     return handleApiError(error)

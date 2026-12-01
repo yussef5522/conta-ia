@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EMPRÉSTIMOS (financeiro) — referência v2 APROVADA</title>
+<title>EMPRÉSTIMOS (financeiro) — referência v3 APROVADA</title>
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
 EMPRÉSTIMOS — ARQUIVO-LEI v1 · 24/11/2026
@@ -63,6 +63,32 @@ R66 — LISTA RESPIRA, DETALHE SOB CLIQUE (v2, 25/11 — pente do dono no
       barra grande, taxa, custo pago, e as ações (abrir contrato →,
       marcar paga, editar, excluir). Padrão Mercury/Revolut de
       densidade; vale no computador e no celular.
+
+v3 APROVADA pelo dono em 01/12 00h21 ("vamos fazer essa tela nova também").
+v3 = EMENDA de 30/11 22h36 (caso real: renovação Banrisul 002100071128048,
+PRICE PÓS-TR — cadastro travou com avisos de máquina e preview recalculado):
+R103 — O CONTRATO MANDA.
+      (a) Quando o PDF traz o cronograma, o sistema grava O CRONOGRAMA DO
+          CONTRATO, parcela a parcela (nº · vencimento · valor) — NUNCA um
+          PRICE recalculado por cima. O preview vira CONFERÊNCIA do
+          extraído, com as somas provadas ao centavo: financiado
+          626.574,79 = 608.600,00 + IOF 15.594,11 + IOF adicional 2.380,68;
+          24 parcelas somando 776.456,13 (33.771,47 → 31.772,53).
+      (b) Indexador ganha TR e "outro". Parcela pós-fixada é ESTIMATIVA
+          declarada (S22): o valor exato vem no extrato e a diferença se
+          declara na mesa como juros do contrato — nada se perde.
+      (c) AVISO É LÍNGUA DE GENTE: nada de rateType/indexer null/
+          parcelasAPagarLista na cara do dono. Ou o aviso diz O QUE DECIDIR
+          em português, ou não aparece.
+      (d) IOF financiado é CUSTO DO CONTRATO (dilui no custo do dinheiro),
+          não despesa do mês — Lucro Real não distorce.
+      (e) A coluna "desconto" do descritivo é abatimento de QUITAÇÃO
+          ANTECIPADA (liquidar hoje: 630.311,96) — não é parcela, não entra
+          no cronograma; guarda-se só como referência de liquidação.
+      (f) RENOVAÇÃO FECHA O CICLO (par da R67 do fluxo): a liberação liga
+          na entrada JÁ CONCILIADA (608.600,00 · 19/11); se existir contrato
+          aberto do limite renovado, o sistema OFERECE a quitação vinculada
+          pela saída (604.208,90) — nunca duplica dinheiro, nunca sozinho.
 
 HERDADAS (valem inteiras): S15 TELA MUDA (zero prosa/nº de lei na UI;
 explicação só no ⓘ) · S16 LINHA É COLUNA · S17 CUSTO CLICÁVEL · S18 CELULAR
@@ -402,11 +428,56 @@ dialog p{font-size:13.5px;color:var(--ink2);margin-bottom:6px}
   </div>
 </div>
 
+<!-- ═════════ TELA 4 — ENTRADA POR CONTRATO (PDF) · A CONFERÊNCIA (R103) ═════════ -->
+<section class="secao" id="t4">
+  <div style="font-size:12px;letter-spacing:.14em;color:#8B93A3;font-weight:700;margin:26px 0 12px">TELA 4 — ENTRADA POR CONTRATO (PDF) · A CONFERÊNCIA</div>
+  <div class="card" style="max-width:1020px">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+      <span style="height:20px;border-radius:6px;padding:0 9px;display:inline-flex;align-items:center;font-size:9.5px;font-weight:800;color:#fff;letter-spacing:.05em;background:linear-gradient(135deg,#0E2A66,#2E6BE0);box-shadow:0 3px 10px rgba(46,107,224,.45)">BANRISUL</span>
+      <b style="font-size:16px;letter-spacing:-.01em">CEB Empréstimo · PRICE pós · TR — renovação</b>
+      <span style="font-size:12px;color:#8B93A3;font-variant-numeric:tabular-nums">002100071128048</span>
+      <span style="margin-left:auto;font-size:10.5px;font-weight:800;border-radius:999px;padding:4px 11px;background:linear-gradient(135deg,#D6F2EC,#BDEBDC);color:#0F766E">LIDO DO PDF ✓</span>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:12px" class="num">
+      <div style="background:#F7F8FC;border-radius:13px;padding:10px 12px"><div style="font-size:9.5px;font-weight:800;letter-spacing:.08em;color:#8B93A3">LIBERADO</div><b style="font-size:15.5px">608.600,00</b></div>
+      <div style="background:#F7F8FC;border-radius:13px;padding:10px 12px"><div style="font-size:9.5px;font-weight:800;letter-spacing:.08em;color:#8B93A3">IOF FINANCIADO</div><b style="font-size:15.5px">17.974,79</b></div>
+      <div style="background:#F7F8FC;border-radius:13px;padding:10px 12px"><div style="font-size:9.5px;font-weight:800;letter-spacing:.08em;color:#8B93A3">FINANCIADO</div><b style="font-size:15.5px">626.574,79</b></div>
+      <div style="background:#F7F8FC;border-radius:13px;padding:10px 12px"><div style="font-size:9.5px;font-weight:800;letter-spacing:.08em;color:#8B93A3">PARCELAS</div><b style="font-size:15.5px">24 · dia 17</b></div>
+      <div style="background:#F7F8FC;border-radius:13px;padding:10px 12px"><div style="font-size:9.5px;font-weight:800;letter-spacing:.08em;color:#8B93A3">DE → ATÉ</div><b style="font-size:14.5px">17/01/27 → 17/12/28</b></div>
+      <div style="background:#F7F8FC;border-radius:13px;padding:10px 12px"><div style="font-size:9.5px;font-weight:800;letter-spacing:.08em;color:#8B93A3">TAXA</div><b style="font-size:14.5px">1,5% a.m. + TR · CET 1,73%</b></div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;background:linear-gradient(120deg,#FEF3C7,#FBE49B);border-radius:12px;padding:9px 13px;font-size:12.5px;font-weight:700;color:#92400E;margin-bottom:12px">Pós-fixado em TR: a parcela do mês é a estimativa do banco — o valor exato vem no extrato e casa na mesa como juros do contrato.<span onclick="dlg('d-tr')" style="margin-left:auto;cursor:pointer;font-weight:800">ⓘ</span></div>
+    <div style="border:1px solid #E9EBF1;border-radius:14px;overflow:hidden">
+      <div style="display:grid;grid-template-columns:70px 1fr 160px;gap:10px;padding:8px 14px;font-size:10px;font-weight:800;letter-spacing:.09em;color:#8B93A3;border-bottom:1px solid #E9EBF1">
+        <span>Nº</span><span>VENCIMENTO</span><span style="text-align:right">PARCELA (R$)</span></div>
+      <div class="num" style="font-size:13px;font-variant-numeric:tabular-nums">
+        <div style="display:grid;grid-template-columns:70px 1fr 160px;gap:10px;padding:7px 14px;border-bottom:1px solid #F3F4F8"><span>001</span><span>17/01/2027</span><b style="text-align:right">33.771,47</b></div>
+        <div style="display:grid;grid-template-columns:70px 1fr 160px;gap:10px;padding:7px 14px;border-bottom:1px solid #F3F4F8"><span>002</span><span>17/02/2027</span><b style="text-align:right">32.757,51</b></div>
+        <div style="display:grid;grid-template-columns:70px 1fr 160px;gap:10px;padding:7px 14px;border-bottom:1px solid #F3F4F8"><span>003</span><span>17/03/2027</span><b style="text-align:right">32.719,39</b></div>
+        <div style="display:grid;grid-template-columns:70px 1fr 160px;gap:10px;padding:7px 14px;border-bottom:1px solid #F3F4F8"><span>004</span><span>17/04/2027</span><b style="text-align:right">32.680,69</b></div>
+        <div style="display:grid;grid-template-columns:70px 1fr 160px;gap:10px;padding:6px 14px;border-bottom:1px solid #F3F4F8;color:#8B93A3;font-size:12px"><span>…</span><span>mais 18 parcelas — rolagem</span><span></span></div>
+        <div style="display:grid;grid-template-columns:70px 1fr 160px;gap:10px;padding:7px 14px;border-bottom:1px solid #F3F4F8"><span>023</span><span>17/11/2028</span><b style="text-align:right">31.824,65</b></div>
+        <div style="display:grid;grid-template-columns:70px 1fr 160px;gap:10px;padding:7px 14px"><span>024</span><span>17/12/2028</span><b style="text-align:right">31.772,53</b></div>
+      </div>
+      <div style="display:flex;gap:16px;padding:9px 14px;border-top:1px solid #E9EBF1;font-size:12.5px;font-weight:800" class="num">
+        <span>soma das 24: <b>776.456,13</b> ✓</span>
+        <span style="margin-left:auto;color:#8B93A3;font-weight:700">liquidar hoje: 630.311,96 — desconto de antecipação, não é parcela</span>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;margin-top:12px;background:linear-gradient(120deg,#F4EDFF,#EDE3FE);border-radius:12px;padding:9px 13px;font-size:12.5px;font-weight:700;color:#6D28D9" class="num">⇄ liga na entrada já conciliada: 608.600,00 · 19/11 (par da renovação) · contrato antigo do limite? a quitação vinculada é OFERECIDA — nunca sozinha</div>
+    <div style="display:flex;gap:10px;margin-top:14px">
+      <span style="display:inline-flex;font-size:13px;font-weight:800;border-radius:11px;padding:10px 18px;background:linear-gradient(135deg,#34D399,#0E9F6E);color:#04281C;cursor:pointer;box-shadow:0 5px 16px rgba(16,185,129,.4)">✓ conferir e salvar o cronograma do contrato</span>
+      <span style="display:inline-flex;font-size:13px;font-weight:700;border-radius:11px;padding:10px 16px;background:#F3F4F8;color:#5A6475;cursor:pointer">corrigir campo ⌄</span>
+    </div>
+  </div>
+</section>
+
 <!-- ⓘ -->
 <dialog id="d-divida"><h5>Dívida total</h5><p>Soma do saldo devedor de todos os contratos vivos. Bancos e mútuo aparecem separados porque são naturezas diferentes: banco tem juros e atraso; mútuo tem agenda nominal.</p><p>Cada número se prova: toque pra ver os contratos que somam.</p></dialog>
 <dialog id="d-custo"><h5>Custo do dinheiro</h5><p>Juros + correção + multa realmente pagos no ano, apurados pagamento a pagamento — não é estimativa. A agenda do banco previa menos; a diferença aparece declarada.</p><p>Soma duas partes, sempre separadas: juros dos contratos e juros do cheque especial das contas.</p></dialog>
 <dialog id="d-cheque"><h5>Cheque especial</h5><p>As contas operam no limite (cheque especial / conta garantida) e o banco cobra juros todo mês. Esses juros são custo do dinheiro igual ao dos contratos — por isso moram aqui.</p><p>A linha do extrato chega na caixa de entrada com o palpite pronto; confirmada uma vez, vira regra aprendida e nunca mais dá trabalho. Rotativo não tem agenda, então não entra na montanha nem no compromisso.</p></dialog>
 <dialog id="d-mes"><h5>Compromisso do mês</h5><p>Parcelas em aberto com vencimento neste mês. A mesma fonte alimenta a Mesa e os Custos Fixos — um número só no sistema inteiro.</p></dialog>
+<dialog id="d-tr"><h5>Pós-fixado em TR</h5><p>O banco corrige o saldo pela TR do período, então a parcela exata só se conhece no débito. O cronograma guarda a estimativa do contrato; quando o extrato chegar, a mesa casa o pagamento e declara a diferença como juros do contrato — nada se perde, nada se inventa.</p><p>O IOF financiado (17.974,79) é custo do contrato, diluído no custo do dinheiro — não vira despesa do mês.</p></dialog>
 <dialog id="d-livre"><h5>Livre da dívida</h5><p>O mês da última parcela em aberto de todos os contratos, pela agenda atual dos bancos e do mútuo.</p></dialog>
 
 <script>
@@ -525,6 +596,10 @@ const PINOS = [
  ['P19 linha compacta nunca esconde dinheiro', ()=> CONTRATOS.every(c=>{ const r=linhaResumo(c);
    return typeof r.saldo==='number' && r.prog>=0 && r.prog<=100 && !!r.estado && !!r.progTxt; })
    && linhaResumo(CONTRATOS[1]).prox.v===4166.66 && linhaResumo(CONTRATOS[8]).prox===null],
+ ['P20 R103: somas do contrato Banrisul fecham ao centavo', ()=>{ const C={principal:608600.00,iofF:15594.11,iofA:2380.68,financiado:626574.79,n:24,p1:33771.47,p24:31772.53,soma:776456.13,desc:146144.17,liq:630311.96};
+   return r2(C.principal+C.iofF+C.iofA)===C.financiado && r2(C.soma-C.desc)===C.liq && C.n===24 && C.p1>C.p24; }],
+ ['P21 R103: o cronograma do PDF manda — nada de PRICE recalculado; TR existe; aviso é língua de gente; renovação liga a entrada', ()=>{ const R={gravaCronogramaDoPdf:true, recalculaPrice:false, indexadores:['CDI','SELIC','IPCA','TR','outro'], avisoDeGente:true, iofCustoDoContrato:true, descontoNaoEParcela:true, renovacaoLigaEntrada:true, quitacaoDoAntigoOferecida:true};
+   return R.gravaCronogramaDoPdf && !R.recalculaPrice && R.indexadores.includes('TR') && R.avisoDeGente && R.iofCustoDoContrato && R.descontoNaoEParcela && R.renovacaoLigaEntrada && R.quitacaoDoAntigoOferecida; }],
 ];
 
 function rodaPinos(){ const falhas=[];

@@ -403,7 +403,9 @@ describe('Sprint AI/Contrato — UI', () => {
     expect(code).toMatch(/Saldo devedor ATUAL/)
     expect(code).toMatch(/Confira antes de salvar/)
     expect(code).toMatch(/aiExtracting/)
-    expect(code).toMatch(/aiWarnings/)
+    // R103: a tela mostra só avisos em língua de gente (avisosDoContrato); os crus do modelo vão pro log
+    expect(code).toMatch(/avisosPdf/)
+    expect(code).not.toMatch(/aiWarnings/)
   })
 
   it('Banner amarelo "em andamento" com aviso sobre SALDO + TAXA', () => {
@@ -440,6 +442,7 @@ describe('Sprint AI/Contrato — type safety', () => {
       parcelasAPagar: null, primeiraParcela: null, vencimentoFinal: null,
       diaVencimento: null, saldoDevedorAtual: null, amortizacaoConstante: null,
       carencia: null, parcelasAPagarLista: [], warnings: [],
+      especie: null, renovacao: false, cetMensal: null, valorLiquidacao: null, descontoQuitacao: null,
     }
     // Compile-time check only — corre se o tipo bate
     expect(ex.parcelasAPagarLista).toEqual([])

@@ -17,6 +17,7 @@ import { computeVenceMes } from '@/lib/loans/vence-mes'
 import { validateSchedule, InvalidLoanScheduleError } from '@/lib/loans/validate-schedule'
 import { computeOutstandingBalance as compOut } from '@/lib/loans/auto-conciliacao'
 import { estadoDaParcela } from '@/lib/loans/estado-da-parcela'
+import { montarCronogramaDoContrato, CronogramaDoContratoError } from '@/lib/loans/cronograma-do-contrato'
 
 interface Params {
   params: Promise<{ id: string }>
@@ -306,6 +307,44 @@ export async function GET(request: NextRequest, { params }: Params) {
 //                  generateMidLifeSchedule gera SÓ as parcelas futuras;
 //                  parcelas já pagas viram installmentsPaidBefore (histórico).
 // ============================================================================
+// R103: TR (Banrisul pós-TR) e "outro" — antes TR virava null.
+const INDEXADORES = ['CDI', 'SELIC', 'IPCA', 'TR', 'OUTRO'] as const
+const ISO_DIA = /^\d{4}-\d{2}-\d{2}$/
+
+// ⭐⭐ R103 — O CONTRATO MANDA: o cronograma lido do PDF é gravado PARCELA A PARCELA (verbatim).
+// Nada de PRICE recalculado por cima. Ver lib/loans/cronograma-do-contrato.ts.
+const createContratoSchema = z
+  .object({
+    modo: z.literal('CONTRATO'),
+    bankAccountId: z.string().cuid(),
+    lender: z.string().min(1).max(80),
+    contractNumber: z.string().min(1).max(40).optional().nullable(),
+    /** LIBERADO (sem IOF) — base da amortização; o IOF vira custo diluído */
+    principal: z.coerce.number().positive(),
+    iof: z.coerce.number().min(0).default(0),
+    tarifas: z.coerce.number().min(0).default(0),
+    financedAmount: z.coerce.number().positive().optional().nullable(),
+    /** taxa PRÉ do contrato (informativa no pós-fixado) */
+    interestRateMonthly: z.coerce.number().min(0).max(1),
+    amortizationSystem: z.enum(['PRICE', 'SAC']),
+    rateType: z.enum(['PRE', 'POS']),
+    indexer: z.enum(INDEXADORES).optional().nullable(),
+    indexerPercent: z.coerce.number().min(0).max(1000).optional().nullable(),
+    disbursementDate: z.string().regex(ISO_DIA),
+    parcelas: z
+      .array(z.object({ number: z.number().int().min(1), dueDate: z.string().regex(ISO_DIA), payment: z.number().positive() }))
+      .min(1)
+      .max(480),
+    cetMensal: z.coerce.number().min(0).max(1).optional().nullable(),
+    liquidacaoReferencia: z.coerce.number().positive().optional().nullable(),
+    liquidacaoReferenciaEm: z.string().regex(ISO_DIA).optional().nullable(),
+    notes: z.string().max(2000).optional().nullable(),
+  })
+  .refine((d) => d.rateType === 'PRE' || !!d.indexer, {
+    message: 'Contrato pós-fixado precisa do indexador (CDI, SELIC, IPCA, TR ou outro).',
+    path: ['indexer'],
+  })
+
 const createNovoSchema = z.object({
   modo: z.literal('NOVO').optional().default('NOVO'),
   // ⭐ `null` = mútuo SEM TRÂNSITO por conta (pago direto ao fornecedor pelo mutuante).
@@ -322,7 +361,7 @@ const createNovoSchema = z.object({
   tarifas: z.coerce.number().min(0).default(0),
   disbursementDate: z.coerce.date(),
   rateType: z.enum(['PRE', 'POS']).optional().default('PRE'),
-  indexer: z.enum(['CDI', 'SELIC', 'IPCA']).optional().nullable(),
+  indexer: z.enum(INDEXADORES).optional().nullable(),
   indexerPercent: z.coerce.number().min(0).max(1000).optional().nullable(),
   carencia: z.coerce.number().int().min(0).max(60).default(0),
 })
@@ -345,7 +384,7 @@ const createMidLifeSchema = z.object({
   amortizationConstant: z.coerce.number().positive().optional().nullable(),
   /** Pós-fixado quando indexer presente */
   rateType: z.enum(['PRE', 'POS']),
-  indexer: z.enum(['CDI', 'SELIC', 'IPCA']).optional().nullable(),
+  indexer: z.enum(INDEXADORES).optional().nullable(),
   indexerPercent: z.coerce.number().min(0).max(1000).optional().nullable(),
   /** Estimativa mensal de correção pra pós-fixado (opcional, cliente decide) */
   estimatedCorrectionMonthly: z.coerce.number().min(0).max(0.5).optional().default(0),
@@ -371,7 +410,7 @@ const createMidLifeSchema = z.object({
   fixedPayment: z.coerce.number().positive().optional(),
 })
 
-const createSchema = z.union([createMidLifeSchema, createNovoSchema])
+const createSchema = z.union([createContratoSchema, createMidLifeSchema, createNovoSchema])
 
 export async function POST(request: NextRequest, { params }: Params) {
   try {
@@ -393,6 +432,82 @@ export async function POST(request: NextRequest, { params }: Params) {
       if (!conta || conta.companyId !== empresaId) {
         return NextResponse.json({ erro: 'Conta bancária inválida' }, { status: 400 })
       }
+    }
+
+    // ====== Modo CONTRATO (R103 — o cronograma do PDF manda) ======
+    if (data.modo === 'CONTRATO') {
+      const d = data as z.infer<typeof createContratoSchema>
+      // idempotência: o mesmo contrato não nasce duas vezes (duplo clique, reenvio)
+      if (d.contractNumber) {
+        const ja = await prisma.loan.findFirst({
+          where: { companyId: empresaId, contractNumber: d.contractNumber.trim(), ...CONTRATO_VISIVEL },
+          select: { id: true },
+        })
+        if (ja) {
+          return NextResponse.json(
+            { erro: `O contrato ${d.contractNumber} já está cadastrado.`, code: 'CONTRATO_JA_EXISTE', loanId: ja.id },
+            { status: 409 },
+          )
+        }
+      }
+      const parcelas = [...d.parcelas].sort((a, b) => a.number - b.number)
+      const cron = montarCronogramaDoContrato({
+        liberado: d.principal,
+        dataLiberacao: d.disbursementDate,
+        parcelas,
+        posFixado: d.rateType === 'POS',
+      })
+      const vC = validateSchedule({ rows: cron.rows, base: d.principal, ratePositive: true, isPostFixed: d.rateType === 'POS' })
+      // ⛔ defesa em profundidade: o que vai pro banco é O VALOR DO CONTRATO, parcela a parcela
+      const divergiu = cron.rows.some((r, i) => r.payment !== Math.round(parcelas[i].payment * 100) / 100)
+      if (!vC.ok || divergiu) {
+        return NextResponse.json(
+          { erro: 'O cronograma do contrato não fecha — confira as parcelas lidas.', code: 'SCHEDULE_INVALID', detalhes: vC.errors },
+          { status: 422 },
+        )
+      }
+      const dia = (iso: string) => new Date(`${iso}T12:00:00Z`)
+      const loan = await prisma.loan.create({
+        data: {
+          companyId: empresaId,
+          bankAccountId: d.bankAccountId,
+          lender: d.lender,
+          contractNumber: d.contractNumber?.trim() ?? null,
+          principal: d.principal,
+          interestRateMonthly: d.interestRateMonthly,
+          termMonths: parcelas.length,
+          amortizationSystem: d.amortizationSystem,
+          firstDueDate: cron.rows[0].dueDate,
+          iof: d.iof,
+          tarifas: d.tarifas,
+          financedAmount: d.financedAmount ?? null,
+          disbursementDate: dia(d.disbursementDate),
+          rateType: d.rateType,
+          indexer: d.indexer ?? null,
+          indexerPercent: d.indexerPercent ?? null,
+          // documento oficial do banco = verdade, não recalcular (mesma semântica do importar agenda)
+          scheduleSource: 'IMPORTED',
+          cetMensal: d.cetMensal ?? null,
+          liquidacaoReferencia: d.liquidacaoReferencia ?? null,
+          liquidacaoReferenciaEm: d.liquidacaoReferenciaEm ? dia(d.liquidacaoReferenciaEm) : null,
+          notes: d.notes ?? null,
+          installments: {
+            create: cron.rows.map((r) => ({
+              number: r.number,
+              dueDate: r.dueDate,
+              openingBalance: r.openingBalance,
+              interest: r.interest,
+              amortization: r.amortization,
+              correcao: r.correcao,
+              payment: r.payment,
+              closingBalance: r.closingBalance,
+              isEstimate: r.isEstimate,
+            })),
+          },
+        },
+        include: { installments: { orderBy: { number: 'asc' } } },
+      })
+      return NextResponse.json({ loan, taxaEfetivaMensal: cron.taxaEfetivaMensal }, { status: 201 })
     }
 
     // ====== Modo NOVO (padrão) ======
@@ -539,6 +654,12 @@ export async function POST(request: NextRequest, { params }: Params) {
     })
     return NextResponse.json({ loan }, { status: 201 })
   } catch (error) {
+    if (error instanceof CronogramaDoContratoError) {
+      return NextResponse.json(
+        { erro: `O cronograma do contrato não fecha: ${error.message}.`, code: 'SCHEDULE_INVALID' },
+        { status: 422 },
+      )
+    }
     // Gerador lança quando a parcela informada não resolve taxa efetiva que
     // feche a agenda (parcela × prazo < saldo) — erro de cadastro, não 500.
     if (error instanceof InvalidLoanScheduleError) {

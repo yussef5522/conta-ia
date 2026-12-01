@@ -3015,6 +3015,14 @@ model Loan {
   // contexto (ex: "saldo remanescente de mútuo de 340.000 iniciado em mai/2026").
   notes          String?
 
+  // ⭐ R103 (01/12/2026) — INFORMATIVOS do contrato lido do PDF. Nenhum leitor de saldo/custo/DRE
+  // os consulta: são referência pro dono, não dado primário.
+  // liquidacaoReferencia = "valor para liquidação na data" (quitação antecipada — o desconto de
+  // antecipação NÃO é parcela e não entra no cronograma). cetMensal em decimal (0.0173 = 1,73%).
+  liquidacaoReferencia   Float?
+  liquidacaoReferenciaEm DateTime?
+  cetMensal              Float?
+
   status     String    @default("ACTIVE") // ACTIVE | PAID_OFF | LATE
   // R60 (25/11/2026) — excluído COM história: some de todas as telas (todo leitor de tela filtra
   // `archivedAt: null`), o nome sobrevive só nos relatórios históricos (DRE lê as parcelas).
