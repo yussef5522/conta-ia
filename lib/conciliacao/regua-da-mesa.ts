@@ -117,7 +117,7 @@ export function porqueZero(q: string, total: number): string {
  * ⭐⭐ v3 CLAREZA — a ETIQUETA DE MODO abre toda resposta (o rótulo repetido "O SISTEMA RESPONDE"
  * morreu dos cartões). A cor diz o TIPO num golpe; as cores moram em `VIDA.modo` (pele-da-mesa).
  */
-export type ModoDaResposta = 'CASAR_CONTA' | 'CATEGORIA' | 'PAR' | 'REGRA_TUA' | 'SOMA_FECHA' | 'LIGA_2_LINHAS' | 'RESPONDER' | 'FEITA'
+export type ModoDaResposta = 'CASAR_CONTA' | 'CATEGORIA' | 'PAR' | 'REGRA_TUA' | 'SOMA_FECHA' | 'LIGA_2_LINHAS' | 'RESPONDER' | 'FEITA' | 'SOCIO'
 export type TomDoModo = 'ver' | 'amb' | 'rox' | 'ind' | 'ros'
 export const ETIQUETAS: Readonly<Record<ModoDaResposta, { texto: string; tom: TomDoModo }>> = {
   CASAR_CONTA: { texto: 'CASAR CONTA', tom: 'ver' },
@@ -128,6 +128,8 @@ export const ETIQUETAS: Readonly<Record<ModoDaResposta, { texto: string; tom: To
   LIGA_2_LINHAS: { texto: 'LIGA 2 LINHAS', tom: 'ver' },
   RESPONDER: { texto: 'RESPONDER', tom: 'ros' },
   FEITA: { texto: 'FEITA ✓', tom: 'ver' },
+  /** ⭐ v4 (R101) — o painel do sócio aberto na linha */
+  SOCIO: { texto: 'RETIRADA DE SÓCIO', tom: 'ver' },
 }
 /** o gesto (palpite ou alternativa escolhida) → o MODO da resposta */
 export function modoDaResposta(x: {
@@ -171,3 +173,25 @@ export function progressoDaCaixa(total: number, feitas: number, pares: number) {
   const pct = (n: number) => (total > 0 ? Math.round((n / total) * 1000) / 10 : 0)
   return { feitas, faltam: Math.max(0, total - feitas), total, pctFeitas: pct(feitas), pctPares: pct(pares) }
 }
+
+/**
+ * ⭐⭐ v4 R100/R102 — a RÁDIO-LISTA do sem-palpite: até 2 quase-palpites (valor + Δ) e as DUAS portas
+ * como as últimas opções da MESMA lista. Nada abre sozinho — a porta só abre no clique.
+ */
+export const QUASE_NA_LISTA = 2
+export interface OpcaoDaLista { chave: string; texto: string; valor: number | null; delta: number | null; porta: boolean; acao: 'CONTA' | 'BUSCA' | 'CATEGORIA' }
+export function opcoesDoSemPalpite(sentido: 'SAIDA' | 'ENTRADA', quase: readonly { contaId: string; texto: string; valor: number; diferenca: number }[]): OpcaoDaLista[] {
+  const pagar = sentido === 'SAIDA'
+  return [
+    ...quase.slice(0, QUASE_NA_LISTA).map((q) => ({ chave: q.contaId, texto: q.texto, valor: q.valor, delta: Math.abs(q.diferenca) > 0.01 ? q.diferenca : null, porta: false, acao: 'CONTA' as const })),
+    { chave: 'outra-conta', texto: pagar ? 'outra conta a pagar…' : 'outra conta a receber…', valor: null, delta: null, porta: true, acao: 'BUSCA' },
+    { chave: 'direta', texto: pagar ? 'despesa direta (categoria)…' : 'receita direta (categoria)…', valor: null, delta: null, porta: true, acao: 'CATEGORIA' },
+  ]
+}
+/** ⭐ v4 R102 — a entrada sem par: 4 opções (a 1ª é a porta das contas a receber, R99); a saída pra conta tua: 3 */
+export function opcoesDoDesconhecido(sentido: 'SAIDA' | 'ENTRADA'): string[] {
+  const hoje = ['cadastrar a conta…', 'é transferência minha', 'outra resposta…']
+  return sentido === 'ENTRADA' ? ['é conta a receber…', ...hoje] : hoje
+}
+/** "Δ −13,43" — o chip da diferença (linha − conta) */
+export const textoDoDelta = (d: number) => `Δ ${d < 0 ? '−' : '+'}${fmt(Math.abs(d))}`

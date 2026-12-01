@@ -124,6 +124,9 @@ todo gesto da mesa monta o corpo por `corpoDoGesto` e grava pelo `/api/conciliac
 **v3 (R99, 30/11 21h13):** saída SEM palpite oferece DUAS portas (contas primeiro, categoria depois): quase-palpite POR NOME
 (`quase-palpite.ts`, corte = palavra DISTINTIVA do nome — razão social "COMERCIO/REPRESENTACOES" não identifica ninguém, medido)
 é OFERTA, abre o quadro R88; grava pela porta de sempre. Busca acha por nº da nota. Etiqueta de MODO no lugar do rótulo repetido.
+**v4 (R100–R102, 30/11 22h01):** resposta nasce FECHADA — rádio-lista (`.opt`: bolinha · texto · número/Δ) com as portas como
+últimas opções; busca/categoria só abrem no clique (lista ≤240px); troca 1–9 mora no ⌄ da etiqueta (texto morto). Sub-tela abre
+NA LINHA: painel do sócio = `socio-na-mesa` (mesmo `buildPontePayload` → `/api/pontes`; tipos em `lib/withdrawals/tipos-da-retirada.ts`).
 
 **CONTAS A PAGAR v3 (R88–R95, 30/11)** — lei `docs/contas-referencia.html`. PAGAR tem UMA porta (`lib/contas-pagar/pagar.ts`
 `pagarContas`: EFFECTED + conta de saída OBRIGATÓRIA; banco = "aguardando extrato" casável, cofre = RECONCILED; desfazer na

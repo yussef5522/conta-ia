@@ -9,7 +9,7 @@
  * ⛔ R87: os gestos saem pelas MESMAS portas do botão velho (`/api/conciliacao/resolver`,
  * `/conciliation/apply-active-transfers`, `/transferencias/[g]/unpair`, `/fluxo-caixa/fila`).
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { fetchComTimeout } from '@/lib/http/fetch-com-timeout'
 import { PELE, ACABAMENTO, VIDA } from '@/lib/conciliacao/pele-da-mesa'
@@ -17,9 +17,10 @@ import { fmt, fmtR, turboProximo, tempoRestante, acaoDaTecla, progressoDaCaixa, 
 import type { CategoriaDoMenu } from '@/lib/conciliacao/categorias-do-gesto'
 import type { ExtrasDaMesa } from '@/lib/conciliacao/mesa-extras'
 import type { FaturaPraQuitar } from '@/lib/credit-card-pj/faturas-pra-quitar'
-import { WithdrawalPanel } from '@/components/withdrawals/WithdrawalPanel'
 import { opcoesDeContrato, opcoesDeAporte, type EmprestimoDaLista, type InvestimentoDaLista } from '@/lib/conciliacao/sub-portas'
-import { LinhaDaMesa, EtiquetaDeModo, alternativasDoSentido, type ApoioDaMesa, type Execucao, type LinhaDaCaixaDTO } from './linha-da-mesa'
+import { LinhaDaMesa, LadoDoBanco, EtiquetaDeModo, alternativasDoSentido, type ApoioDaMesa, type Execucao, type LinhaDaCaixaDTO } from './linha-da-mesa'
+import { SocioNaMesa } from './socio-na-mesa'
+import { posicaoDoSocio } from '@/lib/conciliacao/socio-na-mesa'
 
 interface CaixaDTO { linhas: (LinhaDaCaixaDTO & { soPeloCaso?: boolean })[]; contadores: { saidas: number; entradas: number; arquivo: number; total: number } }
 interface Feito { linhaId: string; rotulo: string; quem: string; hora: string; desfazer: { tipo: 'GESTO'; txId: string; categoriaAnterior: string | null } | { tipo: 'PAR'; groupId: string } | null; oferta?: { txId: string; categoryId: string; categoria: string; vezes: number } | null; consequencia?: string | null }
@@ -51,7 +52,9 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
   const [pedeCat, setPedeCat] = useState<Record<string, boolean>>({})
   const [feitos, setFeitos] = useState<Feito[]>([])
   /** ⭐ R88 — a retirada que o servidor abriu (PONTE_PJ_PF): o painel do sócio abre NA MESA, igual à tela antiga */
-  const [ponte, setPonte] = useState<{ linha: LinhaDaCaixaDTO; titulo: string; ondeReabrir: string; tipo: 'PRO_LABORE' | 'DISTRIBUICAO' | null } | null>(null)
+  const [ponte, setPonte] = useState<{ linha: LinhaDaCaixaDTO; titulo: string; ondeReabrir: string; tipo: 'PRO_LABORE' | 'DISTRIBUICAO' | null; antesDe: string | null } | null>(null)
+  /** ⭐ v4 R101 — a fila de agora (o painel do sócio abre no LUGAR da linha, mesmo depois dela sair da caixa) */
+  const filaRef = useRef<LinhaDaCaixaDTO[]>([])
   const [feitasNaSessao, setFeitasNaSessao] = useState(0)
   const [totalInicial, setTotalInicial] = useState<number | null>(null)
   const [busca, setBusca] = useState('')
@@ -112,6 +115,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
       .filter((l) => { const p = parDaLinha.get(l.id); return !p || p.debitoId === l.id || !linhasPorId.has(p.debitoId) })
       .filter((l) => !q || l.descricao.toLowerCase().includes(q) || (l.conta ?? '').toLowerCase().includes(q) || (!Number.isNaN(num) && num > 0 && Math.abs(Math.abs(l.valor) - num) <= 0.01))
   }, [todas, parDaLinha, linhasPorId, busca])
+  filaRef.current = fila
   const prontos = useMemo(() => todas.filter((l) => l.caso?.tipo === 'PALPITE' && !parDaLinha.has(l.id)), [todas, parDaLinha])
   const desconhecidos = useMemo(() => new Set(extras?.desconhecidos ?? []), [extras])
 
@@ -132,7 +136,8 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
         // ⭐⭐ R88 — distribuição de lucros: o servidor devolve a ponte e o PAINEL DO SÓCIO abre aqui
         // (sócio · retirou ou já gastou · confirmar). ⛔ Antes era só texto na faixa e a retirada ficava pela metade.
         if (r.consequencia?.tipo === 'PONTE_PJ_PF') {
-          setPonte({ linha: l, titulo: r.consequencia.titulo, ondeReabrir: r.consequencia.ondeReabrir, tipo: r.consequencia.tipoDeRetirada ?? null })
+          const i = filaRef.current.findIndex((x) => x.id === l.id)
+          setPonte({ linha: l, titulo: r.consequencia.titulo, ondeReabrir: r.consequencia.ondeReabrir, tipo: r.consequencia.tipoDeRetirada ?? null, antesDe: i >= 0 ? filaRef.current[i + 1]?.id ?? null : null })
           consequencia = null
         } else consequencia = r.consequencia ? `${r.consequencia.titulo} → ${r.consequencia.ondeReabrir}` : null
         const acao = String(e.corpo.acao)
@@ -257,6 +262,28 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
       onExecutar={(e, ln, cat) => void executar(e, ln, cat)} onFocar={() => setAtiva(i)} trocaPedida={troca?.id === l.id ? troca.n + troca.seq * 0 : null} />
   )
 
+  /** ⭐⭐ v4 R101 — o painel do sócio abre NA LINHA (o banco à esquerda, a retirada à direita), nunca no topo */
+  const linhaDoSocio = ponte && (
+    <div key={`socio-${ponte.linha.id}`} className="grid grid-cols-1 items-stretch gap-[14px] min-[1100px]:grid-cols-[1fr_92px_1fr]" data-socio-inline={ponte.linha.id}>
+      <LadoDoBanco l={ponte.linha} />
+      <div className="hidden min-[1100px]:block" />
+      <div className="min-w-0 rounded-[16px] border px-4 py-[13px]" style={{ background: VIDA.papelFundo, borderColor: PELE.papelb, boxShadow: VIDA.cartaoSombra, color: PELE.ink }} data-lado="sistema">
+        <EtiquetaDeModo modo="SOCIO" />
+        <div className="flex items-baseline gap-3"><div className="min-w-0 font-extrabold tracking-[-.01em]" style={{ fontSize: VIDA.px.alvo }}>{ponte.titulo}</div>
+          <div className="ml-auto whitespace-nowrap font-extrabold tabular-nums" style={{ fontSize: VIDA.px.dinheiro }}>R$ {fmt(Math.abs(ponte.linha.valor))}</div></div>
+        <SocioNaMesa empresaId={empresaId} linhaId={ponte.linha.id} tipoInicial={ponte.tipo}
+          onConfirmado={(rotulo) => { setFeitos((f) => [{ linhaId: ponte.linha.id, rotulo, quem: nomeDoDono, hora: hora(), desfazer: null, oferta: null, consequencia: null }, ...f].slice(0, 20)); setPonte(null); void carregar() }}
+          onPular={() => { setFeitos((f) => [{ linhaId: ponte.linha.id, rotulo: 'retirada gravada · ponte pendente em Retiradas', quem: nomeDoDono, hora: hora(), desfazer: null, oferta: null, consequencia: ponte.ondeReabrir }, ...f].slice(0, 20)); setPonte(null) }} />
+      </div>
+    </div>
+  )
+  /** a fila com o painel do sócio no LUGAR da linha (a régua: `posicaoDoSocio`) */
+  const comSocio = (ls: LinhaDaCaixaDTO[], desenha: (l: LinhaDaCaixaDTO, i: number) => ReactNode) => {
+    const out: ReactNode[] = ls.map((l, i) => desenha(l, i))
+    if (ponte) out.splice(posicaoDoSocio(ls.map((l) => l.id), ponte.linha.id, ponte.antesDe), 0, linhaDoSocio)
+    return out
+  }
+
   const faixa = ultimo && (
     <div className="mb-3 flex flex-wrap items-center gap-[10px] rounded-[10px] px-[14px] py-[8px] text-[12px] font-bold" style={{ background: ACABAMENTO.faixaFundo, border: ACABAMENTO.faixaBorda, color: ACABAMENTO.faixaTinta }} data-faixa>
       <EtiquetaDeModo modo="FEITA" /> {ultimo.rotulo} <span className="text-[10.5px] font-normal" style={{ color: PELE.tinta3 }}>· por {ultimo.quem} · {ultimo.hora} · rastro ✓</span>
@@ -305,9 +332,9 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
         </div>
       </div>
       {atualTurbo ? (
-        <div className="mx-auto max-w-[1040px]">{linha(atualTurbo, turboI, true)}</div>
+        <div className="mx-auto flex max-w-[1040px] flex-col gap-3">{ponte && linhaDoSocio}{linha(atualTurbo, turboI, true)}</div>
       ) : (
-        <div className="py-10 text-center text-[15px] font-bold" style={{ color: ACABAMENTO.faixaTinta }}>✓ caixa zerada — nada esperando decisão</div>
+        <>{ponte && linhaDoSocio}<div className="py-10 text-center text-[15px] font-bold" style={{ color: ACABAMENTO.faixaTinta }}>✓ caixa zerada — nada esperando decisão</div></>
       )}
       <div className="mt-[22px] flex flex-wrap justify-center gap-[14px]" style={{ fontSize: VIDA.px.tecla, color: PELE.tinta2 }} data-teclas-turbo>
         <span>⏎ confirma e puxa o próximo</span>
@@ -332,29 +359,6 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
       <div className="rounded-[26px] px-4 pb-[22px] pt-[22px] md:px-[30px]" style={{ background: modo === 'turbo' ? ACABAMENTO.fundoDoTurbo : ACABAMENTO.fundoDaMesa, color: PELE.tinta, boxShadow: PELE.sh }} data-pele="mesa">
         {topo}
         {faixa}
-        {ponte && (
-          <div className="mb-3 rounded-[18px] bg-white p-3 text-slate-900" data-ponte-do-socio>
-            <div className="mb-2 flex flex-wrap items-center gap-2 px-1 text-[13px]">
-              <b className="font-extrabold">{ponte.titulo}</b>
-              <span className="text-[12px] text-slate-500">{ponte.linha.descricao} · {fmtR(-Math.abs(ponte.linha.valor))}</span>
-              <button type="button" data-ponte-pular
-                onClick={() => { setFeitos((f) => [{ linhaId: ponte.linha.id, rotulo: 'retirada gravada · ponte pendente em Retiradas', quem: nomeDoDono, hora: hora(), desfazer: null, oferta: null, consequencia: ponte.ondeReabrir }, ...f].slice(0, 20)); setPonte(null) }}
-                className="ml-auto rounded-full border px-3 py-[5px] text-[12px] font-bold text-slate-500">pular — fica em Retiradas</button>
-            </div>
-            <WithdrawalPanel
-              empresaId={empresaId}
-              pjTransactionId={ponte.linha.id}
-              pjAmount={ponte.linha.valor}
-              pjDescription={ponte.linha.descricao}
-              initialKind={ponte.tipo ?? undefined}
-              onCancel={() => { setPonte(null); void carregar() }}
-              onConfirmed={() => {
-                setFeitos((f) => [{ linhaId: ponte.linha.id, rotulo: 'retirada na empresa + entrada no perfil PF · pontas vinculadas', quem: nomeDoDono, hora: hora(), desfazer: null, oferta: null, consequencia: null }, ...f].slice(0, 20))
-                setPonte(null); void carregar()
-              }}
-            />
-          </div>
-        )}
         {modo === 'turbo' ? turbo : (
           <>
             <div className="mx-[2px] mb-[10px] mt-[18px] hidden grid-cols-[1fr_92px_1fr] gap-[14px] min-[1100px]:grid">
@@ -362,7 +366,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
               <span className="font-extrabold tracking-[.14em]" style={{ fontSize: VIDA.px.livros, color: ACABAMENTO.branco }}>O SISTEMA RESPONDE</span>
             </div>
             <div className="flex flex-col gap-3" data-linhas-da-mesa>
-              {fila.map((l, i) => linha(l, i))}
+              {comSocio(fila, (l, i) => linha(l, i))}
               {fila.length === 0 && <div className="py-8 text-center text-[14px] font-bold" style={{ color: ACABAMENTO.faixaTinta }}>{busca ? `nada na caixa bate com «${busca}»` : '✓ caixa zerada — nada esperando decisão'}</div>}
             </div>
           </>

@@ -36,11 +36,16 @@ describe('⭐ R88 — sub-portas da mesa', () => {
   it('os painéis da lei', () => {
     expect(PAINEIS_DA_TELA_ANTIGA.distribuicao).toEqual(['sócio', 'retirou ou já gastou', 'confirmar'])
   })
-  it('USO (sem comentário): a mesa abre o WithdrawalPanel na consequência PONTE_PJ_PF e monta as opções pela régua única', () => {
+  // ⭐ v4 R101 (30/11 22h01) — o painel do sócio mudou de ENDEREÇO (topo → a própria linha, `SocioNaMesa`), nunca de porta:
+  // mesmo contexto, mesmo `buildPontePayload` → `/api/pontes` (prova: `socio-na-mesa.integration.test.ts`, campo a campo)
+  it('USO (sem comentário): a mesa abre o painel do sócio NA LINHA na consequência PONTE_PJ_PF e monta as opções pela régua única', () => {
     const sem = (p: string) => readFileSync(p, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
     const mesa = sem('components/conciliacao/mesa/mesa-de-dois-livros.tsx')
-    expect(mesa).toMatch(/r\.consequencia\?\.tipo === 'PONTE_PJ_PF'\)\s*\{\s*setPonte\(/)
-    expect(mesa).toMatch(/<WithdrawalPanel[\s\S]*?pjTransactionId=\{ponte\.linha\.id\}[\s\S]*?pjAmount=\{ponte\.linha\.valor\}[\s\S]*?pjDescription=\{ponte\.linha\.descricao\}[\s\S]*?initialKind=\{ponte\.tipo \?\? undefined\}/)
+    expect(mesa).toContain("if (r.consequencia?.tipo === 'PONTE_PJ_PF') {\n          const i = filaRef.current.findIndex((x) => x.id === l.id)\n          setPonte({ linha: l, titulo: r.consequencia.titulo, ondeReabrir: r.consequencia.ondeReabrir, tipo: r.consequencia.tipoDeRetirada ?? null,")
+    expect(mesa).toContain('<SocioNaMesa empresaId={empresaId} linhaId={ponte.linha.id} tipoInicial={ponte.tipo}')
+    const socio = sem('components/conciliacao/mesa/socio-na-mesa.tsx')
+    expect(socio).toContain("body: JSON.stringify(corpoDaRetirada(empresaId, linhaId, e))")
+    expect(sem('lib/conciliacao/socio-na-mesa.ts')).toContain('return buildPontePayload({')
     expect(mesa).toMatch(/contratos: opcoesDeContrato\(/)
     expect(mesa).toMatch(/investimentos: opcoesDeAporte\(/)
     const linha = sem('components/conciliacao/mesa/linha-da-mesa.tsx')

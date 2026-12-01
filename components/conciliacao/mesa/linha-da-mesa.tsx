@@ -9,8 +9,8 @@
  * ⛔ R87: TODO gesto sai por `corpoDoGesto` → `/api/conciliacao/resolver` (a porta do botão velho).
  */
 import { useMemo, useState, type ReactNode } from 'react'
-import { PELE, ACABAMENTO, VIDA, seloDoBanco, brilhoDoBanco } from '@/lib/conciliacao/pele-da-mesa'
-import { fmt, fmtR, somaFecha, buscarAbertas, porqueZero, opcoesDaCategoria, PESO_DA_CONFIANCA, tipoDoOk, ACAO_TRANSFERENCIA, ETIQUETAS, modoDaResposta, type ModoDaResposta } from '@/lib/conciliacao/regua-da-mesa'
+import { PELE, ACABAMENTO, VIDA, GRAMATICA, seloDoBanco, brilhoDoBanco } from '@/lib/conciliacao/pele-da-mesa'
+import { fmt, fmtR, somaFecha, buscarAbertas, porqueZero, opcoesDaCategoria, PESO_DA_CONFIANCA, tipoDoOk, ACAO_TRANSFERENCIA, ETIQUETAS, modoDaResposta, opcoesDoSemPalpite, opcoesDoDesconhecido, textoDoDelta, type ModoDaResposta } from '@/lib/conciliacao/regua-da-mesa'
 import type { QuasePalpite } from '@/lib/conciliacao/quase-palpite'
 import { corpoDoGesto, type EscolhasDoGesto } from '@/lib/conciliacao/prontos'
 import { MOTIVOS_DA_DIFERENCA, type MotivoDaDiferenca } from '@/lib/conciliacao/regua-da-diferenca'
@@ -70,11 +70,51 @@ function Selo({ t, tom }: { t: string; tom?: 'amb' | 'rox' | 'ros' }) {
   return <span className="rounded-full px-[10px] py-[3px] text-[10.5px] font-extrabold" style={{ background: c.bg, color: c.cor }}>{t}</span>
 }
 
-/** ⭐ v3 CLAREZA — a ETIQUETA DE MODO: o TIPO da resposta num golpe (a cor é da lei) */
-export function EtiquetaDeModo({ modo }: { modo: ModoDaResposta }) {
+/**
+ * ⭐ v3 CLAREZA — a ETIQUETA DE MODO: o TIPO da resposta num golpe (a cor é da lei).
+ * ⭐ v4 R102 — com `onTrocar`, a etiqueta ganha o ⌄: é ALI que mora a troca de resposta (1–9).
+ */
+export function EtiquetaDeModo({ modo, onTrocar, aberta }: { modo: ModoDaResposta; onTrocar?: () => void; aberta?: boolean }) {
   const e = ETIQUETAS[modo]
   const c = VIDA.modo[e.tom]
-  return <span className="mb-[6px] inline-flex items-center rounded-[7px] px-[10px] py-[4px] font-extrabold tracking-[.09em]" style={{ fontSize: VIDA.px.etiqueta, background: c.fundo, boxShadow: c.sombra, color: ACABAMENTO.branco }} data-modo={modo}>{e.texto}</span>
+  const estilo = { fontSize: VIDA.px.etiqueta, background: c.fundo, boxShadow: c.sombra, color: ACABAMENTO.branco }
+  const classe = 'mb-[6px] inline-flex items-center gap-[5px] rounded-[7px] px-[10px] py-[4px] font-extrabold tracking-[.09em]'
+  if (!onTrocar) return <span className={classe} style={estilo} data-modo={modo}>{e.texto}</span>
+  return (
+    <button type="button" onClick={(x) => { x.stopPropagation(); onTrocar() }} className={classe} style={estilo} data-modo={modo} data-etiqueta-troca aria-expanded={!!aberta} aria-label={`${e.texto} — outras respostas (1–9)`}>
+      {e.texto}<i className="not-italic opacity-75">⌄</i>
+    </button>
+  )
+}
+
+/**
+ * ⭐⭐ v4 R102 — A LINHA-OPÇÃO: toda escolha da resposta é ESTA (bolinha · texto · número/Δ).
+ * `mais` = porta (tracejada, com →). Nunca outra espécie de botão.
+ */
+function Opcao({ texto, valor, delta, mais, on, onClick, dados }: {
+  texto: ReactNode; valor?: ReactNode; delta?: number | null; mais?: boolean; on?: boolean; onClick: () => void; dados?: Record<string, string>
+}) {
+  const G = GRAMATICA
+  return (
+    <button type="button" onClick={(x) => { x.stopPropagation(); onClick() }} {...dados} data-opt={mais ? 'mais' : 'opcao'} aria-pressed={!!on}
+      className="mt-[7px] flex w-full items-center gap-[10px] rounded-[11px] px-[13px] py-[9px] text-left font-bold"
+      style={{ fontSize: G.px.opt, background: G.opt.fundo, border: `1.5px ${mais ? 'dashed' : 'solid'} ${on ? G.opt.bordaFoco : G.opt.borda}`, color: mais ? G.opt.maisTinta : PELE.ink }}>
+      <span className="flex-none rounded-full" style={{ width: G.px.bolinha, height: G.px.bolinha, border: `2px solid ${on ? PELE.ok : G.opt.bolinha}`, background: on ? PELE.ok : 'transparent' }} />
+      <span className="min-w-0">{texto}</span>
+      <b className="ml-auto whitespace-nowrap tabular-nums" style={{ fontSize: G.px.optValor }}>{mais ? '→' : valor}</b>
+      {delta != null && <span className="ml-1 whitespace-nowrap rounded-full px-[10px] py-[3px] text-[10.5px] font-extrabold" style={{ background: ACABAMENTO.evAmb.bg, color: ACABAMENTO.evAmb.cor }} data-delta>{textoDoDelta(delta)}</span>}
+    </button>
+  )
+}
+
+/** ⭐ v4 R100 — o cabeçalho da porta ABERTA: o nome dela e o "← voltar" que fecha */
+function Cabeca({ titulo, voltar, onVoltar }: { titulo: string; voltar: string; onVoltar: () => void }) {
+  return (
+    <div className="mt-[2px] flex items-baseline gap-[10px] font-extrabold tracking-[.09em]" style={{ fontSize: GRAMATICA.px.phead, color: GRAMATICA.phead }} data-phead>
+      {titulo}
+      <button type="button" onClick={(x) => { x.stopPropagation(); onVoltar() }} className="ml-auto font-extrabold tracking-normal" style={{ fontSize: GRAMATICA.px.voltar, color: GRAMATICA.voltar }} data-voltar>{voltar}</button>
+    </div>
+  )
 }
 
 /** ⭐ v3 VIDA — o chip do banco: gradiente + sheen + glow da cor dele */
@@ -94,12 +134,26 @@ function Dinheiro({ v }: { v: number | null }) {
 }
 
 /** ⭐ v3 CLAREZA — as portas viram CAIXAS BRANCAS tituladas dentro do papel */
-function Porta({ titulo, tom, id, children }: { titulo: ReactNode; tom: 'ver' | 'amb' | 'rox'; id: string; children?: ReactNode }) {
+function Porta({ titulo, tom, id, children }: { titulo?: ReactNode; tom?: 'ver' | 'amb' | 'rox'; id: string; children?: ReactNode }) {
   return (
-    <div className="mt-[9px] rounded-[12px] border px-[13px] py-[10px]" style={{ background: VIDA.porta.fundo, borderColor: PELE.papelb, boxShadow: VIDA.porta.sombra }} data-porta={id}>
-      <div className="text-[10.5px] font-extrabold tracking-[.09em]" style={{ color: VIDA.tituloDaPorta[tom] }}>{titulo}</div>
+    <div className="mt-[7px] rounded-[12px] border px-[13px] py-[10px]" style={{ background: VIDA.porta.fundo, borderColor: PELE.papelb, boxShadow: VIDA.porta.sombra }} data-porta={id}>
+      {titulo && <div className="text-[10.5px] font-extrabold tracking-[.09em]" style={{ color: VIDA.tituloDaPorta[tom ?? 'ver'] }}>{titulo}</div>}
       {children}
     </div>
+  )
+}
+
+/** ⭐ o livro do BANCO (a mesma cara na linha e no painel do sócio inline, R101) */
+export function LadoDoBanco({ l, palco }: { l: LinhaDaCaixaDTO; palco?: boolean }) {
+  return (
+      <div className="flex min-w-0 flex-col justify-center rounded-[16px] px-4 py-[13px]" style={{ background: VIDA.bancoFundo, boxShadow: VIDA.cartaoSombra, color: PELE.ink, padding: palco ? '20px 22px' : undefined }} data-lado="banco">
+        <div className="flex items-center gap-2 text-[11px] font-extrabold tracking-[.07em]" style={{ color: PELE.ink2 }}>
+          <ChipDoBanco conta={l.conta} />
+          <span>{diaBR(l.data)} · {l.sentido === 'SAIDA' ? 'SAÍDA' : 'ENTRADA'}</span>
+        </div>
+        <div className="mt-[5px] break-words font-extrabold" style={{ fontSize: VIDA.px.descricaoDoBanco }}>{l.descricao || '(sem descrição)'}</div>
+        <div className={`mt-[3px] font-extrabold tabular-nums tracking-[-.02em] ${palco ? 'text-[24px] md:text-[30px]' : 'text-[24px] min-[1100px]:text-[26px]'}`} style={{ color: l.sentido === 'SAIDA' ? PELE.ros2 : ACABAMENTO.pos }} data-valor-banco>{fmtR(l.sentido === 'SAIDA' ? -Math.abs(l.valor) : Math.abs(l.valor))}</div>
+      </div>
   )
 }
 
@@ -142,7 +196,6 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
   }
 
   const valor = Math.abs(l.valor)
-  const sinal = l.sentido === 'SAIDA' ? -valor : valor
   const tipoCat = l.sentido === 'SAIDA' ? 'EXPENSE' : 'INCOME'
   const validas = useMemo(() => secoesDoMenu(apoio.categorias, l.sentido).flatMap((s) => s.itens), [apoio.categorias, l.sentido])
   const freq = opcoesDaCategoria(validas, apoio.frequentes[tipoCat])
@@ -319,30 +372,18 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
     </div>
   )
 
-  // ── ⭐ R99 — as contas do MESMO sentido (a porta "é conta a pagar/receber") e os quase-palpites por nome ──
+  // ── ⭐ R99 — as contas do MESMO sentido e os quase-palpites por nome ──
   const tipoDaConta = l.sentido === 'SAIDA' ? 'PAGAR' : 'RECEBER'
   const abertasDoSentido = apoio.abertas.filter((a) => a.tipo === tipoDaConta)
   const quase = (apoio.quase[l.id] ?? []).map((q) => ({ q, c: apoio.abertas.find((a) => a.id === q.contaId) })).filter((x): x is { q: QuasePalpite; c: ContaAberta } => !!x.c)
-  const portaDaConta = l.sentido === 'SAIDA' ? 'É CONTA A PAGAR →' : 'É CONTA A RECEBER →'
-  const portaDireta = l.sentido === 'SAIDA' ? 'OU DESPESA DIRETA:' : 'OU RECEITA DIRETA:'
   const abrirBusca = (ids: string[] = []) => { setAlt('CASAR'); setMarcadas(ids); setBusca(''); setMenu(false); setCategoria(null) }
   const placeholderDaBusca = `/ buscar nas ${abertasDoSentido.length} abertas — nome · valor · vencimento · nº da nota`
   const comoVence = (iso: string | null) => (iso && iso.slice(0, 10) < l.data.slice(0, 10) ? `venceu ${diaBR(iso)}` : `vence ${diaBR(iso)}`)
-
-  /** ⭐ v3 — a porta das categorias (frequentes primeiro): no palpite, o clique troca pra CATEGORIA */
-  const portaDasCategorias = (trocar: boolean) => (
-    <Porta titulo={portaDireta} tom="amb" id="categoria">
-      {trocar ? (
-        <div className="mt-[6px] flex flex-wrap gap-[5px]">
-          {freq.frequentes.map((c, i) => (
-            <button key={c.id} type="button" onClick={() => { setAlt('CATEGORIA'); setCategoria(c.id) }} className="rounded-full px-[10px] py-[3px] text-[10.5px] font-extrabold"
-              style={{ background: i === 0 ? ACABAMENTO.ev.bg : ACABAMENTO.evAmb.bg, color: i === 0 ? ACABAMENTO.ev.cor : ACABAMENTO.evAmb.cor }}>{c.name}{i === 0 ? ' · frequente' : ''}</button>
-          ))}
-          <button type="button" onClick={() => { setAlt('CATEGORIA'); setCategoria(null) }} className="rounded-full px-[10px] py-[3px] text-[10.5px] font-extrabold" style={{ background: ACABAMENTO.evAmb.bg, color: ACABAMENTO.evAmb.cor }}>buscar categoria…</button>
-        </div>
-      ) : seletorDeCategoria}
-    </Porta>
+  const notaDa = (c: ContaAberta) => (c.nota ? ` · NF ${Number(c.nota).toLocaleString('pt-BR')} ✓` : c.origem === 'NF' ? ' · NF ✓' : '')
+  const linhaAlvo = (alvo: ReactNode, din: number | null, cor?: string) => (
+    <div className="flex items-baseline gap-3"><div className="min-w-0 font-extrabold tracking-[-.01em]" style={{ fontSize: VIDA.px.alvo, color: cor }}>{alvo}</div><Dinheiro v={din} /></div>
   )
+  const sub = (t: ReactNode) => <div className="mt-[3px]" style={{ fontSize: VIDA.px.sub, color: PELE.ink2 }}>{t}</div>
 
   const respostaDoSistema = (() => {
     if (!alt && par) {
@@ -350,44 +391,48 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
       const outro = apoio.linhasPorId.get(outroId)
       return (
         <>
-          <div className="flex items-baseline gap-3"><div className="font-extrabold tracking-[-.01em]" style={{ fontSize: VIDA.px.alvo }}>É o par — {outro?.conta ?? 'outra conta tua'}</div><Dinheiro v={outro ? outro.valor : valor} /></div>
-          <div className="mt-[3px]" style={{ fontSize: VIDA.px.sub, color: PELE.ink2 }}>{outro?.descricao ?? ''} · {outro ? fmtR(outro.sentido === 'SAIDA' ? -Math.abs(outro.valor) : Math.abs(outro.valor)) : ''} · {diaBR(outro?.data ?? null)}</div>
+          {linhaAlvo(`É o par — ${outro?.conta ?? 'outra conta tua'}`, outro ? outro.valor : valor)}
+          {sub(<>{outro?.descricao ?? ''} · {outro ? fmtR(outro.sentido === 'SAIDA' ? -Math.abs(outro.valor) : Math.abs(outro.valor)) : ''} · {diaBR(outro?.data ?? null)}</>)}
           <div className="mt-2 flex flex-wrap gap-[5px]">{par.evidencias.map((e) => <Selo key={e} t={e} />)}{par.retroativo && <Selo t={par.retroativo} tom="amb" />}</div>
         </>
       )
     }
     if (!alt && desconhecido && !p) {
-      const ros = { background: ACABAMENTO.evRos.bg, color: ACABAMENTO.evRos.cor }
+      // ⭐ v4 R102 — a entrada sem par fala a MESMA língua: rádio-lista (4 na entrada, 3 na saída)
+      const acao: Record<string, () => void> = {
+        'é conta a receber…': () => abrirBusca(),
+        'cadastrar a conta…': () => setDestinoAberto(destinoAberto === 'CADASTRAR' ? null : 'CADASTRAR'),
+        'é transferência minha': () => onExecutar({ tipo: 'DESTINO', txId: l.id, rotulo: 'transferência minha — aguardando o par' }, l, null),
+        'outra resposta…': () => setMenu(true),
+      }
       return (
         <div data-destino-desconhecido>
-          <div className="flex items-baseline gap-3"><div className="font-extrabold tracking-[-.01em]" style={{ fontSize: VIDA.px.alvo, color: ACABAMENTO.evRos.cor }}>QUE CONTA É ESSA?</div><Dinheiro v={valor} /></div>
-          <div className="mt-[3px]" style={{ fontSize: VIDA.px.sub, color: PELE.ink2 }}>{l.sentido === 'SAIDA' ? 'saída pra uma conta tua sem entrada em conta cadastrada' : 'entrada sem par em conta cadastrada'}</div>
-          <div className="mt-2 flex flex-wrap gap-[5px]">
-            {/* ⭐ R99 — a entrada sem par ganha a primeira porta, no feminino */}
-            {l.sentido === 'ENTRADA' && <button type="button" onClick={() => abrirBusca()} data-busca-contas className="rounded-full px-[10px] py-[3px] text-[10.5px] font-extrabold" style={{ background: ACABAMENTO.ev.bg, color: ACABAMENTO.ev.cor }}>é conta a receber → buscar nas abertas</button>}
-            <button type="button" onClick={() => setDestinoAberto('CADASTRAR')} className="rounded-full px-[10px] py-[3px] text-[10.5px] font-extrabold" style={ros}>cadastrar a conta…</button>
-            <button type="button" onClick={() => onExecutar({ tipo: 'DESTINO', txId: l.id, rotulo: 'transferência minha — aguardando o par' }, l, null)} className="rounded-full px-[10px] py-[3px] text-[10.5px] font-extrabold" style={ros}>é transferência minha</button>
-            <button type="button" onClick={() => setMenu(true)} className="rounded-full px-[10px] py-[3px] text-[10.5px] font-extrabold" style={ros}>outra resposta…</button>
-          </div>
+          {linhaAlvo('QUE CONTA É ESSA?', valor, ACABAMENTO.evRos.cor)}
+          {sub(l.sentido === 'SAIDA' ? 'saída pra uma conta tua sem entrada em conta cadastrada' : 'entrada sem par em conta cadastrada')}
+          {opcoesDoDesconhecido(l.sentido).map((o, i) => (
+            <Opcao key={o} texto={o} mais={!(l.sentido === 'ENTRADA' && i === 0)} on={o === 'cadastrar a conta…' && destinoAberto === 'CADASTRAR'} onClick={acao[o]}
+              dados={o === 'é conta a receber…' ? { 'data-busca-contas': 'true' } : undefined} />
+          ))}
           {destinoAberto === 'CADASTRAR' && (
-            <div className="mt-2 flex flex-wrap gap-2">
-              <input value={contaNova.nome} onChange={(e) => setContaNova({ ...contaNova, nome: e.target.value })} placeholder="nome da conta" className="h-8 min-w-0 flex-1 rounded-[10px] px-3 text-[12.5px]" style={{ background: PELE.banco, color: PELE.ink, boxShadow: PELE.shc }} />
-              <input value={contaNova.banco} onChange={(e) => setContaNova({ ...contaNova, banco: e.target.value })} placeholder="banco" className="h-8 min-w-0 flex-1 rounded-[10px] px-3 text-[12.5px]" style={{ background: PELE.banco, color: PELE.ink, boxShadow: PELE.shc }} />
-              <button type="button" disabled={contaNova.nome.trim().length < 2} onClick={() => onExecutar({ tipo: 'DESTINO', txId: l.id, conta: contaNova, rotulo: `conta ${contaNova.nome.trim()} · transferência minha` }, l, null)}
-                className="rounded-[10px] px-3 text-[12px] font-bold disabled:opacity-50" style={{ background: PELE.rox2, color: ACABAMENTO.branco }}>cadastrar e marcar como minha</button>
-            </div>
+            <Porta id="cadastrar-conta">
+              <div className="flex flex-wrap gap-2" data-sub-porta="cadastrar-conta">
+                <input value={contaNova.nome} onChange={(e) => setContaNova({ ...contaNova, nome: e.target.value })} placeholder="nome da conta" className="h-8 min-w-0 flex-1 rounded-[10px] border px-3 text-[12.5px]" style={{ background: PELE.banco, borderColor: GRAMATICA.sel.borda, color: PELE.ink }} />
+                <input value={contaNova.banco} onChange={(e) => setContaNova({ ...contaNova, banco: e.target.value })} placeholder="banco" className="h-8 min-w-0 flex-1 rounded-[10px] border px-3 text-[12.5px]" style={{ background: PELE.banco, borderColor: GRAMATICA.sel.borda, color: PELE.ink }} />
+                <button type="button" disabled={contaNova.nome.trim().length < 2} onClick={() => onExecutar({ tipo: 'DESTINO', txId: l.id, conta: contaNova, rotulo: `conta ${contaNova.nome.trim()} · transferência minha` }, l, null)}
+                  className="rounded-[10px] px-3 text-[12.5px] font-extrabold disabled:opacity-50" style={{ background: GRAMATICA.confirmar.fundo, color: GRAMATICA.confirmar.tinta, boxShadow: GRAMATICA.confirmar.sombra }}>cadastrar e marcar como minha</button>
+              </div>
+            </Porta>
           )}
         </div>
       )
     }
     if (p) {
+      // ⭐ v4 R100 — o palpite ENXUTO: etiqueta ⌄ + alvo + dinheiro · sub · selos. As alternativas moram no ⌄.
       const casar = p.acao === 'CASAR_PAGAR' || p.acao === 'CASAR_RECEBER'
       return (
         <>
-          <div className="flex items-baseline gap-3"><div className="min-w-0 font-extrabold tracking-[-.01em]" style={{ fontSize: VIDA.px.alvo }}>{p.titulo}</div><Dinheiro v={p.alvoDetalhe?.valor ?? valor} /></div>
-          <div className="mt-[3px]" style={{ fontSize: VIDA.px.sub, color: PELE.ink2 }}>
-            {p.alvoDetalhe ? `${p.alvoDetalhe.fornecedor ?? p.alvoDetalhe.descricao} · ${comoVence(p.alvoDetalhe.vencimento)}` : p.detalhe}
-          </div>
+          {linhaAlvo(p.titulo, p.alvoDetalhe?.valor ?? valor)}
+          {sub(p.alvoDetalhe ? `${p.alvoDetalhe.fornecedor ?? p.alvoDetalhe.descricao} · ${comoVence(p.alvoDetalhe.vencimento)}` : p.detalhe)}
           <div className="mt-2 flex flex-wrap gap-[5px]">
             <Selo t={p.diferenca.startsWith('✓') ? 'valor exato ✓' : p.diferenca} tom={p.diferenca.startsWith('✓') ? undefined : 'amb'} />
             <Selo t={`${p.familia.replace(/^[^A-Za-zÀ-ú]+/, '').toLowerCase()} · ${conf}%`} tom={p.confianca === 'ALTA' ? undefined : 'amb'} />
@@ -399,34 +444,23 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
           {(pedeCategoria || (casar && !l.categoriaDaConta) || (!casar && !podeDisparar(p.acao, !!categoria || typeof p.alvo.categoryId === 'string'))) && (
             <div className="mt-2 text-[12px]" style={{ color: ACABAMENTO.evAmb.cor }}>a conta não tem categoria — diga qual é (ela fica gravada na conta):{seletorDeCategoria}</div>
           )}
-          {casar && (
-            <>
-              <Porta id="nao-e-essa" tom="rox" titulo={<>NÃO É ESSA? → <button type="button" onClick={() => abrirBusca()} className="font-extrabold tracking-normal" style={{ color: VIDA.tituloDaPorta.rox }} data-busca-contas>buscar nas {abertasDoSentido.length} abertas</button></>} />
-              {portaDasCategorias(true)}
-            </>
-          )}
         </>
       )
     }
     if (!alt) {
-      // ⭐⭐ R99 — SAÍDA SEM PALPITE OFERECE AS DUAS PORTAS: contas primeiro, categoria depois
+      // ⭐⭐ R99 + v4 R100/R102 — SEM PALPITE: rádio-lista FECHADA (até 2 quase + as 2 portas). Zero prosa.
+      const opcoes = opcoesDoSemPalpite(l.sentido, quase.map(({ q, c }) => ({ contaId: c.id, texto: `${c.fornecedor ?? c.descricao} · ${comoVence(c.vencimento)}${notaDa(c)}`, valor: c.valor, diferenca: q.diferenca })))
       return (
         <div data-sem-palpite>
-          <div className="flex items-baseline gap-3"><div className="font-extrabold tracking-[-.01em]" style={{ fontSize: VIDA.px.alvo }}>O que é isto?</div><Dinheiro v={valor} /></div>
-          <div className="mt-[3px]" style={{ fontSize: VIDA.px.sub, color: PELE.ink2 }}>{l.avisoCategoriaSemVinculo ?? 'sem palpite — o automático falhou; as duas portas na mesa'}</div>
-          <Porta titulo={portaDaConta} tom="ver" id="contas">
-            {quase.map(({ q, c }) => (
-              <button key={q.contaId} type="button" onClick={() => abrirBusca([c.id])} className="flex w-full items-center gap-[10px] px-[2px] py-[6px] text-left text-[12.5px]" data-quase={q.contaId}>
-                <span className="h-[17px] w-[17px] flex-none rounded-[5px] border-2" style={{ borderColor: ACABAMENTO.cbBorda }} />
-                <b className="min-w-0 tabular-nums">{c.fornecedor ?? c.descricao} · {fmt(c.valor)} · {comoVence(c.vencimento)}{c.nota ? ` · NF ${Number(c.nota).toLocaleString('pt-BR')} ✓` : c.origem === 'NF' ? ' · NF ✓' : ''}</b>
-                <span className="ml-auto text-right text-[11px] font-extrabold" style={{ color: VIDA.porque }}>{q.porque}</span>
-              </button>
+          {linhaAlvo('O que é isto?', valor)}
+          {l.avisoCategoriaSemVinculo && <div className="mt-[6px]"><Selo t={l.avisoCategoriaSemVinculo} tom="amb" /></div>}
+          <div data-radio-lista>
+            {opcoes.map((o) => (
+              <Opcao key={o.chave} texto={o.texto} valor={o.valor != null ? fmt(o.valor) : null} delta={o.delta} mais={o.porta}
+                onClick={o.acao === 'CONTA' ? () => abrirBusca([o.chave]) : o.acao === 'BUSCA' ? () => abrirBusca() : () => { setAlt('CATEGORIA'); setCategoria(null) }}
+                dados={o.acao === 'CONTA' ? { 'data-quase': o.chave } : o.acao === 'BUSCA' ? { 'data-busca-contas': 'true' } : { 'data-porta-categoria': 'true' }} />
             ))}
-            {quase.length === 0 && <div className="py-[4px] text-[12px]" style={{ color: PELE.ink2 }} data-quase-zero>nenhuma aberta com este nome — busque por valor, vencimento ou nº da nota</div>}
-            <input readOnly onFocus={() => abrirBusca()} onClick={() => abrirBusca()} placeholder={placeholderDaBusca} data-busca-contas
-              className="mt-[6px] h-8 w-full cursor-text rounded-[10px] border px-3 text-[12px]" style={{ background: PELE.banco, borderColor: PELE.papelb, color: PELE.ink3 }} />
-          </Porta>
-          {portaDasCategorias(false)}
+          </div>
         </div>
       )
     }
@@ -439,76 +473,99 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
     : null)
   const okFinal = execucaoFinal && ok === 'off' ? 'go' : execucaoFinal ? ok : 'off'
 
+  const fecharAlternativa = () => { setAlt(null); setMarcadas([]); setAlvoEscolhido(''); setCategoria(null) }
+  const voltarPara = l.palpite ? '← voltar ao palpite' : par ? '← voltar ao par' : desconhecido ? '← voltar às opções' : '← voltar às duas portas'
+  const tituloDaAlternativa = alt === 'CASAR' ? (l.sentido === 'SAIDA' ? 'CASAR COM CONTA A PAGAR' : 'CASAR COM CONTA A RECEBER')
+    : alt === 'CATEGORIA' ? (l.sentido === 'SAIDA' ? 'DESPESA DIRETA (CATEGORIA)' : 'RECEITA DIRETA (CATEGORIA)')
+      : (alternativasDoSentido(l.sentido).find((a) => a.k === alt)?.rotulo ?? '').toUpperCase()
+
+  // ⭐ v4 R100 — a porta ABERTA: cabeçalho + "← voltar" + a moldura CONTIDA (lista ≤ 240px, rolagem interna)
   const painelDaAlternativa = alt && (
     <div className="mt-1" data-alternativa={alt}>
-      <div className="flex items-center gap-2 text-[11px] font-extrabold" style={{ color: PELE.ink3 }}>
-        {alternativasDoSentido(l.sentido).find((a) => a.k === alt)?.rotulo.toUpperCase()}
-        <button type="button" onClick={() => { setAlt(null); setMarcadas([]); setAlvoEscolhido('') }} className="ml-auto font-bold" style={{ color: ACABAMENTO.evRox.cor }}>{l.palpite ? '↩ voltar ao palpite' : par ? '↩ voltar ao par' : '↩ voltar às duas portas'}</button>
-      </div>
+      <Cabeca titulo={tituloDaAlternativa} voltar={voltarPara} onVoltar={fecharAlternativa} />
       {alt === 'CASAR' && (
-        <Porta titulo={l.palpite ? 'NÃO É ESSA? →' : portaDaConta} tom={l.palpite ? 'rox' : 'ver'} id="busca">
-        <div className="mt-2" data-find-match>
-          <input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder={placeholderDaBusca} data-busca-abertas
-            className="mb-2 h-8 w-full rounded-[10px] border px-3 text-[12px]" style={{ background: PELE.banco, borderColor: PELE.papelb, color: PELE.ink }} />
-          <div className="max-h-[220px] overflow-y-auto">
-            {achadas.map((a) => {
-              const on = marcadas.includes(a.id)
-              return (
-                <button key={a.id} type="button" onClick={() => setMarcadas(on ? marcadas.filter((x) => x !== a.id) : [...marcadas, a.id])} className="flex w-full items-center gap-[10px] px-[2px] py-[6px] text-left text-[12.5px]" data-aberta={a.id}>
-                  <span className="flex h-[17px] w-[17px] flex-none items-center justify-center rounded-[5px] border-2 text-[11px] font-black" style={on ? { background: PELE.ok, borderColor: PELE.ok, color: ACABAMENTO.branco } : { borderColor: ACABAMENTO.cbBorda }}>{on ? '✓' : ''}</span>
-                  <span className="min-w-0 flex-1">{a.fornecedor ?? a.descricao} <span style={{ color: PELE.ink3 }}>· {comoVence(a.vencimento)} · {a.origem === 'NF' ? `nascida da NF${a.nota ? ` ${Number(a.nota).toLocaleString('pt-BR')}` : ''} ✓` : 'manual'}</span></span>
-                  <b className="tabular-nums">{fmt(a.valor)}</b>
-                </button>
-              )
-            })}
-            {achadas.length === 0 && (
-              <div className="py-2 text-[12px]" style={{ color: PELE.ink2 }} data-busca-zero>{porqueZero(busca, apoio.abertas.length)}
-                <button type="button" onClick={() => setAlt('AVULSA')} className="ml-1 font-bold" style={{ color: ACABAMENTO.evRox.cor }}>criar conta avulsa →</button></div>
-            )}
+        <Porta id="busca">
+          <div data-find-match>
+            <input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder={placeholderDaBusca} data-busca-abertas
+              className="mb-2 h-8 w-full rounded-[10px] border px-3 text-[12px]" style={{ background: PELE.banco, borderColor: PELE.papelb, color: PELE.ink }} />
+            <div className="overflow-y-auto" style={{ maxHeight: GRAMATICA.px.listaMax }} data-lista-contas>
+              {achadas.map((a) => {
+                const on = marcadas.includes(a.id)
+                return (
+                  <button key={a.id} type="button" onClick={() => setMarcadas(on ? marcadas.filter((x) => x !== a.id) : [...marcadas, a.id])} className="flex w-full items-center gap-[10px] px-[2px] py-[6px] text-left text-[12.5px]" data-aberta={a.id}>
+                    <span className="flex h-[17px] w-[17px] flex-none items-center justify-center rounded-[5px] border-2 text-[11px] font-black" style={on ? { background: PELE.ok, borderColor: PELE.ok, color: ACABAMENTO.branco } : { borderColor: ACABAMENTO.cbBorda }}>{on ? '✓' : ''}</span>
+                    <span className="min-w-0 flex-1">{a.fornecedor ?? a.descricao} <span style={{ color: PELE.ink3 }}>· {comoVence(a.vencimento)} · {a.origem === 'NF' ? `nascida da NF${a.nota ? ` ${Number(a.nota).toLocaleString('pt-BR')}` : ''} ✓` : 'manual'}</span></span>
+                    <b className="tabular-nums">{fmt(a.valor)}</b>
+                  </button>
+                )
+              })}
+              {achadas.length === 0 && (
+                <div className="py-2 text-[12px]" style={{ color: PELE.ink2 }} data-busca-zero>{porqueZero(busca, apoio.abertas.length)}
+                  <button type="button" onClick={() => setAlt('AVULSA')} className="ml-1 font-bold" style={{ color: ACABAMENTO.evRox.cor }}>criar conta avulsa →</button></div>
+              )}
+            </div>
+            <div className="mt-[6px] flex items-baseline gap-2 border-t pt-2 text-[12.5px] font-extrabold" style={{ borderColor: PELE.papelb }} data-soma>
+              {somaMarcadas.fecha ? <span style={{ color: ACABAMENTO.pos }}>soma fecha o valor ✓</span> : <span style={{ color: ACABAMENTO.evAmb.cor }}>falta {fmt(somaMarcadas.falta)}</span>}
+              <b className="ml-auto tabular-nums">{fmt(somaMarcadas.soma)} de {fmt(valor)}</b>
+            </div>
+            {qm && quadroUI(qm)}
           </div>
-          <div className="mt-[6px] flex items-baseline gap-2 border-t pt-2 text-[12.5px] font-extrabold" style={{ borderColor: PELE.papelb }} data-soma>
-            {somaMarcadas.fecha ? <span style={{ color: ACABAMENTO.pos }}>soma fecha o valor ✓</span> : <span style={{ color: ACABAMENTO.evAmb.cor }}>falta {fmt(somaMarcadas.falta)}</span>}
-            <b className="ml-auto tabular-nums">{fmt(somaMarcadas.soma)} de {fmt(valor)}</b>
-          </div>
-          {qm && quadroUI(qm)}
-        </div>
         </Porta>
       )}
-      {(alt === 'CATEGORIA' || alt === 'AVULSA' || alt === 'ESTORNO') && seletorDeCategoria}
+      {(alt === 'CATEGORIA' || alt === 'AVULSA' || alt === 'ESTORNO') && <Porta id="categoria">{seletorDeCategoria}</Porta>}
       {alt === 'ESTORNO' && (
-        <select value={alvoEscolhido} onChange={(e) => setAlvoEscolhido(e.target.value)} className="mt-2 h-8 w-full rounded-[10px] px-2 text-[12px]" style={{ background: PELE.banco, color: PELE.ink }}>
-          <option value="">sem par no extrato (só categoriza)</option>
-          {[...apoio.linhasPorId.values()].filter((o) => o.sentido === 'SAIDA' && Math.abs(Math.abs(o.valor) - valor) <= 0.015).map((o) => <option key={o.id} value={o.id}>{diaBR(o.data)} · {o.descricao} · {fmt(Math.abs(o.valor))}</option>)}
-        </select>
+        <Porta id="estorno">
+          <Opcao texto="sem par no extrato (só categoriza)" on={!alvoEscolhido} onClick={() => setAlvoEscolhido('')} />
+          {[...apoio.linhasPorId.values()].filter((o) => o.sentido === 'SAIDA' && Math.abs(Math.abs(o.valor) - valor) <= 0.015).map((o) => (
+            <Opcao key={o.id} texto={`${diaBR(o.data)} · ${o.descricao}`} valor={fmt(Math.abs(o.valor))} on={alvoEscolhido === o.id} onClick={() => setAlvoEscolhido(o.id)} dados={{ 'data-estorno-de': o.id }} />
+          ))}
+        </Porta>
       )}
       {alt === 'PARCELA' && (
-        <div className="mt-2 flex flex-col gap-[4px]" data-sub-porta="emprestimo"><span className="text-[11px] font-bold" style={{ color: PELE.ink3 }}>qual parcela esta linha paga?</span>{apoio.contratos.map((c) => <button key={c.id} type="button" onClick={() => setAlvoEscolhido(c.id)} data-contrato={c.id} className="flex items-baseline gap-2 rounded-[10px] px-[10px] py-[6px] text-left text-[12px] font-extrabold" style={alvoEscolhido === c.id ? { background: PELE.ok, color: ACABAMENTO.okGoTinta } : { background: ACABAMENTO.ev.bg, color: ACABAMENTO.ev.cor }}>{c.nome}<span className="text-[11px] font-semibold opacity-80">{c.detalhe}</span></button>)}
-          {apoio.contratos.length === 0 && <span className="text-[11.5px]" style={{ color: PELE.ink2 }}>nenhum contrato com parcela aberta</span>}</div>
+        <Porta id="emprestimo">
+          <div data-sub-porta="emprestimo">
+            {apoio.contratos.map((c) => <Opcao key={c.id} texto={c.nome} valor={c.detalhe} on={alvoEscolhido === c.id} onClick={() => setAlvoEscolhido(c.id)} dados={{ 'data-contrato': c.id }} />)}
+            {apoio.contratos.length === 0 && <span className="text-[12px]" style={{ color: PELE.ink2 }}>nenhum contrato com parcela aberta</span>}
+          </div>
+        </Porta>
       )}
       {alt === 'APORTE' && (
-        <div className="mt-2 flex flex-col gap-[4px]" data-sub-porta="investimento"><span className="text-[11px] font-bold" style={{ color: PELE.ink3 }}>em qual contrato este dinheiro entrou?</span>{apoio.investimentos.map((c) => <button key={c.id} type="button" onClick={() => setAlvoEscolhido(c.id)} data-investimento={c.id} className="flex items-baseline gap-2 rounded-[10px] px-[10px] py-[6px] text-left text-[12px] font-extrabold" style={alvoEscolhido === c.id ? { background: PELE.ok, color: ACABAMENTO.okGoTinta } : { background: ACABAMENTO.ev.bg, color: ACABAMENTO.ev.cor }}>{c.nome}<span className="text-[11px] font-semibold opacity-80" data-acumulado>{c.detalhe}</span></button>)}
-          {apoio.investimentos.length === 0 && <span className="text-[11.5px]" style={{ color: PELE.ink2 }}>nenhum contrato de investimento ativo</span>}</div>
+        <Porta id="investimento">
+          <div data-sub-porta="investimento">
+            {apoio.investimentos.map((c) => <Opcao key={c.id} texto={c.nome} valor={<span data-acumulado>{c.detalhe}</span>} on={alvoEscolhido === c.id} onClick={() => setAlvoEscolhido(c.id)} dados={{ 'data-investimento': c.id }} />)}
+            {apoio.investimentos.length === 0 && <span className="text-[12px]" style={{ color: PELE.ink2 }}>nenhum contrato de investimento ativo</span>}
+          </div>
+        </Porta>
       )}
       {alt === 'FATURA' && (
-        <>
-          <div className="mt-2 flex flex-wrap gap-[5px]">{apoio.cartoes.flatMap((k) => k.faturas.map((f) => ({ k, f }))).map(({ k, f }) => {
+        <Porta id="fatura">
+          {apoio.cartoes.flatMap((k) => k.faturas.map((f) => ({ k, f }))).map(({ k, f }) => {
             const id = `${k.id}|${f.invoiceMonth}`
-            return <button key={id} type="button" onClick={() => { setAlvoEscolhido(id); setPagaOk(false); setMotivo(null) }} className="rounded-full px-[9px] py-[3px] text-[10.5px] font-extrabold" style={alvoEscolhido === id ? { background: PELE.ok, color: ACABAMENTO.okGoTinta } : { background: ACABAMENTO.ev.bg, color: ACABAMENTO.ev.cor }}>{k.nome} · {f.invoiceMonth} · {fmt(f.net)}{f.jaPaga ? ' · paga' : ''}</button>
-          })}</div>
+            return <Opcao key={id} texto={`${k.nome} · ${f.invoiceMonth}${f.jaPaga ? ' · paga' : ''}`} valor={fmt(f.net)} on={alvoEscolhido === id} onClick={() => { setAlvoEscolhido(id); setPagaOk(false); setMotivo(null) }} />
+          })}
           {alvoEscolhido && perguntaDaFatura(perguntaAntesDeQuitar(valor, apoio.cartoes.find((k) => k.id === alvoEscolhido.split('|')[0])?.faturas.find((x) => x.invoiceMonth === alvoEscolhido.split('|')[1])))}
-        </>
+        </Porta>
       )}
       {alt === 'TRANSFERENCIA' && (
-        <div className="mt-2" data-pareador={ACAO_TRANSFERENCIA.abre}>
-          {candidatosDoPar.map((o) => (
-            <button key={o.id} type="button" onClick={() => setParEscolhido(o.id)} className="flex w-full items-center gap-2 px-[2px] py-[6px] text-left text-[12.5px]">
-              <span className="flex h-[17px] w-[17px] items-center justify-center rounded-[5px] border-2 text-[11px] font-black" style={parEscolhido === o.id ? { background: PELE.rox, borderColor: PELE.rox, color: ACABAMENTO.branco } : { borderColor: ACABAMENTO.cbBorda }}>{parEscolhido === o.id ? '✓' : ''}</span>
-              <span className="flex-1">{o.conta} · {diaBR(o.data)} · {o.descricao}</span><b className="tabular-nums">{fmtR(o.sentido === 'SAIDA' ? -Math.abs(o.valor) : Math.abs(o.valor))}</b>
-            </button>
-          ))}
-          {candidatosDoPar.length === 0 && <div className="text-[11.5px]" style={{ color: PELE.ink2 }}>Nenhuma linha de outra conta tua com o mesmo valor em D±3. Se o outro lado ainda não chegou, quando chegar (OFX, PDF ou lançamento) o pareador acha sozinho.</div>}
-        </div>
+        <Porta id="pareador">
+          <div data-pareador={ACAO_TRANSFERENCIA.abre}>
+            {candidatosDoPar.map((o) => (
+              <Opcao key={o.id} texto={`${o.conta} · ${diaBR(o.data)} · ${o.descricao}`} valor={fmtR(o.sentido === 'SAIDA' ? -Math.abs(o.valor) : Math.abs(o.valor))} on={parEscolhido === o.id} onClick={() => setParEscolhido(o.id)} />
+            ))}
+            {candidatosDoPar.length === 0 && <div className="text-[12px]" style={{ color: PELE.ink2 }}>Nenhuma linha de outra conta tua com o mesmo valor em D±3. Se o outro lado ainda não chegou, quando chegar (OFX, PDF ou lançamento) o pareador acha sozinho.</div>}
+          </div>
+        </Porta>
       )}
+    </div>
+  )
+
+  /** ⭐ v4 R102 — o ⌄ da etiqueta abre as respostas 1–9 como rádio-lista (a troca saiu do texto) */
+  const menuDeRespostas = menu && (
+    <div className="mt-1" data-menu-trocar>
+      <Cabeca titulo="OUTRAS RESPOSTAS · 1–9" voltar="← fechar" onVoltar={() => setMenu(false)} />
+      {alternativasDoSentido(l.sentido).map((a, i) => (
+        <Opcao key={a.k} texto={a.rotulo} valor={String(i + 1)} on={alt === a.k} onClick={() => { setAlt(a.k); setMenu(false); setCategoria(null) }} dados={{ 'data-alternativa-n': String(i + 1) }} />
+      ))}
     </div>
   )
 
@@ -527,14 +584,7 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
     <div className={`grid ${grade} items-stretch gap-[14px]`} data-linha-mesa={l.id} data-ok={okFinal} data-modo-da-linha={modo} onClick={onFocar}
       style={ativa ? { outline: `2px solid ${PELE.rox}`, outlineOffset: 4, borderRadius: 18 } : undefined}>
       {/* O BANCO DIZ — o cartão flutua e CENTRA o conteúdo quando sobra altura */}
-      <div className="flex min-w-0 flex-col justify-center rounded-[16px] px-4 py-[13px]" style={{ background: VIDA.bancoFundo, boxShadow: VIDA.cartaoSombra, color: PELE.ink, padding: palco ? '20px 22px' : undefined }} data-lado="banco">
-        <div className="flex items-center gap-2 text-[11px] font-extrabold tracking-[.07em]" style={{ color: PELE.ink2 }}>
-          <ChipDoBanco conta={l.conta} />
-          <span>{diaBR(l.data)} · {l.sentido === 'SAIDA' ? 'SAÍDA' : 'ENTRADA'}</span>
-        </div>
-        <div className="mt-[5px] break-words font-extrabold" style={{ fontSize: VIDA.px.descricaoDoBanco }}>{l.descricao || '(sem descrição)'}</div>
-        <div className={`mt-[3px] font-extrabold tabular-nums tracking-[-.02em] ${palco ? 'text-[24px] md:text-[30px]' : 'text-[24px] min-[1100px]:text-[26px]'}`} style={{ color: l.sentido === 'SAIDA' ? PELE.ros2 : ACABAMENTO.pos }} data-valor-banco>{fmtR(sinal)}</div>
-      </div>
+      <LadoDoBanco l={l} palco={palco} />
       {/* O OK NO MEIO — o FAROL, com o FEIXE que liga os dois livros */}
       <div className={`relative flex flex-row items-center justify-center gap-[7px] ${largo}:flex-col`}>
         <span aria-hidden className={`pointer-events-none absolute -left-[14px] -right-[14px] top-1/2 hidden h-[3px] -translate-y-[14px] rounded-full ${largo}:block`} style={{ background: VIDA.feixe }} data-feixe />
@@ -550,21 +600,10 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
       </div>
       {/* A RESPOSTA — a etiqueta de MODO abre o cartão (o rótulo repetido morreu, R-clareza) */}
       <div className="min-w-0 rounded-[16px] border px-4 py-[13px]" style={{ background: VIDA.papelFundo, borderColor: PELE.papelb, boxShadow: VIDA.cartaoSombra, color: PELE.ink, padding: palco ? '20px 22px' : undefined }} data-lado="sistema">
-        <EtiquetaDeModo modo={modo} />
-        {respostaDoSistema}
-        {painelDaAlternativa}
-        <div className="relative">
-          <button type="button" onClick={(e) => { e.stopPropagation(); setMenu(!menu) }} className="mt-[10px] text-[12.5px] font-extrabold" style={{ color: ACABAMENTO.evRox.cor }} data-trocar>trocar resposta · 1–9 ⌄</button>
-          {menu && (
-            <div className="mt-1 flex flex-col gap-[2px] rounded-[12px] p-2" style={{ background: PELE.banco, boxShadow: PELE.shc }} data-menu-trocar>
-              {alternativasDoSentido(l.sentido).map((a, i) => (
-                <button key={a.k} type="button" onClick={() => { setAlt(a.k); setMenu(false); setCategoria(null) }} className="flex items-center gap-2 rounded-[8px] px-2 py-1 text-left text-[12px] font-semibold" style={{ color: PELE.ink }}>
-                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-[6px] text-[10.5px] font-extrabold" style={{ background: ACABAMENTO.evRox.bg, color: ACABAMENTO.evRox.cor }}>{i + 1}</span>{a.rotulo}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <div><EtiquetaDeModo modo={modo} onTrocar={() => setMenu(!menu)} aberta={menu} /></div>
+        {!menu && respostaDoSistema}
+        {!menu && painelDaAlternativa}
+        {menuDeRespostas}
         {erro && <div className="mt-2 text-[12px] font-semibold" style={{ color: PELE.ros2 }} data-erro-da-linha>{erro}</div>}
       </div>
     </div>

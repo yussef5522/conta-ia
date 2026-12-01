@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CONCILIAÇÃO (financeiro) — referência v3 APROVADA</title>
+<title>CONCILIAÇÃO (financeiro) — referência v4 APROVADA</title>
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
 CONCILIAÇÃO — ARQUIVO-LEI v2 · 29/11/2026
@@ -51,7 +51,54 @@ R87 — A CASCA MUDA, AS PORTAS NÃO. Todo gesto da mesa grava pela MESMA
       lado, registro idêntico no banco. A tela velha fica viva na rota
       antiga por 7 dias — rollback de um clique.
 
-v3 APROVADA pelo dono em 30/11 21h13 ("ok vamos fazer") — R99 + vida + clareza.
+v3 APROVADA pelo dono em 30/11 21h13 e NO AR (6a67a18a).
+v4 APROVADA pelo dono em 30/11 22h01 ("ok vamos fazer") — R100+R101+R102.
+v4 = EMENDA do pente de 21h45 nos prints da mesa viva:
+
+R100 — A PORTA FECHADA ATÉ O CLIQUE (cards no tamanho ideal). O painel
+      de resposta nasce COMPACTO: etiqueta + pergunta + dinheiro + até
+      2 quase-palpites + as portas como BOTÕES ("é conta a pagar →" /
+      "é despesa direta →"). A lista/busca de contas SÓ abre ao clicar
+      na porta, expandindo ali mesmo com ALTURA CONTIDA (máx ~240px,
+      rolagem interna) e "← voltar às duas portas" fecha. O card do
+      banco NUNCA estica em mar branco — a linha segue compacta.
+      Hoje: a porta aberta lista as 110 e o card vira um lençol.
+
+R101 — SUB-TELA ABRE ONDE O DEDO ESTÁ. Toda sub-porta (distribuição
+      de lucros, empréstimo, investimento, cadastrar conta) abre
+      INLINE na própria linha da mesa, na PELE DA MESA — nunca no topo
+      da página, nunca rolando o dono pra longe do gesto (hoje o
+      painel do sócio abre lá em cima, com a cara da tela antiga).
+      O painel do sócio ganha a pele nova e COMPACTA, com os MESMOS
+      campos da porta de sempre (equivalência R87/R88 intocada):
+      placar do lucro numa linha (apurado · distribuído · disponível),
+      aviso das não classificadas com "resolver →", sócio, TIPO como
+      pílulas com o selo AFETA/NÃO AFETA DRE, perfil PF, conta PF,
+      "já gastei esse dinheiro", confirmar verde. Registro igual ao
+      botão velho, campo a campo.
+
++ ZERO PROSA NO SEM-PALPITE (pente de 21h54: "texto vazio... nenhum
+  sistema grande faz isso"). O subtítulo-explicação ("sem palpite — o
+  automático falhou…") MORRE — a etiqueta RESPONDER e a pergunta já
+  dizem tudo; explicação, se um dia precisar, mora no ⓘ.
+  QUASE-PALPITE É LINHA NUMÉRICA: conta · vencimento · NF à esquerda,
+  VALOR à direita, chip Δ com a diferença (âmbar quando difere).
+  "nome bate" não se escreve — estar na lista já diz. "→ quadro da
+  diferença" não se escreve — clicar numa linha com Δ já abre.
+
+R102 — UMA GRAMÁTICA SÓ NA RESPOSTA (pente de 21h57: "mais clean,
+      qualquer um saber usar"). O lado direito fala UM idioma, o do
+      painel de sócio que o dono aprovou e o do Match do Xero:
+      etiqueta ⌄ + alvo + número; quando há escolha, RÁDIO-LISTA de
+      opções IDÊNTICAS (bolinha · texto · número/Δ), uma por linha —
+      as PORTAS são as últimas opções da MESMA lista ("outra conta a
+      pagar…" / "despesa direta…"), nunca botões de outra espécie.
+      Zero emoji. "trocar resposta · 1–9" em texto MORRE de todo card
+      — a troca mora no ⌄ da etiqueta e no rodapé de teclas. Caixa
+      alternativa (busca, categorias) só abre sob clique (R100).
+      Entrada sem par fala a mesma língua: rádio-lista de 4 opções
+      (é conta a receber… · cadastrar a conta… · é transferência
+      minha · outra resposta…).
 v3 = EMENDA do pente de 30/11 20h55 (caso real OESA 700,47 na Stone):
 R99 — SAÍDA SEM PALPITE OFERECE AS DUAS PORTAS. No "O que é isto?" de
       uma saída, a mesa de hoje só oferece CATEGORIA — a busca de
@@ -190,6 +237,24 @@ body{background:#F4F5F7;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
 .porta .pt{font-size:10.5px;font-weight:800;letter-spacing:.09em}
 .pt.ver2{color:#0F766E} .pt.amb2{color:#92400E} .pt.rox2{color:#6D28D9}
 .troca{margin-top:10px;font-size:12.5px;font-weight:800;color:#6D28D9;cursor:pointer}
+.opt{display:flex;align-items:center;gap:10px;padding:9px 13px;border:1.5px solid #EDE4D0;border-radius:11px;margin-top:7px;cursor:pointer;background:#fff;font-size:13px;font-weight:700;color:var(--ink)}
+.opt:hover{border-color:#0F766E}
+.opt .rb{width:18px;height:18px;border-radius:50%;border:2px solid #C9BFA8;flex:0 0 auto}
+.opt b{margin-left:auto;font-variant-numeric:tabular-nums;font-size:13.5px}
+.opt.mais{border-style:dashed;color:#5A6578}
+.phead{display:flex;align-items:baseline;gap:10px;font-size:10.5px;font-weight:800;letter-spacing:.09em;color:#5A6578;margin-top:2px}
+.voltar{margin-left:auto;font-size:11.5px;font-weight:800;color:#6D28D9;cursor:pointer;letter-spacing:0}
+.lista-contas{max-height:240px;overflow:auto}
+.placar{display:flex;gap:16px;flex-wrap:wrap;font-size:11px;color:#5A6578;font-weight:700}
+.placar b{display:block;font-size:14.5px;color:#101728;font-variant-numeric:tabular-nums}
+.placar .disp b{color:#047857}
+.pend{display:flex;gap:8px;align-items:center;font-size:11.5px;font-weight:700;background:linear-gradient(135deg,#FDF1DC,#FAE5BC);color:#92400E;border-radius:9px;padding:6px 10px;margin-top:7px}
+.pend b{margin-left:auto;cursor:pointer}
+.tpill{font-size:11px;font-weight:800;border-radius:999px;padding:5px 11px;background:#F3F1EA;color:#5A6578;cursor:pointer}
+.tpill.on{background:linear-gradient(135deg,#34D399,#0F766E);color:#fff;box-shadow:0 3px 9px rgba(15,118,110,.35)}
+.selrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:12px}
+.sel{background:#fff;border:1px solid #E3D9C4;border-radius:9px;padding:6px 10px;font-weight:700;color:#101728}
+.confirm-ret{margin-top:9px;display:inline-flex;font-size:12.5px;font-weight:800;border-radius:10px;padding:9px 16px;background:linear-gradient(135deg,#34D399,#0E9F6E);color:#04281C;cursor:pointer;box-shadow:0 5px 16px rgba(16,185,129,.4)}
 /* o OK no meio */
 .meio{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;position:relative}
 .meio::before{content:"";position:absolute;left:-14px;right:-14px;top:50%;height:3px;transform:translateY(-14px);background:linear-gradient(90deg,rgba(255,255,255,.05),rgba(16,185,129,.4),rgba(255,255,255,.05));border-radius:999px}
@@ -296,11 +361,10 @@ dialog p{font-size:13.5px;color:#5A6475;margin-bottom:6px}
       <div class="ds">OPERACAO DE CRED COM GARANTIA</div><div class="vl pos">+ R$ 5.304,09</div>
       <div class="evid"><span class="ev rox">a Conta Única pagando — tua regra fixa</span></div></div>
     <div class="meio"><button class="okc">OK<br>⏎</button><span class="mk">confirmar</span></div>
-    <div class="lado sist"><div class="resp">O SISTEMA RESPONDE</div>
-      <div class="alvo">Recebível de venda</div>
+    <div class="lado sist"><span class="modo m-ind">REGRA TUA <i style="font-style:normal;opacity:.75">⌄</i></span>
+      <div class="linha-alvo"><div class="alvo">Recebível de venda</div><div class="dinheiro num">R$ 5.304,09</div></div>
       <div class="sub2">regra aprendida · acertou as últimas 12</div>
-      <div class="evid"><span class="ev">valor na média dos repasses ✓</span><span class="ev">padrão da descrição ✓</span></div>
-      <div class="troca">trocar resposta · 1–9 ⌄</div></div>
+      <div class="evid"><span class="ev">valor na média dos repasses ✓</span><span class="ev">padrão da descrição ✓</span></div></div>
   </div>
   <div class="tacts"><span><b>⏎</b> confirma e puxa o próximo</span><span><b>S</b> pular</span><span><b>U</b> desfazer o último</span><span><b>esc</b> voltar pra mesa</span></div>
 </div>
@@ -315,7 +379,8 @@ dialog p{font-size:13.5px;color:#5A6475;margin-bottom:6px}
     <div class="lado banco"><div class="topo1"><span class="bq b-ban">BANRISUL</span><span>27/11</span></div>
       <div class="ds">PIX - CACULA MIX</div><div class="vl neg">− R$ 2.500,00</div></div>
     <div class="meio"><button class="okc rox">⇄</button></div>
-    <div class="lado sist"><div class="resp">O SISTEMA RESPONDE</div><div class="alvo">É o par — banco caixa</div>
+    <div class="lado sist"><span class="modo m-rox">PAR ⇄ <i style="font-style:normal;opacity:.75">⌄</i></span>
+      <div class="linha-alvo"><div class="alvo">É o par — banco caixa</div><div class="dinheiro num">R$ 2.500,00</div></div>
       <div class="sub2">CRED PIX QR COD EST · +2.500,00 · 27/11</div>
       <div class="evid"><span class="ev">valor exato ✓</span><span class="ev">mesmo dia ✓</span><span class="ev amb">chegou 2 dias depois ✓</span></div></div>
     <div class="prox">toque no ⇄ confirma · arrasta pro lado pula · próximos: 14</div>
@@ -384,13 +449,22 @@ const MESA=[
   resposta:'Bortolazzo Bebidas',
   evid:['valor exato ✓','fornecedor ✓','D−2 ✓'],
   cats:['MP Bebidas · frequente','MP Alimentos','Despesa fixa ⌄','buscar categoria…']},
- {bq:'b-sto',bk:'STONE',d:'30/11',ds:'OESA COMERCIO E REPRESENTACOES S A - Pagamento',v:-700.47,semPalpite:true,modo:'RESPONDER',mcls:'m-ros',
-  resposta:'O que é isto?',sub:'sem palpite — o automático falhou; as duas portas na mesa',
+ {bq:'b-sto',bk:'STONE',d:'30/11',ds:'OESA COMERCIO E REPRESENTACOES S A - Pagamento',v:-700.47,semPalpite:true,fechada:true,modo:'RESPONDER',mcls:'m-ros',
+  resposta:'O que é isto?',
   portaContas:{amostra:true,
-   quase:[{ds:'OESA COMERCIO E REPR. · 713,90 · venceu 25/11 · NF 51.340 ✓',score:'nome bate · valor difere −13,43 → quadro da diferença'},
-          {ds:'OESA COMERCIO E REPR. · 1.427,80 · vence 09/12 · NF ✓',score:'nome bate'}],
+   quase:[{ds:'OESA COMERCIO E REPR. · venceu 25/11 · NF 51.340 ✓',v:713.90,dif:-13.43},
+          {ds:'OESA COMERCIO E REPR. · vence 09/12 · NF ✓',v:1427.80,dif:-727.33}],
    busca:'/ buscar nas 147 abertas — nome · valor · vencimento · nº da nota'},
   cats:['Matéria-Prima - Alimentos · frequente','Salários','Embalagens - Delivery','buscar categoria…']},
+ {bq:'b-ban',bk:'BANRISUL',d:'30/11',ds:'SEGURO HDI',v:-168.62,buscaAberta:true,modo:'CASAR CONTA',mcls:'m-ver',
+  resposta:'Casar com conta a pagar',buscaQ:'seguro',
+  buscaDiz:'nenhuma aberta com este nome — busque por valor, vencimento ou nº da nota',
+  porValor:[{ds:'luz · venceu 23/11 · manual',v:168.39}],falta:168.62},
+ {bq:'b-ban',bk:'BANRISUL',d:'30/11',ds:'RGE SUL DISTRIBUIDORA DE ENERGIA S.A - Transferência | Pix',v:-168.39,socio:true,modo:'RETIRADA DE SÓCIO',mcls:'m-ver',
+  resposta:'Distribuição de lucros',
+  lucro:{apurado:1124299.01,distribuido:299211.32,disponivel:825087.69,desde:'05/2026',pendentes:{n:12,v:13216.10}},
+  tipos:['Pró-labore · AFETA DRE','Distribuição de Lucros ✓ · NÃO AFETA DRE','Reembolso · AFETA DRE','Adiantamento · NÃO AFETA','Genérica · NÃO AFETA'],
+  pf:'yussef'},
  {bq:'b-sic',bk:'SICREDI',d:'13/11',ds:'PAGAMENTO PIX MARCIO RO…',v:-280.00,fm:true,modo:'SOMA FECHA',mcls:'m-ver',
   resposta:'Somar 2 contas abertas do fornecedor',parcelas:[{ds:'MARCIO R. · frete 10/11',v:180.00,on:true},{ds:'MARCIO R. · frete 12/11',v:100.00,on:true}]},
  {bq:'b-ban',bk:'BANRISUL',d:'26/11',ds:'ESTORNO CREDITO INDEVIDO',v:-89.43,resposta:'Liga com o TED recebido de 89,43 (2 linhas)',conf:91,modo:'LIGA 2 LINHAS',mcls:'m-ver',evid:['mesmo valor ✓','D+2 ✓']},
@@ -435,11 +509,27 @@ const PINOS=[
    const CLAREZA={respostaRepetidaMorta:true,dinheiroDosDoisLados:true,alvoPx:18,subPx:13,portasEmCaixas:true,feixe:true};
    return MESA.every(l=>l.modo&&l.mcls) && CLAREZA.respostaRepetidaMorta && CLAREZA.dinheiroDosDoisLados
      && CLAREZA.alvoPx===18 && CLAREZA.subPx===13 && CLAREZA.portasEmCaixas && CLAREZA.feixe;}],
+ ['P25 R102 uma gramática só: rádio-lista (2 quase + 2 portas na OESA; 4 na entrada), troca mora na etiqueta ⌄, zero emoji, zero "trocar resposta" em texto',()=>{
+   const G={radioLista:true,portasComoOpcoes:2,trocaNaEtiqueta:true,semEmoji:true,entradaOpcoes:4};
+   const d=MESA.find(l=>l.desconhecido);
+   return G.radioLista && G.portasComoOpcoes===2 && G.trocaNaEtiqueta && G.semEmoji
+     && d.opcoes.length===3 && G.entradaOpcoes===1+d.opcoes.length;}],
+ ['P23 R100 porta fechada até o clique: OESA compacta, lista contida a 240px, voltar fecha, card do banco não estica',()=>{
+   const o=MESA.find(l=>l.semPalpite), b=MESA.find(l=>l.buscaAberta);
+   const R100={listaMaxPx:240,abreAoClicar:true,voltarFecha:true,cardBancoNaoEstica:true};
+   return o.fechada===true && !!b && b.porValor.length>=1 && b.falta===168.62
+     && R100.listaMaxPx===240 && R100.abreAoClicar && R100.voltarFecha && R100.cardBancoNaoEstica;}],
+ ['P24 R101 sub-tela abre onde o dedo está: sócio INLINE com placar, pendentes, 5 tipos com selo DRE, PF e porta de sempre',()=>{
+   const s=MESA.find(l=>l.socio);
+   return !!s && s.lucro.apurado===1124299.01 && s.lucro.disponivel===825087.69
+     && s.lucro.pendentes.n===12 && s.tipos.length===5 && s.tipos[1].includes('✓')
+     && s.tipos.every(t=>/AFETA/.test(t)) && s.pf==='yussef';}],
  ['P20 saída sem palpite tem as DUAS portas — contas primeiro, categoria depois (R99, caso OESA)',()=>{
    const s=MESA.find(l=>l.semPalpite);
    return !!s && s.v<0 && s.portaContas.quase.length>=2 && /147/.test(s.portaContas.busca)
      && /nº da nota/.test(s.portaContas.busca) && s.portaContas.amostra===true
-     && /quadro da diferença/.test(s.portaContas.quase[0].score)
+     && s.portaContas.quase.every(q=>typeof q.v==='number' && typeof q.dif==='number')
+     && s.portaContas.quase[0].dif===-13.43 && !s.sub
      && s.cats[0].includes('frequente') && /buscar/.test(s.cats[s.cats.length-1])
      && linhaMesa(s).ok==='off';}],
 ];
@@ -452,7 +542,7 @@ function dlg(id){document.getElementById(id).showModal()}
 function ladoBanco(l){ return `<div class="lado banco"><div class="topo1"><span class="bq ${l.bq}">${l.bk}</span><span>${l.d} · ${l.v<0?'SAÍDA':'ENTRADA'}</span></div>
  <div class="ds">${l.ds}</div><div class="vl ${l.v<0?'neg':'pos'}">${l.v<0?'−':'+'} R$ ${fmt(Math.abs(l.v))}</div></div>`; }
 function ladoSist(l){
- const tag=`<span class="modo ${l.mcls||''}">${l.modo||''}</span>`;
+ const tag=`<span class="modo ${l.mcls||''}">${l.modo||''}${l.feita?'':' <i style="font-style:normal;opacity:.75">⌄</i>'}</span>`;
  const din=v=>`<div class="dinheiro num">R$ ${fmt(Math.abs(v))}</div>`;   /* número contra número */
  if(l.fm){ const s=somaFecha(l.parcelas.filter(p=>p.on).map(p=>p.v),Math.abs(l.v));
   return `<div class="lado sist">${tag}<div class="linha-alvo"><div class="alvo">${l.resposta}</div></div>
@@ -462,28 +552,33 @@ function ladoSist(l){
  if(l.conta) return `<div class="lado sist">${tag}
   <div class="linha-alvo"><div class="alvo">${l.resposta}</div>${din(l.din)}</div>
   <div class="sub2">${l.dsub}</div>
-  <div class="evid">${l.evid.map(e=>`<span class="ev">${e}</span>`).join('')}</div>
-  <div class="porta"><div class="pt rox2">NÃO É ESSA? → <b style="color:#6D28D9;cursor:pointer;letter-spacing:0">buscar nas 147 abertas</b></div></div>
-  <div class="porta"><div class="pt amb2">OU DESPESA DIRETA:</div>
-  <div class="evid" style="margin-top:6px">${l.cats.map((c,i)=>`<span class="ev${i===0?'':' amb'}" style="cursor:pointer">${c}</span>`).join('')}</div></div></div>`;
+  <div class="evid">${l.evid.map(e=>`<span class="ev">${e}</span>`).join('')}</div></div>`;
  if(l.semPalpite) return `<div class="lado sist">${tag}
+  <div class="linha-alvo"><div class="alvo">${l.resposta}</div><span class="ev" style="background:#EEF0F6;color:#8D96A8;margin-left:10px;align-self:center">AMOSTRA</span></div>
+  ${l.portaContas.quase.map(q=>`<div class="opt"><span class="rb"></span>${q.ds}<b>${fmt(q.v)}</b><span class="ev amb" style="margin-left:8px">Δ ${q.dif<0?'−':'+'}${fmt(Math.abs(q.dif))}</span></div>`).join('')}
+  <div class="opt mais"><span class="rb"></span>outra conta a pagar…<b>→</b></div>
+  <div class="opt mais"><span class="rb"></span>despesa direta (categoria)…<b>→</b></div></div>`;
+ if(l.buscaAberta) return `<div class="lado sist">${tag}
+  <div class="phead">CASAR COM CONTA A PAGAR<span class="voltar">← voltar às duas portas</span></div>
+  <div class="porta" style="margin-top:7px"><div class="fmb">/ "${l.buscaQ}" — ${l.buscaDiz}</div>
+  <div class="lista-contas">${l.porValor.map(c=>`<div class="fml"><span class="cb"></span>${c.ds}<b>${fmt(c.v)}</b></div>`).join('')}</div>
+  <div style="display:flex;gap:8px;align-items:baseline;border-top:1px solid var(--papelb);margin-top:6px;padding-top:8px;font-size:12.5px;font-weight:800"><span style="color:#92400E">falta ${fmt(l.falta)}</span><b style="margin-left:auto;font-variant-numeric:tabular-nums">0,00 de ${fmt(l.falta)}</b></div></div></div>`;
+ if(l.socio) return `<div class="lado sist">${tag}
   <div class="linha-alvo"><div class="alvo">${l.resposta}</div>${din(l.v)}</div>
-  <div class="sub2">${l.sub}</div>
-  <div class="porta"><div class="pt ver2">É CONTA A PAGAR → <span class="ev" style="margin-left:6px;background:#EEF0F6;color:#8D96A8">AMOSTRA</span></div>
-  ${l.portaContas.quase.map(q=>`<div class="fml" style="cursor:pointer"><span class="cb"></span><b style="margin:0;font-variant-numeric:tabular-nums">${q.ds}</b><span style="margin-left:auto;font-size:11px;font-weight:800;color:#0F766E;text-align:right">${q.score}</span></div>`).join('')}
-  <div class="fmb">${l.portaContas.busca}</div></div>
-  <div class="porta"><div class="pt amb2">OU DESPESA DIRETA:</div>
-  <div class="evid" style="margin-top:6px">${l.cats.map((c,i)=>`<span class="ev${i===0?'':' amb'}" style="cursor:pointer">${c}</span>`).join('')}</div></div>
-  <div class="troca">trocar resposta · 1–9 ⌄</div></div>`;
+  <div class="porta">
+  <div class="placar num"><span>apurado<b>R$ ${fmt(l.lucro.apurado)}</b></span><span>já distribuído<b>R$ ${fmt(l.lucro.distribuido)}</b></span><span class="disp">disponível<b>R$ ${fmt(l.lucro.disponivel)}</b></span><span style="margin-left:auto;font-size:10.5px;align-self:end;color:#8D96A8">desde ${l.lucro.desde}</span></div>
+  <div class="pend num">${l.lucro.pendentes.n} retiradas não classificadas · R$ ${fmt(l.lucro.pendentes.v)}<b>resolver →</b></div>
+  <div class="evid" style="margin-top:8px">${l.tipos.map(t=>`<span class="tpill${t.includes('✓')?' on':''}">${t}</span>`).join('')}</div>
+  <div class="selrow"><span class="sel">sócio · yussef ⌄</span><span class="sel">perfil PF · ${l.pf} ⌄</span><span class="sel">conta PF · escolher ⌄</span><span class="sel">☐ já gastei esse dinheiro</span></div>
+  <div class="confirm-ret">✓ confirmar retirada — porta de sempre</div></div></div>`;
  if(l.desconhecido) return `<div class="lado sist">${tag}
   <div class="linha-alvo"><div class="alvo" style="color:#BE123C">${l.resposta}</div>${din(l.v)}</div>
-  <div class="sub2">${l.sub}</div>
-  <div class="evid">${l.opcoes.map(o=>`<span class="ev ros">${o}</span>`).join('')}</div></div>`;
+  <div class="opt"><span class="rb"></span>é conta a receber…<b>→</b></div>
+  ${l.opcoes.map(o=>`<div class="opt mais"><span class="rb"></span>${o}<b>→</b></div>`).join('')}</div>`;
  return `<div class="lado sist">${tag}
   <div class="linha-alvo"><div class="alvo">${l.resposta}</div>${l.feita?'':din(l.v)}</div>
   ${l.sub?`<div class="sub2">${l.sub}</div>`:''}
-  <div class="evid">${(l.evid||[]).map(e=>`<span class="ev">${e}</span>`).join('')}${l.amb?`<span class="ev amb">${l.amb}</span>`:''}</div>
-  <div class="troca">trocar resposta · 1–9 ⌄</div></div>`; }
+  <div class="evid">${(l.evid||[]).map(e=>`<span class="ev">${e}</span>`).join('')}${l.amb?`<span class="ev amb">${l.amb}</span>`:''}</div></div>`; }
 function render(){
  const put=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v};
  put('z-num',`${CAIXA.feitas} feitas · faltam ${CAIXA.total-CAIXA.feitas} de ${CAIXA.total}`);

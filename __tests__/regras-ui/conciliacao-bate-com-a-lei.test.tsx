@@ -1,6 +1,6 @@
 /**
- * ⭐⭐⭐ A MESA BATE COM A LEI — `docs/conciliacao-referencia.html` (v3 APROVADA, 30/11/2026 21h13:
- * R99 duas portas no sem-palpite + UP DE VIDA + CLAREZA DE LEITURA; v2 de 29/11 por baixo).
+ * ⭐⭐⭐ A MESA BATE COM A LEI — `docs/conciliacao-referencia.html` (v4 APROVADA, 30/11/2026 22h01:
+ * R100 porta fechada até o clique · R101 sub-tela inline · R102 uma gramática só; v3 e v2 por baixo).
  *
  *   1. o título EXATO da lei e o script dela passando os pinos em node;
  *   2. os 19 PINOS rodando contra a LIB REAL: as funções da referência são TROCADAS pelas da lib
@@ -17,7 +17,11 @@ import { join } from 'node:path'
 import vm from 'node:vm'
 import { renderToStaticMarkup } from 'react-dom/server'
 import * as M from '@/lib/conciliacao/regua-da-mesa'
-import { PELE, ACABAMENTO, VIDA } from '@/lib/conciliacao/pele-da-mesa'
+import { PELE, ACABAMENTO, VIDA, GRAMATICA } from '@/lib/conciliacao/pele-da-mesa'
+import { SocioNaMesa } from '@/components/conciliacao/mesa/socio-na-mesa'
+import { posicaoDoSocio, corpoDaRetirada, podeConfirmarRetirada, estadoInicial, type ContextoDaRetirada } from '@/lib/conciliacao/socio-na-mesa'
+import { buildPontePayload } from '@/lib/bridges/build-ponte-payload'
+import { KIND_INFO } from '@/lib/withdrawals/tipos-da-retirada'
 import { quasePalpitesPorNome } from '@/lib/conciliacao/quase-palpite'
 import type { ContaAberta } from '@/lib/conciliacao/mesa-extras'
 import type { LinhaDoPar } from '@/lib/transfers/pareador-de-lei'
@@ -69,7 +73,7 @@ function pinosContraALib() {
 
 describe('a lei é a aprovada e roda', () => {
   it('título exato + o script da lei passa os pinos dela em node', () => {
-    expect(LEI).toContain('<title>CONCILIAÇÃO (financeiro) — referência v3 APROVADA</title>')
+    expect(LEI).toContain('<title>CONCILIAÇÃO (financeiro) — referência v4 APROVADA</title>')
     const ctx: Record<string, unknown> = { console: { log: () => {} } }
     vm.createContext(ctx)
     vm.runInContext(`${SCRIPT}\n;globalThis.__r=rodaPinos()`, ctx)
@@ -77,10 +81,10 @@ describe('a lei é a aprovada e roda', () => {
   })
 })
 
-describe('⭐ os 22 pinos da lei contra a LIB REAL', () => {
+describe('⭐ os 25 pinos da lei contra a LIB REAL', () => {
   const L = pinosContraALib()
-  it('são 22, e TODOS passam com as funções da lib no lugar das da lei', () => {
-    expect(L.PINOS).toHaveLength(22)
+  it('são 25, e TODOS passam com as funções da lib no lugar das da lei', () => {
+    expect(L.PINOS).toHaveLength(25)
     const falhos = L.PINOS.filter(([, fn]) => { try { return !fn() } catch { return true } }).map(([n]) => n)
     expect(falhos).toEqual([])
   })
@@ -146,7 +150,7 @@ describe('⭐ R99 — a tecla "/" e o modo da resposta (lib)', () => {
     expect(M.alvoDaBarra({ palpite: false, par: true, desconhecido: false, sentido: 'SAIDA' })).toBe('MESA')
     expect(M.alvoDaBarra({ palpite: false, par: false, desconhecido: true, sentido: 'SAIDA' })).toBe('MESA')
   })
-  it('as 8 ETIQUETAS são exatamente as da mesa da lei (texto e cor da classe)', () => {
+  it('as 9 ETIQUETAS são exatamente as da mesa da lei (texto e cor da classe) — v4 traz RETIRADA DE SÓCIO', () => {
     const L = pinosContraALib() as unknown as { MESA: { modo: string; mcls: string }[] }
     const daLei = new Map(L.MESA.map((l) => [l.modo, l.mcls.replace('m-', '')]))
     const daLib = new Map(Object.values(M.ETIQUETAS).map((e) => [e.texto, e.tom]))
@@ -184,6 +188,23 @@ describe('R84 — a pele por VALOR', () => {
     const valores = (o: unknown): string[] => typeof o === 'string' ? [o] : o && typeof o === 'object' ? Object.entries(o).filter(([k]) => k !== 'px').flatMap(([, v]) => valores(v)) : []
     for (const v of valores(VIDA)) expect(RESOLVIDO, v).toContain(v)
   })
+  it('⭐ v4 GRAMÁTICA — rádio-lista, cabeçalho, voltar, placar, pendentes, pílulas, seletores e confirmar: todo valor está na lei', () => {
+    const valores = (o: unknown): string[] => typeof o === 'string' ? [o] : o && typeof o === 'object' ? Object.entries(o).filter(([k]) => k !== 'px').flatMap(([, v]) => valores(v)) : []
+    for (const v of valores(GRAMATICA)) expect(RESOLVIDO, v).toContain(v)
+    expect(regra('.opt')).toContain(`border:1.5px solid ${GRAMATICA.opt.borda}`)
+    expect(regra('.opt:hover')).toBe(`border-color:${GRAMATICA.opt.bordaFoco}`)
+    expect(regra('.opt.mais')).toBe(`border-style:dashed;color:${GRAMATICA.opt.maisTinta}`)
+    expect(regra('.tpill.on')).toBe(`background:${GRAMATICA.tpill.onFundo};color:#fff;box-shadow:${GRAMATICA.tpill.onSombra}`)
+    expect(regra('.confirm-ret')).toContain(`background:${GRAMATICA.confirmar.fundo};color:${GRAMATICA.confirmar.tinta}`)
+    const px = (sel: string, prop: string) => Number(regra(sel).match(new RegExp(`(?:^|;)${prop}:([\\d.]+)px`))?.[1])
+    const P = GRAMATICA.px
+    expect(px('.opt', 'font-size')).toBe(P.opt); expect(px('.opt b', 'font-size')).toBe(P.optValor); expect(px('.opt .rb', 'width')).toBe(P.bolinha)
+    expect(px('.phead', 'font-size')).toBe(P.phead); expect(px('.voltar', 'font-size')).toBe(P.voltar)
+    expect(px('.lista-contas', 'max-height')).toBe(P.listaMax); expect(P.listaMax).toBe(240)
+    expect(px('.placar', 'font-size')).toBe(P.placar); expect(px('.placar b', 'font-size')).toBe(P.placarValor)
+    expect(px('.pend', 'font-size')).toBe(P.pend); expect(px('.tpill', 'font-size')).toBe(P.tpill)
+    expect(px('.selrow', 'font-size')).toBe(P.sel); expect(px('.confirm-ret', 'font-size')).toBe(P.confirmar)
+  })
   it('⭐ v3 CLAREZA — as MEDIDAS da leitura são as da lei (px por regra, nunca "parecido")', () => {
     const px = (sel: string, prop: string) => Number(regra(sel).match(new RegExp(`(?:^|;)${prop}:([\\d.]+)px`))?.[1])
     const P = VIDA.px
@@ -207,6 +228,8 @@ describe('R84 — a pele por VALOR', () => {
   })
 })
 
+/** o texto VISÍVEL (sem tags) — o que o dono lê */
+const visivel = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 const apoio = (linhas: LinhaDaCaixaDTO[]): ApoioDaMesa => ({
   empresaId: 'e1', categorias: [{ id: 'c1', name: 'MP Bebidas', type: 'EXPENSE', dreGroup: 'CUSTO_PRODUTO_VENDIDO' }],
   frequentes: { EXPENSE: ['c1'], INCOME: [] }, abertas: ABERTAS_OESA, cartoes: [], contratos: [], investimentos: [],
@@ -222,63 +245,137 @@ const render = (l: LinhaDaCaixaDTO, extra: Partial<Parameters<typeof LinhaDaMesa
 
 describe('R82 — a linha da mesa renderizada', () => {
   const credito = base({ id: 'l2', tipo: 'CREDIT', valor: 2500, descricao: 'CRED PIX QR COD EST', conta: 'banco caixa', sentido: 'ENTRADA' })
-  it('o par: banco | ⇄ roxo | "É o par — banco caixa" com as evidências e o retroativo', () => {
+  /** as opções da rádio-lista na ordem, com a espécie (opcao/mais) */
+  const opcoes = (h: string) => [...h.matchAll(/data-opt="(opcao|mais)"[^>]*>.*?<span class="min-w-0">([^<]*)<\/span>/g)].map((m) => `${m[1]}:${m[2]}`)
+  const PALPITE_CASAR = { acao: 'CASAR_PAGAR' as const, familia: '🧾 CASAR COM CONTA A PAGAR', titulo: 'Bortolazzo Bebidas', detalhe: 'nascida da NF', diferenca: '✓ valor exato — fecha em R$ 0,00', botao: '', alvo: { contaId: 'p1' }, confianca: 'ALTA' as const, diferencaValor: 0, alvoDetalhe: { descricao: 'BORTOLAZZO NF 1', valor: 5479.2, vencimento: '2026-11-30', fornecedor: 'Bortolazzo Bebidas' } }
+
+  it('o par: banco | ⇄ roxo | "É o par — banco caixa" com as evidências; a etiqueta abre o cartão COM o ⌄', () => {
     const h = render(base({}), { par: { debitoId: 'l1', creditoId: 'l2', confianca: 0.85, evidencias: ['valor exato ✓', 'mesmo dia ✓', 'direções opostas ✓', 'duas contas tuas ✓'], retroativo: 'chegou 2 dias depois — retroativo ✓', camada1: false } }, [credito])
     expect(h).toContain('data-lado="banco"'); expect(h).toContain('data-lado="sistema"')
-    // ⭐ v3 CLAREZA — o rótulo repetido MORREU do cartão; a etiqueta de MODO abre a resposta
     expect(h).not.toContain('O SISTEMA RESPONDE')
-    expect(cartaoDaResposta(h)).toMatch(/^[^>]*>\s*<span[^>]*data-modo="PAR"[^>]*>PAR ⇄<\/span>/)
-    expect(h).toContain('data-ok="rox"'); expect(h).toContain('⇄'); expect(h).toContain('É o par — banco caixa')
+    expect(cartaoDaResposta(h)).toMatch(/^[^>]*>\s*<div><button[^>]*data-modo="PAR"[^>]*data-etiqueta-troca[^>]*>PAR ⇄<i[^>]*>⌄<\/i><\/button>/)
+    expect(h).toContain('data-ok="rox"'); expect(h).toContain('É o par — banco caixa')
     expect(h).toMatch(/data-dinheiro="true">R\$ 2\.500,00</)
     for (const e of ['valor exato ✓', 'mesmo dia ✓', 'direções opostas ✓', 'duas contas tuas ✓', 'chegou 2 dias depois — retroativo ✓']) expect(h).toContain(e)
     expect(h).toContain('− R$ 2.500,00')
   })
-  it('R70 — destino desconhecido grita com as 3 respostas INLINE (botões, nunca link)', () => {
+  it('⭐ R102 — a ENTRADA sem par: rádio-lista de 4 (a porta de receber primeiro, as 3 de hoje depois, MESMA espécie)', () => {
     const h = render(base({ id: 'l3', tipo: 'CREDIT', valor: 6290.64, descricao: 'CREDITO TRANSFERENCIA CAIXA', sentido: 'ENTRADA' }), { desconhecido: true })
     expect(h).toContain('QUE CONTA É ESSA?')
-    // ⭐ R99 — a entrada sem par ganha a PRIMEIRA porta, no feminino, antes das 3 de hoje
-    const botoes = [...h.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((m) => m[1])
-    expect(botoes.slice(0, 4)).toEqual(['é conta a receber → buscar nas abertas', 'cadastrar a conta…', 'é transferência minha', 'outra resposta…'])
-    expect(h).toContain('data-ok="off"')
-    expect(h).toContain('data-modo="RESPONDER"')
+    expect(opcoes(h)).toEqual(['opcao:é conta a receber…', 'mais:cadastrar a conta…', 'mais:é transferência minha', 'mais:outra resposta…'])
+    expect(h).toMatch(/data-busca-contas="true"[^>]*data-opt="opcao"/)
+    expect(h).toContain('data-ok="off"'); expect(h).toContain('data-modo="RESPONDER"')
   })
-  it('⛔ a SAÍDA pra conta tua (R70) NÃO ganha a porta de contas a receber', () => {
+  it('⛔ a SAÍDA pra conta tua (R70) NÃO ganha a porta de contas a receber: 3 opções', () => {
     const h = render(base({ id: 'l3s', descricao: 'TRANSFERENCIA ENVIADA CAIXA' }), { desconhecido: true })
-    expect(h).not.toContain('é conta a receber')
+    expect(opcoes(h)).toEqual(['mais:cadastrar a conta…', 'mais:é transferência minha', 'mais:outra resposta…'])
     expect(h).not.toContain('data-busca-contas')
   })
-  it('⭐⭐ R99 — a SAÍDA SEM PALPITE (OESA) tem as DUAS portas: contas PRIMEIRO, categoria depois', () => {
+  it('⭐⭐ R100/R102 — a SAÍDA SEM PALPITE (OESA) nasce FECHADA: até 2 quase (valor + Δ) e as 2 portas como opções; zero prosa', () => {
     const h = render(base({ id: 'oesa', valor: 700.47, data: '2026-11-30', descricao: LINHA_OESA.descricao, conta: 'stone' }))
-    const contas = h.indexOf('data-porta="contas"'), cat = h.indexOf('data-porta="categoria"')
-    expect(contas).toBeGreaterThan(0); expect(cat).toBeGreaterThan(contas)
-    expect(h).toContain('>É CONTA A PAGAR →<'); expect(h).toContain('>OU DESPESA DIRETA:<')
+    expect(opcoes(h)).toEqual([
+      'opcao:OESA COMERCIO E REPR. · venceu 25/11 · NF 51.340 ✓', 'opcao:OESA COMERCIO E REPR. · vence 09/12 · NF 51.999 ✓',
+      'mais:outra conta a pagar…', 'mais:despesa direta (categoria)…',
+    ])
     expect([...h.matchAll(/data-quase="([^"]+)"/g)].map((m) => m[1])).toEqual(['oesa1', 'oesa2'])
-    expect(h).toContain('OESA COMERCIO E REPR. · 713,90 · venceu 25/11 · NF 51.340 ✓')
-    expect(h).toContain('nome bate · valor difere −13,43 → quadro da diferença')
-    expect(h).toContain('placeholder="/ buscar nas 4 abertas — nome · valor · vencimento · nº da nota"')
-    expect(h).toContain('MP Bebidas · frequente'); expect(h).toContain('buscar categoria…')
+    expect([...h.matchAll(/data-delta="true">([^<]*)</g)].map((m) => m[1])).toEqual(['Δ −13,43', 'Δ −727,33'])
+    expect(h).toMatch(/713,90<\/b>/)
+    // ⛔ porta FECHADA: nenhuma caixa aberta, nenhuma lista, nenhuma categoria por padrão
+    expect(h).not.toContain('data-porta='); expect(h).not.toContain('data-busca-abertas'); expect(h).not.toContain('MP Bebidas')
+    // ⛔ zero prosa: o subtítulo-explicação e o "porquê" escrito morreram
+    const v = visivel(h)
+    for (const morto of ['sem palpite', 'o automático falhou', 'nome bate', 'quadro da diferença', 'trocar resposta']) expect(v, morto).not.toContain(morto)
     expect(h).toContain('data-ok="off"'); expect(h).toContain('data-modo="RESPONDER"')
     expect(h).toMatch(/data-dinheiro="true">R\$ 700,47</)
-    expect(h).toContain('data-chip-banco')
   })
-  it('⭐ a ENTRADA sem palpite tem as mesmas duas portas no feminino (conta a receber · receita direta)', () => {
+  it('⭐ R102 — as portas são da MESMA espécie (linha-opção), tracejadas; e a lista mostra no máximo 2 quase-palpites', () => {
+    const h = render(base({ id: 'oesa', valor: 700.47, data: '2026-11-30', descricao: LINHA_OESA.descricao }))
+    const estilos = [...h.matchAll(/<button[^>]*data-opt="(opcao|mais)"[^>]*style="([^"]*)"/g)].map((m) => `${m[1]}|${/border:1\.5px (dashed|solid)/.exec(m[2])?.[1]}`)
+    expect(estilos).toEqual(['opcao|solid', 'opcao|solid', 'mais|dashed', 'mais|dashed'])
+    const tres = M.opcoesDoSemPalpite('SAIDA', [1, 2, 3].map((i) => ({ contaId: `q${i}`, texto: `q${i}`, valor: i, diferenca: i })))
+    expect(tres.map((o) => o.chave)).toEqual(['q1', 'q2', 'outra-conta', 'direta'])
+  })
+  it('⭐ a ENTRADA sem palpite: as mesmas portas no feminino (outra conta a receber… · receita direta…)', () => {
     const h = render(base({ id: 'ent', tipo: 'CREDIT', sentido: 'ENTRADA', valor: 700.47, descricao: 'TED OESA DEVOLUCAO' }))
-    expect(h).toContain('>É CONTA A RECEBER →<'); expect(h).toContain('>OU RECEITA DIRETA:<')
+    expect(opcoes(h).slice(-2)).toEqual(['mais:outra conta a receber…', 'mais:receita direta (categoria)…'])
     expect([...h.matchAll(/data-quase="([^"]+)"/g)].map((m) => m[1])).toEqual(['receber'])
   })
-  it('palpite de confiança ALTA acende o OK verde; nenhum <a href> na linha (R75/R81)', () => {
+  it('⭐ R100 — a porta ABERTA (tecla 1 = casar, o mesmo estado do clique em "outra conta…"): cabeçalho, ← voltar e a lista CONTIDA a 240px', () => {
+    const h = render(base({ id: 'oesa', valor: 700.47, data: '2026-11-30', descricao: LINHA_OESA.descricao, conta: 'stone' }), { trocaPedida: 1 })
+    expect(h).toMatch(/data-phead="true">CASAR COM CONTA A PAGAR<button[^>]*data-voltar="true">← voltar às duas portas<\/button>/)
+    expect(h).toMatch(/style="max-height:240px"[^>]*data-lista-contas/)
+    expect(h).toContain('placeholder="/ buscar nas 4 abertas — nome · valor · vencimento · nº da nota"')
+    expect(h).not.toContain('data-radio-lista') // a lista fechada saiu: a porta aberta ocupa o lugar
+    expect(h).toContain('data-modo="CASAR_CONTA"')
+  })
+  it('⭐ R100 — o PALPITE de conta (Bortolazzo) é ENXUTO: etiqueta ⌄ + alvo + valor · sub · selos; nenhuma caixa aberta', () => {
+    const h = render(base({ id: 'bort', valor: 5479.2, descricao: 'BOLETO BORTOLAZZO BEBIDAS', categoriaDaConta: 'MP Bebidas', palpite: PALPITE_CASAR }))
+    expect(h).toContain('Bortolazzo Bebidas'); expect(h).toMatch(/data-dinheiro="true">R\$ 5\.479,20</)
+    expect(h).toContain('valor exato ✓'); expect(h).toContain('data-etiqueta-troca')
+    expect(h).not.toContain('data-porta='); expect(h).not.toContain('data-opt=')
+    for (const morto of ['NÃO É ESSA', 'DESPESA DIRETA', 'trocar resposta']) expect(visivel(h), morto).not.toContain(morto)
+    expect(h).toContain('data-ok="go"')
+  })
+  it('palpite de confiança ALTA acende o OK verde; nenhum <a href> na linha (R75/R81); a troca mora no ⌄, nunca em texto', () => {
     const h = render(base({ id: 'l4', valor: 120, tipo: 'CREDIT', sentido: 'ENTRADA', descricao: 'BANRICOMPRAS', palpite: { acao: 'CATEGORIA', familia: '⚙︎ REGRA APRENDIDA', titulo: 'Tarifas', detalhe: 'regra', diferenca: '✓ valor exato — fecha em R$ 0,00', botao: '', alvo: { categoryId: 'c9' }, confianca: 'ALTA', diferencaValor: 0 } }))
     expect(h).toContain('data-ok="go"')
     expect(h).not.toMatch(/<a\s[^>]*href/)
-    expect(h).toContain('trocar resposta · 1–9')
-    expect(h).toContain('data-modo="REGRA_TUA"')
+    expect(visivel(h)).not.toContain('trocar resposta')
+    expect(h).toMatch(/data-modo="REGRA_TUA"[^>]*data-etiqueta-troca/)
   })
-  it('⭐ as 8 etiquetas renderizam com o texto e a cor da lei', () => {
+  it('⛔ R102 — zero emoji nos controles da linha (todos os estados)', () => {
+    const estados = [
+      render(base({ id: 'oesa', valor: 700.47, data: '2026-11-30', descricao: LINHA_OESA.descricao })),
+      render(base({ id: 'l3', tipo: 'CREDIT', sentido: 'ENTRADA', descricao: 'CREDITO TRANSFERENCIA CAIXA' }), { desconhecido: true }),
+      render(base({ id: 'bort', valor: 5479.2, palpite: PALPITE_CASAR, categoriaDaConta: 'x' })),
+      ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => render(base({ id: `t${n}`, valor: 700.47, descricao: LINHA_OESA.descricao }), { trocaPedida: n })),
+    ]
+    for (const h of estados) expect(visivel(h).match(/\p{Extended_Pictographic}/gu) ?? []).toEqual([])
+  })
+  it('⭐ as 9 etiquetas renderizam com o texto e a cor da lei; com troca, o ⌄ vem junto', () => {
     for (const [modo, e] of Object.entries(M.ETIQUETAS)) {
       const h = renderToStaticMarkup(<EtiquetaDeModo modo={modo as M.ModoDaResposta} />)
       expect(h, modo).toContain(`>${e.texto}</span>`)
       expect(h, modo).toContain(`background:${VIDA.modo[e.tom].fundo}`)
     }
+    expect(renderToStaticMarkup(<EtiquetaDeModo modo="CASAR_CONTA" onTrocar={() => {}} />)).toMatch(/<button[^>]*>CASAR CONTA<i[^>]*>⌄<\/i><\/button>/)
+  })
+})
+
+/** o contexto da RGE SUL da lei (placar, pendentes, sócio, perfil PF com conta) */
+const CTX_RGE: ContextoDaRetirada = {
+  socios: [{ id: 's1', nome: 'yussef', papel: 'SOCIO' }],
+  profiles: [{ id: 'pf1', name: 'yussef', accounts: [{ id: 'cpf1', name: 'nubank', bankName: 'Nubank' }], expenseCategories: [{ id: 'g1', name: 'Escola' }] }],
+  lucroContext: { desde: '2026-05', lucroApurado: 1124299.01, distribuido: 299211.32, disponivel: 825087.69, negativo: false, naoClassificado: { count: 12, valor: 13216.1 } },
+}
+describe('⭐⭐ R101 — o painel do sócio na LINHA (lib + render)', () => {
+  it('a pele compacta da lei: placar numa linha, pendentes com "resolver →", 5 tipos com o selo DRE, sócio · perfil · conta · "já gastei" · confirmar', () => {
+    const h = renderToStaticMarkup(<SocioNaMesa empresaId="e1" linhaId="rge" contexto={CTX_RGE} tipoInicial="DISTRIBUICAO" onConfirmado={() => {}} onPular={() => {}} />)
+    const v = visivel(h)
+    for (const t of ['apurado R$ 1.124.299,01', 'já distribuído R$ 299.211,32', 'disponível R$ 825.087,69', 'desde 05/2026', '12 retiradas não classificadas · R$ 13.216,10', 'resolver →', 'já gastei esse dinheiro', 'confirmar retirada']) expect(v, t).toContain(t)
+    const tipos = [...h.matchAll(/data-tipo="([A-Z_]+)" aria-pressed="(true|false)"[^>]*>([^<]*)</g)].map((m) => `${m[2] === 'true' ? '●' : '○'} ${m[3]}`)
+    expect(tipos).toEqual(['○ Pró-labore · AFETA DRE', '● Distribuição de Lucros ✓ · NÃO AFETA DRE', '○ Reembolso · AFETA DRE', '○ Adiantamento · NÃO AFETA DRE', '○ Genérica · NÃO AFETA DRE'])
+    for (const d of ['data-sel-socio', 'data-sel-perfil', 'data-sel-conta', 'data-ja-gastei', 'data-confirmar-retirada']) expect(h, d).toContain(d)
+    expect(visivel(h).match(/\p{Extended_Pictographic}/gu) ?? []).toEqual([])
+  })
+  it('os tipos e o "afeta DRE" são os MESMOS do painel antigo (uma fonte só)', () => {
+    expect(Object.keys(KIND_INFO)).toEqual(['PRO_LABORE', 'DISTRIBUICAO', 'REEMBOLSO', 'ADIANTAMENTO', 'RETIRADA_SOCIOS'])
+    expect(Object.values(KIND_INFO).map((k) => k.affectsDre)).toEqual([true, false, true, false, false])
+  })
+  it('⛔ a porta é a de sempre: o corpo da mesa = `buildPontePayload` do painel antigo, campo a campo; a regra do confirmar é a mesma', () => {
+    const e = { ...estadoInicial(CTX_RGE, 'DISTRIBUICAO'), socioId: 's1' }
+    expect(e).toMatchObject({ profileId: 'pf1', accountId: 'cpf1' }) // perfil único → conta única (auto, igual)
+    expect(podeConfirmarRetirada(e)).toBe(true)
+    expect(podeConfirmarRetirada({ ...e, spendChecked: true })).toBe(false) // "já gastei" exige a categoria do gasto
+    for (const x of [e, { ...e, spendChecked: true, spendCategoryId: 'g1' }]) {
+      expect(corpoDaRetirada('e1', 'rge', x)).toEqual(buildPontePayload({ companyId: 'e1', pjTransactionId: 'rge', profileId: x.profileId, pfBankAccountId: x.accountId, kind: x.kind, socioPFId: x.socioId, spendChecked: x.spendChecked, spendCategoryId: x.spendCategoryId }))
+    }
+  })
+  it('⭐ ONDE abre: logo depois da linha; se ela saiu da caixa, NO LUGAR dela; nunca no topo por padrão', () => {
+    expect(posicaoDoSocio(['a', 'rge', 'c'], 'rge', 'c')).toBe(2)
+    expect(posicaoDoSocio(['a', 'c', 'd'], 'rge', 'c')).toBe(1) // a RGE saiu da caixa: entra antes da "c", onde ela estava
+    expect(posicaoDoSocio(['a', 'c'], 'rge', null)).toBe(2) // era a última: fica no fim
+    expect(posicaoDoSocio(['b', 'c'], 'rge', 'b')).toBe(0) // era a primeira: topo é o LUGAR dela
   })
 })
 
@@ -305,6 +402,25 @@ describe('a mesa no USO (sem comentário)', () => {
     expect(MESA).toContain("'/api/conciliacao/bulk-confirmar', { empresaId, prontos: prontos.map((l) => l.id) }")
     for (const t of ['ZERAR A CAIXA', 'modo turbo', 'confirmar {prontos.length} pronto', 'faltam {fila.length}', 'no teu ritmo', 'S pular', 'U desfazer o último', 'esc voltar pra mesa', 'O BANCO DIZ', 'O SISTEMA RESPONDE']) expect(MESA + LINHA).toContain(t)
     expect(MESA).toContain('tempoRestante(fila.length, ritmo?.porMinuto ?? 0)')
+  })
+  it('⛔ v4 — travas: a troca em TEXTO, o subtítulo-explicação e as caixas abertas por padrão NÃO voltam; o sócio NÃO teleporta pro topo', () => {
+    expect(LINHA).not.toContain('trocar resposta')
+    expect(LINHA).not.toContain('o automático falhou')
+    expect(LINHA).not.toMatch(/NÃO É ESSA\? →|OU DESPESA DIRETA:|É CONTA A PAGAR →/)
+    expect(LINHA).toContain('<EtiquetaDeModo modo={modo} onTrocar={() => setMenu(!menu)} aberta={menu} />')
+    // a rádio-lista vem da régua e as portas são opções dela
+    expect(LINHA).toContain('opcoesDoSemPalpite(l.sentido,')
+    expect(LINHA).toContain('opcoesDoDesconhecido(l.sentido).map(')
+    expect(LINHA).toContain('style={{ maxHeight: GRAMATICA.px.listaMax }}')
+    // ⭐ R101 — o painel do sócio: sem WithdrawalPanel no topo; entra na fila pela régua e no turbo junto da linha
+    expect(MESA).not.toContain('WithdrawalPanel')
+    expect(MESA).not.toContain('data-ponte-do-socio')
+    expect(MESA).toContain('out.splice(posicaoDoSocio(ls.map((l) => l.id), ponte.linha.id, ponte.antesDe), 0, linhaDoSocio)')
+    expect(MESA).toContain('{comSocio(fila, (l, i) => linha(l, i))}')
+    expect(MESA).toContain('{ponte && linhaDoSocio}{linha(atualTurbo, turboI, true)}')
+    const SOCIO = ler('components/conciliacao/mesa/socio-na-mesa.tsx')
+    expect(SOCIO).toContain("fetchComTimeout<{ erro?: string }>('/api/pontes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpoDaRetirada(empresaId, linhaId, e))")
+    expect(SOCIO).toContain('`/api/empresas/${empresaId}/withdrawal-context`')
   })
   it('R78 — o teclado é a régua da lib, e R79 o desfazer está na faixa', () => {
     expect(MESA).toContain('acaoDaTecla(ev, digitando)')

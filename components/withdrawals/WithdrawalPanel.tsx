@@ -20,13 +20,10 @@ import { formatBRL } from '@/lib/format/money'
 import { CategoryCombobox } from '@/components/transacoes/category-combobox'
 import { createCategoryForPF } from '@/lib/transacoes/on-create-category'
 import { buildPontePayload } from '@/lib/bridges/build-ponte-payload'
+import { KIND_INFO, type WithdrawalKind } from '@/lib/withdrawals/tipos-da-retirada'
 
-export type WithdrawalKind =
-  | 'PRO_LABORE'
-  | 'DISTRIBUICAO'
-  | 'REEMBOLSO'
-  | 'ADIANTAMENTO'
-  | 'RETIRADA_SOCIOS'
+// ⭐ os tipos moram em `lib/withdrawals/tipos-da-retirada.ts` (a mesa v4 lê os MESMOS)
+export type { WithdrawalKind } from '@/lib/withdrawals/tipos-da-retirada'
 
 interface SocioOption {
   id: string
@@ -80,47 +77,6 @@ interface Props {
   onConfirmed: () => void
   /** Callback de cancelar (volta pra Match/Create). */
   onCancel?: () => void
-}
-
-const KIND_INFO: Record<
-  WithdrawalKind,
-  { label: string; emoji: string; affectsDre: boolean; fiscal: string }
-> = {
-  PRO_LABORE: {
-    label: 'Pró-labore',
-    emoji: '💼',
-    affectsDre: true,
-    fiscal:
-      'INSS + IR. É o "salário" do sócio. Afeta a DRE como Despesa de Pessoal.',
-  },
-  DISTRIBUICAO: {
-    label: 'Distribuição de Lucros',
-    emoji: '🏷',
-    affectsDre: false,
-    fiscal:
-      'Isento de IR/INSS pro sócio (até limite legal). NÃO afeta a DRE. Só pode usar se a empresa teve LUCRO comprovado.',
-  },
-  REEMBOLSO: {
-    label: 'Reembolso de despesa',
-    emoji: '🔄',
-    affectsDre: true,
-    fiscal:
-      'Sócio adiantou despesa do bolso. A categoria PJ depende do que foi reembolsado — você escolhe.',
-  },
-  ADIANTAMENTO: {
-    label: 'Adiantamento a sócio',
-    emoji: '💸',
-    affectsDre: false,
-    fiscal:
-      'Empréstimo informal da empresa pro sócio. NÃO afeta DRE. Se > 60 dias sem devolução, Receita pode reclassificar como retirada disfarçada.',
-  },
-  RETIRADA_SOCIOS: {
-    label: 'Retirada genérica',
-    emoji: '📤',
-    affectsDre: false,
-    fiscal:
-      'Retirada sem classificação específica. NÃO afeta DRE por default. Reclassifique depois quando tiver a apuração contábil.',
-  },
 }
 
 // '2026-05' → '05/2026'

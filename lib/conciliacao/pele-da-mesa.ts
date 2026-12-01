@@ -92,3 +92,19 @@ export const VIDA = {
     livros: 13, tecla: 12, teclas: 12.5, etiqueta: 10, chip: 20, chipTexto: 9.5, legenda: 11,
   },
 } as const
+
+/**
+ * ⭐⭐ v4 — UMA GRAMÁTICA SÓ (R102) + PORTA FECHADA (R100) + SUB-TELA INLINE (R101), pente de 30/11 22h01.
+ * Toda escolha é a MESMA linha-opção (.opt: bolinha · texto · número/Δ); as portas são as últimas
+ * opções da lista (.opt.mais, tracejadas). Valores do <style> da lei v4, copiados (o guard compara).
+ */
+export const GRAMATICA = {
+  opt: { borda: '#EDE4D0', bordaFoco: '#0F766E', fundo: '#fff', bolinha: '#C9BFA8', maisTinta: '#5A6578' },
+  phead: '#5A6578', voltar: '#6D28D9',
+  placar: { tinta: '#5A6578', valor: '#101728', disponivel: '#047857' },
+  pend: { fundo: 'linear-gradient(135deg,#FDF1DC,#FAE5BC)', tinta: '#92400E' },
+  tpill: { fundo: '#F3F1EA', tinta: '#5A6578', onFundo: 'linear-gradient(135deg,#34D399,#0F766E)', onSombra: '0 3px 9px rgba(15,118,110,.35)' },
+  sel: { borda: '#E3D9C4' },
+  confirmar: { fundo: 'linear-gradient(135deg,#34D399,#0E9F6E)', tinta: '#04281C', sombra: '0 5px 16px rgba(16,185,129,.4)' },
+  px: { opt: 13, optValor: 13.5, bolinha: 18, phead: 10.5, voltar: 11.5, listaMax: 240, placar: 11, placarValor: 14.5, pend: 11.5, tpill: 11, sel: 12, confirmar: 12.5 },
+} as const
