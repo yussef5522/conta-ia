@@ -53,6 +53,31 @@ cd "$APP_DIR"
 DRY=0
 [[ "${1:-}" == "--dry" ]] && DRY=1
 
+# ⛔⛔ O DEPLOY NÃO VIVE NA SESSÃO SSH (01/12/2026).
+#
+# O CASO: no deploy do 8253418e a conexão caiu no meio do build ("Broken pipe") — o build
+# que estava rodando DENTRO da sessão ficaria órfão do terminal e morreria junto. Só não
+# virou incidente porque foi relançado à mão com `setsid nohup`. Prod nunca sente (blue-green),
+# mas deploy que depende de o Wi-Fi do dono não piscar é roleta.
+#
+# Daqui pra frente o próprio script se relança numa SESSÃO NOVA (`setsid`, sem terminal, stdin
+# de /dev/null) e devolve o terminal na hora, dizendo onde está o log. O log termina SEMPRE
+# com `EXIT=<código>` e o gate se LÊ DELE — o exit do ssh nunca foi prova e agora nem existe.
+# `--dry` é leitura rápida e segue na sessão (precisa da resposta na cara).
+DEPLOY_LOG_DIR="${DEPLOY_LOG_DIR:-/var/log/conta-ia}"
+if (( ! DRY )) && [[ "${DEPLOY_DESACOPLADO:-}" != "1" ]]; then
+  mkdir -p "$DEPLOY_LOG_DIR"
+  find "$DEPLOY_LOG_DIR" -maxdepth 1 \( -name 'deploy-*.log' -o -name 'build-*.log' \) -mtime +30 -delete 2>/dev/null || true
+  DLOG="$DEPLOY_LOG_DIR/deploy-$(date +%Y%m%d-%H%M%S).log"
+  EU="$(readlink -f "${BASH_SOURCE[0]}")"
+  DEPLOY_DESACOPLADO=1 setsid -f bash -c 'bash "$0" "$@"; echo "EXIT=$?"' "$EU" "$@" > "$DLOG" 2>&1 < /dev/null
+  ln -sfn "$DLOG" "$DEPLOY_LOG_DIR/deploy-ultimo.log"
+  printf '▸ deploy lançado DESACOPLADO da sessão — queda de SSH não mata o build.\n'
+  printf '  log: %s  (atalho: %s/deploy-ultimo.log)\n' "$DLOG" "$DEPLOY_LOG_DIR"
+  printf '  ⛔ o gate se LÊ DO LOG: as 5/5 provas e, no fim, a linha EXIT=0.\n'
+  exit 0
+fi
+
 log()  { printf '\n\033[1m▸ %s\033[0m\n' "$*"; }
 ok()   { printf '  \033[32m✓\033[0m %s\n' "$*"; }
 fail() { printf '  \033[31m✗ %s\033[0m\n' "$*"; exit 1; }
@@ -176,7 +201,7 @@ rm -rf "$BUILD_WS/.next"
 ok "workspace pronto (node_modules compartilhado)"
 
 log "Build em $BUILD_WS (prod segue servindo o build atual)"
-LOG="/tmp/build-${STAMP}.log"
+LOG="$DEPLOY_LOG_DIR/build-${STAMP}.log"   # /var/log, não /tmp: o log do build é prova e o /tmp se limpa sozinho
 # ⛔⛔⛔ O TETO DE HEAP DO V8 É EXPLÍCITO (10/09/2026) — e o número saiu de medição.
 #
 # O deploy da baixa parcial falhou por OOM **três vezes seguidas**, sempre com
