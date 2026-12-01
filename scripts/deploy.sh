@@ -92,7 +92,9 @@ DISPONIVEL=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
 SWAP_TOTAL=$(awk '/SwapTotal/ {print int($2/1024)}' /proc/meminfo)
 SWAP_USADO=$(awk '/SwapTotal/ {t=$2} /SwapFree/ {f=$2} END {print int((t-f)/1024)}' /proc/meminfo)
 echo "  memória disponível: ${DISPONIVEL} MB · swap ${SWAP_USADO}/${SWAP_TOTAL} MB"
-(( SWAP_TOTAL >= 1024 )) || fail "swap de ${SWAP_TOTAL} MB — o build precisa de folga (mínimo 1 GB). Ver CLAUDE.md."
+# ⛔ mínimo 3 GB (01/12/2026): o build de prova MEDIU pico de 1.623 MB de swap com a RAM a 62 MB —
+# com os 2 GB antigos o kernel matou o build (OOM 3×). Swap que encolher reprova aqui, antes de tentar.
+(( SWAP_TOTAL >= 3072 )) || fail "swap de ${SWAP_TOTAL} MB — o build precisa de folga (mínimo 3 GB; o pico medido foi 1,6 GB). Ver CLAUDE.md."
 (( DISPONIVEL >= MIN_MB )) || fail "só ${DISPONIVEL} MB livres (mínimo ${MIN_MB}). O type-check seria morto pelo OOM. Libere memória e tente de novo — prod segue no ar."
 DISCO=$(df -Pm "$APP_DIR" | awk 'NR==2 {print $4}')
 (( DISCO >= 2000 )) || fail "só ${DISCO} MB de disco livre"
@@ -213,8 +215,11 @@ LOG="$DEPLOY_LOG_DIR/build-${STAMP}.log"   # /var/log, não /tmp: o log do build
 # log) **NÃO era a causa** — o build seguiu estourando depois dele. Fica registrado porque
 # eu apostei nisso e errei: o aviso era real, o diagnóstico não.
 #
-# ⚠️ 3072 e não mais: a máquina tem 3,9 GB e ~2 GB de swap. O gate acima já aborta cedo se
-# não houver folga — build morto pela metade foi o que derrubou prod em 24/08.
+# ⚠️ 3072 e não mais: a máquina tem 3,9 GB de RAM e 4 GB de swap (01/12/2026, swappiness 10). O
+# build de prova de 01/12 bateu 3,03 GB residentes e usou 1,6 GB de swap — o teto do V8 está no
+# lugar certo; o que matava era o KERNEL (OOM com o swap antigo de 2 GB), não o heap. Baixar o
+# teto traz de volta o "Reached heap limit" de 10/09. O gate acima já aborta cedo se não houver
+# folga — build morto pela metade foi o que derrubou prod em 24/08.
 if ! (cd "$BUILD_WS" && NODE_OPTIONS="--max-old-space-size=3072" npm run build > "$LOG" 2>&1); then
   tail -25 "$LOG"
   fail "build FALHOU — o symlink não moveu, prod continua no build anterior. Log: $LOG"
