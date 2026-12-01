@@ -7,7 +7,7 @@
  * ⚠️ S24: sem `max-w` próprio — a largura é a do shell; a pele (R84) muda, a largura não.
  */
 import { Suspense, useEffect, useState } from 'react'
-import { useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useEmpresa } from '@/lib/contexts/empresa-context'
 import { MesaDeDoisLivros } from '@/components/conciliacao/mesa/mesa-de-dois-livros'
 
@@ -21,6 +21,7 @@ export default function ConciliacaoPage() {
 
 function Mesa() {
   const searchParams = useSearchParams()
+  const router = useRouter()
   const { currentEmpresaId } = useEmpresa()
   const [empresaId, setEmpresaId] = useState<string>(searchParams.get('empresaId') ?? currentEmpresaId ?? '')
   useEffect(() => {
@@ -30,5 +31,12 @@ function Mesa() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, currentEmpresaId])
   if (!empresaId) return <div className="p-6 text-sm text-muted-foreground">Escolha a empresa no topo.</div>
-  return <MesaDeDoisLivros key={empresaId} empresaId={empresaId} nomeDoDono="você" abrir={searchParams.get('abrir')} />
+  // ⭐ R114 — a vista das conciliadas tem ENDEREÇO (link direto abre ela; o voltar do navegador volta pra mesa)
+  const vista = searchParams.get('vista') === 'conciliadas'
+  const trocarVista = (aberta: boolean) => {
+    const q = new URLSearchParams(searchParams.toString())
+    if (aberta) q.set('vista', 'conciliadas'); else q.delete('vista')
+    router.push(`/conciliacao${q.toString() ? `?${q}` : ''}`, { scroll: false })
+  }
+  return <MesaDeDoisLivros key={empresaId} empresaId={empresaId} nomeDoDono="você" abrir={searchParams.get('abrir')} vista={vista} onVista={trocarVista} />
 }

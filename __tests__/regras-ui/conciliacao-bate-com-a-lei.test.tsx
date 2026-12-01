@@ -17,7 +17,9 @@ import { join } from 'node:path'
 import vm from 'node:vm'
 import { renderToStaticMarkup } from 'react-dom/server'
 import * as M from '@/lib/conciliacao/regua-da-mesa'
-import { PELE, ACABAMENTO, VIDA, GRAMATICA, CASAMENTO } from '@/lib/conciliacao/pele-da-mesa'
+import { PELE, ACABAMENTO, VIDA, GRAMATICA, CASAMENTO, CONCILIADAS } from '@/lib/conciliacao/pele-da-mesa'
+import { LinhaConciliada } from '@/components/conciliacao/mesa/vista-das-conciliadas'
+import { LOTE_DAS_CONCILIADAS, FILTROS_DAS_CONCILIADAS, alvosDaTrocaDeCategoria, type ConciliadaDTO } from '@/lib/conciliacao/conciliadas'
 import { SocioNaMesa } from '@/components/conciliacao/mesa/socio-na-mesa'
 import { posicaoDoSocio, corpoDaRetirada, podeConfirmarRetirada, estadoInicial, type ContextoDaRetirada } from '@/lib/conciliacao/socio-na-mesa'
 import { buildPontePayload } from '@/lib/bridges/build-ponte-payload'
@@ -73,7 +75,7 @@ function pinosContraALib() {
 
 describe('a lei é a aprovada e roda', () => {
   it('título exato + o script da lei passa os pinos dela em node', () => {
-    expect(LEI).toContain('<title>CONCILIAÇÃO (financeiro) — referência v5 APROVADA</title>')
+    expect(LEI).toContain('<title>CONCILIAÇÃO (financeiro) — referência v6 APROVADA</title>')
     const ctx: Record<string, unknown> = { console: { log: () => {} } }
     vm.createContext(ctx)
     vm.runInContext(`${SCRIPT}\n;globalThis.__r=rodaPinos()`, ctx)
@@ -81,10 +83,10 @@ describe('a lei é a aprovada e roda', () => {
   })
 })
 
-describe('⭐ os 27 pinos da lei contra a LIB REAL', () => {
+describe('⭐ os 30 pinos da lei contra a LIB REAL', () => {
   const L = pinosContraALib()
-  it('são 27, e TODOS passam com as funções da lib no lugar das da lei', () => {
-    expect(L.PINOS).toHaveLength(27)
+  it('são 30, e TODOS passam com as funções da lib no lugar das da lei', () => {
+    expect(L.PINOS).toHaveLength(30)
     const falhos = L.PINOS.filter(([, fn]) => { try { return !fn() } catch { return true } }).map(([n]) => n)
     expect(falhos).toEqual([])
   })
@@ -553,5 +555,100 @@ describe('⭐⭐ v5 — R112 ESCOLHEU, ESCOLHIDO + R113 a categoria no casamento
     expect(MESA).toContain('if (n >= 1 && n <= quaseNaLista) setQuasePedido({ id: linhaAtual.id, n, seq: Date.now() })')
     expect(MESA).toContain("if (ev.key === 'ArrowLeft' && voltarDoCasamento) { ev.preventDefault(); voltarDoCasamento.click(); return }")
     expect(MESA).toContain('else if (voltarDoCasamento) voltarDoCasamento.click(); else setModo')
+  })
+})
+
+describe('⭐⭐ v6 — R114 a conciliada mora na mesa + R115 o desfazer na linha (01/12)', () => {
+  /** os 4 casamentos REAIS do dono (TELA 1B) + o grupo e a avulsa de amostra */
+  const par = (o: Partial<ConciliadaDTO> & { conta: ConciliadaDTO['contas'][0] }): ConciliadaDTO => ({
+    linhaId: o.linhaId ?? 'x', tipo: 'par', data: '2026-11-30T12:00:00.000Z', banco: { id: 'b', nome: 'stone' }, descricao: o.descricao ?? '', valor: o.valor ?? 0,
+    contas: [o.conta], categoria: o.conta.categoria, categoriaDaLinha: o.conta.categoria?.id ?? null, diferenca: o.diferenca ?? null, avulsa: null,
+    quem: 'Yussef Musa', quando: o.quando ?? '2026-12-01T21:21:00.000Z', efeitoDoDesfazer: o.efeitoDoDesfazer ?? 'a linha volta pra mesa · a conta reabre',
+  })
+  const MP = { id: 'mp', nome: 'Matéria-Prima - Alimentos' }
+  const OESA = par({ linhaId: 'oesa', descricao: 'OESA COMERCIO E REPRESENTACOES S A - Pagamento', valor: -700.47, conta: { id: 'c-oesa', descricao: 'OESA COMERCIO E REPRESENTACOES SA', valor: 665.01, vencimento: '2026-11-26', nota: '4086444', categoria: MP }, diferenca: { valor: 35.46, motivo: 'juros', destino: 'Juros e Multas Bancárias', filho: true }, efeitoDoDesfazer: 'a linha volta pra mesa · a conta reabre · 35,46 sai do DRE' })
+  const RGE = par({ linhaId: 'rge', descricao: 'RGE SUL DISTRIBUIDORA DE ENERGIA S.A - Transferência | Pix', valor: -203.53, conta: { id: 'c-rge', descricao: 'luz escritorio', valor: 203.53, vencimento: '2026-11-18', nota: null, categoria: { id: 'en', nome: 'Energia Elétrica' } } })
+  const LAT = par({ linhaId: 'lat', descricao: 'LATICINIOS SANTO CRISTO - Pagamento', valor: -2422.63, conta: { id: 'c-lat', descricao: 'LATICINIOS SANTO CRISTO', valor: 2361.25, vencimento: null, nota: null, categoria: MP }, diferenca: { valor: 61.38, motivo: 'juros', destino: 'Juros e Multas Bancárias', filho: true }, efeitoDoDesfazer: 'a linha volta pra mesa · a conta reabre · 61,38 sai do DRE' })
+  const GRUPO: ConciliadaDTO = { ...par({ linhaId: 'g', descricao: 'PAGAMENTO FORNECEDOR FRIGORIFICO', valor: -4812.3, conta: { id: 'n1', descricao: 'nota 1', valor: 1604.1, vencimento: null, nota: null, categoria: MP } }), tipo: 'grupo', contas: [1, 2, 3].map((i) => ({ id: `n${i}`, descricao: `nota ${i}`, valor: 1604.1, vencimento: null, nota: null, categoria: MP })) }
+  const AVULSA: ConciliadaDTO = { ...par({ linhaId: 'a', descricao: 'TAR PACOTE SERVICOS', valor: -49.9, conta: { id: '', descricao: '', valor: 0, vencimento: null, nota: null, categoria: { id: 't', nome: 'Tarifas Bancárias' } } }), tipo: 'avulsa', contas: [], avulsa: { motivo: 'tarifa mensal' }, efeitoDoDesfazer: 'a linha volta pra mesa · a categoria fica' }
+  const nada = () => {}
+  const linha = (c: ConciliadaDTO, extra: Partial<Parameters<typeof LinhaConciliada>[0]> = {}) => renderToStaticMarkup(
+    <LinhaConciliada c={c} aberta={false} confirmando={false} ocupado={false} erro={null} trocando={null} categorias={[]} frequentes={{ EXPENSE: [], INCOME: [] }}
+      onAbrir={nada} onPedirDesfazer={nada} onCancelar={nada} onDesfazer={nada} onTrocar={nada} onEscolher={nada} {...extra} />)
+
+  it('a linha num golpe de olho: data · banco | extrato | valor | ⇄ | conta (vencimento · NF) | CATEGORIA | DIFERENÇA | quem · quando | desfazer', () => {
+    const v = visivel(linha(OESA))
+    for (const t of ['30/11', 'STONE', 'OESA COMERCIO E REPRESENTACOES S A - Pagamento', '− 700,47', '⇄', 'OESA COMERCIO E REPRESENTACOES SA', 'venceu 26/11 · NF 4.086.444 ✓', 'Matéria-Prima - Alimentos', '+35,46 juros', 'yussef · 01/12 18:21', 'desfazer'])
+      expect(v, t).toContain(t)
+    expect(visivel(linha(RGE))).toContain('ao centavo ✓')
+  })
+  it('os 3 tipos atravessam vivos: par, GRUPO · n NOTAS, AVULSA com "↩ trazer de volta"', () => {
+    expect(visivel(linha(GRUPO))).toContain('GRUPO · 3 NOTAS')
+    expect(visivel(linha(GRUPO))).toContain('soma de 3 notas · soma fecha ✓')
+    const a = visivel(linha(AVULSA))
+    for (const t of ['AVULSA', 'arquivada como despesa avulsa', 'motivo: tarifa mensal', 'Tarifas Bancárias', '↩ trazer de volta']) expect(a, t).toContain(t)
+  })
+  it('R101 — o clique abre o par completo INLINE: FEITA ✓, o filho da diferença, casada por · rastro ✓, desfazer e TROCAR A CATEGORIA', () => {
+    const h = linha(OESA, { aberta: true })
+    expect(h).toContain('data-par-aberto="oesa"')
+    const v = visivel(h)
+    for (const t of ['FEITA', 'R$ 700,47', 'R$ 665,01', '+35,46 → Juros e Multas Bancárias · lançamento filho ✓', 'casada por yussef · 01/12 18:21 · rastro ✓', 'desfazer — volta pra mesa', 'categoria · Matéria-Prima - Alimentos ⌄'])
+      expect(v, t).toContain(t)
+    expect(h).not.toMatch(/<a\s/)
+  })
+  it('R115 · 2.4 — a confirmação é INLINE, com o efeito em números DAQUELA linha (LATICINIOS)', () => {
+    const v = visivel(linha(LAT, { confirmando: true }))
+    expect(v).toContain('desfazer este casamento? a linha volta pra mesa · a conta reabre · 61,38 sai do DRE desfazer não')
+  })
+  it('⛔ zero emoji além do ↩ da lei; e a prosa da tela velha não volta', () => {
+    for (const c of [OESA, RGE, LAT, GRUPO, AVULSA]) {
+      const v = visivel(linha(c, { aberta: true, confirmando: true }))
+      expect((v.match(/\p{Extended_Pictographic}/gu) ?? []).filter((x) => x !== '↩')).toEqual([])
+      for (const morto of ['Anterior', 'Próxima', 'Página', 'Já conciliadas', 'Desfazer conciliação?']) expect(v, morto).not.toContain(morto)
+    }
+  })
+  it('R84 — a pele das conciliadas por VALOR: cada token e cada medida estão no <style> da lei v6', () => {
+    const K = CONCILIADAS
+    for (const v of [K.porta.borda, K.porta.fundo, K.porta.tinta, K.per.fundo, K.volta.fundo, K.chip.fundo, K.chip.on, K.chip.onSombra, K.linha.fundo, K.linha.fundoOn, K.linha.bordaOn,
+      K.valor, K.seta, K.cat.fundo, K.cat.tinta, K.dif.fundo, K.dif.tinta, K.difZero.fundo, K.difZero.tinta, K.desfazer.tinta, K.desfazer.borda, K.desfazer.hover, K.confirma.fundo, K.confirma.borda, K.confirma.sim])
+      expect(RESOLVIDO, v).toContain(v)
+    expect(regra('.crow')).toContain(`grid-template-columns:${K.colunas}`)
+    expect(STYLE).toContain(`.crow{grid-template-columns:${K.colunasCelular}}`)
+    const px: [string, number][] = [['.btn-cnc', K.px.porta], ['.cnc-count', K.px.count], ['.cnc-count b', K.px.countB], ['.per', K.px.per], ['.btn-volta', K.px.volta], ['.cch', K.px.chip],
+      ['.crow', K.px.linha], ['.cdata', K.px.data], ['.csub', K.px.sub], ['.ccat', K.px.cat], ['.cdif', K.px.dif], ['.cquem', K.px.quem], ['.cdesf', K.px.desfazer], ['.cconf', K.px.confirma], ['.cfoot', K.px.rodape]]
+    for (const [sel, n] of px) expect(regra(sel), sel).toContain(`font-size:${n}px`)
+    // a régua da linha mora no componente, por valor (Tailwind estático)
+    const VISTA = ler('components/conciliacao/mesa/vista-das-conciliadas.tsx')
+    expect(VISTA).toContain(`min-[1100px]:grid-cols-[${K.colunas.replace(/ /g, '_')}]`)
+    expect(VISTA).toContain(`grid-cols-[${K.colunasCelular.replace(/ /g, '_')}]`)
+  })
+  it('P28/P29 (lib) — lote de 100, os 5 chips da lei, e trocar a categoria nunca toca o vínculo (só conta e, se herdou, a linha)', () => {
+    expect(LOTE_DAS_CONCILIADAS).toBe(100)
+    expect([...FILTROS_DAS_CONCILIADAS]).toEqual(['todas', 'comConta', 'grupos', 'avulsas', 'comDiferenca'])
+    expect(alvosDaTrocaDeCategoria(OESA, 'c-oesa', 'en')).toEqual(['c-oesa', 'oesa'])
+    expect(alvosDaTrocaDeCategoria(OESA, 'c-oesa', 'mp')).toEqual([])
+    expect(alvosDaTrocaDeCategoria(AVULSA, null, 'x')).toEqual(['a'])
+  })
+  it('⛔ TRAVAS (uso, sem comentário): sem confirm() nativo, sem paginação 25, lê do servidor, desfaz pela porta da mesa, troca pelo PUT de hoje; a porta mora no topo da mesa e tem endereço', () => {
+    const VISTA = ler('components/conciliacao/mesa/vista-das-conciliadas.tsx')
+    const MESA = ler('components/conciliacao/mesa/mesa-de-dois-livros.tsx')
+    const PAGE = ler('app/(dashboard)/conciliacao/page.tsx')
+    const ROTA = ler('app/api/conciliacao/conciliadas/route.ts')
+    expect(VISTA).not.toMatch(/\bconfirm\s*\(/)
+    expect(VISTA).not.toMatch(/limit=|[?&]page=|[>'"`]\s*(Anterior|Próxima)\b|\b25\b/)
+    expect(VISTA).toContain('`/api/conciliacao/conciliadas?${q}`')
+    expect(VISTA).toContain("fetch('/api/conciliacao/desfazer-na-mesa'")
+    expect(VISTA).toContain("esperado: c.tipo === 'avulsa' ? 'AVULSA' : 'CASAMENTO'")
+    expect(VISTA).toContain("for (const id of alvosDaTrocaDeCategoria(c, contaId, nova)) {")
+    expect(VISTA).toContain("fetch(`/api/transacoes/${id}`, { method: 'PUT'")
+    expect(VISTA).toContain('new IntersectionObserver(')
+    expect(VISTA).toContain("if (ev.key === 'Escape')")
+    expect(ROTA).toContain('lerConciliadas(prisma, {')
+    expect(MESA).toContain('data-porta-conciliadas')
+    expect(MESA).toContain("fetch(`/api/conciliacao/conciliadas?empresaId=${empresaId}&so=contagem`)")
+    expect(MESA).toContain('if (vista) return')
+    expect(MESA).toContain('<VistaDasConciliadas ')
+    expect(PAGE).toContain("q.set('vista', 'conciliadas')")
+    expect(PAGE).toContain("searchParams.get('vista') === 'conciliadas'")
   })
 })

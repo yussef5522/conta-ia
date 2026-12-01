@@ -524,6 +524,8 @@ async function executarGesto(input: ResolverInput, db: PrismaClient): Promise<Re
             distanciaAceita: input.distanciaAceita,
             motivoDaDiferenca: input.motivoDaDiferenca,
             motivoLivre: input.motivoLivre,
+            // ⭐ R115 — a conta que ganhou nome NESTE gesto estava sem categoria; o rastro guarda isso
+            ...(aprendidas.includes(contaId) ? { categoriaAntesDoGesto: null } : {}),
           }, ctxDoReconcile(input))
         }
       } catch (e) {

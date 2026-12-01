@@ -146,7 +146,7 @@ function Porta({ titulo, tom, id, children }: { titulo?: ReactNode; tom?: 'ver' 
 }
 
 /** ⭐ o livro do BANCO (a mesma cara na linha e no painel do sócio inline, R101) */
-export function LadoDoBanco({ l, palco }: { l: LinhaDaCaixaDTO; palco?: boolean }) {
+export function LadoDoBanco({ l, palco }: { l: Pick<LinhaDaCaixaDTO, 'conta' | 'data' | 'sentido' | 'descricao' | 'valor'>; palco?: boolean }) {
   return (
       <div className="flex min-w-0 flex-col justify-center rounded-[16px] px-4 py-[13px]" style={{ background: VIDA.bancoFundo, boxShadow: VIDA.cartaoSombra, color: PELE.ink, padding: palco ? '20px 22px' : undefined }} data-lado="banco">
         <div className="flex items-center gap-2 text-[11px] font-extrabold tracking-[.07em]" style={{ color: PELE.ink2 }}>

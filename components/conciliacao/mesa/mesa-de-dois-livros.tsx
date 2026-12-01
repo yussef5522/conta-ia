@@ -12,7 +12,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { fetchComTimeout } from '@/lib/http/fetch-com-timeout'
-import { PELE, ACABAMENTO, VIDA } from '@/lib/conciliacao/pele-da-mesa'
+import { PELE, ACABAMENTO, VIDA, CONCILIADAS } from '@/lib/conciliacao/pele-da-mesa'
+import { VistaDasConciliadas } from './vista-das-conciliadas'
 import { fmt, fmtR, turboProximo, tempoRestante, acaoDaTecla, progressoDaCaixa, ofereceRegra, alvoDaBarra } from '@/lib/conciliacao/regua-da-mesa'
 import type { CategoriaDoMenu } from '@/lib/conciliacao/categorias-do-gesto'
 import type { ExtrasDaMesa } from '@/lib/conciliacao/mesa-extras'
@@ -39,7 +40,11 @@ async function postar<T = Record<string, unknown>>(url: string, corpo: unknown):
   return r.data
 }
 
-export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: string; nomeDoDono: string; abrir?: string | null }) {
+export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, onVista }: {
+  empresaId: string; nomeDoDono: string; abrir?: string | null
+  /** ⭐ R114 — a mesa virada pra trás: a vista das conciliadas (endereço próprio, `?vista=conciliadas`) */
+  vista?: boolean; onVista?: (aberta: boolean) => void
+}) {
   const [caixa, setCaixa] = useState<CaixaDTO | null>(null)
   const [extras, setExtras] = useState<ExtrasDaMesa | null>(null)
   const [apoioBase, setApoioBase] = useState<Omit<ApoioDaMesa, 'linhasPorId' | 'frequentes' | 'abertas' | 'empresaId' | 'quase'>>({ categorias: [], cartoes: [], contratos: [], investimentos: [] })
@@ -66,9 +71,18 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
   const [mostrarArquivo, setMostrarArquivo] = useState(false)
   const buscaRef = useRef<HTMLInputElement>(null)
   const historicoCategorias = useRef<string[]>([])
+  const [conciliadasN, setConciliadasN] = useState<number | null>(null)
 
   // ⭐ celular: o turbo é o modo PADRÃO (R83)
   useEffect(() => { if (ehCelular()) setModo('turbo') }, [])
+  // ⭐ R114 — a porta "✓ conciliadas · N" conta do SERVIDOR (N = conciliadas do período)
+  const contarConciliadas = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/conciliacao/conciliadas?empresaId=${empresaId}&so=contagem`)
+      if (res.ok) setConciliadasN((await res.json()).noPeriodo)
+    } catch { /* a porta segue aberta sem o número */ }
+  }, [empresaId])
+  useEffect(() => { void contarConciliadas() }, [contarConciliadas, vista])
 
   const carregar = useCallback(async () => {
     const [c, x] = await Promise.all([
@@ -212,6 +226,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
   const linhaAtual = modo === 'turbo' ? fila[turboI] : fila[ativa]
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
+      if (vista) return // ⭐ R114 — na vista, o teclado é dela (Esc volta pra mesa)
       const alvo = ev.target as HTMLElement | null
       const digitando = !!alvo && (alvo.tagName === 'INPUT' || alvo.tagName === 'TEXTAREA' || alvo.tagName === 'SELECT')
       // ⭐ R112 — no casamento, Esc e ← voltam às opções da linha
@@ -244,7 +259,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [modo, fila, linhaAtual, desfazerUltimo, confirmarProntos, parDaLinha, desconhecidos])
+  }, [vista, modo, fila, linhaAtual, desfazerUltimo, confirmarProntos, parDaLinha, desconhecidos])
 
   useEffect(() => { if (turboI >= fila.length) setTurboI(Math.max(0, fila.length - 1)) }, [fila.length, turboI])
   useEffect(() => {
@@ -324,6 +339,8 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
         {modo === 'turbo' ? '▦ mesa' : '⚡ modo turbo'}</button>
       <button type="button" disabled={!prontos.length} onClick={() => void confirmarProntos()} className="rounded-[12px] border-0 px-[18px] py-[11px] text-[13.5px] font-extrabold disabled:opacity-50" style={{ background: ACABAMENTO.btnLote, color: ACABAMENTO.okGoTinta, boxShadow: ACABAMENTO.btnLoteSombra }} data-btn-lote>
         ✓ confirmar {prontos.length} pronto{prontos.length === 1 ? '' : 's'} · L</button>
+      <button type="button" onClick={() => onVista?.(true)} className="rounded-[12px] px-4 py-[10px] font-extrabold" style={{ fontSize: CONCILIADAS.px.porta, border: CONCILIADAS.porta.borda, background: CONCILIADAS.porta.fundo, color: CONCILIADAS.porta.tinta }} data-porta-conciliadas>
+        ✓ conciliadas{conciliadasN != null ? ` · ${conciliadasN.toLocaleString('pt-BR')}` : ''}</button>
       {lote && <span className="w-full text-[12px]" style={{ color: ACABAMENTO.faixaTinta }} data-resultado-lote>{lote}</span>}
     </div>
   )
@@ -365,7 +382,11 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
         </div>
         <Link href={`/conciliacao/antiga?empresaId=${empresaId}`} className="ml-auto text-[11.5px] underline opacity-70" data-tela-antiga-link>voltar pra tela antiga</Link>
       </div>
-      <div className="rounded-[26px] px-4 pb-[22px] pt-[22px] md:px-[30px]" style={{ background: modo === 'turbo' ? ACABAMENTO.fundoDoTurbo : ACABAMENTO.fundoDaMesa, color: PELE.tinta, boxShadow: PELE.sh }} data-pele="mesa">
+      <div className="rounded-[26px] px-4 pb-[22px] pt-[22px] md:px-[30px]" style={{ background: modo === 'turbo' && !vista ? ACABAMENTO.fundoDoTurbo : ACABAMENTO.fundoDaMesa, color: PELE.tinta, boxShadow: PELE.sh }} data-pele="mesa">
+        {vista ? (
+          <VistaDasConciliadas empresaId={empresaId} categorias={apoioBase.categorias} frequentes={extras?.frequentes ?? { EXPENSE: [], INCOME: [] }}
+            onVoltar={() => onVista?.(false)} onMudouAMesa={() => { void carregar(); void contarConciliadas() }} />
+        ) : (<>
         {topo}
         {faixa}
         {modo === 'turbo' ? turbo : (
@@ -415,6 +436,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
             <span key={k}><b className="rounded-[6px] border px-2 py-[2px]" style={{ fontSize: VIDA.px.tecla, background: VIDA.tecla.fundo, borderColor: VIDA.tecla.borda, color: VIDA.tecla.tinta }}>{k}</b> {t}</span>
           ))}
         </div>
+        </>)}
       </div>
     </div>
   )

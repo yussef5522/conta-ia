@@ -123,3 +123,26 @@ export const CASAMENTO = {
   darNome: { borda: '#F2D9A4', fundo: 'linear-gradient(135deg,#FFFDF6,#FDF6E3)' },
   px: { nome: 13.5, valor: 14.5, trocar: 14, soma: 12.5, destino: 12, pt: 10.5 },
 } as const
+
+/**
+ * ⭐⭐ v6 — AS CONCILIADAS NA MESA (R114) + O DESFAZER NA LINHA (R115), pente de 01/12 20h29.
+ * A mesa virada pra trás: porta "✓ conciliadas · N", ferramentas, linha-golpe-de-olho, o par aberto
+ * inline e a confirmação na linha. Valores do <style> da lei v6, copiados (o guard compara um por um).
+ */
+export const CONCILIADAS = {
+  porta: { borda: '1px solid rgba(16,185,129,.45)', fundo: 'rgba(16,185,129,.12)', tinta: '#6EE7B7' },
+  per: { fundo: 'rgba(255,255,255,.07)' },
+  volta: { fundo: 'rgba(255,255,255,.06)' },
+  chip: { fundo: 'rgba(255,255,255,.055)', on: 'linear-gradient(135deg,#34D399,#0F766E)', onSombra: '0 3px 10px rgba(15,118,110,.4)' },
+  linha: { fundo: 'rgba(255,255,255,.045)', fundoOn: 'rgba(255,255,255,.075)', bordaOn: 'rgba(16,185,129,.45)' },
+  valor: '#FDA4AF', seta: '#34D399',
+  cat: { fundo: 'rgba(139,92,246,.16)', tinta: '#C4B5FD' },
+  dif: { fundo: 'rgba(245,158,11,.16)', tinta: '#FCD34D' },
+  difZero: { fundo: 'rgba(16,185,129,.13)', tinta: '#6EE7B7' },
+  desfazer: { tinta: '#FDA4AF', borda: '1px solid rgba(244,63,94,.4)', hover: 'rgba(244,63,94,.14)' },
+  confirma: { fundo: 'linear-gradient(90deg,rgba(244,63,94,.18),rgba(244,63,94,.06))', borda: '1px solid rgba(244,63,94,.35)', tinta: '#FDA4AF', sim: 'linear-gradient(135deg,#F43F5E,#BE123C)' },
+  /** as colunas da linha (desktop) e a pilha do celular — o guard lê a regra `.crow` da lei */
+  colunas: '88px 1.05fr 104px 26px 1.2fr 224px 108px 118px',
+  colunasCelular: '1fr 100px',
+  px: { porta: 13, count: 12, countB: 15, per: 12.5, volta: 12.5, chip: 11.5, linha: 12.5, data: 11, sub: 11, cat: 10, dif: 10, quem: 10.5, desfazer: 11, confirma: 12, rodape: 11.5 },
+} as const

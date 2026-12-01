@@ -16,6 +16,7 @@ import type { PrismaClient } from '@prisma/client'
 import type { AuthContext } from '@/lib/auth/rbac'
 import { logAudit } from '@/lib/audit'
 import { undoReconciliation } from './reconcile'
+import { desfazerGrupo } from './desfazer-grupo'
 import { resolverLinha } from './resolver-linha'
 import { desfazerVinculoDeParcela } from '@/lib/loans/desfazer-vinculo'
 import { desfazerCasamentoDeCartao } from '@/lib/credit-card-pj/casar-pagamento'
@@ -30,7 +31,15 @@ export class DesfazerDaMesaError extends Error {
 
 export async function desfazerNaMesa(
   db: PrismaClient, ctx: AuthContext,
-  input: { companyId: string; txId: string; categoriaAnterior: string | null },
+  input: {
+    companyId: string; txId: string; categoriaAnterior: string | null
+    /**
+     * ⭐ R114 — a vista das conciliadas diz O QUE espera desfazer. Se a linha já não está assim
+     * (desfeita em outra aba, na tela velha), recusa — ⛔ nunca cai no ramo "categoria", que
+     * devolveria `categoriaAnterior: null` e APAGARIA a categoria de uma linha viva.
+     */
+    esperado?: 'CASAMENTO' | 'AVULSA'
+  },
 ): Promise<{ efeito: string }> {
   const tx = await db.transaction.findFirst({
     where: { id: input.txId, bankAccount: { companyId: input.companyId } },
@@ -45,14 +54,47 @@ export async function desfazerNaMesa(
   if (tx.transferGroupId) throw new DesfazerDaMesaError('Transferência se desfaz pelo par (⇄ desfazer).')
 
   let efeito = ''
+  if (input.esperado) {
+    const temCasamento = tx.reconciledFrom.some((r) => !ehFilhoDaDiferenca(r))
+    const temAvulsa = !temCasamento && !!(await db.conciliacaoAvulsaConfirmada.findUnique({ where: { transactionId: tx.id }, select: { id: true } }))
+    if ((input.esperado === 'CASAMENTO' && !temCasamento) || (input.esperado === 'AVULSA' && !temAvulsa)) {
+      throw new DesfazerDaMesaError('Esta linha já não está conciliada assim — recarregue a lista. Nada foi alterado.')
+    }
+  }
   // ⭐ R88 — o filho de juros/multa não é conta casada: sai junto com a conta dele (undoReconciliation)
   const casadas = tx.reconciledFrom.filter((r) => !ehFilhoDaDiferenca(r))
   if (casadas.length) {
-    if (casadas.some((r) => r.origin === 'ADJUSTMENT')) {
-      throw new DesfazerDaMesaError('Esta conciliação tem ajuste — desfaça em "Já conciliadas" (desfazer grupo), que apaga o ajuste junto.')
+    /**
+     * ⭐⭐ R115 · 2.5 (01/12) — o ajuste de grupo antigo (B.4.1) desfaz AQUI, pela MESMA porta do
+     * "desfazer grupo" da tela velha (`desfazerGrupo`, que apaga o ajuste junto). Antes a mesa
+     * recusava e mandava o dono pra tela antiga.
+     */
+    // ⚠️ o ajuste B.4.1 nasce com `reconciledWithId = NULL` (só o grupo o liga) — e há os que
+    // apontam pra linha. O grupo COM ajuste se acha pelos dois caminhos.
+    const gruposDasCasadas = [...new Set(casadas.map((r) => r.reconcileGroupId).filter((g): g is string => !!g))]
+    const comAjuste = gruposDasCasadas.length
+      ? await db.transaction.findMany({ where: { reconcileGroupId: { in: gruposDasCasadas }, origin: 'ADJUSTMENT' }, select: { reconcileGroupId: true } })
+      : []
+    const grupos = [...new Set(comAjuste.map((a) => a.reconcileGroupId!))]
+    let contas = 0
+    for (const g of grupos) {
+      const members = await db.transaction.findMany({
+        where: { reconcileGroupId: g, OR: [{ bankAccount: { companyId: input.companyId } }, { supplier: { companyId: input.companyId } }, { customer: { companyId: input.companyId } }] },
+        select: { id: true, origin: true, amount: true, description: true, categoryId: true, type: true },
+      })
+      const r = await desfazerGrupo(db, ctx, g, members)
+      if (r.failed) throw new DesfazerDaMesaError(`O grupo não voltou inteiro: ${r.errors.map((e) => e.error).join(' · ')}`)
+      contas += r.undone
     }
-    for (const c of casadas) await undoReconciliation(c.id, ctx)
-    efeito = `conciliação desfeita (${casadas.length} conta${casadas.length === 1 ? '' : 's'} de volta em aberto)`
+    const resto = grupos.length
+      ? await db.transaction.findMany({ where: { reconciledWithId: tx.id }, select: { id: true, origin: true, reconcileGroupId: true } })
+      : casadas
+    for (const c of resto.filter((r) => !ehFilhoDaDiferenca(r))) {
+      if (c.origin === 'ADJUSTMENT') throw new DesfazerDaMesaError('Ajuste sem grupo nesta linha — nada foi desfeito além do grupo.')
+      await undoReconciliation(c.id, ctx)
+      contas += 1
+    }
+    efeito = `conciliação desfeita (${contas} conta${contas === 1 ? '' : 's'} de volta em aberto${grupos.length ? ' · ajuste apagado' : ''})`
   } else if (tx.loanInstallmentPayments.length) {
     const vistas = new Set<string>()
     for (const p of tx.loanInstallmentPayments) {

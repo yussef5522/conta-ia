@@ -130,6 +130,9 @@ NA LINHA: painel do sócio = `socio-na-mesa` (mesmo `buildPontePayload` → `/ap
 **v5 (R112–R113, 01/12):** clique (ou tecla 1/2) no quase-palpite abre o CASAMENTO daquela conta (cartão único ✓ · soma · quadro R88
 aberto com motivo SUGERIDO · DAR NOME se a conta não tem categoria, frequentes do credor primeiro), NUNCA a lista geral (só "trocar conta →");
 corpo = `corpoDoCasamento` (`lib/conciliacao/casamento.ts`) ≡ busca manual, provado no banco (equivalência R87).
+**v6 (R114–R115, 01/12):** as conciliadas moram NA mesa (`?vista=conciliadas`, `lerConciliadas` — unidade = LINHA do banco, grupo
+inteiro, avulsa sempre, lote 100 com cursor). Desfazer devolve TUDO: o casar guarda `antes` (data/categoria/nota anexada) +
+`ofxBefore.status` no metadata do rastro; casamento antigo declara `naoDevolvido`. Categoria FICA na conta. Zero `confirm()` na vista.
 
 **CONTAS A PAGAR v3 (R88–R95, 30/11)** — lei `docs/contas-referencia.html`. PAGAR tem UMA porta (`lib/contas-pagar/pagar.ts`
 `pagarContas`: EFFECTED + conta de saída OBRIGATÓRIA; banco = "aguardando extrato" casável, cofre = RECONCILED; desfazer na

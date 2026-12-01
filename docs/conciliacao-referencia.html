@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CONCILIAÇÃO (financeiro) — referência v5 APROVADA</title>
+<title>CONCILIAÇÃO (financeiro) — referência v6 APROVADA</title>
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
 CONCILIAÇÃO — ARQUIVO-LEI v2 · 29/11/2026
@@ -54,6 +54,68 @@ R87 — A CASCA MUDA, AS PORTAS NÃO. Todo gesto da mesa grava pela MESMA
 v3 APROVADA pelo dono em 30/11 21h13 e NO AR (6a67a18a).
 v4 APROVADA pelo dono em 30/11 22h01 e NO AR (657cf665).
 v5 APROVADA pelo dono em 01/12 14h40 ("ok vamos fazer") — R112 + R113.
+
+v6 = EMENDA do pente de 01/12 20h12 ("tela antiga a gente tem opção de ver
+as contas conciliadas já e agora não tem — muito importante quando tem uma
+conciliada errada pra ir lá e ajustar") + dossiê de 20h19.
+v6 APROVADA pelo dono em 01/12 20h29 ("ok vamos fazer") — R114 + R115.
+
+R114 — A CONCILIADA MORA NA MESA (a mesa vira pra trás). A porta
+      "✓ conciliadas · N" vive no topo da mesa e abre a vista das
+      conciliadas NA MESMA TELA (R75), com endereço próprio (link direto —
+      a tela antiga não tinha nem isso). A vista sobrevive ao recarregar
+      (hoje o desfazer da mesa vive em memória, até 20 gestos, e morre no
+      reload; sobra um "já resolvidas" só-leitura). Cada linha mostra O PAR
+      INTEIRO num golpe: extrato · valor ⇄ conta · vencimento/NF ·
+      CATEGORIA · DIFERENÇA declarada · quem casou · quando. Clique abre o
+      par completo inline (R101), onde dá pra TROCAR A CATEGORIA pela porta
+      R85 sem desfazer o casamento — erro de nome não obriga a desmanchar o
+      par (a tela antiga não tinha editar NADA). Os 3 tipos da tela antiga
+      atravessam vivos: par 1:1, grupo N:1 (que NUNCA sai partido entre
+      páginas — bug de hoje) e avulsas (que aparecem SEMPRE — hoje somem
+      quando a busca não acha pares). Busca acha por EXTRATO, conta, valor
+      e nº da nota (hoje só a descrição da conta acha — o texto do banco
+      não) + período de→até + banco. Rolagem contínua em lotes de 100
+      (R97) — a paginação 25/pág com Anterior/Próxima morre.
+
+R115 — DESFAZER DEVOLVE TUDO (e confirma na linha). Desfazer reverte a
+      conciliação INTEIRA, não 60% dela. Hoje (undoReconciliation,
+      reconcile.ts:560) devolve a conta a aberta, mata o filho da diferença
+      e grava rastro ✓ — mas deixa 4 sobras: a linha do banco fica
+      RECONCILED, a DATA da conta fica a do extrato (a original não volta),
+      a nota da diferença fica pendurada em notes, e a categoria anterior
+      não é guardada em lugar nenhum. A lei: desfazer devolve
+      ① a conta aberta COM a data original ② notes limpo ③ o filho morto
+      (já faz) ④ a linha do banco de volta à mesa com o status devolvido
+      ⑤ rastro DESFEZ com usuário (já faz). A CATEGORIA FICA na conta —
+      decisão declarada pro pente: o nome dado é conhecimento sobre a
+      conta, não sobre o casamento; desfazer não des-nomeia (o rastro
+      guarda qual era antes). O confirm() NATIVO MORRE (falhou MUDO no
+      Safari em 22/08 — registrado no próprio código): a confirmação é
+      INLINE na linha, gramática R102, com o efeito em números daquela
+      linha. Os 60 ajustes de grupo antigo ganham desfazer pela MESMA
+      porta da mesa (hoje recusados e mandados pra tela velha).
+      Equivalência R87: desfazer da vista = desfazer da tela antiga,
+      registro idêntico campo a campo.
+
+      CHECKLIST R95 (função a função da tela antiga → vista nova):
+      1 ver pares 1:1 ........ viva (+categoria +diferença +quem/quando)
+      2 ver grupos N:1 ....... viva (+grupo nunca sai partido)
+      3 ver avulsas .......... viva (+aparecem sempre)
+      4 desfazer par ......... viva (+confirmação inline; confirm() mudo morre)
+      5 desfazer grupo ....... viva (mesma porta, na vista)
+      6 trazer avulsa de volta viva (mesma porta, na vista)
+      7 busca ................ viva (+extrato +valor +nº da nota)
+      8 navegar muitas ....... viva (rolagem contínua; 25/pág morre)
+
+      BASE REAL (dossiê 01/12 20h19): caçula tem 9.958 linhas conciliadas
+      (1.041 em novembro · 747 com conta casada · 7 com filho de diferença
+      · 153 grupos N:1 · 60 ajustes antigos). Linhas vivas da vista: OESA
+      700,47↔665,01 (+35,46 juros), DIVINE 1.191,49↔1.123,00 (+68,49),
+      RGE 203,53 ao centavo (D+12), LATICINIOS 2.422,63↔2.361,25 (+61,38)
+      — as 4 casadas pelo dono em 30/11–01/12. Grupo e avulsa da vista são
+      ~amostra (S22): o dossiê contou mas não trouxe o verbatim.
+
 v5 = EMENDA URGENTE do pente de 01/12 14h36 (prints vivos: OESA 700,47 e
 DIVINE 1.191,49 — os quase-palpites por nome FUNCIONAM; o clique neles não):
 
@@ -337,6 +399,36 @@ body{background:#F4F5F7;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
 .flex-tel{display:flex;gap:40px;align-items:flex-start}
 .tel-notas{font-size:13px;color:#5A6475;max-width:420px;line-height:1.7;padding-top:8px}
 .tel-notas b{color:#0B1220}
+/* ═══ v6: as conciliadas (R114/R115) ═══ */
+.btn-cnc{border:1px solid rgba(16,185,129,.45);border-radius:12px;padding:10px 16px;font-size:13px;font-weight:800;cursor:pointer;background:rgba(16,185,129,.12);color:#6EE7B7}
+.cnc-count{font-size:12px;color:var(--tinta2);white-space:nowrap} .cnc-count b{color:#fff;font-size:15px}
+.per{background:rgba(255,255,255,.07);border:1px solid var(--linha);border-radius:12px;padding:9px 13px;color:var(--tinta2);font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+.btn-volta{border:1px solid var(--linha);border-radius:12px;padding:10px 15px;font-size:12.5px;font-weight:800;cursor:pointer;background:rgba(255,255,255,.06);color:var(--tinta2)}
+.cnc-chips{display:flex;gap:8px;flex-wrap:wrap;margin:6px 2px 14px}
+.cch{font-size:11.5px;font-weight:800;border-radius:999px;padding:6px 13px;background:rgba(255,255,255,.055);border:1px solid var(--linha);color:var(--tinta2);cursor:pointer}
+.cch.on{background:linear-gradient(135deg,#34D399,#0F766E);color:#fff;border-color:transparent;box-shadow:0 3px 10px rgba(15,118,110,.4)}
+.crow{display:grid;grid-template-columns:88px 1.05fr 104px 26px 1.2fr 224px 108px 118px;gap:10px;align-items:center;padding:10px 14px;border-radius:13px;background:rgba(255,255,255,.045);border:1px solid var(--linha);margin-bottom:8px;font-size:12.5px;cursor:pointer}
+.crow:hover,.crow.on{border-color:rgba(16,185,129,.45);background:rgba(255,255,255,.075)}
+.cdata{display:flex;flex-direction:column;gap:4px;align-items:flex-start;font-size:11px;color:var(--tinta2);font-weight:700}
+.crow .cds{font-weight:800;color:var(--tinta);min-width:0;display:flex;align-items:center}
+.crow .cds .ct{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crow .cds2{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;color:var(--tinta)}
+.csub{font-size:11px;color:var(--tinta3);font-weight:600}
+.cvl{font-weight:800;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;color:#FDA4AF}
+.crow .seta{color:#34D399;text-align:center;font-weight:900;font-size:14px}
+.cpills{display:flex;gap:6px;min-width:0;flex-wrap:nowrap;overflow:hidden}
+.ccat{font-size:10px;font-weight:800;border-radius:999px;padding:3px 9px;background:rgba(139,92,246,.16);color:#C4B5FD;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cdif{font-size:10px;font-weight:800;border-radius:999px;padding:3px 9px;background:rgba(245,158,11,.16);color:#FCD34D;white-space:nowrap}
+.cdif.zero{background:rgba(16,185,129,.13);color:#6EE7B7}
+.cquem{font-size:10.5px;color:var(--tinta3);white-space:nowrap}
+.cdesf{font-size:11px;font-weight:800;color:#FDA4AF;border:1px solid rgba(244,63,94,.4);border-radius:9px;padding:5px 8px;text-align:center;cursor:pointer;white-space:nowrap}
+.cdesf:hover{background:rgba(244,63,94,.14)}
+.cconf{display:flex;gap:12px;align-items:center;margin:-2px 2px 10px;padding:9px 14px;border-radius:11px;background:linear-gradient(90deg,rgba(244,63,94,.18),rgba(244,63,94,.06));border:1px solid rgba(244,63,94,.35);color:#FDA4AF;font-size:12px;font-weight:800;flex-wrap:wrap}
+.cconf .sim{margin-left:auto;background:linear-gradient(135deg,#F43F5E,#BE123C);color:#fff;border-radius:9px;padding:6px 14px;cursor:pointer}
+.cconf .nao{border:1px solid var(--linha);border-radius:9px;padding:6px 14px;cursor:pointer;color:var(--tinta2)}
+.cexp{display:grid;grid-template-columns:1fr 92px 1fr;gap:14px;margin:-2px 0 12px}
+.cfoot{text-align:center;font-size:11.5px;color:var(--tinta3);font-weight:700;padding:8px 0 2px}
+@media(max-width:1100px){.crow{grid-template-columns:1fr 100px}.crow>*{min-width:0}.cexp{grid-template-columns:1fr}}
 dialog{border:0;border-radius:18px;padding:22px 24px;max-width:540px;box-shadow:0 30px 80px rgba(10,15,30,.3)}
 dialog::backdrop{background:rgba(10,15,30,.45)}
 dialog h5{font-size:15px;margin-bottom:8px}
@@ -362,6 +454,7 @@ dialog p{font-size:13.5px;color:#5A6475;margin-bottom:6px}
     <span class="busca">/ buscar valor, nome, banco…</span>
     <button class="btn-turbo">⚡ modo turbo</button>
     <button class="btn-lote">✓ confirmar 6 prontos · L</button>
+    <button class="btn-cnc">✓ conciliadas · 1.041</button>
   </div>
 
   <div class="livros"><span class="lt">O BANCO DIZ</span><span></span><span class="lt dir">O SISTEMA RESPONDE</span></div>
@@ -369,6 +462,23 @@ dialog p{font-size:13.5px;color:#5A6475;margin-bottom:6px}
 
   <div class="regras"><span>⚙︎</span><span><b>22 regras aprendidas</b> · 2.575 decisões economizadas · confirmou 2× igual → o sistema oferece a regra</span><span class="lk3">ver e editar ⌄</span></div>
   <div class="teclas"><span><b>↓</b><b>↑</b> navegar</span><span><b>⏎</b> OK</span><span><b>1–9</b> trocar resposta</span><span><b>U</b> desfazer</span><span><b>/</b> buscar</span><span><b>L</b> lote</span><span><b>⚡T</b> turbo</span></div>
+</div>
+</div>
+
+<section class="secao" id="t1b"><div class="rot">TELA 1B — AS CONCILIADAS (a mesma mesa, virada pra trás · R114 R115)</div></section>
+<div class="secao" style="padding-bottom:8px">
+<div class="mesa" id="w1b">
+  <div class="mtopo">
+    <h2>Conciliadas</h2>
+    <span class="cnc-count num"><b>1.041</b> em novembro · 9.958 desde o começo</span>
+    <span class="busca" style="flex:1;max-width:400px">/ buscar — extrato, conta, valor, nº da nota…</span>
+    <span class="per num">01/11 → 30/11 ⌄</span>
+    <span class="per">todos os bancos ⌄</span>
+    <button class="btn-volta">← mesa</button>
+  </div>
+  <div class="cnc-chips"><span class="cch on">todas · 1.041</span><span class="cch">com conta · 747</span><span class="cch">grupos N:1</span><span class="cch">avulsas</span><span class="cch">com diferença · 7</span></div>
+  <div id="cnc-rows"></div>
+  <div class="cfoot num">↓ rolar carrega +100</div>
 </div>
 </div>
 
@@ -414,7 +524,9 @@ dialog p{font-size:13.5px;color:#5A6475;margin-bottom:6px}
     · o par em pilha com o ⇄ no meio (R82 · R76);<br>
     · evidências sempre visíveis, dinheiro inteiro (S18 · S19);<br>
     · desfazer vem na faixa logo após confirmar (R79);<br>
-    · a mesa completa existe no celular como segunda aba.
+    · a mesa completa existe no celular como segunda aba;<br>
+    · conciliadas: a mesma porta vira a mesa pra trás (R114),<br>
+    &nbsp;&nbsp;desfazer com confirmação na linha (R115).
   </div>
   </div>
 </div>
@@ -502,6 +614,46 @@ const MESA=[
 ];
 const CAIXA={total:17,feitas:6,pares:1};
 
+/* ── v6: as conciliadas (R114/R115) — dados reais do dossiê 01/12 ── */
+const CONCILIADAS_VISTA={sobreviveReload:true,buscaAcha:['extrato','conta','valor','nº da nota'],
+ periodo:true,banco:true,grupoInteiro:true,avulsaSempre:true,rolagem:'continua-100',paginacao25:false,
+ linkDireto:true,trocarCategoriaInline:true,portaR85:true,novembro:1041,desde:9958,comConta:747,comDiferenca:7};
+const DESFAZER_DEVOLVE={contaAberta:true,dataOriginal:true,notaLimpa:true,filhoMorre:true,
+ linhaVoltaPraMesa:true,statusVolta:true,rastroComUsuario:true,
+ categoriaFica:true,categoriaAnteriorNoRastro:true,
+ confirmNativo:false,confirmInline:true,ajusteAntigoDesfazivel:true,telaAntigaViva7d:true};
+const CHECKLIST_R95_CNC=[
+ {f:'ver pares 1:1',viva:true,ganha:'categoria + diferença + quem/quando na linha'},
+ {f:'ver grupos N:1',viva:true,ganha:'grupo nunca sai partido'},
+ {f:'ver avulsas',viva:true,ganha:'aparecem sempre'},
+ {f:'desfazer par',viva:true,ganha:'confirmação inline — confirm() mudo morre'},
+ {f:'desfazer grupo',viva:true,ganha:'mesma porta, na vista'},
+ {f:'trazer avulsa de volta',viva:true,ganha:'mesma porta, na vista'},
+ {f:'busca',viva:true,ganha:'acha por extrato, valor e nº da nota'},
+ {f:'navegar muitas',viva:true,ganha:'rolagem contínua em lotes de 100'}];
+const CONCILIADAS=[
+ {tipo:'par',bq:'b-sto',bk:'STONE',d:'30/11',ds:'OESA COMERCIO E REPRESENTACOES S A - Pagamento',v:-700.47,
+  conta:{ds:'OESA COMERCIO E REPRESENTACOES SA',sub:'venceu 26/11 · NF 4.086.444 ✓',v:665.01},
+  cat:'Matéria-Prima - Alimentos',dif:{v:35.46,motivo:'JUROS',destino:'Juros e Multas Bancárias'},
+  quem:'yussef',quando:'01/12 18:21',exp:true},
+ {tipo:'par',bq:'b-sto',bk:'STONE',d:'30/11',ds:'DIVINE ALIMENTOS LTDA - Pagamento',v:-1191.49,
+  conta:{ds:'DIVINE ALIMENTOS LTDA.',sub:'venceu 27/11 · NF 171.035 ✓',v:1123.00},
+  cat:'Matéria-Prima - Alimentos',dif:{v:68.49,motivo:'JUROS',destino:'Juros e Multas Bancárias'},
+  quem:'yussef',quando:'01/12 18:21'},
+ {tipo:'par',bq:'b-sto',bk:'STONE',d:'30/11',ds:'RGE SUL DISTRIBUIDORA DE ENERGIA S.A - Transferência | Pix',v:-203.53,
+  conta:{ds:'luz escritorio · lançada à mão',sub:'vence 18/11 · aceito D+12',v:203.53},
+  cat:'Energia Elétrica',exato:true,quem:'yussef',quando:'01/12 18:22'},
+ {tipo:'par',bq:'b-sto',bk:'STONE',d:'30/11',ds:'LATICINIOS SANTO CRISTO - Pagamento',v:-2422.63,
+  conta:{ds:'LATICINIOS SANTO CRISTO',v:2361.25},
+  cat:'Matéria-Prima - Alimentos',dif:{v:61.38,motivo:'JUROS',destino:'Juros e Multas Bancárias'},
+  quem:'yussef',quando:'30/11 20:04',confirmInline:true},
+ {tipo:'grupo',am:true,bq:'b-ban',bk:'BANRISUL',d:'28/11',ds:'PAGAMENTO FORNECEDOR FRIGORIFICO',v:-4812.30,n:3,
+  conta:{ds:'soma de 3 notas do fornecedor',sub:'soma fecha ✓',v:4812.30},
+  cat:'Matéria-Prima - Alimentos',quem:'tiele',quando:'28/11 16:40'},
+ {tipo:'avulsa',am:true,bq:'b-sic',bk:'SICREDI',d:'25/11',ds:'TAR PACOTE SERVICOS',v:-49.90,
+  cat:'Tarifas Bancárias',motivo:'tarifa mensal',quem:'yussef',quando:'25/11 09:12'},
+];
+
 /* ══════════ PINOS ══════════ */
 const PINOS=[
  ['P1 fmt',()=>fmt(5304.09)==='5.304,09'],
@@ -570,6 +722,24 @@ const PINOS=[
      && s.portaContas.quase[0].dif===35.46 && s.portaContas.quase[0].v===665.01 && !s.sub
      && s.cats[0].includes('frequente') && /buscar/.test(s.cats[s.cats.length-1])
      && linhaMesa(s).ok==='off';}],
+ ['P28 R114 a conciliada mora na mesa: porta que sobrevive ao reload, busca por extrato+conta+valor+nº da nota, período, grupo inteiro, avulsa sempre, rolagem contínua (25/pág morre), 3 tipos na vista, trocar categoria inline pela R85, dados reais',()=>{
+   const V=CONCILIADAS_VISTA, t=new Set(CONCILIADAS.map(c=>c.tipo));
+   const o=CONCILIADAS.find(c=>c.conta&&c.conta.v===665.01), dv=CONCILIADAS.find(c=>c.conta&&c.conta.v===1123.00), rg=CONCILIADAS.find(c=>c.exato);
+   return V.sobreviveReload && V.buscaAcha.length===4 && V.buscaAcha.includes('extrato') && V.periodo && V.grupoInteiro
+    && V.avulsaSempre && V.rolagem==='continua-100' && V.paginacao25===false && V.linkDireto
+    && V.trocarCategoriaInline && V.portaR85
+    && t.has('par') && t.has('grupo') && t.has('avulsa')
+    && V.novembro===1041 && V.desde===9958
+    && o.dif.v===35.46 && dv.dif.v===68.49 && !!rg && !rg.dif
+    && Math.abs(o.conta.v+o.dif.v-Math.abs(o.v))<0.01 && Math.abs(dv.conta.v+dv.dif.v-Math.abs(dv.v))<0.01;}],
+ ['P29 R115 desfazer devolve TUDO: conta aberta + data original + notes limpo + filho morto + linha volta + status volta + rastro; categoria FICA (anterior no rastro); confirm() nativo morto → confirmação inline; ajuste antigo desfazível na mesa',()=>{
+   const D=DESFAZER_DEVOLVE;
+   return D.contaAberta&&D.dataOriginal&&D.notaLimpa&&D.filhoMorre&&D.linhaVoltaPraMesa&&D.statusVolta&&D.rastroComUsuario
+    && D.categoriaFica && D.categoriaAnteriorNoRastro && D.confirmNativo===false && D.confirmInline
+    && D.ajusteAntigoDesfazivel && D.telaAntigaViva7d
+    && CONCILIADAS.some(c=>c.confirmInline);}],
+ ['P30 R95 checklist: as 8 funções da tela antiga atravessam vivas, cada uma ganhando algo',()=>{
+   return CHECKLIST_R95_CNC.length===8 && CHECKLIST_R95_CNC.every(x=>x.viva===true && x.ganha.length>3);}],
 ];
 function rodaPinos(){const f=[];for(const[n,fn]of PINOS){let ok=false;try{ok=!!fn()}catch(e){ok=false}if(!ok)f.push(n)}
  if(f.length)throw new Error('PINOS FALHARAM: '+f.join(' | '));return 'PINOS OK'}
@@ -647,7 +817,40 @@ function render(){
   if(l.feita) m.appendChild(el(`<div class="mrow" style="margin-top:-8px"><div class="faixa">✓ confirmada como recebimento de venda <span class="rastro">· por Yussef · 19:02 · rastro ✓</span><span class="u">desfazer · U</span></div></div>`));
  });
 }
-if(typeof document!=='undefined'){rodaPinos();render()}
+function renderCnc(){
+ const m=document.getElementById('cnc-rows'); if(!m) return;
+ CONCILIADAS.forEach(c=>{
+  const tipoChip=c.tipo==='grupo'?`<span class="ev rox" style="margin-left:8px;flex:0 0 auto">GRUPO · ${c.n} NOTAS</span>`:(c.tipo==='avulsa'?`<span class="ev amb" style="margin-left:8px;flex:0 0 auto">AVULSA</span>`:'');
+  const amostra=c.am?`<span class="ev" style="margin-left:6px;opacity:.6;flex:0 0 auto;background:rgba(255,255,255,.1);color:#93A0BC">~ amostra</span>`:'';
+  const dir=c.tipo==='avulsa'
+   ?`<div class="cds2">arquivada como despesa avulsa<span class="csub"> · motivo: ${c.motivo}</span></div>`
+   :`<div class="cds2">${c.conta.ds}${c.conta.sub?`<span class="csub"> · ${c.conta.sub}</span>`:''}</div>`;
+  const dif=c.tipo==='avulsa'?'':(c.dif?`<span class="cdif num">+${fmt(c.dif.v)} ${c.dif.motivo.toLowerCase()}</span>`:`<span class="cdif zero">ao centavo ✓</span>`);
+  const acao=c.tipo==='avulsa'?`<span class="cdesf">↩ trazer de volta</span>`:`<span class="cdesf">desfazer</span>`;
+  m.appendChild(el(`<div class="crow${c.exp?' on':''}">
+   <div class="cdata"><span>${c.d}</span><span class="bq ${c.bq}">${c.bk}</span></div>
+   <div class="cds"><span class="ct">${c.ds}</span>${tipoChip}${amostra}</div>
+   <div class="cvl num">− ${fmt(Math.abs(c.v))}</div>
+   <div class="seta">⇄</div>
+   ${dir}
+   <div class="cpills"><span class="ccat">${c.cat}</span>${dif}</div>
+   <div class="cquem">${c.quem} · ${c.quando}</div>
+   ${acao}</div>`));
+  if(c.confirmInline) m.appendChild(el(`<div class="cconf"><span>desfazer este casamento?</span><span class="num" style="font-weight:700;opacity:.85">a linha volta pra mesa · a conta reabre · ${fmt(c.dif.v)} sai do DRE</span><b class="sim">desfazer</b><b class="nao">não</b></div>`));
+  if(c.exp) m.appendChild(el(`<div class="cexp">
+    <div class="lado banco"><div class="topo1"><span class="bq ${c.bq}">${c.bk}</span><span>${c.d} · SAÍDA</span></div>
+     <div class="ds">${c.ds}</div><div class="vl neg">− R$ ${fmt(Math.abs(c.v))}</div></div>
+    <div class="meio"><button class="okc" style="font-size:24px">✓</button><span class="mk">casada</span></div>
+    <div class="lado sist"><span class="modo m-ver">FEITA ✓</span>
+     <div class="linha-alvo"><div class="alvo">${c.conta.ds}</div><div class="dinheiro num">R$ ${fmt(c.conta.v)}</div></div>
+     <div class="sub2">${c.conta.sub||''}</div>
+     <div class="evid"><span class="ev amb num">+${fmt(c.dif.v)} → ${c.dif.destino} · lançamento filho ✓</span></div>
+     <div class="sub2" style="margin-top:7px">casada por <b>${c.quem}</b> · ${c.quando} · rastro ✓</div>
+     <div style="display:flex;gap:8px;margin-top:9px;align-items:center;flex-wrap:wrap"><span class="cdesf" style="padding:7px 14px">desfazer — volta pra mesa</span><span class="sel" style="font-size:11.5px;padding:6px 11px;cursor:pointer">categoria · ${c.cat} ⌄</span></div></div>
+   </div>`));
+ });
+}
+if(typeof document!=='undefined'){rodaPinos();render();renderCnc()}
 else console.log(rodaPinos());
 </script>
 </body>

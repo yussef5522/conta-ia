@@ -6546,3 +6546,17 @@ Lei `docs/emprestimos-referencia.html` (md5 f44e8305…; 18 pinos rodam contra a
 - "marcar paga" da linha → `?pagar=<nº>` no detalhe abre o `CandidatosDialog` (a MESMA porta); `?excluir=1` abre a confirmação.
 - P19 (`linhaResumo` em `lib/loans/carteira.ts`) roda contra a lib. ⚠️ Replantio (a1) "linha sem saldo" passou VERDE na 1ª
   versão do guard: o saldo da linha do CELULAR absolvia a linha larga — cada viewport agora se mede no SEU trecho.
+
+### Emenda v6 — R114 as conciliadas na mesa + R115 desfazer devolve tudo (01/12/2026, lei v6 md5 4926bcf0…)
+- Caso do dono: a tela antiga tinha "Já conciliadas" pra desfazer o que casou errado; a mesa nova não tinha nada que
+  sobrevivesse ao reload. E o `undoReconciliation` devolvia 60%: data da conta ficava a do extrato, nota da diferença
+  pendurada, linha do banco RECONCILED pra sempre, categoria anterior não guardada.
+- `lib/conciliacao/conciliadas.ts` (`lerConciliadas`, índice leve do período filtrado pela `casaBusca` + lote hidratado de 100);
+  rota `/api/conciliacao/conciliadas`; vista `components/conciliacao/mesa/vista-das-conciliadas.tsx`.
+- R115: `antes` no metadata do Reconciliation (CLASSIC e ORPHAN) + `ofxBefore.status`; o resolver passa
+  `categoriaAntesDoGesto: null` às contas que ganharam nome no R113. `desfazerGrupo` saiu da rota pra lib (comportamento
+  idêntico) e a mesa desfaz o ajuste B.4.1 por ela. `esperado` no `desfazerNaMesa` barra o ramo "categoria" (apagaria
+  categoria de linha viva se a linha já tivesse sido desfeita noutra aba).
+- ⚠️ **Cicatriz achada no caminho:** o ajuste B.4.1 nasce com `reconciledWithId = NULL` (só o grupo o liga) — quem procura
+  ajuste só em `reconciledFrom` não o vê. O desfazer e a vista acham pelos dois caminhos.
+- ⚠️ REGRA 13 de novo: `NOT startsWith 'dif-'` sobre `reconcileGroupId` NULLABLE sumiria com todo par comum (NULL). Replantio: 5 vermelhos.

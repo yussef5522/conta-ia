@@ -19,11 +19,7 @@ import { z } from 'zod'
 import { prisma } from '@/lib/db'
 import { getAuthContext } from '@/lib/auth/rbac'
 import { handleApiError } from '@/lib/api/handle-error'
-import {
-  undoReconciliation,
-  ReconciliationError,
-} from '@/lib/conciliacao/reconcile'
-import { logAudit } from '@/lib/audit'
+import { desfazerGrupo } from '@/lib/conciliacao/desfazer-grupo'
 
 const paramSchema = z.object({
   groupId: z.string().min(8).max(50),
@@ -76,67 +72,9 @@ export async function POST(request: NextRequest, { params }: Params) {
     const ctx = await getAuthContext(request, companyId)
     ctx.requirePermission('transaction.update')
 
-    // Separa candidates de adjustments
-    const adjustments = members.filter((m) => m.origin === 'ADJUSTMENT')
-    const candidates = members.filter((m) => m.origin !== 'ADJUSTMENT')
-
-    let undone = 0
-    let adjustmentsDeleted = 0
-    let failed = 0
-    const errors: Array<{ id: string; error: string }> = []
-
-    // 1) Undo das candidates normais (reusa undoReconciliation Sprint A-effected)
-    for (const c of candidates) {
-      try {
-        await undoReconciliation(c.id, ctx)
-        undone += 1
-      } catch (e) {
-        failed += 1
-        errors.push({
-          id: c.id,
-          error: e instanceof ReconciliationError ? e.reason : 'Erro desconhecido',
-        })
-      }
-    }
-
-    // 2) DELETE atomic dos adjustments (Fase B.4.1)
-    if (adjustments.length > 0) {
-      await prisma.$transaction(async (trx) => {
-        for (const adj of adjustments) {
-          // Audit ANTES de deletar (preserva metadata pro histórico forense)
-          await logAudit(
-            ctx,
-            {
-              action: 'DELETE',
-              entityType: 'Adjustment',
-              entityId: adj.id,
-              metadata: {
-                reason: 'desfazer-grupo cascade',
-                reconcileGroupId: groupId,
-                origin: 'ADJUSTMENT',
-                amount: adj.amount,
-                description: adj.description,
-                categoryId: adj.categoryId,
-                type: adj.type,
-              },
-            },
-            trx,
-          )
-          await trx.transaction.delete({ where: { id: adj.id } })
-          adjustmentsDeleted += 1
-        }
-      })
-    }
-
-    return NextResponse.json({
-      ok: failed === 0,
-      groupId,
-      undone,
-      adjustmentsDeleted,
-      failed,
-      total: members.length,
-      errors,
-    })
+    // ⭐ R115 (01/12) — a porta saiu pra `lib/conciliacao/desfazer-grupo.ts` SEM mudar comportamento:
+    // a mesa desfaz os ajustes de grupo antigo pela MESMA função.
+    return NextResponse.json(await desfazerGrupo(prisma, ctx, groupId, members))
   } catch (error) {
     return handleApiError(error)
   }

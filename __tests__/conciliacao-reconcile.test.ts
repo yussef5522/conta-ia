@@ -472,9 +472,12 @@ describe('undoReconciliation — ORPHAN undo (Sprint A-effected)', () => {
       status: 'PENDING',
     })
     // OFX: restaura categoryId/supplierId pro NULL anterior
+    // ⭐ R115 (01/12) — e o STATUS volta junto (antes a linha ficava RECONCILED pra sempre). Este
+    // audit é do formato ANTIGO (sem `ofxBefore.status`): deriva da categoria devolvida (null → PENDING).
     const ofxCall = updateMock.mock.calls.find((c) => c[0].where.id === 'ofx-nestle')
     expect(ofxCall![0].data).toEqual({
       categoryId: null,
+      status: 'PENDING',
       supplierId: null,
     })
   })

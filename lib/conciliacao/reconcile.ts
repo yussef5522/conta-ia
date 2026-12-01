@@ -42,6 +42,7 @@ import { montarRastro } from './rastro-da-conciliacao'
 import { prisma } from '@/lib/db'
 import { logAudit } from '@/lib/audit'
 import type { AuthContext } from '@/lib/auth/rbac'
+import { statusFromCategoryId } from '@/lib/transacoes/needs-review'
 
 export class ReconciliationError extends Error {
   constructor(public readonly reason: string, public readonly status: number = 422) {
@@ -95,6 +96,51 @@ export interface ReconcileInput {
    * `diferencaAceita` bate com a diferença real. Número qualquer não abre a porta.
    */
   distanciaAceita?: number
+  /**
+   * ⭐ R115 (01/12) — a categoria que a CONTA tinha antes do GESTO. O casamento R113 grava a
+   * categoria na conta UM passo antes do reconcile (o backfill exige a ordem), então aqui ela já
+   * chega nova — quem deu o nome informa o que havia antes. Ausente = a da conta neste momento.
+   */
+  categoriaAntesDoGesto?: string | null
+}
+
+/**
+ * ⭐⭐ R115 — O QUE O CASAR GUARDA PRO DESFAZER DEVOLVER (01/12/2026, lei v6).
+ *
+ * ⛔ O desfazer de antes devolvia 60%: a data da conta ficava a do extrato, a nota da diferença
+ * ficava pendurada, a linha do banco ficava RECONCILED e a categoria anterior não ficava em lugar
+ * nenhum. Agora o casar grava o ANTES no MESMO metadata do rastro onde já mora o `ofxBefore`
+ * (aditivo, JSON, sem migration). Casamento antigo não tem isto — e o desfazer DECLARA o que não
+ * pôde devolver (`naoDevolvido`), nunca inventa.
+ */
+export interface AntesDoCasar {
+  /** a `date` da conta antes do CLASSIC sobrescrevê-la com a data do extrato (ISO) */
+  dateBefore: string
+  /** a categoria da conta antes do gesto (o desfazer NÃO a devolve — fica no rastro) */
+  categoryBefore: string | null
+  /** o texto EXATO anexado em `notes` (null = nada foi anexado) */
+  notaAnexada: string | null
+}
+
+export function antesDoCasar(candidate: { date: Date; categoryId: string | null }, categoriaAntesDoGesto: string | null | undefined, notaAnexada: string | null): AntesDoCasar {
+  return {
+    dateBefore: candidate.date.toISOString(),
+    categoryBefore: categoriaAntesDoGesto !== undefined ? categoriaAntesDoGesto : candidate.categoryId,
+    notaAnexada: notaAnexada || null,
+  }
+}
+
+/** ⭐ R115 — tira de `notes` EXATAMENTE o texto anexado (nada mais); `null` quando sobra vazio */
+export function notasSemOAnexo(notes: string | null, anexo: string): { notes: string | null; achou: boolean } {
+  const atual = notes ?? ''
+  if (atual === anexo) return { notes: null, achou: true }
+  const fim = ` · ${anexo}`
+  if (atual.endsWith(fim)) return { notes: atual.slice(0, -fim.length) || null, achou: true }
+  const partes = atual.split(' · ')
+  const i = partes.lastIndexOf(anexo)
+  if (i < 0) return { notes: notes, achou: false }
+  partes.splice(i, 1)
+  return { notes: partes.join(' · ') || null, achou: true }
 }
 
 /**
@@ -130,7 +176,15 @@ async function restaurarOfxDoBackfill(
   const ofxBefore = metadata.ofxBefore
   if (!metadata.ofxTransactionId || !ofxBefore || Object.keys(backfilled).length === 0) return
   const restoreData: Record<string, string | null> = {}
-  if ('categoryId' in backfilled) restoreData.categoryId = ofxBefore.categoryId
+  if ('categoryId' in backfilled) {
+    restoreData.categoryId = ofxBefore.categoryId
+    /**
+     * ⭐ R115 — o STATUS volta junto: o backfill subiu a linha pra RECONCILED ao dar a categoria,
+     * e ela ficava RECONCILED pra sempre depois do desfazer. Casamento antigo (sem o status
+     * guardado) deriva da categoria devolvida pela escada da casa — e o rastro declara.
+     */
+    restoreData.status = ofxBefore.status ?? statusFromCategoryId(ofxBefore.categoryId)
+  }
   if ('supplierId' in backfilled) restoreData.supplierId = ofxBefore.supplierId
   if (Object.keys(restoreData).length > 0) {
     await trx.transaction.update({ where: { id: metadata.ofxTransactionId }, data: restoreData })
@@ -414,8 +468,11 @@ export async function reconcileTransactions(
              * ⭐ o que a linha do banco GANHOU — sem isto o desfazer não tem como devolver
              * a linha ao estado anterior (e deixaria uma categoria que ela nunca escolheu).
              */
-            ofxBefore: { categoryId: ofx.categoryId, supplierId: ofx.supplierId },
+            ofxBefore: { categoryId: ofx.categoryId, supplierId: ofx.supplierId, status: ofx.status },
             ofxBackfilled: backfillClassic,
+            // ⭐ R115 — o antes da CONTA (data, categoria, nota anexada) pro desfazer devolver
+            antes: antesDoCasar(candidate, input.categoriaAntesDoGesto, rastroDaDiferenca),
+            motivoDaDiferenca: input.motivoDaDiferenca ?? null,
           },
         },
         trx,
@@ -429,6 +486,7 @@ export async function reconcileTransactions(
     const ofxBefore = {
       categoryId: ofx.categoryId,
       supplierId: ofx.supplierId,
+      status: ofx.status,
     }
     const ofxBackfill: Record<string, string> = {}
     if (ofx.categoryId === null && candidate.categoryId !== null) {
@@ -503,6 +561,9 @@ export async function reconcileTransactions(
           candidateStatusBefore: candidate.status,
           diferencaAceita: input.diferencaAceita ?? null,
           reconcileGroupId: input.reconcileGroupId ?? null,
+          // ⭐ R115 — o antes da CONTA (o ORPHAN não mexe na data, mas a nota e a categoria contam)
+          antes: antesDoCasar(candidate, input.categoriaAntesDoGesto, rastroDaDiferenca),
+          motivoDaDiferenca: input.motivoDaDiferenca ?? null,
         },
       },
       trx,
@@ -543,9 +604,12 @@ interface AuditFieldsChanged {
 interface AuditMetadata {
   mode?: 'CLASSIC' | 'EFFECTED_ORPHAN'
   ofxTransactionId?: string
-  ofxBefore?: { categoryId: string | null; supplierId: string | null }
+  /** ⭐ R115 — `status` só existe nos casamentos de 01/12 em diante */
+  ofxBefore?: { categoryId: string | null; supplierId: string | null; status?: string }
   ofxBackfilled?: Record<string, string>
   candidateStatusBefore?: string
+  /** ⭐ R115 — só nos casamentos de 01/12 em diante (os antigos desfazem com o que têm) */
+  antes?: AntesDoCasar
 }
 
 function parseAuditJSON<T>(raw: unknown): T | null {
@@ -554,6 +618,16 @@ function parseAuditJSON<T>(raw: unknown): T | null {
     return JSON.parse(raw) as T
   } catch {
     return null
+  }
+}
+
+/** ⭐ R115 — o que o rastro DESFEZ registra além do de sempre: a categoria (que fica) e o que não voltou */
+function rastroDoDesfazer(antes: AntesDoCasar | undefined, categoriaAtual: string | null, devolvido: { date?: Date; notes?: string | null }, naoDevolvido: string[]) {
+  return {
+    categoriaAnterior: antes ? antes.categoryBefore : null,
+    categoriaFica: categoriaAtual,
+    devolvido: { data: devolvido.date ? devolvido.date.toISOString() : null, notaLimpa: 'notes' in devolvido },
+    naoDevolvido,
   }
 }
 
@@ -603,6 +677,32 @@ export async function undoReconciliation(
   const metadata = parseAuditJSON<AuditMetadata>(lastAudit.metadata) ?? {}
   const mode = metadata.mode ?? 'CLASSIC'
 
+  /**
+   * ⭐⭐ R115 — O QUE MAIS O DESFAZER DEVOLVE, e o que ele DECLARA que não pôde devolver.
+   * Casamento com `antes` (01/12 em diante): data original + nota limpa. Casamento antigo: devolve
+   * o que tem e o rastro diz o que não voltou — nunca inventa valor, nunca quebra.
+   * ⚠️ A CATEGORIA FICA NA CONTA (decisão do dono: o nome é conhecimento sobre a conta, não sobre o
+   * casamento); o rastro guarda qual era antes.
+   */
+  const antes = metadata.antes
+  const naoDevolvido: string[] = []
+  const devolverDaConta: { date?: Date; notes?: string | null } = {}
+  if (antes) {
+    if (mode === 'CLASSIC') devolverDaConta.date = new Date(antes.dateBefore)
+    if (antes.notaAnexada) {
+      const n = notasSemOAnexo(tx.notes, antes.notaAnexada)
+      if (n.achou) devolverDaConta.notes = n.notes
+      else naoDevolvido.push('nota da diferença já não estava em notes')
+    }
+  } else {
+    if (mode === 'CLASSIC') naoDevolvido.push('data original não guardada à época')
+    if (tx.notes) naoDevolvido.push('nota anexada não guardada à época')
+    naoDevolvido.push('categoria anterior não guardada à época')
+  }
+  if (metadata.ofxBefore && 'categoryId' in (metadata.ofxBackfilled ?? {}) && metadata.ofxBefore.status === undefined) {
+    naoDevolvido.push('status da linha não guardado à época — derivado da categoria devolvida')
+  }
+
   const reverted = await prisma.$transaction(async (trx) => {
     // ⭐ R88 — o filho de juros/multa que ESTE casar gerou sai junto (nunca fica órfão na linha)
     await apagarDiferencaFinanceira(trx, candidateId, companyId, { id: ctx.user?.id, name: ctx.user?.name, email: ctx.user?.email })
@@ -623,9 +723,10 @@ export async function undoReconciliation(
           reconciledWithId: null,
           reconcileGroupId: null, // Fase B.3 — limpa groupId no undo
           status: 'PENDING',
+          ...devolverDaConta, // ⭐ R115 — a data original e a nota limpa
         },
       })
-      // ⭐ desfazer devolve a linha ao estado anterior — inclusive a categoria herdada
+      // ⭐ desfazer devolve a linha ao estado anterior — inclusive a categoria herdada (e o status, R115)
       await restaurarOfxDoBackfill(trx, metadata)
       await logAudit(
         ctx,
@@ -633,7 +734,10 @@ export async function undoReconciliation(
           action: 'UPDATE',
           entityType: 'Reconciliation',
           entityId: candidateId,
-          metadata: { undone: true, mode: 'CLASSIC', restoredLifecycle: originalLifecycle },
+          metadata: {
+            undone: true, mode: 'CLASSIC', restoredLifecycle: originalLifecycle,
+            ...rastroDoDesfazer(antes, tx.categoryId, devolverDaConta, naoDevolvido),
+          },
         },
         trx,
       )
@@ -649,6 +753,7 @@ export async function undoReconciliation(
         reconciledWithId: null,
         reconcileGroupId: null, // Fase B.3 — limpa groupId no undo
         status: statusBefore,
+        ...devolverDaConta, // ⭐ R115 — a nota limpa (o ORPHAN nunca mexeu na data)
         // NÃO toca em lifecycle (já era EFFECTED), paymentDate, bankAccountId, etc.
       },
     })
@@ -667,6 +772,7 @@ export async function undoReconciliation(
           mode: 'EFFECTED_ORPHAN',
           restoredStatus: statusBefore,
           ofxRestored: metadata.ofxBackfilled ?? {},
+          ...rastroDoDesfazer(antes, tx.categoryId, devolverDaConta, naoDevolvido),
         },
       },
       trx,
