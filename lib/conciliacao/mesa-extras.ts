@@ -23,6 +23,8 @@ export interface ContaAberta {
   nota?: string | null
   /** ⭐ R90 — paga por banco, esperando a linha do extrato (casável) */
   aguardandoExtrato?: boolean
+  /** ⭐ R113 — conta SEM categoria: as categorias mais usadas DESTE credor (ids, mais usada primeiro) */
+  catsDoCredor?: string[]
 }
 export interface RegraDaMesa { id: string; padrao: string; tipoMatch: string; categoria: string | null; categoryId: string | null; vezes: number; ativa: boolean; fonte: string }
 export interface Ritmo { porDia: number; recorde: number; porMinuto: number; dias: number }
@@ -177,7 +179,7 @@ export async function lerExtrasDaMesa(db: PrismaClient, empresaId: string, agora
       AND: [{ OR: [{ bankAccount: { companyId: empresaId } }, { supplier: { companyId: empresaId } }, { customer: { companyId: empresaId } }, { category: { companyId: empresaId } }] }],
     },
     select: {
-      id: true, lifecycle: true, description: true, amount: true, dueDate: true, date: true, origin: true,
+      id: true, lifecycle: true, description: true, amount: true, dueDate: true, date: true, origin: true, supplierId: true,
       supplier: { select: { razaoSocial: true, nomeFantasia: true } }, category: { select: { name: true } },
     },
     orderBy: { dueDate: 'asc' },
@@ -197,6 +199,25 @@ export async function lerExtrasDaMesa(db: PrismaClient, empresaId: string, agora
     : []
   const notaDe = new Map(links.filter((k) => k.chave && k.chave.length === 44).map((k) => [k.transactionId, String(Number(k.chave!.slice(25, 34)))]))
   for (const a of abertas) a.nota = notaDe.get(a.id) ?? null
+
+  // ── ⭐ R113: a conta SEM categoria pede nome NO casamento — as frequentes DO CREDOR primeiro ──
+  const credorDe = new Map(abertasDb.filter((c) => !c.category && c.supplierId).map((c) => [c.id, c.supplierId!]))
+  if (credorDe.size) {
+    const usoDoCredor = await db.transaction.groupBy({
+      by: ['supplierId', 'categoryId'],
+      where: { supplierId: { in: [...new Set(credorDe.values())] }, categoryId: { not: null }, category: { companyId: empresaId, isActive: true } },
+      _count: { _all: true },
+    })
+    const porCredor = new Map<string, { id: string; n: number }[]>()
+    for (const u of usoDoCredor) {
+      const l = porCredor.get(u.supplierId!) ?? []
+      l.push({ id: u.categoryId!, n: u._count._all }); porCredor.set(u.supplierId!, l)
+    }
+    for (const a of abertas) {
+      const sup = credorDe.get(a.id)
+      if (sup) a.catsDoCredor = (porCredor.get(sup) ?? []).sort((x, y) => y.n - x.n).slice(0, 3).map((x) => x.id)
+    }
+  }
 
   // ── R99: os quase-palpites por NOME de cada linha da caixa (a tela mostra no sem-palpite) ──
   const quase: Record<string, QuasePalpite[]> = {}

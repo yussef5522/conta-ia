@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CONCILIAÇÃO (financeiro) — referência v4 APROVADA</title>
+<title>CONCILIAÇÃO (financeiro) — referência v5 APROVADA</title>
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
 CONCILIAÇÃO — ARQUIVO-LEI v2 · 29/11/2026
@@ -52,7 +52,30 @@ R87 — A CASCA MUDA, AS PORTAS NÃO. Todo gesto da mesa grava pela MESMA
       antiga por 7 dias — rollback de um clique.
 
 v3 APROVADA pelo dono em 30/11 21h13 e NO AR (6a67a18a).
-v4 APROVADA pelo dono em 30/11 22h01 ("ok vamos fazer") — R100+R101+R102.
+v4 APROVADA pelo dono em 30/11 22h01 e NO AR (657cf665).
+v5 APROVADA pelo dono em 01/12 14h40 ("ok vamos fazer") — R112 + R113.
+v5 = EMENDA URGENTE do pente de 01/12 14h36 (prints vivos: OESA 700,47 e
+DIVINE 1.191,49 — os quase-palpites por nome FUNCIONAM; o clique neles não):
+
+R112 — ESCOLHEU, ESCOLHIDO. Clicar num quase-palpite NUNCA abre a lista
+      geral (hoje joga nas 110 com tudo desmarcado e a escolhida fora da
+      tela — o dono fica sem saber se acertou). O clique abre o MODO
+      CASAMENTO daquela conta: a escolhida vira CARTÃO ÚNICO no topo, com
+      ✓ verde, NF e vencimento, e um link discreto "trocar conta →" (só
+      ele leva à busca). Embaixo, na ordem, TUDO visível numa coluna:
+      ① a soma (1.123,00 de 1.191,49 · diferença +68,49) ② o QUADRO DA
+      DIFERENÇA já aberto com o palpite do motivo (juros de atraso ✓ —
+      sinal conferido, R88) e o destino na cara (68,49 → despesa
+      financeira) ③ a categoria, SE faltar (R113) ④ OK verde. A lista
+      completa continua existindo — pela porta "outra conta a pagar…",
+      onde ela é a resposta certa (SEGURO HDI).
+
+R113 — A CATEGORIA QUE FALTA SE RESOLVE NO CASAMENTO. Se a conta escolhida
+      está sem categoria (98 vivem assim), o "dar nome" aparece DENTRO do
+      fluxo do casamento, antes do OK: chips com as frequentes do credor
+      primeiro + buscar categoria — A MESMA porta da R85, nunca um pedido
+      escondido depois. Zero caça: o que falta pro OK acender está sempre
+      na coluna, na ordem.
 v4 = EMENDA do pente de 21h45 nos prints da mesa viva:
 
 R100 — A PORTA FECHADA ATÉ O CLIQUE (cards no tamanho ideal). O painel
@@ -451,11 +474,17 @@ const MESA=[
   cats:['MP Bebidas · frequente','MP Alimentos','Despesa fixa ⌄','buscar categoria…']},
  {bq:'b-sto',bk:'STONE',d:'30/11',ds:'OESA COMERCIO E REPRESENTACOES S A - Pagamento',v:-700.47,semPalpite:true,fechada:true,modo:'RESPONDER',mcls:'m-ros',
   resposta:'O que é isto?',
-  portaContas:{amostra:true,
-   quase:[{ds:'OESA COMERCIO E REPR. · venceu 25/11 · NF 51.340 ✓',v:713.90,dif:-13.43},
-          {ds:'OESA COMERCIO E REPR. · vence 09/12 · NF ✓',v:1427.80,dif:-727.33}],
-   busca:'/ buscar nas 147 abertas — nome · valor · vencimento · nº da nota'},
+  portaContas:{vivos:true,
+   quase:[{ds:'OESA COMERCIO E REPRESENTACOES SA · venceu 26/11 · NF 4.086.444 ✓',v:665.01,dif:35.46},
+          {ds:'OESA COMERCIO E REPRESENTACOES SA · vence 10/12 · NF 4.122.775 ✓',v:618.59,dif:81.88}],
+   busca:'/ buscar nas 110 abertas — nome · valor · vencimento · nº da nota'},
   cats:['Matéria-Prima - Alimentos · frequente','Salários','Embalagens - Delivery','buscar categoria…']},
+ {bq:'b-sto',bk:'STONE',d:'30/11',ds:'DIVINE ALIMENTOS LTDA - Pagamento',v:-1191.49,casamento:true,modo:'CASAR CONTA',mcls:'m-ver',conf:93,
+  resposta:'Divine Alimentos Ltda.',
+  escolhida:{ds:'DIVINE ALIMENTOS LTDA. · venceu 27/11 · NF 171.035 ✓',v:1123.00},
+  dif:68.49,destino:'despesa financeira',
+  motivos:['juros de atraso ✓','multa','tarifa do boleto','desconto ⊘ sinal','outro…'],
+  categoriaFalta:true,cats:['MP Alimentos · frequente deste credor','MP Bebidas','Despesa fixa','buscar categoria…']},
  {bq:'b-ban',bk:'BANRISUL',d:'30/11',ds:'SEGURO HDI',v:-168.62,buscaAberta:true,modo:'CASAR CONTA',mcls:'m-ver',
   resposta:'Casar com conta a pagar',buscaQ:'seguro',
   buscaDiz:'nenhuma aberta com este nome — busque por valor, vencimento ou nº da nota',
@@ -487,8 +516,8 @@ const PINOS=[
  ['P7 turbo avança e pula feitas',()=>turboProximo(MESA,0)===1 && turboProximo([{ok:true},{ok:true}],0)===-1],
  ['P8 turbo diz o tempo no teu ritmo',()=>tempoRestante(14,3.6)===4],
  ['P9 teclado completo',()=>TECLAS['Enter']==='ok' && TECLAS['s']==='pular' && TECLAS['u']==='desfazer' && TECLAS['t']==='turbo'],
- ['P10 lote confirma só palpite alto e é idempotente',()=>{const f=MESA.map(l=>({...l}));
-   const a=confirmarLote(f),b=confirmarLote(f); return a===4 && b===0;}],
+ ['P10 lote confirma só palpite alto e é idempotente (5 com o casamento declarado da DIVINE)',()=>{const f=MESA.map(l=>({...l}));
+   const a=confirmarLote(f),b=confirmarLote(f); return a===5 && b===0;}],
  ['P17 categoria: frequentes primeiro + busca no fim',()=>{const c=MESA.find(l=>l.conta).cats;
    return c[0].includes('frequente') && /buscar/.test(c[c.length-1]) && c.length===4;}],
  ['P18 busca acha em todas as abertas',()=>{const BUSCA={universo:'todas as abertas',total:147,zeroDiz:true,criarAvulsa:true};
@@ -509,6 +538,15 @@ const PINOS=[
    const CLAREZA={respostaRepetidaMorta:true,dinheiroDosDoisLados:true,alvoPx:18,subPx:13,portasEmCaixas:true,feixe:true};
    return MESA.every(l=>l.modo&&l.mcls) && CLAREZA.respostaRepetidaMorta && CLAREZA.dinheiroDosDoisLados
      && CLAREZA.alvoPx===18 && CLAREZA.subPx===13 && CLAREZA.portasEmCaixas && CLAREZA.feixe;}],
+ ['P26 R112 escolheu, escolhido: clique no quase-palpite abre o CASAMENTO da conta (cartão único ✓ + trocar-conta), nunca a lista geral; soma e diferença na cara',()=>{
+   const c=MESA.find(l=>l.casamento);
+   return !!c && c.escolhida.v===1123.00 && c.dif===68.49 && Math.abs(c.escolhida.v+c.dif-Math.abs(c.v))<0.01
+     && c.motivos[0].includes('juros') && c.motivos.some(m=>m.includes('⊘'))
+     && linhaMesa(c).ok==='go';}],
+ ['P27 R113 categoria que falta se resolve NO casamento, antes do OK — frequentes primeiro, mesma porta',()=>{
+   const c=MESA.find(l=>l.casamento);
+   return c.categoriaFalta===true && c.cats[0].includes('frequente') && /buscar/.test(c.cats[c.cats.length-1])
+     && c.destino==='despesa financeira';}],
  ['P25 R102 uma gramática só: rádio-lista (2 quase + 2 portas na OESA; 4 na entrada), troca mora na etiqueta ⌄, zero emoji, zero "trocar resposta" em texto',()=>{
    const G={radioLista:true,portasComoOpcoes:2,trocaNaEtiqueta:true,semEmoji:true,entradaOpcoes:4};
    const d=MESA.find(l=>l.desconhecido);
@@ -526,10 +564,10 @@ const PINOS=[
      && s.tipos.every(t=>/AFETA/.test(t)) && s.pf==='yussef';}],
  ['P20 saída sem palpite tem as DUAS portas — contas primeiro, categoria depois (R99, caso OESA)',()=>{
    const s=MESA.find(l=>l.semPalpite);
-   return !!s && s.v<0 && s.portaContas.quase.length>=2 && /147/.test(s.portaContas.busca)
-     && /nº da nota/.test(s.portaContas.busca) && s.portaContas.amostra===true
+   return !!s && s.v<0 && s.portaContas.quase.length>=2 && /110/.test(s.portaContas.busca)
+     && /nº da nota/.test(s.portaContas.busca) && s.portaContas.vivos===true
      && s.portaContas.quase.every(q=>typeof q.v==='number' && typeof q.dif==='number')
-     && s.portaContas.quase[0].dif===-13.43 && !s.sub
+     && s.portaContas.quase[0].dif===35.46 && s.portaContas.quase[0].v===665.01 && !s.sub
      && s.cats[0].includes('frequente') && /buscar/.test(s.cats[s.cats.length-1])
      && linhaMesa(s).ok==='off';}],
 ];
@@ -553,8 +591,24 @@ function ladoSist(l){
   <div class="linha-alvo"><div class="alvo">${l.resposta}</div>${din(l.din)}</div>
   <div class="sub2">${l.dsub}</div>
   <div class="evid">${l.evid.map(e=>`<span class="ev">${e}</span>`).join('')}</div></div>`;
+ if(l.casamento) return `<div class="lado sist">${tag}
+  <div class="linha-alvo"><div class="alvo">${l.resposta}</div>${din(l.v)}</div>
+  <div class="porta" style="border:1.5px solid #10B981;background:linear-gradient(135deg,#F2FBF7,#E7F6EF)">
+   <div style="display:flex;align-items:center;gap:10px">
+    <span style="width:20px;height:20px;border-radius:50%;background:linear-gradient(135deg,#34D399,#0F766E);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;flex:0 0 auto">✓</span>
+    <b style="font-size:13.5px">${l.escolhida.ds}</b>
+    <b class="num" style="margin-left:auto;font-size:14.5px">${fmt(l.escolhida.v)}</b>
+    <span class="voltar" style="margin-left:14px">trocar conta →</span></div>
+   <div class="num" style="display:flex;gap:10px;align-items:baseline;border-top:1px dashed #BFE6D5;margin-top:8px;padding-top:8px;font-size:12.5px;font-weight:800">
+    <span>${fmt(l.escolhida.v)} de ${fmt(Math.abs(l.v))}</span>
+    <span style="margin-left:auto;color:#92400E">diferença +${fmt(l.dif)}</span></div></div>
+  <div class="porta"><div class="pt amb2">POR QUE PAGOU ${fmt(l.dif)} A MAIS?</div>
+   <div class="evid" style="margin-top:6px">${l.motivos.map((m,i)=>`<span class="ev${i===0?'':' amb'}" style="cursor:pointer${m.includes('⊘')?';text-decoration:line-through;opacity:.6':''}">${m}</span>`).join('')}</div>
+   <div class="num" style="margin-top:7px;font-size:12px;font-weight:800;color:#0F766E">${fmt(l.dif)} → ${l.destino} ✓ rastro</div></div>
+  ${l.categoriaFalta?`<div class="porta" style="border-color:#F2D9A4;background:linear-gradient(135deg,#FFFDF6,#FDF6E3)"><div class="pt amb2">DAR NOME — a conta veio da nota sem categoria:</div>
+   <div class="evid" style="margin-top:6px">${l.cats.map((c,i)=>`<span class="ev${i===0?'':' amb'}" style="cursor:pointer">${c}</span>`).join('')}</div></div>`:''}</div>`;
  if(l.semPalpite) return `<div class="lado sist">${tag}
-  <div class="linha-alvo"><div class="alvo">${l.resposta}</div><span class="ev" style="background:#EEF0F6;color:#8D96A8;margin-left:10px;align-self:center">AMOSTRA</span></div>
+  <div class="linha-alvo"><div class="alvo">${l.resposta}</div>${din(l.v)}</div>
   ${l.portaContas.quase.map(q=>`<div class="opt"><span class="rb"></span>${q.ds}<b>${fmt(q.v)}</b><span class="ev amb" style="margin-left:8px">Δ ${q.dif<0?'−':'+'}${fmt(Math.abs(q.dif))}</span></div>`).join('')}
   <div class="opt mais"><span class="rb"></span>outra conta a pagar…<b>→</b></div>
   <div class="opt mais"><span class="rb"></span>despesa direta (categoria)…<b>→</b></div></div>`;

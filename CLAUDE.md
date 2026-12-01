@@ -127,6 +127,9 @@ todo gesto da mesa monta o corpo por `corpoDoGesto` e grava pelo `/api/conciliac
 **v4 (R100–R102, 30/11 22h01):** resposta nasce FECHADA — rádio-lista (`.opt`: bolinha · texto · número/Δ) com as portas como
 últimas opções; busca/categoria só abrem no clique (lista ≤240px); troca 1–9 mora no ⌄ da etiqueta (texto morto). Sub-tela abre
 NA LINHA: painel do sócio = `socio-na-mesa` (mesmo `buildPontePayload` → `/api/pontes`; tipos em `lib/withdrawals/tipos-da-retirada.ts`).
+**v5 (R112–R113, 01/12):** clique (ou tecla 1/2) no quase-palpite abre o CASAMENTO daquela conta (cartão único ✓ · soma · quadro R88
+aberto com motivo SUGERIDO · DAR NOME se a conta não tem categoria, frequentes do credor primeiro), NUNCA a lista geral (só "trocar conta →");
+corpo = `corpoDoCasamento` (`lib/conciliacao/casamento.ts`) ≡ busca manual, provado no banco (equivalência R87).
 
 **CONTAS A PAGAR v3 (R88–R95, 30/11)** — lei `docs/contas-referencia.html`. PAGAR tem UMA porta (`lib/contas-pagar/pagar.ts`
 `pagarContas`: EFFECTED + conta de saída OBRIGATÓRIA; banco = "aguardando extrato" casável, cofre = RECONCILED; desfazer na

@@ -26,6 +26,7 @@ import { palpitesDaCaixa } from '../palpites-da-caixa'
 import { quadroDaDiferenca } from '../quadro-da-diferenca'
 import { ehFilhoDaDiferenca } from '../diferenca-financeira'
 import { lerCaixa } from '../leitura-da-caixa'
+import { corpoDoCasamento, motivoPalpitado } from '../casamento'
 
 const CNPJS = { A: '29112901000111', B: '29112902000122' } // ⚠️ exclusivos deste arquivo
 type Mundo = Awaited<ReturnType<typeof criarMundo>>
@@ -98,6 +99,9 @@ async function criarMundo(cnpj: string) {
   const pOesaDesc = await conta_('PAYABLE', 740, 'OESA COMERCIO E REPRESENTACOES SA — NF 51340 (parcela 001)', '2026-11-25', { supplierId: supOesa, categoryId: catMP })
   const pOesaJuros = await conta_('PAYABLE', 665.01, 'OESA COMERCIO E REPRESENTACOES SA — NF 4086444 (parcela 001)', '2026-11-26', { supplierId: supOesa, categoryId: catMP })
   const r2 = await conta_('RECEIVABLE', 650, 'CLIENTE ATACADO NF 77', '2026-11-20', { customerId: cli, categoryId: catVenda })
+  // ⭐⭐ R112/R113 (01/12) — o caso DIVINE: conta da nota SEM categoria, paga com 68,49 de juros
+  const supDivine = (await prisma.supplier.create({ data: { companyId, razaoSocial: 'DIVINE ALIMENTOS LTDA.' }, select: { id: true } })).id
+  const pDivine = await conta_('PAYABLE', 1123, 'DIVINE ALIMENTOS LTDA. — NF 171035', '2026-11-27', { supplierId: supDivine })
 
   const loanId = (await prisma.loan.create({
     data: {
@@ -136,14 +140,15 @@ async function criarMundo(cnpj: string) {
     oesaDesc: await linha(banrisul, 'DEBIT', 700.47, 'OESA COMERCIO E REPRESENTACOES S A - Pagamento', '2026-11-30'),
     oesaJuros: await linha(banrisul, 'DEBIT', 700.47, 'OESA COMERCIO E REPRESENTACOES S A - Pagamento', '2026-11-30'),
     entradaSemPar: await linha(banrisul, 'CREDIT', 650, 'CREDITO TRANSFERENCIA CLIENTE ATACADO', '2026-11-21'),
+    divine: await linha(banrisul, 'DEBIT', 1191.49, 'DIVINE ALIMENTOS LTDA - Pagamento', '2026-11-30'),
   }
   const papeis = new Map<string, string>([
     [companyId, 'EMPRESA'], [user.id, 'DONO'], [banrisul, 'BANRISUL'], [caixa, 'CAIXA'], [catTarifa, 'CAT_TARIFA'], [catVenda, 'CAT_VENDA'],
     [catMP, 'CAT_MP'], [catEstorno, 'CAT_ESTORNO'], [sup, 'FORN'], [cli, 'CLI'], [p1, 'P1'], [pN1, 'PN1'], [pN2, 'PN2'], [r1, 'R1'], [pSemCat, 'P_SEMCAT'], [pJuros, 'P_JUROS'], [pDesc, 'P_DESC'], [catDist, 'CAT_DIST'],
-    [supOesa, 'FORN_OESA'], [pOesaDesc, 'P_OESA_DESC'], [pOesaJuros, 'P_OESA_JUROS'], [r2, 'R2'],
+    [supOesa, 'FORN_OESA'], [pOesaDesc, 'P_OESA_DESC'], [pOesaJuros, 'P_OESA_JUROS'], [r2, 'R2'], [supDivine, 'FORN_DIVINE'], [pDivine, 'P_DIVINE'],
     [loanId, 'LOAN'], [cardId, 'CARD'], [contractId, 'CONTRATO'], ...Object.entries(L).map(([k, v]) => [v, `L_${k}`] as [string, string]),
   ])
-  return { companyId, userId: user.id, ctx, banrisul, caixa, catTarifa, catVenda, catMP, catEstorno, catDist, p1, pN1, pN2, r1, pSemCat, pJuros, pDesc, pOesaDesc, pOesaJuros, r2, loanId, cardId, contractId, L, papeis }
+  return { companyId, userId: user.id, ctx, banrisul, caixa, catTarifa, catVenda, catMP, catEstorno, catDist, p1, pN1, pN2, r1, pSemCat, pJuros, pDesc, pOesaDesc, pOesaJuros, r2, pDivine, loanId, cardId, contractId, L, papeis }
 }
 
 /** ⭐ o retrato do banco do mundo, com cada id trocado pelo PAPEL (o que importa é a forma) */
@@ -204,6 +209,8 @@ interface Gesto {
   velhoExtra?: Record<string, unknown>
   /** ⭐ R88 — o que a MESA manda: as escolhas saem do QUADRO (o mesmo do palpite), pela busca manual */
   quadro?: Parameters<typeof quadroDaDiferenca>[0]
+  /** ⭐ R112 — a MESA grava pelo casamento do quase-palpite (`corpoDoCasamento`), não pela busca */
+  casamento?: true
 }
 const GESTOS: Gesto[] = [
   { nome: 'casar conta a pagar (1)', acao: 'CASAR_PAGAR', linha: 'casar1', alvo: (m) => ({ contaId: m.p1 }) },
@@ -242,6 +249,13 @@ const GESTOS: Gesto[] = [
     quadro: { caminho: 'busca-manual', valorDaLinha: 700.47, valorDaConta: 665.01, dataDaLinha: '2026-11-30T12:00:00Z', vencimentoDaConta: '2026-11-26T00:00:00Z', motivo: 'JUROS', atrasoOk: false },
   },
   { nome: 'R99 entrada sem par → é conta a receber (busca nas abertas)', acao: 'CASAR_RECEBER', linha: 'entradaSemPar', alvo: (m) => ({ contaId: m.r2 }) },
+  {
+    nome: '⭐ R112/R113 quase-palpite → CASAMENTO → juros 68,49 + categoria dada no fluxo (DIVINE) ≡ busca manual/botão velho',
+    acao: 'CASAR_PAGAR', linha: 'divine', alvo: (m) => ({ contaId: m.pDivine }), categoria: (m) => m.catMP, casamento: true,
+    velhoExtra: { diferencaAceita: 68.49, motivoDaDiferenca: 'JUROS' },
+    // ⭐ o motivo é o que o casamento PALPITA (o dono confirma no OK), não um valor fixo da prova
+    quadro: { caminho: 'busca-manual', valorDaLinha: 1191.49, valorDaConta: 1123, dataDaLinha: '2026-11-30T12:00:00Z', vencimentoDaConta: '2026-11-27T00:00:00Z', motivo: motivoPalpitado(68.49, '2026-11-30', '2026-11-27'), atrasoOk: false },
+  },
 ]
 
 /** a VOLTA de cada gesto pela porta VELHA (o que o "Desfazer" de cada tela chama) */
@@ -279,12 +293,15 @@ describe('⭐⭐⭐ R87 — cada gesto da MESA grava IDÊNTICO ao botão velho',
       const rVelho = await pelaRota(A, corpoDoBotaoVelho(A.companyId, A.L[g.linha], g.acao, { ...g.alvo(A), ...(g.velhoExtra ?? {}) }, g.categoria?.(A)))
       const q = g.quadro ? quadroDaDiferenca(g.quadro) : null
       if (q) expect(q.respondido).toBe(true)
-      const rMesa = await pelaMesa(B, corpoDoGesto(B.companyId, B.L[g.linha], g.acao as never, g.alvo(B), { categoryId: g.categoria?.(B) ?? null, ...(q ? q.escolhas : {}) }))
+      const corpoB = g.casamento
+        ? corpoDoCasamento({ empresaId: B.companyId, txId: B.L[g.linha], sentido: 'SAIDA', contaId: g.alvo(B).contaId as string, quadro: q, livre: '', categoryId: g.categoria?.(B) ?? null })
+        : corpoDoGesto(B.companyId, B.L[g.linha], g.acao as never, g.alvo(B), { categoryId: g.categoria?.(B) ?? null, ...(q ? q.escolhas : {}) })
+      const rMesa = await pelaMesa(B, corpoB)
       expect(await retrato(B)).toEqual(await retrato(A))
       // ⭐ o que a tela recebe de volta (a consequência abre o painel do sócio) é o MESMO
       expect(rMesa.consequencia ?? null).toEqual(rVelho.consequencia ?? null)
       if (g.linha === 'retirada') expect(rMesa.consequencia?.tipo).toBe('PONTE_PJ_PF')
-      if (g.linha === 'juros' || g.linha === 'oesaJuros') expect(await prisma.transaction.count({ where: { reconciledWithId: B.L[g.linha], origin: 'ADJUSTMENT' } })).toBe(1)
+      if (g.linha === 'juros' || g.linha === 'oesaJuros' || g.linha === 'divine') expect(await prisma.transaction.count({ where: { reconciledWithId: B.L[g.linha], origin: 'ADJUSTMENT' } })).toBe(1)
 
       // ⭐ o desfazer: porta velha em A, o "U" da mesa em B
       const velha = await desfazerPelaPortaVelha(A, g)

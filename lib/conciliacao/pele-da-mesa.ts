@@ -108,3 +108,18 @@ export const GRAMATICA = {
   confirmar: { fundo: 'linear-gradient(135deg,#34D399,#0E9F6E)', tinta: '#04281C', sombra: '0 5px 16px rgba(16,185,129,.4)' },
   px: { opt: 13, optValor: 13.5, bolinha: 18, phead: 10.5, voltar: 11.5, listaMax: 240, placar: 11, placarValor: 14.5, pend: 11.5, tpill: 11, sel: 12, confirmar: 12.5 },
 } as const
+
+/**
+ * ⭐⭐ v5 — ESCOLHEU, ESCOLHIDO (R112) + A CATEGORIA NO CASAMENTO (R113), pente de 01/12 14h40.
+ * O cartão único verde da conta escolhida, a soma tracejada, o "por que pagou" e o DAR NOME âmbar.
+ * Valores do render da lei v5 (estado `casamento` da linha DIVINE), copiados (o guard compara).
+ */
+export const CASAMENTO = {
+  cartao: { borda: '1.5px solid #10B981', fundo: 'linear-gradient(135deg,#F2FBF7,#E7F6EF)' },
+  visto: { fundo: 'linear-gradient(135deg,#34D399,#0F766E)', tamanho: 20, fonte: 11 },
+  soma: { borda: '1px dashed #BFE6D5', diferenca: '#92400E' },
+  porque: '#92400E',
+  destino: '#0F766E',
+  darNome: { borda: '#F2D9A4', fundo: 'linear-gradient(135deg,#FFFDF6,#FDF6E3)' },
+  px: { nome: 13.5, valor: 14.5, trocar: 14, soma: 12.5, destino: 12, pt: 10.5 },
+} as const

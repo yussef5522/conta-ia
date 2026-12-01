@@ -9,13 +9,15 @@
  * ⛔ R87: TODO gesto sai por `corpoDoGesto` → `/api/conciliacao/resolver` (a porta do botão velho).
  */
 import { useMemo, useState, type ReactNode } from 'react'
-import { PELE, ACABAMENTO, VIDA, GRAMATICA, seloDoBanco, brilhoDoBanco } from '@/lib/conciliacao/pele-da-mesa'
+import { PELE, ACABAMENTO, VIDA, GRAMATICA, CASAMENTO, seloDoBanco, brilhoDoBanco } from '@/lib/conciliacao/pele-da-mesa'
 import { fmt, fmtR, somaFecha, buscarAbertas, porqueZero, opcoesDaCategoria, PESO_DA_CONFIANCA, tipoDoOk, ACAO_TRANSFERENCIA, ETIQUETAS, modoDaResposta, opcoesDoSemPalpite, opcoesDoDesconhecido, textoDoDelta, type ModoDaResposta } from '@/lib/conciliacao/regua-da-mesa'
 import type { QuasePalpite } from '@/lib/conciliacao/quase-palpite'
 import { corpoDoGesto, type EscolhasDoGesto } from '@/lib/conciliacao/prontos'
 import { MOTIVOS_DA_DIFERENCA, type MotivoDaDiferenca } from '@/lib/conciliacao/regua-da-diferenca'
 import { quadroDaDiferenca, type Quadro } from '@/lib/conciliacao/quadro-da-diferenca'
 import { podeDisparar } from '@/lib/conciliacao/categoria-antes-do-gesto'
+import { motivoPalpitado, faltaNoCasamento, categoriasDoCasamento, corpoDoCasamento } from '@/lib/conciliacao/casamento'
+import { sinalConfere } from '@/lib/conciliacao/diferenca-financeira'
 import { secoesDoMenu, type CategoriaDoMenu } from '@/lib/conciliacao/categorias-do-gesto'
 import { perguntaAntesDeQuitar, type FaturaPraQuitar } from '@/lib/credit-card-pj/faturas-pra-quitar'
 import type { AcaoDoBalcao } from '@/lib/conciliacao/caixa-de-entrada'
@@ -157,7 +159,7 @@ export function LadoDoBanco({ l, palco }: { l: LinhaDaCaixaDTO; palco?: boolean 
   )
 }
 
-export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado, erro, pedeCategoria, onExecutar, onFocar, trocaPedida }: {
+export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado, erro, pedeCategoria, onExecutar, onFocar, trocaPedida, quasePedido }: {
   l: LinhaDaCaixaDTO
   apoio: ApoioDaMesa
   par: ParSugerido | null
@@ -171,6 +173,8 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
   onFocar: () => void
   /** a tecla 1–9 que o container recebeu pra esta linha */
   trocaPedida: number | null
+  /** ⭐ R112 — na rádio-lista, a tecla 1/2 escolhe o quase-palpite (o MESMO caminho do clique) */
+  quasePedido?: { n: number; seq: number } | null
 }) {
   const [alt, setAlt] = useState<Alternativa | null>(null)
   const [menu, setMenu] = useState(false)
@@ -186,13 +190,16 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
   const [parEscolhido, setParEscolhido] = useState<string>('')
   const [contaNova, setContaNova] = useState({ nome: '', banco: '' })
   const [destinoAberto, setDestinoAberto] = useState<'CADASTRAR' | null>(null)
+  // ⭐ R112 — a conta ESCOLHIDA no quase-palpite (o casamento dela, nunca a lista geral)
+  const [casamento, setCasamento] = useState<string | null>(null)
+  const [ultimoQuase, setUltimoQuase] = useState<number | null>(null)
 
   // ⭐ a tecla 1–9 do container troca a resposta desta linha
   const [ultimaTroca, setUltimaTroca] = useState<number | null>(null)
   if (trocaPedida !== ultimaTroca) {
     setUltimaTroca(trocaPedida)
     const op = trocaPedida != null ? alternativasDoSentido(l.sentido)[trocaPedida - 1] : undefined
-    if (op) { setAlt(op.k); setMenu(false) }
+    if (op) { setAlt(op.k); setMenu(false); setCasamento(null) }
   }
 
   const valor = Math.abs(l.valor)
@@ -200,6 +207,21 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
   const validas = useMemo(() => secoesDoMenu(apoio.categorias, l.sentido).flatMap((s) => s.itens), [apoio.categorias, l.sentido])
   const freq = opcoesDaCategoria(validas, apoio.frequentes[tipoCat])
   const p = alt ? null : l.palpite
+  // ── ⭐ R99 — as contas do MESMO sentido e os quase-palpites por nome ──
+  const quase = (apoio.quase[l.id] ?? []).map((q) => ({ q, c: apoio.abertas.find((a) => a.id === q.contaId) })).filter((x): x is { q: QuasePalpite; c: ContaAberta } => !!x.c)
+  /** ⭐⭐ R112 — ESCOLHEU, ESCOLHIDO: o clique (e a tecla 1/2) abre o CASAMENTO desta conta */
+  const entrarNoCasamento = (contaId: string) => {
+    const c = apoio.abertas.find((a) => a.id === contaId)
+    setAlt('CASAR'); setMarcadas([contaId]); setCasamento(contaId); setBusca(''); setMenu(false)
+    setCategoria(null); setLivre(''); setAtrasoOk(false)
+    setMotivo(c ? motivoPalpitado(Math.round((valor - c.valor) * 100) / 100, l.data, c.vencimento) : null)
+  }
+  const quaseDaLista = opcoesDoSemPalpite(l.sentido, quase.map(({ q, c }) => ({ contaId: c.id, texto: '', valor: c.valor, diferenca: q.diferenca }))).filter((o) => o.acao === 'CONTA').map((o) => o.chave)
+  if (quasePedido && quasePedido.seq !== ultimoQuase) {
+    setUltimoQuase(quasePedido.seq)
+    const id = quaseDaLista[quasePedido.n - 1]
+    if (id) entrarNoCasamento(id)
+  }
 
   // ── ⭐ R88 — o QUADRO da diferença: UMA régua pro palpite e pra busca manual (P13) ──
   const qp: Quadro | null = useMemo(() => {
@@ -227,6 +249,7 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
   const qm: Quadro | null = alt === 'CASAR' && contaUnica
     ? quadroDaDiferenca({ caminho: 'busca-manual', valorDaLinha: valor, valorDaConta: contaUnica.valor, dataDaLinha: l.data, vencimentoDaConta: contaUnica.vencimento, motivo, livre, atrasoOk })
     : null
+  const emCasamento = alt === 'CASAR' && !!casamento && contaUnica?.id === casamento
 
   // ── o que o OK faz AGORA (null = falta resposta) ──
   const execucao: Execucao | null = (() => {
@@ -251,6 +274,11 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
     switch (alt) {
       case 'CASAR': {
         const acao = l.sentido === 'SAIDA' ? 'CASAR_PAGAR' : 'CASAR_RECEBER'
+        // ⭐⭐ R112/R113 — o casamento: a coluna completa (conta ✓ + diferença declarada + categoria se faltava)
+        if (emCasamento && contaUnica) {
+          if (faltaNoCasamento({ quadro: qm, contaTemCategoria: !!contaUnica.categoria && !pedeCategoria, categoria }).length) return null
+          return { tipo: 'GESTO', corpo: corpoDoCasamento({ empresaId: apoio.empresaId, txId: l.id, sentido: l.sentido, contaId: contaUnica.id, quadro: qm, livre, categoryId: categoria }), rotulo: 'casada com 1 conta' }
+        }
         // ⭐ uma conta: o quadro decide (diferença declarada + atraso declarado) — nunca mais zera
         if (qm) return qm.respondido ? g(acao, { contaIds: marcadas }, `casada com 1 conta`, { diferenca: qm.escolhas.diferenca ? { ...qm.escolhas.diferenca, livre } : null, distanciaAceita: qm.escolhas.distanciaAceita }) : null
         const s = somaFecha(marcadas.map((id) => apoio.abertas.find((a) => a.id === id)?.valor ?? 0), valor)
@@ -311,13 +339,14 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
   const achadas = useMemo(() => buscarAbertas(apoio.abertas.filter((a) => a.tipo === (l.sentido === 'SAIDA' ? 'PAGAR' : 'RECEBER')), busca), [apoio.abertas, busca, l.sentido])
   const somaMarcadas = somaFecha(marcadas.map((id) => apoio.abertas.find((a) => a.id === id)?.valor ?? 0), valor)
 
-  const seletorDeCategoria = (
+  /** ⭐ R85 — a porta da categoria (UMA): chips primeiro + busca; R113 só troca QUAIS chips vêm primeiro */
+  const seletor = (chips: { c: CategoriaDoMenu; sufixo: string }[]) => (
     <div className="mt-2" data-seletor-categoria>
       <div className="flex flex-wrap gap-[5px]">
-        {freq.frequentes.map((c, i) => (
-          <button key={c.id} type="button" onClick={() => setCategoria(c.id)} className="rounded-full px-[9px] py-[3px] text-[10.5px] font-extrabold"
+        {chips.map(({ c, sufixo }, i) => (
+          <button key={c.id} type="button" onClick={() => setCategoria(c.id)} className="rounded-full px-[9px] py-[3px] text-[10.5px] font-extrabold" data-chip-categoria={c.id}
             style={categoria === c.id ? { background: PELE.ok, color: ACABAMENTO.okGoTinta } : { background: i === 0 ? ACABAMENTO.ev.bg : ACABAMENTO.evAmb.bg, color: i === 0 ? ACABAMENTO.ev.cor : ACABAMENTO.evAmb.cor }}>
-            {c.name}{i === 0 ? ' · frequente' : ''}
+            {c.name}{sufixo}
           </button>
         ))}
       </div>
@@ -334,12 +363,30 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
       {categoria && <div className="mt-1 text-[11px]" style={{ color: ACABAMENTO.pos }}>✓ {validas.find((c) => c.id === categoria)?.name}</div>}
     </div>
   )
+  const seletorDeCategoria = seletor(freq.frequentes.map((c, i) => ({ c, sufixo: i === 0 ? ' · frequente' : '' })))
 
   /** ⭐ R88 — o quadro (palpite e busca manual desenham ESTE) */
-  const quadroUI = (q: Quadro) => (q.perguntaDiferenca || q.perguntaAtraso || q.vd.degrau === 'RECUSA') ? (
-    <div className="mt-2 text-[11.5px]" style={{ color: ACABAMENTO.evAmb.cor }} data-quadro-diferenca={q.caminho}>
-      {(q.perguntaDiferenca || q.vd.degrau === 'RECUSA') && <div>{q.vd.frase}</div>}
-      {q.perguntaDiferenca && (
+  const quadroUI = (q: Quadro, cara: 'linha' | 'casamento' = 'linha') => (q.perguntaDiferenca || q.perguntaAtraso || q.vd.degrau === 'RECUSA') ? (
+    <div className={cara === 'casamento' ? 'mt-[9px] rounded-[12px] border px-[13px] py-[10px] text-[11.5px]' : 'mt-2 text-[11.5px]'}
+      style={cara === 'casamento' ? { background: VIDA.porta.fundo, borderColor: PELE.papelb, boxShadow: VIDA.porta.sombra, color: ACABAMENTO.evAmb.cor } : { color: ACABAMENTO.evAmb.cor }} data-quadro-diferenca={q.caminho} data-cara={cara}>
+      {/* ⭐ R112 — no casamento: a pergunta no título, o palpite marcado, o sinal que não confere riscado, o destino na cara */}
+      {cara === 'casamento' && q.perguntaDiferenca && (
+        <div className="font-extrabold tracking-[.09em]" style={{ fontSize: CASAMENTO.px.pt, color: CASAMENTO.porque }} data-porque>POR QUE PAGOU {fmt(Math.abs(q.diferenca))} A {q.diferenca > 0 ? 'MAIS' : 'MENOS'}?</div>
+      )}
+      {cara === 'casamento' && q.perguntaDiferenca && (
+        <div className="mt-[6px] flex flex-wrap gap-[5px]">{MOTIVOS_DA_DIFERENCA.map((m) => {
+          const on = motivo === m.chave
+          const riscado = !sinalConfere(m.chave, q.diferenca)
+          return (
+            <button key={m.chave} type="button" onClick={(x) => { x.stopPropagation(); setMotivo(m.chave) }} className="rounded-full px-[10px] py-[3px] text-[10.5px] font-extrabold" data-motivo={m.chave} data-riscado={riscado || undefined}
+              style={{ background: on ? ACABAMENTO.ev.bg : ACABAMENTO.evAmb.bg, color: on ? ACABAMENTO.ev.cor : ACABAMENTO.evAmb.cor, ...(riscado ? { textDecoration: 'line-through', opacity: 0.6 } : {}) }}>
+              {m.rotulo}{on ? ' ✓' : ''}{riscado ? ' ⊘ sinal' : ''}
+            </button>
+          )
+        })}</div>
+      )}
+      {(cara === 'linha' ? (q.perguntaDiferenca || q.vd.degrau === 'RECUSA') : q.vd.degrau === 'RECUSA') && <div>{q.vd.frase}</div>}
+      {cara === 'linha' && q.perguntaDiferenca && (
         <div className="mt-1 flex flex-wrap gap-1">{MOTIVOS_DA_DIFERENCA.map((m) => (
           <button key={m.chave} type="button" onClick={() => setMotivo(m.chave)} className="rounded-full px-2 py-[2px] text-[10.5px] font-bold" data-motivo={m.chave}
             style={{ background: motivo === m.chave ? PELE.ok : PELE.banco, color: motivo === m.chave ? ACABAMENTO.okGoTinta : PELE.ink2 }}>{m.rotulo}</button>
@@ -347,7 +394,10 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
       )}
       {q.perguntaDiferenca && motivo === 'OUTRO' && <input value={livre} onChange={(e) => setLivre(e.target.value)} className="mt-1 h-7 w-full rounded-[8px] px-2" style={{ background: PELE.banco, color: PELE.ink }} placeholder="o que é a diferença?" />}
       {q.porqueDoSinal && <div className="mt-1 font-bold" style={{ color: PELE.ros2 }} data-sinal-recusa>{q.porqueDoSinal}</div>}
-      {q.destino?.dre && <div className="mt-1" data-destino-financeiro><Selo t={`${fmt(q.destino.valor)} → despesa financeira`} tom="amb" /></div>}
+      {cara === 'linha' && q.destino?.dre && <div className="mt-1" data-destino-financeiro><Selo t={`${fmt(q.destino.valor)} → despesa financeira`} tom="amb" /></div>}
+      {cara === 'casamento' && q.destino && q.sinalOk && (
+        <div className="mt-[7px] font-extrabold tabular-nums" style={{ fontSize: CASAMENTO.px.destino, color: CASAMENTO.destino }} data-destino-financeiro>{fmt(q.destino.valor)} → {q.destino.dre ? 'despesa financeira' : 'ajuste declarado'} ✓ rastro</div>
+      )}
       {q.perguntaAtraso && q.vdata && (
         <label className="mt-2 flex items-center gap-2 font-bold"><input type="checkbox" checked={atrasoOk} onChange={(e) => setAtrasoOk(e.target.checked)} data-atraso /> {q.vdata.frase}</label>
       )}
@@ -375,7 +425,6 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
   // ── ⭐ R99 — as contas do MESMO sentido e os quase-palpites por nome ──
   const tipoDaConta = l.sentido === 'SAIDA' ? 'PAGAR' : 'RECEBER'
   const abertasDoSentido = apoio.abertas.filter((a) => a.tipo === tipoDaConta)
-  const quase = (apoio.quase[l.id] ?? []).map((q) => ({ q, c: apoio.abertas.find((a) => a.id === q.contaId) })).filter((x): x is { q: QuasePalpite; c: ContaAberta } => !!x.c)
   const abrirBusca = (ids: string[] = []) => { setAlt('CASAR'); setMarcadas(ids); setBusca(''); setMenu(false); setCategoria(null) }
   const placeholderDaBusca = `/ buscar nas ${abertasDoSentido.length} abertas — nome · valor · vencimento · nº da nota`
   const comoVence = (iso: string | null) => (iso && iso.slice(0, 10) < l.data.slice(0, 10) ? `venceu ${diaBR(iso)}` : `vence ${diaBR(iso)}`)
@@ -457,7 +506,7 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
           <div data-radio-lista>
             {opcoes.map((o) => (
               <Opcao key={o.chave} texto={o.texto} valor={o.valor != null ? fmt(o.valor) : null} delta={o.delta} mais={o.porta}
-                onClick={o.acao === 'CONTA' ? () => abrirBusca([o.chave]) : o.acao === 'BUSCA' ? () => abrirBusca() : () => { setAlt('CATEGORIA'); setCategoria(null) }}
+                onClick={o.acao === 'CONTA' ? () => entrarNoCasamento(o.chave) : o.acao === 'BUSCA' ? () => abrirBusca() : () => { setAlt('CATEGORIA'); setCategoria(null) }}
                 dados={o.acao === 'CONTA' ? { 'data-quase': o.chave } : o.acao === 'BUSCA' ? { 'data-busca-contas': 'true' } : { 'data-porta-categoria': 'true' }} />
             ))}
           </div>
@@ -473,14 +522,47 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
     : null)
   const okFinal = execucaoFinal && ok === 'off' ? 'go' : execucaoFinal ? ok : 'off'
 
-  const fecharAlternativa = () => { setAlt(null); setMarcadas([]); setAlvoEscolhido(''); setCategoria(null) }
+  const fecharAlternativa = () => { setAlt(null); setMarcadas([]); setAlvoEscolhido(''); setCategoria(null); setCasamento(null); setMotivo(null) }
   const voltarPara = l.palpite ? '← voltar ao palpite' : par ? '← voltar ao par' : desconhecido ? '← voltar às opções' : '← voltar às duas portas'
   const tituloDaAlternativa = alt === 'CASAR' ? (l.sentido === 'SAIDA' ? 'CASAR COM CONTA A PAGAR' : 'CASAR COM CONTA A RECEBER')
     : alt === 'CATEGORIA' ? (l.sentido === 'SAIDA' ? 'DESPESA DIRETA (CATEGORIA)' : 'RECEITA DIRETA (CATEGORIA)')
       : (alternativasDoSentido(l.sentido).find((a) => a.k === alt)?.rotulo ?? '').toUpperCase()
 
   // ⭐ v4 R100 — a porta ABERTA: cabeçalho + "← voltar" + a moldura CONTIDA (lista ≤ 240px, rolagem interna)
-  const painelDaAlternativa = alt && (
+  // ⭐⭐ R112 — ESCOLHEU, ESCOLHIDO: cartão único ✓ · soma · quadro aberto · DAR NOME (R113) — uma coluna
+  const escolhida = emCasamento ? contaUnica : undefined
+  const difDoCasamento = escolhida ? Math.round((valor - escolhida.valor) * 100) / 100 : 0
+  const chipsDoCredor = escolhida ? categoriasDoCasamento(validas, escolhida.catsDoCredor ?? [], apoio.frequentes[tipoCat])
+    .map(({ cat, doCredor }, i) => ({ c: cat, sufixo: i === 0 ? (doCredor ? ' · frequente deste credor' : ' · frequente') : '' })) : []
+  const painelDoCasamento = escolhida && (
+    <div data-casamento={escolhida.id}>
+      {linhaAlvo(escolhida.fornecedor ?? escolhida.descricao, valor)}
+      <div className="mt-[9px] rounded-[12px] px-[13px] py-[10px]" style={{ border: CASAMENTO.cartao.borda, background: CASAMENTO.cartao.fundo }} data-cartao-unico>
+        <div className="flex items-center gap-[10px]">
+          <span className="inline-flex flex-none items-center justify-center rounded-full font-black" style={{ width: CASAMENTO.visto.tamanho, height: CASAMENTO.visto.tamanho, fontSize: CASAMENTO.visto.fonte, background: CASAMENTO.visto.fundo, color: ACABAMENTO.branco }}>✓</span>
+          <b className="min-w-0" style={{ fontSize: CASAMENTO.px.nome }}>{escolhida.fornecedor ?? escolhida.descricao} · {comoVence(escolhida.vencimento)}{notaDa(escolhida)}</b>
+          <b className="ml-auto whitespace-nowrap tabular-nums" style={{ fontSize: CASAMENTO.px.valor }}>{fmt(escolhida.valor)}</b>
+          <button type="button" onClick={(x) => { x.stopPropagation(); setCasamento(null); setBusca('') }} className="whitespace-nowrap font-extrabold" style={{ marginLeft: CASAMENTO.px.trocar, fontSize: GRAMATICA.px.voltar, color: GRAMATICA.voltar }} data-trocar-conta>trocar conta →</button>
+        </div>
+        <div className="mt-2 flex items-baseline gap-[10px] pt-2 font-extrabold tabular-nums" style={{ borderTop: CASAMENTO.soma.borda, fontSize: CASAMENTO.px.soma }} data-soma-casamento>
+          <span>{fmt(escolhida.valor)} de {fmt(valor)}</span>
+          {Math.abs(difDoCasamento) > 0.005
+            ? <span className="ml-auto" style={{ color: CASAMENTO.soma.diferenca }}>diferença {difDoCasamento > 0 ? '+' : '−'}{fmt(Math.abs(difDoCasamento))}</span>
+            : <span className="ml-auto" style={{ color: ACABAMENTO.pos }}>soma fecha o valor ✓</span>}
+        </div>
+      </div>
+      {qm && quadroUI(qm, 'casamento')}
+      {(!escolhida.categoria || pedeCategoria) && (
+        <div className="mt-[9px] rounded-[12px] border px-[13px] py-[10px]" style={{ borderColor: CASAMENTO.darNome.borda, background: CASAMENTO.darNome.fundo }} data-dar-nome>
+          <div className="font-extrabold tracking-[.09em]" style={{ fontSize: CASAMENTO.px.pt, color: CASAMENTO.porque }}>DAR NOME — {escolhida.origem === 'NF' ? 'a conta veio da nota sem categoria:' : 'a conta está sem categoria:'}</div>
+          {seletor(chipsDoCredor)}
+        </div>
+      )}
+      <button type="button" onClick={(x) => { x.stopPropagation(); fecharAlternativa() }} className="sr-only" data-voltar>voltar às opções</button>
+    </div>
+  )
+
+  const painelDaAlternativa = alt && (emCasamento ? painelDoCasamento : (
     <div className="mt-1" data-alternativa={alt}>
       <Cabeca titulo={tituloDaAlternativa} voltar={voltarPara} onVoltar={fecharAlternativa} />
       {alt === 'CASAR' && (
@@ -557,14 +639,14 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
         </Porta>
       )}
     </div>
-  )
+  ))
 
   /** ⭐ v4 R102 — o ⌄ da etiqueta abre as respostas 1–9 como rádio-lista (a troca saiu do texto) */
   const menuDeRespostas = menu && (
     <div className="mt-1" data-menu-trocar>
       <Cabeca titulo="OUTRAS RESPOSTAS · 1–9" voltar="← fechar" onVoltar={() => setMenu(false)} />
       {alternativasDoSentido(l.sentido).map((a, i) => (
-        <Opcao key={a.k} texto={a.rotulo} valor={String(i + 1)} on={alt === a.k} onClick={() => { setAlt(a.k); setMenu(false); setCategoria(null) }} dados={{ 'data-alternativa-n': String(i + 1) }} />
+        <Opcao key={a.k} texto={a.rotulo} valor={String(i + 1)} on={alt === a.k} onClick={() => { setAlt(a.k); setMenu(false); setCategoria(null); setCasamento(null) }} dados={{ 'data-alternativa-n': String(i + 1) }} />
       ))}
     </div>
   )
@@ -596,7 +678,7 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
               : { background: PELE.linha, color: PELE.tinta3 }}>
           {ocupado ? '…' : okTxt}{!ocupado && okFinal !== 'rox' && <><br /><span className="text-[11px]">⏎</span></>}
         </button>
-        <span className="relative z-[1] font-extrabold tracking-[.04em]" style={{ fontSize: VIDA.px.legenda, color: VIDA.mk }}>{okFinal === 'rox' ? 'casar par' : !p && !alt && !par ? 'responder' : alt === 'CASAR' ? 'soma fecha' : 'confirmar'}</span>
+        <span className="relative z-[1] font-extrabold tracking-[.04em]" style={{ fontSize: VIDA.px.legenda, color: VIDA.mk }}>{okFinal === 'rox' ? 'casar par' : !p && !alt && !par ? 'responder' : alt === 'CASAR' && !emCasamento ? 'soma fecha' : 'confirmar'}</span>
       </div>
       {/* A RESPOSTA — a etiqueta de MODO abre o cartão (o rótulo repetido morreu, R-clareza) */}
       <div className="min-w-0 rounded-[16px] border px-4 py-[13px]" style={{ background: VIDA.papelFundo, borderColor: PELE.papelb, boxShadow: VIDA.cartaoSombra, color: PELE.ink, padding: palco ? '20px 22px' : undefined }} data-lado="sistema">

@@ -59,6 +59,8 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
   const [totalInicial, setTotalInicial] = useState<number | null>(null)
   const [busca, setBusca] = useState('')
   const [troca, setTroca] = useState<{ id: string; n: number; seq: number } | null>(null)
+  // ⭐ R112 — na rádio-lista, 1/2 escolhem o quase-palpite (o MESMO caminho do clique)
+  const [quasePedido, setQuasePedido] = useState<{ id: string; n: number; seq: number } | null>(null)
   const [regrasAbertas, setRegrasAbertas] = useState(false)
   const [lote, setLote] = useState<string | null>(null)
   const [mostrarArquivo, setMostrarArquivo] = useState(false)
@@ -212,9 +214,13 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
     const onKey = (ev: KeyboardEvent) => {
       const alvo = ev.target as HTMLElement | null
       const digitando = !!alvo && (alvo.tagName === 'INPUT' || alvo.tagName === 'TEXTAREA' || alvo.tagName === 'SELECT')
+      // ⭐ R112 — no casamento, Esc e ← voltam às opções da linha
+      const voltarDoCasamento = !digitando && linhaAtual
+        ? document.querySelector<HTMLElement>(`[data-linha-mesa="${linhaAtual.id}"] [data-casamento] [data-voltar]`) : null
+      if (ev.key === 'ArrowLeft' && voltarDoCasamento) { ev.preventDefault(); voltarDoCasamento.click(); return }
       const a = acaoDaTecla(ev, digitando)
       if (!a) return
-      if (a === 'mesa') { if (digitando) (alvo as HTMLElement).blur(); else setModo('mesa'); return }
+      if (a === 'mesa') { if (digitando) (alvo as HTMLElement).blur(); else if (voltarDoCasamento) voltarDoCasamento.click(); else setModo('mesa'); return }
       ev.preventDefault()
       if (a === 'navegar' && modo === 'mesa') setAtiva((i) => Math.max(0, Math.min(fila.length - 1, i + (ev.key === 'ArrowDown' ? 1 : -1))))
       else if (a === 'ok' && linhaAtual) (document.querySelector(`[data-linha-mesa="${linhaAtual.id}"] [data-ok-botao]`) as HTMLButtonElement | null)?.click()
@@ -231,7 +237,9 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
       else if (a === 'turbo') setModo((m) => (m === 'turbo' ? 'mesa' : 'turbo'))
       else if (a === 'trocar' && linhaAtual) {
         const n = Number(ev.key)
-        if (n >= 1 && n <= alternativasDoSentido(linhaAtual.sentido).length) setTroca({ id: linhaAtual.id, n, seq: Date.now() })
+        const quaseNaLista = document.querySelectorAll(`[data-linha-mesa="${linhaAtual.id}"] [data-radio-lista] [data-quase]`).length
+        if (n >= 1 && n <= quaseNaLista) setQuasePedido({ id: linhaAtual.id, n, seq: Date.now() })
+        else if (n >= 1 && n <= alternativasDoSentido(linhaAtual.sentido).length) setTroca({ id: linhaAtual.id, n, seq: Date.now() })
       }
     }
     window.addEventListener('keydown', onKey)
@@ -259,7 +267,8 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir }: { empresaId: 
   const linha = (l: LinhaDaCaixaDTO, i: number, palco = false) => (
     <LinhaDaMesa key={l.id} l={l} apoio={apoio} par={parDaLinha.get(l.id) ?? null} desconhecido={desconhecidos.has(l.id)}
       ativa={!palco && modo === 'mesa' && i === ativa} palco={palco} ocupado={ocupado === l.id} erro={erros[l.id] || null} pedeCategoria={!!pedeCat[l.id]}
-      onExecutar={(e, ln, cat) => void executar(e, ln, cat)} onFocar={() => setAtiva(i)} trocaPedida={troca?.id === l.id ? troca.n + troca.seq * 0 : null} />
+      onExecutar={(e, ln, cat) => void executar(e, ln, cat)} onFocar={() => setAtiva(i)} trocaPedida={troca?.id === l.id ? troca.n + troca.seq * 0 : null}
+      quasePedido={quasePedido?.id === l.id ? { n: quasePedido.n, seq: quasePedido.seq } : null} />
   )
 
   /** ⭐⭐ v4 R101 — o painel do sócio abre NA LINHA (o banco à esquerda, a retirada à direita), nunca no topo */

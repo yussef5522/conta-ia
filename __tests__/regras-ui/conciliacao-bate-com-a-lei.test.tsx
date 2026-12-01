@@ -17,7 +17,7 @@ import { join } from 'node:path'
 import vm from 'node:vm'
 import { renderToStaticMarkup } from 'react-dom/server'
 import * as M from '@/lib/conciliacao/regua-da-mesa'
-import { PELE, ACABAMENTO, VIDA, GRAMATICA } from '@/lib/conciliacao/pele-da-mesa'
+import { PELE, ACABAMENTO, VIDA, GRAMATICA, CASAMENTO } from '@/lib/conciliacao/pele-da-mesa'
 import { SocioNaMesa } from '@/components/conciliacao/mesa/socio-na-mesa'
 import { posicaoDoSocio, corpoDaRetirada, podeConfirmarRetirada, estadoInicial, type ContextoDaRetirada } from '@/lib/conciliacao/socio-na-mesa'
 import { buildPontePayload } from '@/lib/bridges/build-ponte-payload'
@@ -73,7 +73,7 @@ function pinosContraALib() {
 
 describe('a lei é a aprovada e roda', () => {
   it('título exato + o script da lei passa os pinos dela em node', () => {
-    expect(LEI).toContain('<title>CONCILIAÇÃO (financeiro) — referência v4 APROVADA</title>')
+    expect(LEI).toContain('<title>CONCILIAÇÃO (financeiro) — referência v5 APROVADA</title>')
     const ctx: Record<string, unknown> = { console: { log: () => {} } }
     vm.createContext(ctx)
     vm.runInContext(`${SCRIPT}\n;globalThis.__r=rodaPinos()`, ctx)
@@ -81,10 +81,10 @@ describe('a lei é a aprovada e roda', () => {
   })
 })
 
-describe('⭐ os 25 pinos da lei contra a LIB REAL', () => {
+describe('⭐ os 27 pinos da lei contra a LIB REAL', () => {
   const L = pinosContraALib()
-  it('são 25, e TODOS passam com as funções da lib no lugar das da lei', () => {
-    expect(L.PINOS).toHaveLength(25)
+  it('são 27, e TODOS passam com as funções da lib no lugar das da lei', () => {
+    expect(L.PINOS).toHaveLength(27)
     const falhos = L.PINOS.filter(([, fn]) => { try { return !fn() } catch { return true } }).map(([n]) => n)
     expect(falhos).toEqual([])
   })
@@ -445,5 +445,113 @@ describe('a mesa no USO (sem comentário)', () => {
   it('⛔ S24 — a página não tem max-w próprio', () => {
     expect(PAGINA).not.toMatch(/max-w-/)
     expect(MESA).not.toMatch(/max-w-\[(?!1040px\]|560px\])/) // só o palco do turbo (1040) e a barra (560), medidas da lei
+  })
+})
+
+describe('⭐⭐ v5 — R112 ESCOLHEU, ESCOLHIDO + R113 a categoria no casamento (01/12)', () => {
+  // o caso DIVINE da lei: linha 1.191,49 em 30/11 × conta 1.123,00 que venceu 27/11, SEM categoria
+  const DIVINE: ContaAberta = { id: 'divine', tipo: 'PAGAR', descricao: 'DIVINE ALIMENTOS LTDA. — NF 171035', fornecedor: 'DIVINE ALIMENTOS LTDA.', valor: 1123, vencimento: '2026-11-27', origem: 'NF', categoria: null, nota: '171035', catsDoCredor: ['mpAlim'] }
+  const CATS = [
+    { id: 'mpAlim', name: 'MP Alimentos', type: 'EXPENSE', dreGroup: 'CUSTO_PRODUTO_VENDIDO' },
+    { id: 'c1', name: 'MP Bebidas', type: 'EXPENSE', dreGroup: 'CUSTO_PRODUTO_VENDIDO' },
+    { id: 'fixa', name: 'Despesa fixa', type: 'EXPENSE', dreGroup: 'DESPESAS_ADMINISTRATIVAS' },
+  ]
+  const linhaDivine = base({ id: 'div', valor: 1191.49, data: '2026-11-30', descricao: 'DIVINE ALIMENTOS LTDA - Pagamento', conta: 'stone' })
+  const apoioDivine = (conta: ContaAberta): ApoioDaMesa => ({
+    empresaId: 'e1', categorias: CATS as never, frequentes: { EXPENSE: ['c1', 'fixa', 'mpAlim'], INCOME: [] }, abertas: [conta], cartoes: [], contratos: [], investimentos: [],
+    linhasPorId: new Map([[linhaDivine.id, linhaDivine]]),
+    quase: { [linhaDivine.id]: quasePalpitesPorNome({ descricao: linhaDivine.descricao, valor: 1191.49, data: '2026-11-30', sentido: 'SAIDA' }, [conta]) },
+  })
+  const renderDivine = (conta: ContaAberta, extra: Partial<Parameters<typeof LinhaDaMesa>[0]> = {}) =>
+    renderToStaticMarkup(<LinhaDaMesa l={linhaDivine} apoio={apoioDivine(conta)} par={null} desconhecido={false} ativa={false} ocupado={false} erro={null} pedeCategoria={false} onExecutar={() => {}} onFocar={() => {}} trocaPedida={null} {...extra} />)
+  const ESCOLHE_1 = { quasePedido: { n: 1, seq: 1 } }
+
+  it('a DIVINE é quase-palpite POR NOME (a lib acha) — é dela que o casamento nasce', () => {
+    expect(apoioDivine(DIVINE).quase.div.map((q) => q.contaId)).toEqual(['divine'])
+  })
+  it('⭐ R112 — escolher o quase (tecla 1 = o clique) rende o CARTÃO ÚNICO; a lista geral NÃO existe no DOM', () => {
+    const h = render(base({ id: 'oesa', valor: 700.47, data: '2026-11-30', descricao: LINHA_OESA.descricao, conta: 'stone' }), ESCOLHE_1)
+    expect(h).toContain('data-casamento="oesa1"')
+    expect(h).toContain('data-cartao-unico')
+    expect(h).toMatch(/data-trocar-conta="true">trocar conta →<\/button>/)
+    expect(h).toMatch(/data-soma-casamento="true"><span>713,90 de 700,47<\/span><span[^>]*>diferença −13,43<\/span>/)
+    // ⛔ nada da lista geral: nem a busca, nem a lista das abertas, nem a rádio-lista, nem o cabeçalho da porta
+    for (const x of ['data-lista-contas', 'data-busca-abertas', 'data-find-match', 'data-radio-lista', 'data-phead', 'data-aberta=']) expect(h, x).not.toContain(x)
+    expect(h).toContain('data-modo="CASAR_CONTA"')
+  })
+  it('⭐ a tecla 2 escolhe o SEGUNDO quase-palpite', () => {
+    expect(render(base({ id: 'oesa', valor: 700.47, data: '2026-11-30', descricao: LINHA_OESA.descricao }), { quasePedido: { n: 2, seq: 1 } })).toContain('data-casamento="oesa2"')
+  })
+  it('⭐ o caso DIVINE: soma, "por que pagou 68,49 a mais?", juros marcado, desconto riscado, destino na cara, DAR NOME com o credor primeiro', () => {
+    const h = renderDivine(DIVINE, ESCOLHE_1)
+    const v = visivel(h)
+    expect(v).toContain('DIVINE ALIMENTOS LTDA. · venceu 27/11 · NF 171.035 ✓ 1.123,00 trocar conta →')
+    expect(v).toContain('1.123,00 de 1.191,49 diferença +68,49')
+    expect(v).toContain('POR QUE PAGOU 68,49 A MAIS?')
+    expect(h).toMatch(/data-motivo="JUROS"[^>]*>juros de atraso ✓<\/button>/)
+    expect(h).toMatch(/data-motivo="DESCONTO" data-riscado="true"[^>]*text-decoration:line-through;opacity:0.6[^>]*>desconto concedido ⊘ sinal<\/button>/)
+    expect(v).toContain('68,49 → despesa financeira ✓ rastro')
+    expect(v).toContain('DAR NOME — a conta veio da nota sem categoria:')
+    expect([...h.matchAll(/data-chip-categoria="[^"]+"[^>]*>([^<]+)<\/button>/g)].map((m) => m[1]))
+      .toEqual(['MP Alimentos · frequente deste credor', 'MP Bebidas', 'Despesa fixa'])
+    expect(h).toContain('placeholder="buscar categoria…"')
+    // a ORDEM da coluna: cartão → soma → quadro → DAR NOME
+    const ordem = ['data-cartao-unico', 'data-soma-casamento', 'data-porque', 'data-destino-financeiro', 'data-dar-nome'].map((k) => h.indexOf(k))
+    expect(ordem).toEqual([...ordem].sort((a, b) => a - b))
+    expect(ordem.every((i) => i > 0)).toBe(true)
+  })
+  it('⭐ R113 — o OK só acende com a coluna completa: sem categoria fica apagado; com a conta já classificada acende SOZINHO', () => {
+    expect(renderDivine(DIVINE, ESCOLHE_1)).toContain('data-ok="off"')
+    const comCategoria = renderDivine({ ...DIVINE, categoria: 'MP Alimentos' }, ESCOLHE_1)
+    expect(comCategoria).toContain('data-ok="go"')
+    expect(comCategoria).not.toContain('data-dar-nome')
+  })
+  it('⭐ R113 ao centavo: sem diferença o quadro não aparece, mas o DAR NOME sim; conta MANUAL não diz "veio da nota"', () => {
+    const h = renderDivine({ ...DIVINE, valor: 1191.49, origem: 'MANUAL' }, ESCOLHE_1)
+    expect(h).not.toContain('data-porque')
+    expect(visivel(h)).toContain('1.191,49 de 1.191,49 soma fecha o valor ✓')
+    expect(visivel(h)).toContain('DAR NOME — a conta está sem categoria:')
+    expect(h).toContain('data-ok="off"')
+  })
+  it('⭐ Esc/← voltam às opções: o casamento tem o voltar (invisível, só teclado/leitor de tela)', () => {
+    expect(renderDivine(DIVINE, ESCOLHE_1)).toMatch(/data-casamento="divine"[\s\S]*<button type="button" class="sr-only" data-voltar="true">/)
+  })
+  it('⛔ zero emoji e zero prosa nova no casamento', () => {
+    for (const h of [renderDivine(DIVINE, ESCOLHE_1), render(base({ id: 'oesa', valor: 700.47, data: '2026-11-30', descricao: LINHA_OESA.descricao }), ESCOLHE_1)]) {
+      const v = visivel(cartaoDaResposta(h))
+      expect(v.match(/\p{Extended_Pictographic}/gu) ?? []).toEqual([])
+      for (const morto of ['sem palpite', 'o automático falhou', 'quadro da diferença', 'trocar resposta', 'nome bate']) expect(v, morto).not.toContain(morto)
+    }
+  })
+  it('R84 — a pele do casamento por VALOR: cada token está no render da lei v5', () => {
+    const P = CASAMENTO
+    for (const v of [P.cartao.borda, P.cartao.fundo, P.visto.fundo, P.soma.borda, P.darNome.fundo, `border-color:${P.darNome.borda}`, `color:${P.soma.diferenca}`, `color:${P.destino}`])
+      expect(SCRIPT, v).toContain(v)
+    expect(SCRIPT).toContain(`width:${P.visto.tamanho}px;height:${P.visto.tamanho}px`)
+    expect(SCRIPT).toContain(`font-size:${P.visto.fonte}px`)
+    expect(SCRIPT).toContain(`font-size:${P.px.nome}px`)
+    expect(SCRIPT).toContain(`font-size:${P.px.valor}px`)
+    expect(SCRIPT).toContain(`margin-left:${P.px.trocar}px`)
+    expect(SCRIPT).toContain(`padding-top:8px;font-size:${P.px.soma}px`)
+    expect(SCRIPT).toContain(`font-size:${P.px.destino}px;font-weight:800;color:${P.destino}`)
+    expect(regra('.pt')).toContain(`font-size:${P.px.pt}px`)
+    expect(regra('.amb2')).toBe(`color:${P.porque}`)
+    // os textos da lei, literais
+    for (const t of ['trocar conta →', 'DAR NOME — a conta veio da nota sem categoria:', 'POR QUE PAGOU', 'A MAIS?', ' ✓ rastro', 'diferença +']) expect(SCRIPT, t).toContain(t)
+  })
+  it('⛔ TRAVA (uso, sem comentário): o clique no quase NUNCA volta a abrir a lista geral; teclado 1/2 e Esc/← pelo mesmo caminho', () => {
+    const LINHA = ler('components/conciliacao/mesa/linha-da-mesa.tsx')
+    const MESA = ler('components/conciliacao/mesa/mesa-de-dois-livros.tsx')
+    expect(LINHA).toContain("onClick={o.acao === 'CONTA' ? () => entrarNoCasamento(o.chave) :")
+    expect(LINHA).not.toContain('abrirBusca([o.chave])')
+    expect(LINHA).not.toMatch(/abrirBusca\(\[/)
+    // a tecla e o clique chamam a MESMA função
+    expect(LINHA).toContain('if (id) entrarNoCasamento(id)')
+    // o OK do casamento grava pela régua do casamento (= a da busca manual, provada no banco)
+    expect(LINHA).toContain('corpo: corpoDoCasamento({ empresaId: apoio.empresaId, txId: l.id, sentido: l.sentido, contaId: contaUnica.id, quadro: qm, livre, categoryId: categoria })')
+    expect(MESA).toContain('[data-radio-lista] [data-quase]`).length')
+    expect(MESA).toContain('if (n >= 1 && n <= quaseNaLista) setQuasePedido({ id: linhaAtual.id, n, seq: Date.now() })')
+    expect(MESA).toContain("if (ev.key === 'ArrowLeft' && voltarDoCasamento) { ev.preventDefault(); voltarDoCasamento.click(); return }")
+    expect(MESA).toContain('else if (voltarDoCasamento) voltarDoCasamento.click(); else setModo')
   })
 })
