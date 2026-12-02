@@ -4,6 +4,8 @@ import { z } from 'zod'
 import { getAuthContext } from '@/lib/auth/rbac'
 import { prisma } from '@/lib/db'
 import { ehTipoValido } from '@/lib/investimentos/contratos'
+import { desfazerNaMesa } from '@/lib/conciliacao/desfazer-da-mesa'
+import { logAudit } from '@/lib/audit'
 
 const patch = z.object({
   nome: z.string().trim().min(1).max(80).optional(),
@@ -39,10 +41,13 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 }
 
 /**
- * ⛔ APAGAR só o que NUNCA recebeu aporte. Com histórico, o caminho é **encerrar**
- * (`ativo: false`) — apagar levaria os vínculos junto (o `onDelete: Cascade`) e a linha do
- * extrato perderia o rastro de onde o dinheiro foi parar. *A régua do "sumir com o item"
- * do estoque (09/09): sem movimento apaga, com história arquiva.*
+ * ⭐⭐ v7 P34 (01/12) — EXCLUIR SEMPRE EXISTE (lei do dono), com a volta inteira dos aportes.
+ *
+ * ⛔ Antes: contrato com aporte era RECUSADO (409, "encerre em vez de apagar") — e nenhuma tela
+ * tinha "encerrar". O contrato ficava sem saída. Agora cada aporte é desfeito pela MESMA porta da
+ * vista e da mesa (`desfazerNaMesa`, esperado APORTE: o vínculo sai, a nota do rastro sai, o status
+ * volta pela escada, o audit DESFAZER fica por linha) e SÓ ENTÃO o contrato é apagado — as linhas
+ * voltam pra mesa sem resposta, nunca somem. A tela pede DUPLA confirmação dizendo esse efeito.
  */
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string; contratoId: string }> }) {
   const { id: empresaId, contratoId } = await params
@@ -52,15 +57,16 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
 
   const c = await prisma.investmentContract.findFirst({
     where: { id: contratoId, companyId: empresaId },
-    select: { id: true, nome: true, _count: { select: { aportes: true } } },
+    select: { id: true, nome: true, aportes: { select: { transactionId: true, valor: true } } },
   })
   if (!c) return NextResponse.json({ erro: 'Contrato não encontrado.' }, { status: 404 })
-  if (c._count.aportes > 0) {
-    return NextResponse.json({
-      erro: `O «${c.nome}» já tem ${c._count.aportes} aporte(s) conciliado(s) — apagar apagaria o rastro deles. Encerre o contrato em vez de apagar.`,
-      code: 'TEM_HISTORICO',
-    }, { status: 409 })
+  for (const a of c.aportes) {
+    await desfazerNaMesa(prisma, ctx, { companyId: empresaId, txId: a.transactionId, categoriaAnterior: null, esperado: 'APORTE' })
   }
   await prisma.investmentContract.delete({ where: { id: contratoId } })
-  return NextResponse.json({ ok: true })
+  await logAudit(ctx, {
+    action: 'DELETE', entityType: 'InvestmentContract', entityId: contratoId,
+    metadata: { nome: c.nome, aportesDesfeitos: c.aportes.length, valorDesfeito: Math.round(c.aportes.reduce((s, a) => s + a.valor, 0) * 100) / 100 },
+  }).catch(() => {})
+  return NextResponse.json({ ok: true, aportesDesfeitos: c.aportes.length })
 }

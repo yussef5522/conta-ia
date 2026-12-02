@@ -16,6 +16,7 @@
 //   - MEDIUM ≥ 0.70 → action CONFIRM
 //   - <0.70 → IGNORE (não vira candidato)
 
+import { parDeLei, diaDe } from '@/lib/transfers/pareador-de-lei'
 import {
   scorePair,
   actionForConfidence,
@@ -123,13 +124,12 @@ export function detectarTransferenciasNoPreview(
   for (const txNova of transacoesNovas) {
     for (const txOutra of otherTxs) {
       // Pré-filtros (baratos antes do scoring)
-      if (Math.abs(txNova.amount - txOutra.amount) > CENT_TOLERANCE) continue
-      const opposite =
-        (txNova.type === 'CREDIT' && txOutra.type === 'DEBIT') ||
-        (txNova.type === 'DEBIT' && txOutra.type === 'CREDIT')
-      if (!opposite) continue
+      // ⭐ v7 P34 — o pré-filtro é a RÉGUA DE LEI (uma função), não uma cópia das constantes
+      if (!parDeLei(
+        { id: 'nova', bankAccountId: contaSendoImportada.id, contaDaCasa: true, type: txNova.type, amount: txNova.amount, dia: diaDe(txNova.date), description: '' },
+        { id: 'outra', bankAccountId: txOutra.accountId, contaDaCasa: true, type: txOutra.type, amount: txOutra.amount, dia: diaDe(txOutra.date), description: '' },
+      )) continue
       const delta = diffInDays(txNova.date, txOutra.date)
-      if (delta > MAX_DELTA_DAYS) continue
 
       // Fórmula UNIFICADA
       const scoring = scorePair(txNova, txOutra, refs)

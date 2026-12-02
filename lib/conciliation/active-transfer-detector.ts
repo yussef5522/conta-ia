@@ -30,6 +30,8 @@
 // Auto-apply: caller decide threshold (recomendado ≥ 0.95).
 
 import { prisma } from '@/lib/db'
+import { parDeLei, diaDe } from '@/lib/transfers/pareador-de-lei'
+import { CENT_TOLERANCE } from '@/lib/transfers/score-pair'
 
 // ──────────────────────────────────────────────────────────────────────────
 // CONSTANTES — Heurísticas anti-falso-positivo
@@ -531,16 +533,20 @@ export async function findActiveTransferCandidates(
     }
 
     const debitDate = debit.paymentDate ?? debit.date
-    const dataMin = new Date(debitDate)
-    dataMin.setDate(dataMin.getDate() - daysWindow)
-    const dataMax = new Date(debitDate)
-    dataMax.setDate(dataMax.getDate() + daysWindow)
+    /**
+     * ⭐⭐ v7 P34 (01/12) — A JANELA E O VALOR SÃO OS DO PAREADOR DE LEI. Antes: `setDate` na hora
+     * LOCAL do servidor (±3×24h de relógio) e valor EXATO (`amount: debit.amount`). A lei conta por
+     * DIA (D±3) e aceita ±0,015 — a busca abaixo é um SUPERCONJUNTO da antiga, e quem decide é `parDeLei`.
+     */
+    const diaDoDebito = Date.parse(`${diaDe(debitDate)}T00:00:00Z`)
+    const dataMin = new Date(diaDoDebito - daysWindow * 86_400_000)
+    const dataMax = new Date(diaDoDebito + (daysWindow + 1) * 86_400_000 - 1)
 
-    const credits = await prisma.transaction.findMany({
+    const creditsDaJanela = await prisma.transaction.findMany({
       where: {
         bankAccount: { companyId, isActive: true },
         type: 'CREDIT',
-        amount: debit.amount,
+        amount: { gte: debit.amount - CENT_TOLERANCE, lte: debit.amount + CENT_TOLERANCE },
         bankAccountId: { not: debit.bankAccountId },
         transferGroupId: null,
         lifecycle: 'EFFECTED',
@@ -562,6 +568,10 @@ export async function findActiveTransferCandidates(
       },
     })
 
+    // ⛔ a régua de lei decide (contas diferentes · sentidos opostos · ±0,015 · D±3 por dia)
+    const linhaDe = (t: { id: string; bankAccountId: string | null; amount: number; date: Date; paymentDate: Date | null }, type: string) =>
+      ({ id: t.id, bankAccountId: t.bankAccountId ?? '', contaDaCasa: true, type, amount: t.amount, dia: diaDe(t.paymentDate ?? t.date), description: '' })
+    const credits = creditsDaJanela.filter((c) => parDeLei(linhaDe(debit, 'DEBIT'), linhaDe(c, 'CREDIT')))
     if (credits.length === 0) continue
 
     // Aplica validação RÍGIDA em cada candidato

@@ -14,7 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PELE, ACABAMENTO, VIDA, GRAMATICA, CONCILIADAS as C } from '@/lib/conciliacao/pele-da-mesa'
 import { fmt, opcoesDaCategoria } from '@/lib/conciliacao/regua-da-mesa'
 import { secoesDoMenu, type CategoriaDoMenu } from '@/lib/conciliacao/categorias-do-gesto'
-import { alvosDaTrocaDeCategoria, type ConciliadaDTO, type ContagensDasConciliadas, type FiltroDasConciliadas } from '@/lib/conciliacao/conciliadas'
+import { alvosDaTrocaDeCategoria, ultimos30Dias, type ConciliadaDTO, type ContagensDasConciliadas, type FiltroDasConciliadas } from '@/lib/conciliacao/conciliadas'
 import { ChipDoBanco, EtiquetaDeModo, LadoDoBanco } from './linha-da-mesa'
 
 interface Resposta {
@@ -31,15 +31,24 @@ const diaBR = (iso: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5,
 const quando = (iso: string | null) => (iso ? new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '') : '')
 const quem = (nome: string | null) => (nome ?? '').trim().split(/\s+/)[0]?.toLowerCase() ?? ''
 const nf = (n: string) => Number(n).toLocaleString('pt-BR')
-const mesDe = (de: string) => new Date(`${de}T12:00:00Z`).toLocaleString('pt-BR', { month: 'long', timeZone: 'UTC' })
 
-const CHIPS: { f: FiltroDasConciliadas; rotulo: string; n: (c: ContagensDasConciliadas) => number | null }[] = [
-  { f: 'todas', rotulo: 'todas', n: (c) => c.todas },
-  { f: 'comConta', rotulo: 'com conta', n: (c) => c.comConta },
-  { f: 'grupos', rotulo: 'grupos N:1', n: (c) => c.grupos },
-  { f: 'avulsas', rotulo: 'avulsas', n: (c) => c.avulsas },
-  { f: 'comDiferenca', rotulo: 'com diferença', n: (c) => c.comDiferenca },
+/** ⭐ v7 R118 — os 7 tipos (a soma deles É o "todas") + o recorte "com diferença" (lei TELA 1B) */
+const CHIPS: { f: FiltroDasConciliadas; rotulo: string }[] = [
+  { f: 'todas', rotulo: 'todas' }, { f: 'casamento', rotulo: 'casamento' }, { f: 'avulsa', rotulo: 'avulsa' },
+  { f: 'parcela', rotulo: 'parcela' }, { f: 'fatura', rotulo: 'fatura' }, { f: 'aporte', rotulo: 'aporte' },
+  { f: 'transferencia', rotulo: 'transferência' }, { f: 'categoria', rotulo: 'só categoria' }, { f: 'comDiferenca', rotulo: 'com diferença' },
 ]
+/** a etiqueta do tipo na linha (lei `.ctp` · `.tt-*`) */
+const ETIQUETA_DO_TIPO: Partial<Record<ConciliadaDTO['tipo'], keyof typeof C.tipo>> = {
+  parcela: 'PARCELA', fatura: 'FATURA', aporte: 'APORTE', transferencia: 'TRANSF', categoria: 'CATEGORIA',
+}
+/** a pergunta do desfazer, por tipo (gramática R102: na linha, com o efeito daquela linha) */
+const PERGUNTA_DO_DESFAZER: Record<ConciliadaDTO['tipo'], string> = {
+  par: 'desfazer este casamento?', grupo: 'desfazer este casamento?', avulsa: 'trazer de volta?',
+  parcela: 'desfazer o pagamento da parcela?', fatura: 'desfazer o pagamento da fatura?', aporte: 'desfazer o aporte?',
+  transferencia: 'desfazer o par?', categoria: 'desfazer a categoria?',
+}
+const PONTE = (t: ConciliadaDTO['tipo']) => t === 'parcela' || t === 'fatura' || t === 'aporte' || t === 'transferencia'
 
 export function VistaDasConciliadas({ empresaId, categorias, frequentes, onVoltar, onMudouAMesa }: {
   empresaId: string
@@ -125,10 +134,13 @@ export function VistaDasConciliadas({ empresaId, categorias, frequentes, onVolta
   const desfazer = useCallback(async (c: ConciliadaDTO) => {
     setOcupado(c.linhaId)
     try {
-      const res = await fetch('/api/conciliacao/desfazer-na-mesa', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ empresaId, txId: c.linhaId, categoriaAnterior: null, esperado: c.tipo === 'avulsa' ? 'AVULSA' : 'CASAMENTO' }),
-      })
+      // ⭐ v7 R118 — cada tipo pela SUA porta: transferência pelo unpair (o mesmo do "U" da mesa), o resto pela mesa
+      const res = c.desfazer.modo === 'unpair' && c.transferGroupId
+        ? await fetch(`/api/transferencias/${c.transferGroupId}/unpair`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ naoEPar: true }) })
+        : await fetch('/api/conciliacao/desfazer-na-mesa', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ empresaId, txId: c.linhaId, categoriaAnterior: null, esperado: c.desfazer.esperado }),
+        })
       const j = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(j.erro ?? 'Não consegui desfazer — nada foi alterado.')
       setConfirmando(null); setAberta(null)
@@ -157,11 +169,13 @@ export function VistaDasConciliadas({ empresaId, categorias, frequentes, onVolta
   if (erro && !r) return <div className="py-6 text-[13px]" style={{ color: PELE.tinta2 }}>{erro} <button type="button" onClick={() => void carregar()} className="ml-2 underline">tentar de novo</button></div>
 
   const per = periodo ?? r?.periodo
+  const padrao = ultimos30Dias()
+  const ehPadrao = !!per && per.de === padrao.de && per.ate === padrao.ate
   const topo = (
     <div className="mb-2 flex flex-wrap items-center gap-4" data-topo-conciliadas>
       <h2 className="text-[24px] font-bold tracking-[-.02em]" style={{ color: ACABAMENTO.branco }}>Conciliadas</h2>
       {r && <span className="whitespace-nowrap tabular-nums" style={{ fontSize: C.px.count, color: PELE.tinta2 }} data-contagem-conciliadas>
-        <b style={{ color: ACABAMENTO.branco, fontSize: C.px.countB }}>{r.noPeriodo.toLocaleString('pt-BR')}</b> em {per ? mesDe(per.de) : ''} · {r.desdeOComeco.toLocaleString('pt-BR')} desde o começo</span>}
+        <b style={{ color: ACABAMENTO.branco, fontSize: C.px.countB }}>{r.noPeriodo.toLocaleString('pt-BR')}</b> {ehPadrao ? 'nos últimos 30 dias' : per ? `de ${diaBR(per.de)} a ${diaBR(per.ate)}` : ''} · {r.desdeOComeco.toLocaleString('pt-BR')} desde o começo</span>}
       <input ref={buscaRef} value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="/ buscar — extrato, conta, valor, nº da nota…" data-busca-conciliadas
         className="min-w-[210px] max-w-[400px] flex-1 rounded-[12px] border px-[14px] py-[9px] text-[13px]" style={{ background: ACABAMENTO.vidro, borderColor: PELE.linha, color: PELE.tinta }} />
       {per && (editaPeriodo ? (
@@ -172,7 +186,7 @@ export function VistaDasConciliadas({ empresaId, categorias, frequentes, onVolta
         </span>
       ) : (
         <button type="button" onClick={() => setEditaPeriodo(true)} className="whitespace-nowrap rounded-[12px] border px-[13px] py-[9px] font-bold tabular-nums" style={{ fontSize: C.px.per, background: C.per.fundo, borderColor: PELE.linha, color: PELE.tinta2 }} data-periodo>
-          {diaBR(per.de)} → {diaBR(per.ate)} ⌄</button>
+          {ehPadrao ? 'últimos 30 dias' : `${diaBR(per.de)} → ${diaBR(per.ate)}`} ⌄</button>
       ))}
       <select value={banco} onChange={(e) => setBanco(e.target.value)} className="whitespace-nowrap rounded-[12px] border px-[13px] py-[9px] font-bold" style={{ fontSize: C.px.per, background: C.per.fundo, borderColor: PELE.linha, color: PELE.tinta2 }} data-banco-conciliadas>
         <option value="">todos os bancos ⌄</option>
@@ -187,7 +201,7 @@ export function VistaDasConciliadas({ empresaId, categorias, frequentes, onVolta
       {topo}
       <div className="mx-[2px] mb-[14px] mt-[6px] flex flex-wrap gap-2" data-chips-conciliadas>
         {CHIPS.map((ch) => {
-          const n = r ? ch.n(r.contagens) : null
+          const n = r ? r.contagens[ch.f] : null
           const on = filtro === ch.f
           return (
             <button key={ch.f} type="button" onClick={() => setFiltro(ch.f)} aria-pressed={on} data-chip-conciliadas={ch.f}
@@ -226,13 +240,18 @@ export function LinhaConciliada({ c, aberta, confirmando, ocupado, erro, trocand
   const subDaConta = (k: typeof conta) => [comoVence(k.vencimento), k.nota ? `NF ${nf(k.nota)} ✓` : null].filter(Boolean).join(' · ')
   const tipoChip = c.tipo === 'grupo'
     ? <span className="ml-2 flex-none rounded-full px-[10px] py-[3px] text-[10.5px] font-extrabold" style={{ background: ACABAMENTO.evRox.bg, color: ACABAMENTO.evRox.cor }} data-chip-tipo="grupo">GRUPO · {c.contas.length} NOTAS</span>
-    : c.tipo === 'avulsa' ? <span className="ml-2 flex-none rounded-full px-[10px] py-[3px] text-[10.5px] font-extrabold" style={{ background: ACABAMENTO.evAmb.bg, color: ACABAMENTO.evAmb.cor }} data-chip-tipo="avulsa">AVULSA</span> : null
-  const dir = c.tipo === 'avulsa'
+    : c.tipo === 'avulsa' ? <span className="ml-2 flex-none rounded-full px-[10px] py-[3px] text-[10.5px] font-extrabold" style={{ background: ACABAMENTO.evAmb.bg, color: ACABAMENTO.evAmb.cor }} data-chip-tipo="avulsa">AVULSA</span>
+      : ETIQUETA_DO_TIPO[c.tipo] ? <span className="ml-2 flex-none whitespace-nowrap rounded-full px-2 py-[3px] font-black tracking-[.4px]" style={{ fontSize: C.px.tipo, background: C.tipo[ETIQUETA_DO_TIPO[c.tipo]!].fundo, color: C.tipo[ETIQUETA_DO_TIPO[c.tipo]!].tinta }} data-chip-tipo={c.tipo}>{ETIQUETA_DO_TIPO[c.tipo]}</span> : null
+  const dir = c.alvo
+    ? <div className="min-w-0 truncate font-bold" style={{ color: PELE.tinta }} data-alvo>{c.alvo}</div>
+    : c.tipo === 'avulsa'
     ? <div className="min-w-0 truncate font-bold" style={{ color: PELE.tinta }}>arquivada como despesa avulsa{c.avulsa?.motivo && <span className="font-semibold" style={{ fontSize: C.px.sub, color: PELE.tinta3 }}> · motivo: {c.avulsa.motivo}</span>}</div>
     : c.tipo === 'grupo'
       ? <div className="min-w-0 truncate font-bold" style={{ color: PELE.tinta }}>soma de {c.contas.length} notas{!c.diferenca && <span className="font-semibold" style={{ fontSize: C.px.sub, color: PELE.tinta3 }}> · soma fecha ✓</span>}</div>
       : <div className="min-w-0 truncate font-bold" style={{ color: PELE.tinta }}>{conta.descricao}{subDaConta(conta) && <span className="font-semibold" style={{ fontSize: C.px.sub, color: PELE.tinta3 }}> · {subDaConta(conta)}</span>}</div>
-  const dif = c.tipo === 'avulsa' ? null : c.diferenca
+  const dif = c.tipo === 'avulsa' || c.tipo === 'categoria' ? null : PONTE(c.tipo)
+    ? <span className="whitespace-nowrap rounded-full px-[9px] py-[3px] font-extrabold" style={{ fontSize: C.px.dif, background: C.difZero.fundo, color: C.difZero.tinta }} data-dif="zero">ao centavo ✓</span>
+    : c.diferenca
     ? <span className="whitespace-nowrap rounded-full px-[9px] py-[3px] font-extrabold tabular-nums" style={{ fontSize: C.px.dif, background: C.dif.fundo, color: C.dif.tinta }} data-dif>{c.diferenca.valor > 0 ? '+' : '−'}{fmt(Math.abs(c.diferenca.valor))} {c.diferenca.motivo ?? 'diferença'}</span>
     : <span className="whitespace-nowrap rounded-full px-[9px] py-[3px] font-extrabold" style={{ fontSize: C.px.dif, background: C.difZero.fundo, color: C.difZero.tinta }} data-dif="zero">ao centavo ✓</span>
   const botaoDesfazer = (txt: string, grande?: boolean) => (
@@ -253,16 +272,16 @@ export function LinhaConciliada({ c, aberta, confirmando, ocupado, erro, trocand
         <div className="text-center text-[14px] font-black" style={{ color: C.seta }}>⇄</div>
         {dir}
         <div className="flex min-w-0 flex-nowrap gap-[6px] overflow-hidden">
-          {c.categoria && <span className="truncate whitespace-nowrap rounded-full px-[9px] py-[3px] font-extrabold" style={{ fontSize: C.px.cat, background: C.cat.fundo, color: C.cat.tinta }} data-categoria>{c.categoria.nome}</span>}
+          {c.categoria && c.tipo !== 'categoria' && <span className="truncate whitespace-nowrap rounded-full px-[9px] py-[3px] font-extrabold" style={{ fontSize: C.px.cat, background: C.cat.fundo, color: C.cat.tinta }} data-categoria>{c.categoria.nome}</span>}
           {dif}
         </div>
         <div className="whitespace-nowrap" style={{ fontSize: C.px.quem, color: PELE.tinta3 }} data-quem>{[quem(c.quem), quando(c.quando)].filter(Boolean).join(' · ')}</div>
-        {botaoDesfazer(c.tipo === 'avulsa' ? '↩ trazer de volta' : 'desfazer')}
+        {botaoDesfazer(c.tipo === 'avulsa' ? '↩ trazer de volta' : c.tipo === 'transferencia' ? 'desfazer (par)' : 'desfazer')}
       </div>
 
       {confirmando && (
         <div className="mx-[2px] -mt-[2px] mb-[10px] flex flex-wrap items-center gap-3 rounded-[11px] px-[14px] py-[9px] font-extrabold" style={{ fontSize: C.px.confirma, background: C.confirma.fundo, border: C.confirma.borda, color: C.confirma.tinta }} data-confirma-desfazer={c.linhaId}>
-          <span>{c.tipo === 'avulsa' ? 'trazer de volta?' : 'desfazer este casamento?'}</span>
+          <span>{PERGUNTA_DO_DESFAZER[c.tipo]}</span>
           <span className="tabular-nums opacity-85" data-efeito>{c.efeitoDoDesfazer}</span>
           <button type="button" onClick={onDesfazer} disabled={ocupado} className="ml-auto rounded-[9px] px-[14px] py-[6px]" style={{ background: C.confirma.sim, color: ACABAMENTO.branco }} data-sim>{ocupado ? '…' : c.tipo === 'avulsa' ? 'trazer' : 'desfazer'}</button>
           <button type="button" onClick={onCancelar} className="rounded-[9px] border px-[14px] py-[6px]" style={{ borderColor: PELE.linha, color: PELE.tinta2 }} data-nao>não</button>
@@ -274,11 +293,16 @@ export function LinhaConciliada({ c, aberta, confirmando, ocupado, erro, trocand
           <LadoDoBanco l={{ conta: c.banco.nome, data: c.data, sentido: saida ? 'SAIDA' : 'ENTRADA', descricao: c.descricao, valor: c.valor }} />
           <div className="flex flex-row items-center justify-center gap-[7px] min-[1100px]:flex-col">
             <span className="flex h-16 w-16 items-center justify-center rounded-full text-[24px] font-black min-[1100px]:h-[66px] min-[1100px]:w-[66px]" style={{ background: ACABAMENTO.okGo, color: ACABAMENTO.okGoTinta, boxShadow: ACABAMENTO.okGoSombra }}>✓</span>
-            <span className="font-extrabold tracking-[.04em]" style={{ fontSize: VIDA.px.legenda, color: VIDA.mk }}>{c.tipo === 'avulsa' ? 'arquivada' : 'casada'}</span>
+            <span className="font-extrabold tracking-[.04em]" style={{ fontSize: VIDA.px.legenda, color: VIDA.mk }}>{c.tipo === 'avulsa' ? 'arquivada' : PONTE(c.tipo) || c.tipo === 'categoria' ? 'resolvida' : 'casada'}</span>
           </div>
           <div className="min-w-0 rounded-[16px] border px-4 py-[13px]" style={{ background: VIDA.papelFundo, borderColor: PELE.papelb, boxShadow: VIDA.cartaoSombra, color: PELE.ink }} data-lado="sistema">
             <div><EtiquetaDeModo modo="FEITA" /></div>
-            {c.tipo === 'avulsa' ? (
+            {c.alvo ? (
+              <>
+                <div className="flex items-baseline gap-2"><div className="min-w-0 break-words font-extrabold" style={{ fontSize: VIDA.px.alvo }} data-alvo-aberto>{c.alvo}</div><div className="ml-auto whitespace-nowrap font-extrabold tabular-nums" style={{ fontSize: VIDA.px.dinheiro }}>R$ {fmt(Math.abs(c.valor))}</div></div>
+                <div style={{ fontSize: VIDA.px.sub, color: PELE.ink2 }} data-efeito-aberto>se desfizer: {c.efeitoDoDesfazer}</div>
+              </>
+            ) : c.tipo === 'avulsa' ? (
               <>
                 <div className="flex items-baseline gap-2"><div className="min-w-0 font-extrabold" style={{ fontSize: VIDA.px.alvo }}>despesa avulsa</div><div className="ml-auto whitespace-nowrap font-extrabold tabular-nums" style={{ fontSize: VIDA.px.dinheiro }}>R$ {fmt(Math.abs(c.valor))}</div></div>
                 {c.avulsa?.motivo && <div style={{ fontSize: VIDA.px.sub, color: PELE.ink2 }}>motivo: {c.avulsa.motivo}</div>}
@@ -293,10 +317,10 @@ export function LinhaConciliada({ c, aberta, confirmando, ocupado, erro, trocand
             {c.diferenca && c.diferenca.filho && (
               <div className="mt-2 flex flex-wrap gap-[6px]"><span className="rounded-full px-[10px] py-[3px] text-[10.5px] font-extrabold tabular-nums" style={{ background: ACABAMENTO.evAmb.bg, color: ACABAMENTO.evAmb.cor }} data-filho>+{fmt(Math.abs(c.diferenca.valor))} → {c.diferenca.destino ?? 'despesa financeira'} · lançamento filho ✓</span></div>
             )}
-            {(c.quem || c.quando) && <div className="mt-[7px]" style={{ fontSize: VIDA.px.sub, color: PELE.ink2 }} data-rastro-conciliada>{c.tipo === 'avulsa' ? 'arquivada' : 'casada'} por <b>{quem(c.quem) || '—'}</b> · {quando(c.quando)} · rastro ✓</div>}
+            {(c.quem || c.quando) && <div className="mt-[7px]" style={{ fontSize: VIDA.px.sub, color: PELE.ink2 }} data-rastro-conciliada>{c.tipo === 'avulsa' ? 'arquivada' : PONTE(c.tipo) || c.tipo === 'categoria' ? 'resolvida' : 'casada'} por <b>{quem(c.quem) || '—'}</b> · {quando(c.quando)} · rastro ✓</div>}
             <div className="mt-[9px] flex flex-wrap items-center gap-2">
               {botaoDesfazer(c.tipo === 'avulsa' ? '↩ trazer de volta' : 'desfazer — volta pra mesa', true)}
-              {c.tipo !== 'grupo' && <SeletorDaTroca chave={`${c.linhaId}:${conta?.id ?? 'linha'}`} atual={c.categoria?.nome ?? null} sentido={saida ? 'SAIDA' : 'ENTRADA'} aberto={trocando === `${c.linhaId}:${conta?.id ?? 'linha'}`} categorias={categorias} frequentes={frequentes} onAbrir={onTrocar} onEscolher={(cat) => onEscolher(conta?.id ?? null, cat)} ocupado={ocupado} />}
+              {c.tipo !== 'grupo' && !PONTE(c.tipo) && <SeletorDaTroca chave={`${c.linhaId}:${conta?.id ?? 'linha'}`} atual={c.categoria?.nome ?? null} sentido={saida ? 'SAIDA' : 'ENTRADA'} aberto={trocando === `${c.linhaId}:${conta?.id ?? 'linha'}`} categorias={categorias} frequentes={frequentes} onAbrir={onTrocar} onEscolher={(cat) => onEscolher(conta?.id ?? null, cat)} ocupado={ocupado} />}
             </div>
             {erro && <div className="mt-2 text-[12px] font-semibold" style={{ color: PELE.ros2 }} data-erro-conciliada>{erro}</div>}
           </div>

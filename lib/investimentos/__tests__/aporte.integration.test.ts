@@ -104,7 +104,7 @@ describe('⭐⭐ o gesto 📈 pela porta da caixa', () => {
     await db.investmentContract.update({ where: { id: ct.id }, data: { ativo: false } })
     const tx = await linha(700, 'PAGAMENTO CONSORCIO')
     await expect(registrarAporte({ db, companyId, contractId: ct.id, txId: tx.id }))
-      .rejects.toThrow(/Reative-o em Investimentos/)
+      .rejects.toThrow(/está encerrado — escolha outro contrato/)
   })
 
   it('⛔ contrato de OUTRA empresa é recusado (REGRA 8)', async () => {

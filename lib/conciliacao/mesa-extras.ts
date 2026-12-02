@@ -10,7 +10,8 @@
 import { WHERE_PAGA_CASAVEL } from '@/lib/contas-pagar/pagar'
 import type { PrismaClient } from '@prisma/client'
 import { lerCaixa, paraLei } from './leitura-da-caixa'
-import { estacaoDaLinha, comoFoiResolvida } from './caixa-de-entrada'
+import { estacaoDaLinha, comoFoiResolvida, type LinhaParaEstacao } from './caixa-de-entrada'
+import type { EsperadoDoDesfazer } from './desfazer-da-mesa'
 import { sugestoesDePar, diaDe, type ParSugerido } from '@/lib/transfers/pareador-de-lei'
 import { caraDeDestino } from '@/lib/fluxo-caixa/fila'
 import { quasePalpitesPorNome, type QuasePalpite } from './quase-palpite'
@@ -35,7 +36,7 @@ export interface ExtrasDaMesa {
   desconhecidos: string[]
   rastro: Record<string, RastroDaLinha>
   /** ⭐ R79 — as últimas resolvidas, cada uma com quem · quando · gesto */
-  arquivadas: Array<{ id: string; data: string; conta: string | null; descricao: string; valor: number; sentido: 'SAIDA' | 'ENTRADA'; resolvidaComo: string | null }>
+  arquivadas: Array<{ id: string; data: string; conta: string | null; descricao: string; valor: number; sentido: 'SAIDA' | 'ENTRADA'; resolvidaComo: string | null; desfazer: ComoDesfazer | null }>
   ritmo: Ritmo
   regras: RegraDaMesa[]
   frequentes: { EXPENSE: string[]; INCOME: string[] }
@@ -132,6 +133,7 @@ export async function lerExtrasDaMesa(db: PrismaClient, empresaId: string, agora
       id: r.id, data: diaDe(r.date), conta: nomeConta.get(r.bankAccountId ?? '') ?? null, descricao: r.description ?? '',
       valor: Math.abs(r.amount), sentido: sentidoDe(r),
       resolvidaComo: comoFoiResolvida(paraLei(r)),
+      desfazer: comoDesfazer(paraLei(r)),
     }))
 
   // ── R83: o ritmo — gestos do DONO nos últimos 30 dias ──
@@ -228,4 +230,24 @@ export async function lerExtrasDaMesa(db: PrismaClient, empresaId: string, agora
   }
 
   return { pares, desconhecidos, rastro, arquivadas, ritmo, regras, frequentes, abertas, quase }
+}
+
+/**
+ * ⭐⭐ v7 R118 · 3.5 — COMO SE DESFAZ uma linha já resolvida: a MESMA precedência da vista
+ * (`tipoDaLinha`): casamento → avulsa → parcela → fatura → aporte → transferência → categoria.
+ * ⛔ A lista "já resolvidas ⌄" mostrava parcela/fatura/aporte SEM botão — o desfazer só existia no
+ * "U" da última decisão da sessão. Ignorada fica sem botão aqui (o desfazer dela devolve a categoria
+ * que o cliente lembra — a vista não tem como saber).
+ */
+export type ComoDesfazer = { modo: 'mesa'; esperado: EsperadoDoDesfazer } | { modo: 'unpair'; groupId: string }
+export function comoDesfazer(l: Pick<LinhaParaEstacao, 'temReconciledFrom' | 'avulsaConfirmada' | 'temParcelaVinculada' | 'faturaVinculada' | 'temAporteVinculado' | 'transferGroupId' | 'ignoredAt' | 'categoryId'>): ComoDesfazer | null {
+  if (l.temReconciledFrom) return { modo: 'mesa', esperado: 'CASAMENTO' }
+  if (l.avulsaConfirmada) return { modo: 'mesa', esperado: 'AVULSA' }
+  if (l.temParcelaVinculada) return { modo: 'mesa', esperado: 'PARCELA' }
+  if (l.faturaVinculada) return { modo: 'mesa', esperado: 'FATURA' }
+  if (l.temAporteVinculado) return { modo: 'mesa', esperado: 'APORTE' }
+  if (l.transferGroupId) return { modo: 'unpair', groupId: l.transferGroupId }
+  if (l.ignoredAt) return null
+  if (l.categoryId) return { modo: 'mesa', esperado: 'CATEGORIA' }
+  return null
 }

@@ -36,6 +36,9 @@ export default function InvestimentosPage() {
   const [abrindo, setAbrindo] = useState(false)
   const [salvando, setSalvando] = useState(false)
   const [form, setForm] = useState({ nome: '', tipo: 'CONSORCIO', valorParcela: '', diaDoMes: '', totalParcelas: '', parcelasPagasAoIniciar: '' })
+  // ⭐ v7 P34 — EXCLUIR com DUPLA confirmação: passo 1 diz o efeito, passo 2 confirma de novo
+  const [excluir, setExcluir] = useState<{ id: string; passo: 1 | 2 } | null>(null)
+  const [excluindo, setExcluindo] = useState(false)
 
   const carregar = useCallback(async () => {
     /**
@@ -56,6 +59,16 @@ export default function InvestimentosPage() {
   }, [empresaId, carregandoEmpresa])
 
   useEffect(() => { void carregar() }, [carregar])
+
+  async function confirmarExclusao(c: ContratoDTO) {
+    if (!empresaId) return
+    setExcluindo(true); setErro(null)
+    const r = await fetchComTimeout<{ ok?: boolean; erro?: string }>(`/api/empresas/${empresaId}/investimentos/${c.id}`, { method: 'DELETE' })
+    setExcluindo(false)
+    if (!r.ok) { setErro(r.erro ?? 'Não consegui excluir o contrato.'); return }
+    setExcluir(null)
+    await carregar()
+  }
 
   async function salvar() {
     if (!empresaId) return
@@ -204,6 +217,33 @@ export default function InvestimentosPage() {
                 <p className="mt-1 text-slate-500">último: {c.ultimoAporte.competencia} · {brl(c.ultimoAporte.valor)}</p>
               )}
             </div>
+            {/* ⭐ v7 P34 — excluir SEMPRE existe; o efeito vem dito antes, e a confirmação é dupla */}
+            {excluir?.id !== c.id ? (
+              <button type="button" onClick={() => setExcluir({ id: c.id, passo: 1 })} className="mt-3 text-[12px] font-semibold text-rose-700 hover:underline" data-excluir-contrato={c.id}>excluir</button>
+            ) : (
+              <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-[12px] text-rose-900" data-confirmar-exclusao={excluir.passo}>
+                {excluir.passo === 1 ? (
+                  <>
+                    <p className="font-bold">Excluir «{c.nome}»?</p>
+                    <p className="mt-1">{c.aportes > 0
+                      ? `Os ${c.aportes} aporte${c.aportes === 1 ? '' : 's'} (${brl(c.totalAportado)}) voltam pra conciliação como linhas sem resposta — o extrato não é apagado.`
+                      : 'O contrato não tem aportes — só o cadastro sai.'}</p>
+                    <div className="mt-2 flex gap-3">
+                      <button type="button" onClick={() => setExcluir({ id: c.id, passo: 2 })} className="font-bold text-rose-700">continuar</button>
+                      <button type="button" onClick={() => setExcluir(null)} className="font-semibold text-slate-600">não</button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p className="font-bold">Confirma de novo: excluir «{c.nome}» de vez?</p>
+                    <div className="mt-2 flex gap-3">
+                      <button type="button" disabled={excluindo} onClick={() => void confirmarExclusao(c)} className="rounded-md bg-rose-700 px-3 py-1 font-bold text-white disabled:opacity-50" data-excluir-de-vez>{excluindo ? 'excluindo…' : 'sim, excluir'}</button>
+                      <button type="button" onClick={() => setExcluir(null)} className="font-semibold text-slate-600">não</button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
           </div>
         ))}
       </div>

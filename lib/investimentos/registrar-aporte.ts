@@ -5,6 +5,7 @@
 // de gravação que a parcela de empréstimo entrou sem split pelo import em 11/09.
 
 import type { PrismaClient } from '@prisma/client'
+import { descarimbarSemVinculo } from '@/lib/conciliacao/carimbar-vinculo'
 import { competenciaDaData, rastroDoAporte } from './contratos'
 
 export class AporteError extends Error {
@@ -67,7 +68,7 @@ export async function registrarAporte(input: RegistrarAporteInput): Promise<Apor
    * e estar conciliando uma linha antiga. *Recusa sem caminho é beco* (a régua de 22/09).
    */
   if (!contrato.ativo) {
-    throw new AporteError(`O contrato «${contrato.nome}» está encerrado. Reative-o em Investimentos pra registrar aportes nele.`)
+    throw new AporteError(`O contrato «${contrato.nome}» está encerrado — escolha outro contrato.`)
   }
 
   const competencia = input.competencia ?? competenciaDaData(tx.date)
@@ -151,5 +152,7 @@ export async function desfazerAporte(db: PrismaClient, companyId: string, txId: 
   await db.$transaction(async (trx) => {
     await trx.investmentContribution.delete({ where: { id: v.id } })
     await trx.transaction.update({ where: { id: txId }, data: { notes } })
+    // ⭐ v7 R115 — o carimbo sai com o vínculo (a escada devolve o status)
+    await descarimbarSemVinculo(trx, [txId])
   })
 }

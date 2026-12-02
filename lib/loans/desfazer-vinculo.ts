@@ -15,6 +15,7 @@
 // ⛔ Nada de "ajustar o paidTotal na mão": número de dinheiro corrigido a dedo é o começo
 // do dado que ninguém consegue explicar depois.
 
+import { descarimbarSemVinculo } from '@/lib/conciliacao/carimbar-vinculo'
 import type { PrismaClient, Prisma } from '@prisma/client'
 import { prisma as defaultPrisma } from '@/lib/db'
 
@@ -93,6 +94,9 @@ export async function desfazerVinculoDeParcela(input: DesfazerInput): Promise<De
   if (loan.status === 'PAID_OFF') {
     await db.loan.update({ where: { id: loan.id }, data: { status: 'ACTIVE' } })
   }
+
+  // ⭐ v7 R115 — o carimbo sai com o vínculo (a escada devolve o status; quem ainda tem vínculo fica)
+  await descarimbarSemVinculo(db, [...alvo.map((a) => a.transactionId), ...(parcela.reconciledTransactionId ? [parcela.reconciledTransactionId] : [])])
 
   return { soltos: alvo.length, restantes, contractNumber: loan.contractNumber }
 }

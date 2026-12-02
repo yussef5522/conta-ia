@@ -106,7 +106,8 @@ describe('⭐⭐⭐ R115 — desfazer devolve TUDO (casamento novo, com o antes 
     expect(it0).toMatchObject({ tipo: 'par', linhaId: m.lLat, valor: -2422.63, categoria: { id: m.mpAlim }, quem: 'yussef' })
     expect(it0.diferenca).toMatchObject({ valor: 61.38, motivo: 'juros', filho: true })
     expect(it0.efeitoDoDesfazer).toBe('a linha volta pra mesa · a conta reabre · 61,38 sai do DRE')
-    expect(v.contagens).toEqual({ todas: 1, comConta: 1, grupos: 0, avulsas: 0, comDiferenca: 1 })
+    // ⭐ v7 R118 — as contagens são as dos 7 tipos (a soma é o "todas")
+    expect(v.contagens).toEqual({ todas: 1, casamento: 1, avulsa: 0, parcela: 0, fatura: 0, aporte: 0, transferencia: 0, categoria: 0, comDiferenca: 1 })
 
     // ── DESFAZ pela vista ──
     await desfazerNaMesa(prisma, m.ctx, { companyId: m.companyId, txId: m.lLat, categoriaAnterior: null, esperado: 'CASAMENTO' })
@@ -228,7 +229,8 @@ describe('⭐⭐ R114 · 1.4/1.5 — busca, grupo inteiro no corte, avulsa sempr
     await m.linha(m.stone, 5, 'conta 999 fora', '2026-11-01') // linha sem casamento: fica fora
 
     const lote1 = await ler(m)
-    expect(lote1.contagens).toMatchObject({ todas: 100, grupos: 1 })
+    expect(lote1.contagens).toMatchObject({ todas: 100, casamento: 100 })
+    expect(lote1.itens.filter((i) => i.tipo === 'grupo')).toHaveLength(1)
     expect(lote1.itens).toHaveLength(100)
     const g = lote1.itens.find((i) => i.tipo === 'grupo')!
     expect(g.contas.map((c) => c.valor).sort()).toEqual([100, 120, 80].sort())
@@ -252,8 +254,8 @@ describe('⭐⭐ R114 · 1.4/1.5 — busca, grupo inteiro no corte, avulsa sempr
     const r = await ler(m, { busca: 'tar pacote' })
     expect(r.itens).toHaveLength(1)
     expect(r.itens[0]).toMatchObject({ tipo: 'avulsa', avulsa: { motivo: 'tarifa mensal' }, categoria: { id: m.tarifas }, efeitoDoDesfazer: 'a linha volta pra mesa · a categoria fica' })
-    expect(r.contagens).toMatchObject({ todas: 1, avulsas: 1, comConta: 0 })
-    expect((await ler(m, { filtro: 'avulsas' })).itens.map((i) => i.linhaId)).toEqual([tar])
+    expect(r.contagens).toMatchObject({ todas: 1, avulsa: 1, casamento: 0 })
+    expect((await ler(m, { filtro: 'avulsa' })).itens.map((i) => i.linhaId)).toEqual([tar])
     // ↩ trazer de volta pela mesma porta
     await desfazerNaMesa(prisma, m.ctx, { companyId: m.companyId, txId: tar, categoriaAnterior: null, esperado: 'AVULSA' })
     expect(await prisma.conciliacaoAvulsaConfirmada.count({ where: { transactionId: tar } })).toBe(0)

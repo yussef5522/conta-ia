@@ -14,6 +14,7 @@ import type { MotivoDaDiferenca } from '@/lib/conciliacao/regua-da-diferenca'
 import { resolvePaidInvoiceMonth } from './resolve-paid-month'
 import { contaDaFatura, excessoDoPagamento, datasDoCiclo, type EstadoCiclo } from './ciclo'
 import { faturaNetTotal } from './fatura-net-total'
+import { descarimbarSemVinculo } from '@/lib/conciliacao/carimbar-vinculo'
 
 /**
  * ⭐⭐⭐ R48 (24/11/2026) — UMA PORTA DE CONCILIAÇÃO, e agora ela é a ÚNICA de verdade.
@@ -201,7 +202,7 @@ export async function desfazerCasamentoDeCartao(
 ): Promise<{ transactionId: string; paidInvoiceMonthAnterior: string | null; categoriaDevolvida: string | null; origemDoAntes: 'porta' | 'rastro' | 'sem-rastro'; fatura: CasarPagamentoResultado['fatura'] | null }> {
   const tx = await db.transaction.findFirst({
     where: { id: input.txId, bankAccount: { companyId: input.companyId }, businessCreditCardId: input.cardId },
-    select: { id: true, paidInvoiceMonth: true, cardPaymentPrevCategoryId: true, cardPaymentPrevFlag: true },
+    select: { id: true, paidInvoiceMonth: true, cardPaymentPrevCategoryId: true, cardPaymentPrevFlag: true, notes: true },
   })
   if (!tx) throw new DesfazerCasamentoError('Transação não encontrada ou não casada com este cartão.')
   let categoria: string | null = null
@@ -229,9 +230,32 @@ export async function desfazerCasamentoDeCartao(
   }
   // ⭐ R88 — o filho de juros/multa da fatura sai junto
   await apagarDiferencaFinanceira(db as never, `cartao-${tx.id}`, input.companyId)
+  /**
+   * ⭐⭐ v7 R115/R116 (01/12) — O ACRÉSCIMO DA FATURA VOLTA TAMBÉM. O casar a maior gravou DUAS marcas:
+   * `FaturaCartaoPJ.acrescimo` (a fatura passou a cobrar total + acréscimo) e a nota `[FATURA] R$ X a
+   * mais na fatura AAAA-MM: motivo` na linha. ⛔ O desfazer devolvia vínculo e categoria e DEIXAVA as
+   * duas — a fatura seguia cobrando o acréscimo de um pagamento que não existia mais. A nota é o
+   * registro do que ESTA linha somou: é ela que diz quanto sai (o acréscimo de outras linhas fica).
+   */
+  const notas = (tx.notes ?? '').split('\n')
+  const minhas = tx.paidInvoiceMonth ? notas.filter((n) => n.startsWith('[FATURA] ') && n.includes(` a mais na fatura ${tx.paidInvoiceMonth}: `)) : []
+  const somaDasMinhas = Math.round(minhas.reduce((s, n) => {
+    const m = /R\$\s*([\d.]+,\d{2})/.exec(n)
+    return s + (m ? Number(m[1].replace(/\./g, '').replace(',', '.')) : 0)
+  }, 0) * 100) / 100
+  if (somaDasMinhas > 0 && tx.paidInvoiceMonth) {
+    const reg = await db.faturaCartaoPJ.findUnique({ where: { cardId_mes: { cardId: input.cardId, mes: tx.paidInvoiceMonth } }, select: { id: true, acrescimo: true, acrescimoMotivo: true } })
+    if (reg) {
+      const textos = new Set(minhas.map((n) => n.slice('[FATURA] '.length)))
+      const resto = (reg.acrescimoMotivo ?? '').split(' · ').filter((t) => t && !textos.has(t)).join(' · ')
+      const acrescimo = Math.round(Math.max(0, (reg.acrescimo ?? 0) - somaDasMinhas) * 100) / 100
+      await db.faturaCartaoPJ.update({ where: { id: reg.id }, data: { acrescimo: acrescimo > 0 ? acrescimo : null, acrescimoMotivo: resto || null } })
+    }
+  }
   await db.transaction.update({
     where: { id: tx.id },
     data: {
+      ...(minhas.length ? { notes: notas.filter((n) => !minhas.includes(n)).join('\n') || null } : {}),
       businessCreditCardId: null,
       paidInvoiceMonth: null,
       isCardPayment: flag,
@@ -240,6 +264,8 @@ export async function desfazerCasamentoDeCartao(
       cardPaymentPrevFlag: null,
     },
   })
+  // ⭐ v7 R115 — o carimbo sai com o vínculo (a escada devolve o status pela categoria devolvida)
+  await descarimbarSemVinculo(db, [tx.id])
   return {
     transactionId: tx.id,
     paidInvoiceMonthAnterior: tx.paidInvoiceMonth,

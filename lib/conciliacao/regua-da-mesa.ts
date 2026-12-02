@@ -117,8 +117,8 @@ export function porqueZero(q: string, total: number): string {
  * ⭐⭐ v3 CLAREZA — a ETIQUETA DE MODO abre toda resposta (o rótulo repetido "O SISTEMA RESPONDE"
  * morreu dos cartões). A cor diz o TIPO num golpe; as cores moram em `VIDA.modo` (pele-da-mesa).
  */
-export type ModoDaResposta = 'CASAR_CONTA' | 'CATEGORIA' | 'PAR' | 'REGRA_TUA' | 'SOMA_FECHA' | 'LIGA_2_LINHAS' | 'RESPONDER' | 'FEITA' | 'SOCIO'
-export type TomDoModo = 'ver' | 'amb' | 'rox' | 'ind' | 'ros'
+export type ModoDaResposta = 'CASAR_CONTA' | 'CATEGORIA' | 'PAR' | 'REGRA_TUA' | 'SOMA_FECHA' | 'LIGA_2_LINHAS' | 'RESPONDER' | 'FEITA' | 'SOCIO' | 'FATURA' | 'PARCELA' | 'APORTE' | 'CONTA_GARANTIDA'
+export type TomDoModo = 'ver' | 'amb' | 'rox' | 'ind' | 'ros' | 'fat' | 'parc' | 'apo' | 'c61'
 export const ETIQUETAS: Readonly<Record<ModoDaResposta, { texto: string; tom: TomDoModo }>> = {
   CASAR_CONTA: { texto: 'CASAR CONTA', tom: 'ver' },
   CATEGORIA: { texto: 'CATEGORIA', tom: 'amb' },
@@ -130,6 +130,11 @@ export const ETIQUETAS: Readonly<Record<ModoDaResposta, { texto: string; tom: To
   FEITA: { texto: 'FEITA ✓', tom: 'ver' },
   /** ⭐ v4 (R101) — o painel do sócio aberto na linha */
   SOCIO: { texto: 'RETIRADA DE SÓCIO', tom: 'ver' },
+  /** ⭐⭐ v7 R116/R117 — as PONTES com etiqueta própria (lei: ciano · azul · teal · índigo) */
+  FATURA: { texto: 'FATURA', tom: 'fat' },
+  PARCELA: { texto: 'PARCELA', tom: 'parc' },
+  APORTE: { texto: 'APORTE', tom: 'apo' },
+  CONTA_GARANTIDA: { texto: 'CONTA GARANTIDA', tom: 'c61' },
 }
 /** o gesto (palpite ou alternativa escolhida) → o MODO da resposta */
 export function modoDaResposta(x: {
@@ -145,7 +150,7 @@ export function modoDaResposta(x: {
     if (k === 'TRANSFERENCIA') return 'PAR'
     if (k === 'ESTORNO') return x.ligaLinha ? 'LIGA_2_LINHAS' : 'CATEGORIA'
     if (k === 'CATEGORIA' || k === 'AVULSA') return 'CATEGORIA'
-    if (k === 'PARCELA' || k === 'FATURA' || k === 'APORTE') return 'CASAR_CONTA'
+    if (k === 'PARCELA' || k === 'FATURA' || k === 'APORTE') return k
     return 'RESPONDER'
   }
   const a = x.acao ?? null
@@ -153,7 +158,9 @@ export function modoDaResposta(x: {
   if (/REGRA APRENDIDA/.test(x.familia ?? '')) return 'REGRA_TUA'
   if (a === 'CASAR_PAGAR' || a === 'CASAR_RECEBER') return (x.contas ?? 1) > 1 ? 'SOMA_FECHA' : 'CASAR_CONTA'
   if (a === 'ESTORNO') return x.ligaLinha ? 'LIGA_2_LINHAS' : 'CATEGORIA'
-  if (a === 'PARCELA_EMPRESTIMO' || a === 'PGTO_CARTAO' || a === 'APORTE_INVESTIMENTO') return 'CASAR_CONTA'
+  if (a === 'PARCELA_EMPRESTIMO') return 'PARCELA'
+  if (a === 'PGTO_CARTAO') return 'FATURA'
+  if (a === 'APORTE_INVESTIMENTO') return 'APORTE'
   if (a === 'IGNORAR') return 'RESPONDER'
   return 'CATEGORIA'
 }

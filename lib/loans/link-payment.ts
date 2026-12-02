@@ -108,7 +108,7 @@ export function nomeiaOutroContrato(descricao: string, contractNumber: string | 
  * (09/09): *"nada pré-marcado"*. ⛔ Auxiliar com UMA linha só no dia **não** é oferecido:
  * sem a irmã não há assinatura de operação, e chutar ali é o oposto do guard.
  */
-const CONTA_GARANTIDA = /\b(?:amortizacao|liquidacao)\s+contrato-\s*([A-Za-z0-9][A-Za-z0-9./-]{5,})/i
+export const CONTA_GARANTIDA = /\b(?:amortizacao|liquidacao)\s+contrato-\s*([A-Za-z0-9][A-Za-z0-9./-]{5,})/i
 
 /** o número do contrato AUXILIAR que esta linha nomeia — `null` quando não é o padrão da operação */
 export function contratoAuxiliarNaoCadastrado(

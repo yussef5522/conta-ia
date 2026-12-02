@@ -14,6 +14,7 @@
  * (`contaId` → `contaIds`, a categoria escolhida, a diferença e a distância aceitas). A prova de
  * equivalência executa os dois e compara o registro no banco campo a campo.
  */
+import { comAntesDoGesto } from './antes-do-gesto'
 import type { PrismaClient } from '@prisma/client'
 import type { AuthContext } from '@/lib/auth/rbac'
 import type { AcaoDoBalcao } from './caixa-de-entrada'
@@ -124,7 +125,7 @@ export async function confirmarProntos(
     const primeira = p ? idsDoAlvo(p.alvo)[0] : undefined
     if (!p || !ehPronto(p, { categoriaDaConta: primeira ? catDaConta.get(primeira) ?? null : null })) { out.puladas++; continue }
     try {
-      await resolverLinha(entradaDoResolver(corpoDoGesto(empresaId, r.id, p.acao, p.alvo), ctx), db)
+      await comAntesDoGesto(db, ctx, { companyId: empresaId, txId: r.id, acao: p.acao }, () => resolverLinha(entradaDoResolver(corpoDoGesto(empresaId, r.id, p.acao, p.alvo), ctx), db))
       out.confirmadas++
     } catch (e) {
       out.erros.push({ txId: r.id, erro: e instanceof ResolverError ? e.message : 'falhou no meio — nada gravado nesta linha' })

@@ -8,6 +8,7 @@ import { prisma } from '@/lib/db'
 import { getAuthContext } from '@/lib/auth/rbac'
 import { resolverLinha, destinoDaAcao, ResolverError } from '@/lib/conciliacao/resolver-linha'
 import { schemaDoResolver } from '@/lib/conciliacao/schema-do-resolver'
+import { comAntesDoGesto } from '@/lib/conciliacao/antes-do-gesto'
 
 const schema = schemaDoResolver
 
@@ -23,7 +24,9 @@ export async function POST(request: NextRequest) {
   }
   try {
     // ⭐ o CONTEXTO REAL vai junto — o reconcile exige `company.id` e `requirePermission`
-    const r = await resolverLinha({ ...p.data, companyId: p.data.empresaId, userId: ctx.user?.id, authCtx: ctx }, prisma)
+    // ⭐ v7 R118 — a categoria de ANTES vai pro rastro (o desfazer da vista devolve a ela)
+    const r = await comAntesDoGesto(prisma, ctx, { companyId: p.data.empresaId, txId: p.data.txId, acao: p.data.acao },
+      () => resolverLinha({ ...p.data, companyId: p.data.empresaId, userId: ctx.user?.id, authCtx: ctx }, prisma))
     return NextResponse.json({ ok: true, ...r })
   } catch (e) {
     if (e instanceof ResolverError) {

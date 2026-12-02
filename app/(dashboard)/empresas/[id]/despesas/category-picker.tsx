@@ -2,14 +2,13 @@
 
 // Sprint 10 — Seletor de categoria reusável (inline + lote).
 //
-// Popover compacto: busca no topo + lista agrupada por dreGroup.
+// Popover compacto: busca no topo + lista nas seções da casa (`secoesDoMenu`, v7 01/12).
 // Dark mode, sentence case, click outside fecha.
-// Filtra categorias DESPESA (EXPENSE_DRE_GROUPS) por padrão — recategorizar
-// uma despesa só faz sentido pra outra despesa.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Search, Loader2, ChevronDown, AlertCircle } from 'lucide-react'
 import { Input } from '@/components/ui/input'
+import { secoesDoMenu } from '@/lib/conciliacao/categorias-do-gesto'
 
 export interface CategoriaPickerItem {
   id: string
@@ -29,27 +28,6 @@ interface Props {
   onPick: (categoryId: string) => void
   /** Anchor pra posicionar o popover. Se null, centra fixo. */
   anchorRect?: DOMRect | null
-}
-
-// Ordem visual dos grupos
-const GROUP_ORDER = [
-  'CUSTO_PRODUTO_VENDIDO',
-  'DESPESAS_PESSOAL',
-  'DESPESAS_COMERCIAIS',
-  'DESPESAS_ADMINISTRATIVAS',
-  'DESPESAS_FINANCEIRAS',
-  'OUTRAS_DESPESAS',
-  'IMPOSTOS_SOBRE_LUCRO',
-]
-
-const GROUP_LABEL: Record<string, string> = {
-  CUSTO_PRODUTO_VENDIDO: 'Custo',
-  DESPESAS_PESSOAL: 'Pessoal',
-  DESPESAS_COMERCIAIS: 'Comercial',
-  DESPESAS_ADMINISTRATIVAS: 'Administrativo',
-  DESPESAS_FINANCEIRAS: 'Financeiro',
-  OUTRAS_DESPESAS: 'Outras',
-  IMPOSTOS_SOBRE_LUCRO: 'Impostos',
 }
 
 export function CategoryPicker({
@@ -85,29 +63,21 @@ export function CategoryPicker({
     }
   }, [open, onClose])
 
-  const filtered = useMemo(() => {
-    // Aceita só categorias de despesa
-    const expenses = categorias.filter(
-      (c) => c.dreGroup && GROUP_ORDER.includes(c.dreGroup),
-    )
-    const term = query.trim().toLowerCase()
-    if (!term) return expenses
-    return expenses.filter((c) => c.name.toLowerCase().includes(term))
-  }, [categorias, query])
-
+  /**
+   * ⭐⭐ v7 P34 (01/12) — O UNIVERSO É O DA CASA: `secoesDoMenu` (a régua da mesa, da tela antiga
+   * e das conciliadas). ⛔ Antes este picker tinha filtro PRÓPRIO por `dreGroup` — sem esconder
+   * inativa nem A_CLASSIFICAR, e sem a seção da retirada: a 4ª régua de "quais categorias valem".
+   */
   const grouped = useMemo(() => {
-    const byGroup = new Map<string, CategoriaPickerItem[]>()
-    for (const c of filtered) {
-      const g = c.dreGroup ?? 'OUTRAS_DESPESAS'
-      if (!byGroup.has(g)) byGroup.set(g, [])
-      byGroup.get(g)!.push(c)
-    }
-    return GROUP_ORDER.map((g) => ({
-      group: g,
-      label: GROUP_LABEL[g] ?? g,
-      items: (byGroup.get(g) ?? []).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
-    })).filter((g) => g.items.length > 0)
-  }, [filtered])
+    const term = query.trim().toLowerCase()
+    return secoesDoMenu(categorias.map((c) => ({ ...c, type: c.type ?? '' })), 'SAIDA')
+      .map((s) => ({
+        group: s.titulo,
+        label: s.titulo,
+        items: (s.itens as CategoriaPickerItem[]).filter((c) => !term || c.name.toLowerCase().includes(term)),
+      }))
+      .filter((g) => g.items.length > 0)
+  }, [categorias, query])
 
   if (!open) return null
 

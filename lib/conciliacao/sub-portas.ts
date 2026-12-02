@@ -20,8 +20,22 @@ export const PAINEIS_DA_TELA_ANTIGA = {
 export interface EmprestimoDaLista {
   id: string; lender: string; contractNumber: string | null
   proximaParcelaNumero: number | null; proximaParcelaDate?: string | null; proximaParcelaValor?: number | null
+  /** ⭐ v7 — quanto falta da próxima em aberto (o veredito); null = a apurar */
+  proximaParcelaFalta?: number | null
 }
-export interface OpcaoDeContrato { id: string; nome: string; detalhe: string; parcela: number }
+export interface OpcaoDeContrato {
+  id: string; nome: string; detalhe: string; parcela: number
+  /** ⭐ v7 R116 — o credor curto (a lei: "CEF · nº 34") e quanto falta da parcela (null = a apurar) */
+  credor?: string; falta?: number | null
+}
+
+/** ⭐ v7 — o nome que o dono lê no rádio (a lei escreve "CEF", não "Caixa Econômica Federal") */
+export function credorCurto(lender: string): string {
+  const n = lender.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+  if (n === 'caixa economica federal') return 'CEF'
+  if (n === 'banco do brasil') return 'BB'
+  return lender
+}
 
 /** ⭐ contrato + A parcela num toque só (o servidor exige as duas) */
 export function opcoesDeContrato(loans: readonly EmprestimoDaLista[]): OpcaoDeContrato[] {
@@ -30,6 +44,7 @@ export function opcoesDeContrato(loans: readonly EmprestimoDaLista[]): OpcaoDeCo
     .map((l) => ({
       id: l.id,
       parcela: l.proximaParcelaNumero!,
+      credor: credorCurto(l.lender), falta: l.proximaParcelaFalta ?? null,
       nome: `${l.lender}${l.contractNumber ? ` · ${l.contractNumber}` : ''}`,
       detalhe: `parcela ${l.proximaParcelaNumero}${l.proximaParcelaDate ? ` · vence ${dia(l.proximaParcelaDate.slice(0, 10))}` : ''}${l.proximaParcelaValor != null ? ` · ${brl(l.proximaParcelaValor)}` : ''}`,
     }))

@@ -21,6 +21,8 @@ import type { FaturaPraQuitar } from '@/lib/credit-card-pj/faturas-pra-quitar'
 import { opcoesDeContrato, opcoesDeAporte, type EmprestimoDaLista, type InvestimentoDaLista } from '@/lib/conciliacao/sub-portas'
 import { LinhaDaMesa, LadoDoBanco, EtiquetaDeModo, alternativasDoSentido, type ApoioDaMesa, type Execucao, type LinhaDaCaixaDTO } from './linha-da-mesa'
 import { SocioNaMesa } from './socio-na-mesa'
+import { LinhaDaContaGarantida } from './linha-da-conta-garantida'
+import { gruposDaContaGarantida } from '@/lib/conciliacao/conta-garantida-na-mesa'
 import { posicaoDoSocio } from '@/lib/conciliacao/socio-na-mesa'
 
 interface CaixaDTO { linhas: (LinhaDaCaixaDTO & { soPeloCaso?: boolean })[]; contadores: { saidas: number; entradas: number; arquivo: number; total: number } }
@@ -55,6 +57,8 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
   const [ocupado, setOcupado] = useState<string | null>(null)
   const [erros, setErros] = useState<Record<string, string>>({})
   const [pedeCat, setPedeCat] = useState<Record<string, boolean>>({})
+  // ⭐ v7 R117 — os grupos da conta garantida que o dono mandou tratar um a um
+  const [separados, setSeparados] = useState<ReadonlySet<string>>(new Set())
   const [feitos, setFeitos] = useState<Feito[]>([])
   /** ⭐ R88 — a retirada que o servidor abriu (PONTE_PJ_PF): o painel do sócio abre NA MESA, igual à tela antiga */
   const [ponte, setPonte] = useState<{ linha: LinhaDaCaixaDTO; titulo: string; ondeReabrir: string; tipo: 'PRO_LABORE' | 'DISTRIBUICAO' | null; antesDe: string | null } | null>(null)
@@ -69,6 +73,8 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
   const [regrasAbertas, setRegrasAbertas] = useState(false)
   const [lote, setLote] = useState<string | null>(null)
   const [mostrarArquivo, setMostrarArquivo] = useState(false)
+  // ⭐ v7 R118 · 3.5 — o desfazer da lista "já resolvidas" (confirma na linha, R102)
+  const [desfazendoArq, setDesfazendoArq] = useState<string | null>(null)
   const buscaRef = useRef<HTMLInputElement>(null)
   const historicoCategorias = useRef<string[]>([])
   const [conciliadasN, setConciliadasN] = useState<number | null>(null)
@@ -124,13 +130,19 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
   }, [pares])
   const todas = useMemo(() => caixa?.linhas ?? [], [caixa])
   const linhasPorId = useMemo(() => new Map(todas.map((l) => [l.id, l])), [todas])
+  // ── ⭐⭐ v7 R117 — os pedaços do dia (conta garantida) viram UM cartão: a cabeça fica na fila, os outros saem dela ──
+  const grupos = useMemo(() => gruposDaContaGarantida(todas.map((l) => ({ id: l.id, descricao: l.descricao, data: l.data, conta: l.conta, valor: l.valor, sentido: l.sentido })))
+    .filter((g) => !separados.has(g.chave)), [todas, separados])
+  const grupoDaCabeca = useMemo(() => new Map(grupos.map((g) => [g.pedacos[0].id, g])), [grupos])
+  const pedacosEscondidos = useMemo(() => new Set(grupos.flatMap((g) => g.pedacos.slice(1).map((p) => p.id))), [grupos])
   const fila = useMemo(() => {
     const q = busca.trim().toLowerCase()
     const num = Number(q.replace(/\./g, '').replace(',', '.'))
     return todas
+      .filter((l) => !pedacosEscondidos.has(l.id))
       .filter((l) => { const p = parDaLinha.get(l.id); return !p || p.debitoId === l.id || !linhasPorId.has(p.debitoId) })
       .filter((l) => !q || l.descricao.toLowerCase().includes(q) || (l.conta ?? '').toLowerCase().includes(q) || (!Number.isNaN(num) && num > 0 && Math.abs(Math.abs(l.valor) - num) <= 0.01))
-  }, [todas, parDaLinha, linhasPorId, busca])
+  }, [todas, parDaLinha, linhasPorId, busca, pedacosEscondidos])
   filaRef.current = fila
   const prontos = useMemo(() => todas.filter((l) => l.caso?.tipo === 'PALPITE' && !parDaLinha.has(l.id)), [todas, parDaLinha])
   const desconhecidos = useMemo(() => new Set(extras?.desconhecidos ?? []), [extras])
@@ -163,6 +175,11 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
       } else if (e.tipo === 'PAR') {
         await postar(`/api/empresas/${empresaId}/conciliation/apply-active-transfers`, { pairs: [{ debitId: e.debitoId, creditId: e.creditoId, confidence: e.confianca }] })
         desfazer = { tipo: 'PAR', groupId: `tx_${e.debitoId}_${e.creditoId}` }
+      } else if (e.tipo === 'PEDACOS') {
+        // ⭐⭐ v7 R117 — os pedaços do dia num gesto só: a MESMA rota do detalhe do contrato (registro idêntico, R87).
+        // O "U" desfaz pela porta da mesa, que devolve os pedaços do mesmo dia JUNTOS (o gesto inteiro).
+        await postar(`/api/empresas/${empresaId}/emprestimos/${e.loanId}/parcelas/${e.installmentNumber}`, { transactionIds: e.transactionIds })
+        desfazer = { tipo: 'GESTO', txId: e.transactionIds[0], categoriaAnterior: null }
       } else {
         // ⭐ R70 — as MESMAS portas da fila do fluxo (cadastrar a conta + "é transferência minha")
         if (e.conta) await postar('/api/contas-bancarias', { empresaId, name: e.conta.nome.trim(), bankName: e.conta.banco.trim(), accountType: 'CHECKING', balance: 0 })
@@ -200,6 +217,20 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
       setErros((x) => ({ ...x, [f.linhaId]: err instanceof Error ? err.message : 'Não consegui desfazer.' }))
     } finally { setOcupado(null) }
   }, [feitos, empresaId, carregar])
+
+  /** ⭐ 3.5 — cada tipo pela SUA porta: transferência pelo unpair, o resto pela mesa com o `esperado` */
+  const desfazerArquivada = useCallback(async (a: NonNullable<ExtrasDaMesa['arquivadas'][number]>) => {
+    if (!a.desfazer) return
+    setOcupado(a.id)
+    try {
+      if (a.desfazer.modo === 'unpair') await postar(`/api/transferencias/${a.desfazer.groupId}/unpair`, { naoEPar: true })
+      else await postar('/api/conciliacao/desfazer-na-mesa', { empresaId, txId: a.id, categoriaAnterior: null, esperado: a.desfazer.esperado })
+      setDesfazendoArq(null)
+      await carregar()
+    } catch (err) {
+      setErros((x) => ({ ...x, [a.id]: err instanceof Error ? err.message : 'Não consegui desfazer.' }))
+    } finally { setOcupado(null) }
+  }, [empresaId, carregar])
 
   const confirmarProntos = useCallback(async () => {
     if (!prontos.length) return
@@ -279,7 +310,10 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
   const ativas = regras.filter((r) => r.ativa)
   const ultimo = feitos[0]
 
-  const linha = (l: LinhaDaCaixaDTO, i: number, palco = false) => (
+  const linha = (l: LinhaDaCaixaDTO, i: number, palco = false) => grupoDaCabeca.get(l.id) ? (
+    <LinhaDaContaGarantida key={l.id} g={grupoDaCabeca.get(l.id)!} apoio={apoio} ativa={!palco && modo === 'mesa' && i === ativa} ocupado={ocupado === l.id} erro={erros[l.id] || null}
+      onExecutar={(e) => void executar(e, l, null)} onFocar={() => setAtiva(i)} onSeparar={() => setSeparados((x) => new Set([...x, grupoDaCabeca.get(l.id)!.chave]))} />
+  ) : (
     <LinhaDaMesa key={l.id} l={l} apoio={apoio} par={parDaLinha.get(l.id) ?? null} desconhecido={desconhecidos.has(l.id)}
       ativa={!palco && modo === 'mesa' && i === ativa} palco={palco} ocupado={ocupado === l.id} erro={erros[l.id] || null} pedeCategoria={!!pedeCat[l.id]}
       onExecutar={(e, ln, cat) => void executar(e, ln, cat)} onFocar={() => setAtiva(i)} trocaPedida={troca?.id === l.id ? troca.n + troca.seq * 0 : null}
@@ -417,6 +451,16 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
                       <b className="tabular-nums">{fmtR(a.sentido === 'SAIDA' ? -a.valor : a.valor)}</b>
                       <EtiquetaDeModo modo="FEITA" /><span style={{ color: ACABAMENTO.faixaTinta }}>{a.resolvidaComo}</span>
                       <span className="ml-auto text-[10.5px]" style={{ color: PELE.tinta3 }} data-rastro>{r ? `por ${r.quem} · ${new Date(r.quando).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${r.gesto.toLowerCase().replace(/_/g, ' ')}` : 'sem rastro (decisão anterior ao rastro)'}</span>
+                      {a.desfazer && (desfazendoArq === a.id ? (
+                        <span className="flex items-center gap-2 font-extrabold" data-confirma-arquivada={a.id}>
+                          <span style={{ color: CONCILIADAS.confirma.tinta }}>desfazer? volta pra mesa</span>
+                          <button type="button" disabled={ocupado === a.id} onClick={() => void desfazerArquivada(a)} className="rounded-[8px] px-[10px] py-[3px]" style={{ background: CONCILIADAS.confirma.sim, color: ACABAMENTO.branco }} data-sim>{ocupado === a.id ? '…' : 'desfazer'}</button>
+                          <button type="button" onClick={() => setDesfazendoArq(null)} className="rounded-[8px] border px-[10px] py-[3px]" style={{ borderColor: PELE.linha, color: PELE.tinta2 }} data-nao>não</button>
+                        </span>
+                      ) : (
+                        <button type="button" onClick={() => setDesfazendoArq(a.id)} className="rounded-[8px] px-2 py-[3px] font-extrabold" style={{ fontSize: CONCILIADAS.px.desfazer, color: CONCILIADAS.desfazer.tinta, border: CONCILIADAS.desfazer.borda }} data-desfazer-arquivada={a.id}>desfazer</button>
+                      ))}
+                      {erros[a.id] && <span className="basis-full text-[11.5px] font-semibold" style={{ color: PELE.ros2 }}>{erros[a.id]}</span>}
                     </div>
                   )
                 })}

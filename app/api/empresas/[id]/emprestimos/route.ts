@@ -237,6 +237,12 @@ export async function GET(request: NextRequest, { params }: Params) {
          * chip pediria o contrato num toque e a parcela noutro; com ele o gesto é um só.
          */
         proximaParcelaNumero: flexible ? null : (proximaOpen?.number ?? null),
+        /**
+         * ⭐ v7 R116 (aditivo, 01/12) — QUANTO FALTA da próxima em aberto (o veredito de sempre,
+         * `estadoDaParcela`). É contra ESTE número que a mesa diz "ao centavo ✓" e nomeia a porta
+         * da parcela no rádio — nunca contra a previsão (`proximaParcelaValor`), que pode ser forecast.
+         */
+        proximaParcelaFalta: flexible ? null : (vProxima?.falta ?? null),
         // Fase 2: valor é PREVISÃO (POS, última casada) ou FATO (PRE/agenda);
         // null = "a apurar". A tela marca "~previsto" quando isForecast.
         proximaParcelaValor: flexible ? null : forecast.valor,

@@ -19,11 +19,29 @@ import type { PrismaClient, Prisma } from '@prisma/client'
 import { casaBusca } from '@/lib/busca-texto'
 import { idsDaNota, valorDaBusca } from '@/lib/contas-pagar/busca'
 import { ehFilhoDaDiferenca } from './diferenca-financeira'
+import { WHERE_ORIGEM_DO_EXTRATO } from './origem-do-extrato'
+import { anteriorDoRastro, type EsperadoDoDesfazer } from './desfazer-da-mesa'
+import { diaDoBrasil } from '@/lib/margem/dia'
 
 export const LOTE_DAS_CONCILIADAS = 100
-export const FILTROS_DAS_CONCILIADAS = ['todas', 'comConta', 'grupos', 'avulsas', 'comDiferenca'] as const
+/**
+ * ⭐⭐ v7 R118 (01/12) — A VISTA CONTA TUDO: os 7 tipos com chip. Cada linha do banco tem UM tipo só
+ * (a régua anti-dupla: a precedência de `tipoDaLinha`) — por isso o contador da porta É a soma dos
+ * chips. ⛔ O mock da lei somou a avulsa duas vezes (ela tem categoria e caía também em "só
+ * categoria"); aqui ela é avulsa e nada mais.
+ */
+export const CHIPS_DA_VISTA = ['casamento', 'avulsa', 'parcela', 'fatura', 'aporte', 'transferencia', 'categoria'] as const
+export type ChipDaVista = (typeof CHIPS_DA_VISTA)[number]
+export const FILTROS_DAS_CONCILIADAS = ['todas', ...CHIPS_DA_VISTA, 'comDiferenca'] as const
 export type FiltroDasConciliadas = (typeof FILTROS_DAS_CONCILIADAS)[number]
-export type TipoDaConciliada = 'par' | 'grupo' | 'avulsa'
+export type TipoDaConciliada = 'par' | 'grupo' | 'avulsa' | 'parcela' | 'fatura' | 'aporte' | 'transferencia' | 'categoria'
+export const chipDoTipo = (t: TipoDaConciliada): ChipDaVista => (t === 'par' || t === 'grupo' ? 'casamento' : t)
+/** ⭐ o desfazer de cada tipo (lei: DESFAZER_POR_TIPO) — transferência é o unpair; o resto, a porta da mesa */
+export const DESFAZER_DO_TIPO: Readonly<Record<ChipDaVista, { modo: 'mesa' | 'unpair'; esperado: EsperadoDoDesfazer | null }>> = {
+  casamento: { modo: 'mesa', esperado: 'CASAMENTO' }, avulsa: { modo: 'mesa', esperado: 'AVULSA' },
+  parcela: { modo: 'mesa', esperado: 'PARCELA' }, fatura: { modo: 'mesa', esperado: 'FATURA' }, aporte: { modo: 'mesa', esperado: 'APORTE' },
+  transferencia: { modo: 'unpair', esperado: null }, categoria: { modo: 'mesa', esperado: 'CATEGORIA' },
+}
 
 export interface PedidoDasConciliadas {
   companyId: string
@@ -65,9 +83,15 @@ export interface ConciliadaDTO {
   quando: string | null
   /** R115 · 2.4 — o efeito em números DAQUELA linha, pra confirmação inline */
   efeitoDoDesfazer: string
+  /** ⭐ R118 — o chip do tipo, o ALVO visível dos tipos novos e como se desfaz */
+  chip: ChipDaVista
+  alvo: string | null
+  transferGroupId: string | null
+  desfazer: { modo: 'mesa' | 'unpair'; esperado: EsperadoDoDesfazer | null }
 }
 
-export interface ContagensDasConciliadas { todas: number; comConta: number; grupos: number; avulsas: number; comDiferenca: number }
+export type ContagensDasConciliadas = Record<'todas' | ChipDaVista | 'comDiferenca', number>
+const contagensZeradas = (): ContagensDasConciliadas => ({ todas: 0, casamento: 0, avulsa: 0, parcela: 0, fatura: 0, aporte: 0, transferencia: 0, categoria: 0, comDiferenca: 0 })
 
 export interface RespostaDasConciliadas {
   itens: ConciliadaDTO[]
@@ -88,12 +112,23 @@ const NAO_E_FILHO_DA_DIFERENCA: Prisma.TransactionWhereInput = {
 }
 
 /** o `where` da conciliada: linha da empresa com casamento OU com avulsa confirmada */
+/**
+ * ⭐⭐ R118 — O UNIVERSO: a linha do EXTRATO (a porta `WHERE_ORIGEM_DO_EXTRATO`, a mesma da caixa)
+ * resolvida por QUALQUER caminho. ⛔ É a união EXATA dos 7 tipos de `tipoDaLinha` — toda linha que
+ * entra aqui ganha um tipo, e por isso `count(universo)` = soma dos chips (o contador da porta).
+ */
 export function ondeConciliada(companyId: string, avulsaIds: readonly string[]): Prisma.TransactionWhereInput {
   return {
     bankAccount: { companyId },
+    ...WHERE_ORIGEM_DO_EXTRATO,
     OR: [
-      { reconciledFrom: { some: NAO_E_FILHO_DA_DIFERENCA } },
+      { reconciledFrom: { some: { AND: [NAO_E_FILHO_DA_DIFERENCA, { NOT: { origin: 'ADJUSTMENT' } }] } } },
       ...(avulsaIds.length ? [{ id: { in: [...avulsaIds] } }] : []),
+      { loanInstallmentPayments: { some: {} } },
+      { isCardPayment: true, businessCreditCardId: { not: null } },
+      { investmentContribution: { isNot: null } },
+      { transferGroupId: { not: null } },
+      { status: 'RECONCILED', categoryId: { not: null } },
     ],
   }
 }
@@ -114,15 +149,46 @@ export async function contarConciliadas(db: PrismaClient, companyId: string, de:
 
 interface Indice {
   id: string; date: Date; amount: number; type: string; description: string
+  status: string; categoryId: string | null; isCardPayment: boolean; businessCreditCardId: string | null; transferGroupId: string | null; transferDirection: string | null
   reconciledFrom: { id: string; origin: string; reconcileGroupId: string | null; description: string; amount: number; supplier: { razaoSocial: string; nomeFantasia: string | null } | null }[]
+  loanInstallmentPayments: { installment: { number: number; loan: { lender: string; contractNumber: string | null } } }[]
+  investmentContribution: { contract: { nome: string } } | null
+  category: { name: string } | null
+  businessCreditCard: { name: string } | null
+}
+const SELECT_DO_INDICE = {
+  id: true, date: true, amount: true, type: true, description: true,
+  status: true, categoryId: true, isCardPayment: true, businessCreditCardId: true, transferGroupId: true, transferDirection: true,
+  reconciledFrom: { select: { id: true, origin: true, reconcileGroupId: true, description: true, amount: true, supplier: { select: { razaoSocial: true, nomeFantasia: true } } } },
+  loanInstallmentPayments: { select: { installment: { select: { number: true, loan: { select: { lender: true, contractNumber: true } } } } } },
+  investmentContribution: { select: { contract: { select: { nome: true } } } },
+  category: { select: { name: true } },
+  businessCreditCard: { select: { name: true } },
+} as const
+
+/**
+ * ⭐ R118 — UM tipo por linha, nesta ORDEM (a régua anti-dupla): casamento → avulsa → parcela →
+ * fatura → aporte → transferência → só categoria. O vínculo mais forte primeiro.
+ */
+export function tipoDaLinha(l: Pick<Indice, 'reconciledFrom' | 'loanInstallmentPayments' | 'isCardPayment' | 'businessCreditCardId' | 'investmentContribution' | 'transferGroupId' | 'status' | 'categoryId'>, ehAvulsa: boolean): TipoDaConciliada | null {
+  const contas = l.reconciledFrom.filter((r) => !ehFilhoDaDiferenca(r) && r.origin !== 'ADJUSTMENT')
+  if (contas.length > 1) return 'grupo'
+  if (contas.length === 1) return 'par'
+  if (ehAvulsa) return 'avulsa'
+  if (l.loanInstallmentPayments.length) return 'parcela'
+  if (l.isCardPayment && l.businessCreditCardId) return 'fatura'
+  if (l.investmentContribution) return 'aporte'
+  if (l.transferGroupId) return 'transferencia'
+  if (l.status === 'RECONCILED' && l.categoryId) return 'categoria'
+  return null
 }
 
 function classificar(l: Indice, ehAvulsa: boolean) {
   const contas = l.reconciledFrom.filter((r) => !ehFilhoDaDiferenca(r) && r.origin !== 'ADJUSTMENT')
   const ajustes = l.reconciledFrom.filter((r) => r.origin === 'ADJUSTMENT')
-  const tipo: TipoDaConciliada | null = contas.length > 1 ? 'grupo' : contas.length === 1 ? 'par' : ehAvulsa ? 'avulsa' : null
+  const tipo = tipoDaLinha(l, ehAvulsa)
   const soma = contas.reduce((s, c) => s + Math.abs(c.amount), 0)
-  const temDiferenca = tipo !== 'avulsa' && tipo !== null && (ajustes.length > 0 || Math.abs(r2(Math.abs(l.amount) - soma)) >= 0.01)
+  const temDiferenca = (tipo === 'par' || tipo === 'grupo') && (ajustes.length > 0 || Math.abs(r2(Math.abs(l.amount) - soma)) >= 0.01)
   return { tipo, contas, temDiferenca }
 }
 
@@ -135,10 +201,8 @@ function valorDoTermo(q: string): number | null {
 
 export function passaNoFiltro(tipo: TipoDaConciliada, temDiferenca: boolean, f: FiltroDasConciliadas): boolean {
   if (f === 'todas') return true
-  if (f === 'comConta') return tipo !== 'avulsa'
-  if (f === 'grupos') return tipo === 'grupo'
-  if (f === 'avulsas') return tipo === 'avulsa'
-  return temDiferenca
+  if (f === 'comDiferenca') return temDiferenca
+  return chipDoTipo(tipo) === f
 }
 
 export const cursorDe = (i: { date: Date; id: string }) => `${i.date.toISOString()}|${i.id}`
@@ -157,11 +221,8 @@ export async function lerConciliadas(db: PrismaClient, p: PedidoDasConciliadas):
         ...(p.bancoId ? [{ bankAccountId: p.bancoId }] : []),
       ],
     },
-    select: {
-      id: true, date: true, amount: true, type: true, description: true,
-      reconciledFrom: { select: { id: true, origin: true, reconcileGroupId: true, description: true, amount: true, supplier: { select: { razaoSocial: true, nomeFantasia: true } } } },
-    },
-  })
+    select: SELECT_DO_INDICE,
+  }) as unknown as Indice[]
 
   // ── a busca: extrato · conta · fornecedor · valor · nº da nota ──
   const q = (p.busca ?? '').trim()
@@ -170,19 +231,20 @@ export async function lerConciliadas(db: PrismaClient, p: PedidoDasConciliadas):
     const notas = new Set(await idsDaNota(db, p.companyId, q))
     const v = valorDoTermo(q)
     const bateValor = (n: number) => v != null && Math.abs(Math.abs(n) - v) <= 0.005
-    achados = indice.filter((l) => casaBusca(l.description ?? '', q) || bateValor(l.amount)
+    // ⭐ R118 — a busca também acha pelo ALVO dos tipos novos (contrato, cartão, investimento, categoria)
+    const doAlvo = (l: Indice) => [l.category?.name, l.businessCreditCard?.name, l.investmentContribution?.contract.nome,
+      ...l.loanInstallmentPayments.map((p) => `${p.installment.loan.lender} ${p.installment.loan.contractNumber ?? ''}`)].some((t) => !!t && casaBusca(t, q))
+    achados = indice.filter((l) => casaBusca(l.description ?? '', q) || bateValor(l.amount) || doAlvo(l)
       || l.reconciledFrom.some((c) => casaBusca(c.description ?? '', q) || casaBusca(c.supplier?.nomeFantasia ?? c.supplier?.razaoSocial ?? '', q) || bateValor(c.amount) || notas.has(c.id)))
   }
 
-  const contagens: ContagensDasConciliadas = { todas: 0, comConta: 0, grupos: 0, avulsas: 0, comDiferenca: 0 }
+  const contagens = contagensZeradas()
   const lista: { l: Indice; tipo: TipoDaConciliada; temDiferenca: boolean }[] = []
   for (const l of achados) {
     const c = classificar(l, avulsaPorTx.has(l.id))
     if (!c.tipo) continue
     contagens.todas++
-    if (c.tipo !== 'avulsa') contagens.comConta++
-    if (c.tipo === 'grupo') contagens.grupos++
-    if (c.tipo === 'avulsa') contagens.avulsas++
+    contagens[chipDoTipo(c.tipo)]++
     if (c.temDiferenca) contagens.comDiferenca++
     if (passaNoFiltro(c.tipo, c.temDiferenca, filtro)) lista.push({ l, tipo: c.tipo, temDiferenca: c.temDiferenca })
   }
@@ -204,7 +266,13 @@ async function hidratar(
   const [linhas, filhos] = await Promise.all([
     db.transaction.findMany({
       where: { id: { in: linhaIds } },
-      select: { id: true, bankAccount: { select: { id: true, name: true } }, category: { select: { id: true, name: true } } },
+      select: {
+        id: true, date: true, bankAccountId: true, transferGroupId: true, paidInvoiceMonth: true,
+        bankAccount: { select: { id: true, name: true } }, category: { select: { id: true, name: true } },
+        businessCreditCard: { select: { name: true } },
+        investmentContribution: { select: { competencia: true, contract: { select: { nome: true } } } },
+        loanInstallmentPayments: { select: { installment: { select: { id: true, number: true, loan: { select: { lender: true, contractNumber: true } } } } } },
+      },
     }),
     db.transaction.findMany({
       where: { reconciledWithId: { in: linhaIds } },
@@ -242,6 +310,37 @@ async function hidratar(
     })(),
   ])
   const linhaPorId = new Map(linhas.map((l) => [l.id, l]))
+
+  // ── ⭐ R118 — o que os TIPOS NOVOS precisam: o outro lado do par, os pedaços da parcela, o rastro ──
+  const grupos = [...new Set(linhas.map((l) => l.transferGroupId).filter((g): g is string => !!g))]
+  const parcelasIds = [...new Set(linhas.flatMap((l) => l.loanInstallmentPayments.map((p) => p.installment.id)))]
+  const [outrosLados, pedacos, rastrosDaLinha] = await Promise.all([
+    grupos.length ? db.transaction.findMany({ where: { transferGroupId: { in: grupos } }, select: { id: true, transferGroupId: true, amount: true, transferDirection: true, date: true, bankAccount: { select: { name: true } } } }) : [],
+    parcelasIds.length ? db.loanInstallmentPayment.findMany({ where: { installmentId: { in: parcelasIds } }, select: { installmentId: true, transaction: { select: { id: true, date: true, bankAccountId: true } } } }) : [],
+    db.auditLog.findMany({ where: { companyId, entityType: 'Transaction', entityId: { in: linhaIds } }, orderBy: { timestamp: 'desc' }, select: { entityId: true, userName: true, timestamp: true, metadata: true } }),
+  ])
+  // ⚠️ as DUAS pontas do par podem estar no mesmo lote — o outro lado é a ponta do grupo que NÃO é a linha
+  const outroLadoDe = (grupo: string, linhaId: string) => outrosLados.find((o) => o.transferGroupId === grupo && o.id !== linhaId)
+  const rastroPorLinha = new Map<string, typeof rastrosDaLinha>()
+  for (const r of rastrosDaLinha) rastroPorLinha.set(r.entityId, [...(rastroPorLinha.get(r.entityId) ?? []), r])
+  /** o GESTO vivo da linha: o mais novo que não é desfazer nem a nota do antes (um desfazer antes dele = não há) */
+  const gestoVivo = (id: string) => {
+    for (const r of rastroPorLinha.get(id) ?? []) {
+      let m: Record<string, unknown> = {}
+      try { m = r.metadata ? JSON.parse(r.metadata) : {} } catch { m = {} }
+      if (m.gesto === 'DESFAZER' || m.gesto === 'DESFAZER_PAR') return null
+      if (m.gesto === 'ANTES_DO_GESTO') continue
+      return { quem: r.userName, quando: r.timestamp }
+    }
+    return null
+  }
+  const mes = (ym: string | null) => (ym ? `${['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][Number(ym.slice(5, 7)) - 1]}/${ym.slice(0, 4)}` : '—')
+  const dm = (d: Date) => `${d.toISOString().slice(8, 10)}/${d.toISOString().slice(5, 7)}`
+  const nomeDaCategoria = new Map<string, string>()
+  const anteriores = new Map<string, string | null | undefined>()
+  for (const { l, tipo } of lote) if (tipo === 'categoria') anteriores.set(l.id, anteriorDoRastro((rastroPorLinha.get(l.id) ?? []).map((r) => r.metadata)))
+  const idsAnteriores = [...anteriores.values()].filter((x): x is string => !!x)
+  if (idsAnteriores.length) for (const c of await db.category.findMany({ where: { id: { in: idsAnteriores } }, select: { id: true, name: true } })) nomeDaCategoria.set(c.id, c.name)
   const notaDe = new Map(links.filter((k) => k.chave && k.chave.length === 44).map((k) => [k.transactionId, String(Number(k.chave!.slice(25, 34)))]))
   /** o casamento VIVO de cada conta: o último UPDATE de Reconciliation que não é um desfazer */
   const casouPor = new Map<string, { quem: string; quando: Date; motivo: string | null }>()
@@ -259,7 +358,9 @@ async function hidratar(
     const meus = filhos.filter((f) => f.reconciledWithId === l.id)
     const contas = meus.filter((f) => f.origin !== 'ADJUSTMENT')
     const ajustes = meus.filter((f) => f.origin === 'ADJUSTMENT')
-    const valor = l.type === 'DEBIT' ? -Math.abs(l.amount) : Math.abs(l.amount)
+    // ⚠️ a transferência é `TRANSFER` dos dois lados — o sentido mora em `transferDirection`
+    const sai = l.type === 'DEBIT' || (l.type === 'TRANSFER' && l.transferDirection === 'OUT')
+    const valor = sai ? -Math.abs(l.amount) : Math.abs(l.amount)
     const contasDTO: ContaCasadaDTO[] = contas.map((c) => ({
       id: c.id, descricao: c.description, valor: Math.abs(c.amount),
       vencimento: c.dueDate ? c.dueDate.toISOString().slice(0, 10) : null,
@@ -271,13 +372,13 @@ async function hidratar(
 
     let categoria: ConciliadaDTO['categoria'] = null
     if (tipo === 'avulsa') categoria = linha?.category ? { id: linha.category.id, nome: linha.category.name } : null
-    else {
+    else if (tipo === 'par' || tipo === 'grupo') {
       const cats = new Set(contasDTO.map((c) => c.categoria?.id ?? ''))
       categoria = cats.size === 1 ? contasDTO[0].categoria : null
     }
 
     let diferenca: ConciliadaDTO['diferenca'] = null
-    if (tipo !== 'avulsa') {
+    if (tipo === 'par' || tipo === 'grupo') {
       const dif = r2(Math.abs(l.amount) - contasDTO.reduce((s, c) => s + c.valor, 0))
       const filho = ajustes.find((a) => ehFilhoDaDiferenca(a)) ?? ajustes[0] ?? null
       if (Math.abs(dif) >= 0.01 || filho) {
@@ -291,14 +392,41 @@ async function hidratar(
       }
     }
 
-    const quem = tipo === 'avulsa' ? (av?.confirmadoPorId ? nomeDoUsuario.get(av.confirmadoPorId) ?? null : null) : rastro?.quem ?? null
-    const quando = tipo === 'avulsa' ? av?.criadoEm.toISOString() ?? null : rastro?.quando.toISOString() ?? null
+    const casamento = tipo === 'par' || tipo === 'grupo'
+    const vivo = casamento || tipo === 'avulsa' ? null : gestoVivo(l.id)
+    const quem = tipo === 'avulsa' ? (av?.confirmadoPorId ? nomeDoUsuario.get(av.confirmadoPorId) ?? null : null) : casamento ? rastro?.quem ?? null : vivo?.quem ?? null
+    const quando = tipo === 'avulsa' ? av?.criadoEm.toISOString() ?? null : casamento ? rastro?.quando.toISOString() ?? null : vivo?.quando.toISOString() ?? null
 
-    const partes = ['a linha volta pra mesa']
+    // ── ⭐ R118 — o ALVO visível e o efeito do desfazer de cada tipo (o que volta, em palavras do dono) ──
+    let alvo: string | null = null
+    const partes = tipo === 'transferencia' ? ['as duas linhas voltam pra mesa'] : ['a linha volta pra mesa']
     if (tipo === 'avulsa') partes.push('a categoria fica')
-    else partes.push(contas.length === 1 ? 'a conta reabre' : `${contas.length} contas reabrem`)
-    const saiDoDre = r2(ajustes.reduce((s, a) => s + Math.abs(a.amount), 0))
-    if (saiDoDre >= 0.01) partes.push(`${fmt(saiDoDre)} sai do DRE`)
+    else if (casamento) {
+      partes.push(contas.length === 1 ? 'a conta reabre' : `${contas.length} contas reabrem`)
+      const saiDoDre = r2(ajustes.reduce((s, a) => s + Math.abs(a.amount), 0))
+      if (saiDoDre >= 0.01) partes.push(`${fmt(saiDoDre)} sai do DRE`)
+    } else if (tipo === 'parcela') {
+      const p = linha?.loanInstallmentPayments[0]?.installment
+      const doDia = p ? pedacos.filter((x) => x.installmentId === p.id && x.transaction.bankAccountId === linha?.bankAccountId && x.transaction.date.getTime() === linha?.date.getTime()).length : 1
+      alvo = p ? `contrato ${p.loan.lender} · parcela nº ${p.number}${doDia > 1 ? ` · ${doDia} pedaços do dia` : ''}` : null
+      partes.push(p ? `a parcela nº ${p.number} reabre` : 'a parcela reabre')
+      if (doDia > 1) partes.push(`os ${doDia} pedaços do dia voltam juntos`)
+    } else if (tipo === 'fatura') {
+      alvo = `${linha?.businessCreditCard?.name ?? 'cartão'} · fatura ${mes(linha?.paidInvoiceMonth ?? null)}`
+      partes.push(`a fatura ${mes(linha?.paidInvoiceMonth ?? null)} reabre no cartão`)
+    } else if (tipo === 'aporte') {
+      alvo = `${linha?.investmentContribution?.contract.nome ?? 'contrato'} · aporte ${mes(linha?.investmentContribution?.competencia ?? null)}`
+      partes.push('o aporte sai do contrato')
+    } else if (tipo === 'transferencia') {
+      const o = linha?.transferGroupId ? outroLadoDe(linha.transferGroupId, l.id) : undefined
+      alvo = o ? `par: ${o.transferDirection === 'IN' ? 'entrada' : 'saída'} ${fmt(Math.abs(o.amount))} na ${o.bankAccount?.name ?? 'outra conta'} · ${dm(o.date)}` : 'par: o outro lado da transferência'
+      partes.push('o pareador não sugere este par de novo')
+    } else if (tipo === 'categoria') {
+      alvo = `categoria dada: ${linha?.category?.name ?? '—'}`
+      const ant = anteriores.get(l.id)
+      partes.push(ant === undefined ? 'sem categoria — a anterior não foi guardada à época' : ant ? `a categoria volta pra ${nomeDaCategoria.get(ant) ?? 'a anterior'}` : 'sem categoria, como estava antes')
+    }
+    if (tipo === 'categoria') categoria = linha?.category ? { id: linha.category.id, nome: linha.category.name } : null
 
     return {
       linhaId: l.id, tipo, data: l.date.toISOString(),
@@ -307,22 +435,23 @@ async function hidratar(
       contas: contasDTO, categoria, categoriaDaLinha: linha?.category?.id ?? null, diferenca,
       avulsa: tipo === 'avulsa' ? { motivo: av?.motivo ?? null } : null,
       quem, quando, efeitoDoDesfazer: partes.join(' · '),
+      chip: chipDoTipo(tipo), alvo, transferGroupId: linha?.transferGroupId ?? null, desfazer: DESFAZER_DO_TIPO[chipDoTipo(tipo)],
     }
   })
 }
 
 /**
- * ⭐ O período que a vista abre: o MÊS da conciliada mais recente — o dado decide, não o relógio
- * (no dia 1º o mês corrente está vazio e a porta diria "0", que é uma afirmação falsa).
+ * ⭐⭐ v7 R118 · 3.4 — o período que a vista abre: os ÚLTIMOS 30 DIAS, rolante (hoje e os 29 antes,
+ * no dia do BRASIL). ⛔ A v6 abria "o mês da conciliada mais recente" — e no dia 1º de dezembro a
+ * porta abria dezembro com um número pequeno (medido em prod, 01/12). O relógio só diz "hoje".
  */
-export async function periodoPadrao(db: PrismaClient, companyId: string): Promise<{ de: string; ate: string } | null> {
-  const avulsaIds = (await db.conciliacaoAvulsaConfirmada.findMany({ where: { companyId }, select: { transactionId: true } })).map((a) => a.transactionId)
-  const ultima = await db.transaction.findFirst({ where: ondeConciliada(companyId, avulsaIds), orderBy: { date: 'desc' }, select: { date: true } })
-  if (!ultima) return null
-  const [a, m] = ultima.date.toISOString().slice(0, 7).split('-').map(Number)
-  const fim = new Date(Date.UTC(a, m, 0)).getUTCDate()
-  const mm = String(m).padStart(2, '0')
-  return { de: `${a}-${mm}-01`, ate: `${a}-${mm}-${String(fim).padStart(2, '0')}` }
+export function ultimos30Dias(agora: Date = new Date()): { de: string; ate: string } {
+  const ate = diaDoBrasil(agora)
+  const de = new Date(Date.parse(`${ate}T12:00:00Z`) - 29 * 86_400_000).toISOString().slice(0, 10)
+  return { de, ate }
+}
+export async function periodoPadrao(_db: PrismaClient, _companyId: string): Promise<{ de: string; ate: string } | null> {
+  return ultimos30Dias()
 }
 
 /**
@@ -335,7 +464,9 @@ export async function periodoPadrao(db: PrismaClient, companyId: string): Promis
 export function alvosDaTrocaDeCategoria(
   c: Pick<ConciliadaDTO, 'tipo' | 'linhaId' | 'categoriaDaLinha' | 'contas'>, contaId: string | null, nova: string,
 ): string[] {
-  if (c.tipo === 'avulsa') return c.categoriaDaLinha === nova ? [] : [c.linhaId]
+  if (c.tipo === 'avulsa' || c.tipo === 'categoria') return c.categoriaDaLinha === nova ? [] : [c.linhaId]
+  // ⭐ R118 — parcela/fatura/aporte/transferência NÃO têm categoria (não são despesa): nada a trocar
+  if (c.tipo !== 'par' && c.tipo !== 'grupo') return []
   const conta = c.contas.find((x) => x.id === contaId) ?? (c.tipo === 'par' ? c.contas[0] : undefined)
   if (!conta || conta.categoria?.id === nova) return []
   const herdou = c.tipo === 'par' && c.categoriaDaLinha != null && c.categoriaDaLinha === (conta.categoria?.id ?? null)

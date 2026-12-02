@@ -144,5 +144,39 @@ export const CONCILIADAS = {
   /** as colunas da linha (desktop) e a pilha do celular — o guard lê a regra `.crow` da lei */
   colunas: '88px 1.05fr 104px 26px 1.2fr 224px 108px 118px',
   colunasCelular: '1fr 100px',
-  px: { porta: 13, count: 12, countB: 15, per: 12.5, volta: 12.5, chip: 11.5, linha: 12.5, data: 11, sub: 11, cat: 10, dif: 10, quem: 10.5, desfazer: 11, confirma: 12, rodape: 11.5 },
+  px: { porta: 13, count: 12, countB: 15, per: 12.5, volta: 12.5, chip: 11.5, linha: 12.5, data: 11, sub: 11, cat: 10, dif: 10, quem: 10.5, desfazer: 11, confirma: 12, rodape: 11.5, tipo: 9 },
+  /** ⭐ v7 R118 — a etiqueta do TIPO na linha (`.ctp` + `.tt-*` da lei v7) */
+  tipo: {
+    PARCELA: { fundo: 'rgba(59,130,246,.2)', tinta: '#93C5FD' },
+    FATURA: { fundo: 'rgba(6,182,212,.2)', tinta: '#67E8F9' },
+    APORTE: { fundo: 'rgba(20,184,166,.2)', tinta: '#5EEAD4' },
+    TRANSF: { fundo: 'rgba(139,92,246,.2)', tinta: '#C4B5FD' },
+    CATEGORIA: { fundo: 'rgba(148,163,184,.2)', tinta: '#CBD5E1' },
+  },
+} as const
+
+/**
+ * ⭐⭐ v7 R116/R117 — AS PONTES (lei v7 · TELA 1C, pente de 01/12 23h06). As etiquetas novas têm cor
+ * própria (FATURA ciano · PARCELA azul · APORTE teal · CONTA GARANTIDA índigo — `.m-fat/.m-parc/
+ * .m-apo/.m-c61`, sem sombra na lei); os pedaços da conta garantida (`.pped/.psum`); a soma da
+ * fatura paga a maior (`.soma2`); os selos curtos (`.selo2`); o seletor contido (`.selet`).
+ */
+export const PONTES = {
+  modo: {
+    fat: { fundo: 'linear-gradient(135deg,#06B6D4,#0E7490)', sombra: 'none' },
+    parc: { fundo: 'linear-gradient(135deg,#3B82F6,#1D4ED8)', sombra: 'none' },
+    apo: { fundo: 'linear-gradient(135deg,#14B8A6,#0F766E)', sombra: 'none' },
+    c61: { fundo: 'linear-gradient(135deg,#6366F1,#4338CA)', sombra: 'none' },
+  },
+  pedaco: { tinta: '#BE123C', soma: '1.5px dashed #E3D9C4' },
+  soma2: { borda: '1px solid #EDE4D0', mais: '#92610A' },
+  selo: {
+    ok: { fundo: 'rgba(16,185,129,.14)', tinta: '#047857', borda: '1px solid rgba(16,185,129,.3)' },
+    ng: { fundo: 'rgba(99,102,241,.1)', tinta: '#4338CA', borda: '1px solid rgba(99,102,241,.3)' },
+    ros: { fundo: 'rgba(244,63,94,.08)', tinta: '#BE123C', borda: '1px solid rgba(244,63,94,.3)' },
+  },
+  selet: { borda: '2.5px dashed #D8CDB4', recuo: 24 },
+  /** a ponte ABERTA no rádio (a lei pinta a do aporte com #0F766E; as outras, o fim do gradiente delas) */
+  aberta: { FATURA: '#0E7490', PARCELA: '#1D4ED8', APORTE: '#0F766E' },
+  px: { pedaco: 13, soma: 13.5, soma2: 12.5, selo: 9, seletOpt: 12.5 },
 } as const

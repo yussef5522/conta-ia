@@ -9,7 +9,7 @@
  * ⛔ R87: TODO gesto sai por `corpoDoGesto` → `/api/conciliacao/resolver` (a porta do botão velho).
  */
 import { useMemo, useState, type ReactNode } from 'react'
-import { PELE, ACABAMENTO, VIDA, GRAMATICA, CASAMENTO, seloDoBanco, brilhoDoBanco } from '@/lib/conciliacao/pele-da-mesa'
+import { PELE, ACABAMENTO, VIDA, GRAMATICA, CASAMENTO, PONTES, seloDoBanco, brilhoDoBanco } from '@/lib/conciliacao/pele-da-mesa'
 import { fmt, fmtR, somaFecha, buscarAbertas, porqueZero, opcoesDaCategoria, PESO_DA_CONFIANCA, tipoDoOk, ACAO_TRANSFERENCIA, ETIQUETAS, modoDaResposta, opcoesDoSemPalpite, opcoesDoDesconhecido, textoDoDelta, type ModoDaResposta } from '@/lib/conciliacao/regua-da-mesa'
 import type { QuasePalpite } from '@/lib/conciliacao/quase-palpite'
 import { corpoDoGesto, type EscolhasDoGesto } from '@/lib/conciliacao/prontos'
@@ -17,7 +17,7 @@ import { MOTIVOS_DA_DIFERENCA, type MotivoDaDiferenca } from '@/lib/conciliacao/
 import { quadroDaDiferenca, type Quadro } from '@/lib/conciliacao/quadro-da-diferenca'
 import { podeDisparar } from '@/lib/conciliacao/categoria-antes-do-gesto'
 import { motivoPalpitado, faltaNoCasamento, categoriasDoCasamento, corpoDoCasamento } from '@/lib/conciliacao/casamento'
-import { sinalConfere } from '@/lib/conciliacao/diferenca-financeira'
+import { sinalConfere, destinoDaDiferenca } from '@/lib/conciliacao/diferenca-financeira'
 import { secoesDoMenu, type CategoriaDoMenu } from '@/lib/conciliacao/categorias-do-gesto'
 import { perguntaAntesDeQuitar, type FaturaPraQuitar } from '@/lib/credit-card-pj/faturas-pra-quitar'
 import type { AcaoDoBalcao } from '@/lib/conciliacao/caixa-de-entrada'
@@ -25,6 +25,7 @@ import type { PalpiteDaLinha } from '@/lib/conciliacao/palpite-da-linha'
 import type { ParSugerido } from '@/lib/transfers/pareador-de-lei'
 import type { ContaAberta } from '@/lib/conciliacao/mesa-extras'
 import type { OpcaoDeContrato, OpcaoDeAporte } from '@/lib/conciliacao/sub-portas'
+import { pontesDaLinha, alvosDaPonte, etiquetaDasPontes, somaDaFatura, mesDaFatura, ACRESCIMO_DA_FATURA, type Ponte } from '@/lib/conciliacao/pontes-da-mesa'
 
 export interface LinhaDaCaixaDTO {
   id: string; tipo: string; valor: number; data: string; descricao: string; conta: string | null
@@ -46,6 +47,8 @@ export interface ApoioDaMesa {
 /** o que a mesa manda executar — o container faz o POST e cuida do desfazer */
 export type Execucao =
   | { tipo: 'GESTO'; corpo: Record<string, unknown>; rotulo: string }
+  /** ⭐ v7 R117 — os pedaços do dia num gesto só: a rota do detalhe do contrato com `transactionIds` */
+  | { tipo: 'PEDACOS'; loanId: string; installmentNumber: number; transactionIds: string[]; rotulo: string }
   | { tipo: 'PAR'; debitoId: string; creditoId: string; confianca: number; rotulo: string }
   | { tipo: 'DESTINO'; txId: string; conta?: { nome: string; banco: string }; rotulo: string }
 
@@ -67,9 +70,15 @@ export const alternativasDoSentido = (s: 'SAIDA' | 'ENTRADA') => ALTERNATIVAS[s]
 const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const diaBR = (iso: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '—')
 
-function Selo({ t, tom }: { t: string; tom?: 'amb' | 'rox' | 'ros' }) {
+export function Selo({ t, tom }: { t: string; tom?: 'amb' | 'rox' | 'ros' }) {
   const c = tom === 'amb' ? ACABAMENTO.evAmb : tom === 'rox' ? ACABAMENTO.evRox : tom === 'ros' ? ACABAMENTO.evRos : ACABAMENTO.ev
   return <span className="rounded-full px-[10px] py-[3px] text-[10.5px] font-extrabold" style={{ background: c.bg, color: c.cor }}>{t}</span>
+}
+
+/** ⭐ v7 — o selo CURTO da lei (`.selo2`): NÃO AFETA DRE · NUNCA DESPESA FINANCEIRA */
+export function SeloCurto({ t, tom }: { t: string; tom: 'ok' | 'ng' | 'ros' }) {
+  const c = PONTES.selo[tom]
+  return <span className="inline-flex items-center whitespace-nowrap rounded-[6px] px-2 py-[3px] font-black tracking-[.5px]" style={{ fontSize: PONTES.px.selo, background: c.fundo, color: c.tinta, border: c.borda }} data-selo-curto={tom}>{t}</span>
 }
 
 /**
@@ -78,7 +87,8 @@ function Selo({ t, tom }: { t: string; tom?: 'amb' | 'rox' | 'ros' }) {
  */
 export function EtiquetaDeModo({ modo, onTrocar, aberta }: { modo: ModoDaResposta; onTrocar?: () => void; aberta?: boolean }) {
   const e = ETIQUETAS[modo]
-  const c = VIDA.modo[e.tom]
+  // ⭐ v7 — as pontes têm a cor DELAS (PONTES.modo); o resto, a da v3
+  const c = e.tom === 'fat' || e.tom === 'parc' || e.tom === 'apo' || e.tom === 'c61' ? PONTES.modo[e.tom] : VIDA.modo[e.tom]
   const estilo = { fontSize: VIDA.px.etiqueta, background: c.fundo, boxShadow: c.sombra, color: ACABAMENTO.branco }
   const classe = 'mb-[6px] inline-flex items-center gap-[5px] rounded-[7px] px-[10px] py-[4px] font-extrabold tracking-[.09em]'
   if (!onTrocar) return <span className={classe} style={estilo} data-modo={modo}>{e.texto}</span>
@@ -93,24 +103,31 @@ export function EtiquetaDeModo({ modo, onTrocar, aberta }: { modo: ModoDaRespost
  * ⭐⭐ v4 R102 — A LINHA-OPÇÃO: toda escolha da resposta é ESTA (bolinha · texto · número/Δ).
  * `mais` = porta (tracejada, com →). Nunca outra espécie de botão.
  */
-function Opcao({ texto, valor, delta, mais, on, onClick, dados }: {
+export function Opcao({ texto, valor, delta, mais, on, onClick, dados, extra, aberta, cor, compacta }: {
   texto: ReactNode; valor?: ReactNode; delta?: number | null; mais?: boolean; on?: boolean; onClick: () => void; dados?: Record<string, string>
+  /** ⭐ v7 — o selo curto depois do número ("ao centavo ✓", "Δ 26,36 · grava 669,31") */
+  extra?: ReactNode
+  /** ⭐ v7 — a ponte ABERTA no rádio: a seta vira ⌄ e a borda ganha a cor dela */
+  aberta?: boolean; cor?: string
+  /** ⭐ v7 — a opção do seletor contido (`.selet .opt`, menor) */
+  compacta?: boolean
 }) {
   const G = GRAMATICA
   return (
     <button type="button" onClick={(x) => { x.stopPropagation(); onClick() }} {...dados} data-opt={mais ? 'mais' : 'opcao'} aria-pressed={!!on}
-      className="mt-[7px] flex w-full items-center gap-[10px] rounded-[11px] px-[13px] py-[9px] text-left font-bold"
-      style={{ fontSize: G.px.opt, background: G.opt.fundo, border: `1.5px ${mais ? 'dashed' : 'solid'} ${on ? G.opt.bordaFoco : G.opt.borda}`, color: mais ? G.opt.maisTinta : PELE.ink }}>
-      <span className="flex-none rounded-full" style={{ width: G.px.bolinha, height: G.px.bolinha, border: `2px solid ${on ? PELE.ok : G.opt.bolinha}`, background: on ? PELE.ok : 'transparent' }} />
+      className={`flex w-full items-center gap-[10px] rounded-[11px] text-left font-bold ${compacta ? 'mt-[5px] px-3 py-[7px]' : 'mt-[7px] px-[13px] py-[9px]'}`}
+      style={{ fontSize: compacta ? PONTES.px.seletOpt : G.px.opt, background: G.opt.fundo, border: `1.5px ${mais && !aberta ? 'dashed' : 'solid'} ${aberta && cor ? cor : on ? G.opt.bordaFoco : G.opt.borda}`, color: mais && !aberta ? G.opt.maisTinta : PELE.ink }}>
+      <span className="flex-none rounded-full" style={{ width: G.px.bolinha, height: G.px.bolinha, border: `2px solid ${aberta && cor ? cor : on ? PELE.ok : G.opt.bolinha}`, background: aberta && cor ? `radial-gradient(circle,${cor} 42%,transparent 48%)` : on ? PELE.ok : 'transparent' }} />
       <span className="min-w-0">{texto}</span>
-      <b className="ml-auto whitespace-nowrap tabular-nums" style={{ fontSize: G.px.optValor }}>{mais ? '→' : valor}</b>
+      <b className="ml-auto whitespace-nowrap tabular-nums" style={{ fontSize: G.px.optValor }}>{aberta ? '⌄' : mais ? '→' : valor}</b>
+      {extra}
       {delta != null && <span className="ml-1 whitespace-nowrap rounded-full px-[10px] py-[3px] text-[10.5px] font-extrabold" style={{ background: ACABAMENTO.evAmb.bg, color: ACABAMENTO.evAmb.cor }} data-delta>{textoDoDelta(delta)}</span>}
     </button>
   )
 }
 
 /** ⭐ v4 R100 — o cabeçalho da porta ABERTA: o nome dela e o "← voltar" que fecha */
-function Cabeca({ titulo, voltar, onVoltar }: { titulo: string; voltar: string; onVoltar: () => void }) {
+export function Cabeca({ titulo, voltar, onVoltar }: { titulo: string; voltar: string; onVoltar: () => void }) {
   return (
     <div className="mt-[2px] flex items-baseline gap-[10px] font-extrabold tracking-[.09em]" style={{ fontSize: GRAMATICA.px.phead, color: GRAMATICA.phead }} data-phead>
       {titulo}
@@ -193,6 +210,9 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
   // ⭐ R112 — a conta ESCOLHIDA no quase-palpite (o casamento dela, nunca a lista geral)
   const [casamento, setCasamento] = useState<string | null>(null)
   const [ultimoQuase, setUltimoQuase] = useState<number | null>(null)
+  // ⭐⭐ v7 R116 — a PONTE escolhida no rádio (nomeada ou do seletor) e a ponte com o seletor ABERTO
+  const [ponte, setPonte] = useState<{ tipo: Ponte; id: string } | null>(null)
+  const [ponteAberta, setPonteAberta] = useState<Ponte | null>(null)
 
   // ⭐ a tecla 1–9 do container troca a resposta desta linha
   const [ultimaTroca, setUltimaTroca] = useState<number | null>(null)
@@ -216,6 +236,12 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
     setCategoria(null); setLivre(''); setAtrasoOk(false)
     setMotivo(c ? motivoPalpitado(Math.round((valor - c.valor) * 100) / 100, l.data, c.vencimento) : null)
   }
+  // ── ⭐⭐ v7 R116 — AS TRÊS PONTES, sempre no rádio da saída (nomeadas com candidato ao centavo) ──
+  const apoioDasPontes = { cartoes: apoio.cartoes, contratos: apoio.contratos, investimentos: apoio.investimentos }
+  const opcoesPontes = pontesDaLinha(l.sentido, l.descricao, valor, apoioDasPontes)
+  /** ⭐ 1.3 — fatura paga a maior: o destino PADRÃO é o acréscimo da fatura (motivo OUTRO, dito); juros/multa nos chips */
+  const motivoFatura: MotivoDaDiferenca = motivo ?? 'OUTRO'
+  const livreFatura = motivo ? livre : ACRESCIMO_DA_FATURA
   const quaseDaLista = opcoesDoSemPalpite(l.sentido, quase.map(({ q, c }) => ({ contaId: c.id, texto: '', valor: c.valor, diferenca: q.diferenca }))).filter((o) => o.acao === 'CONTA').map((o) => o.chave)
   if (quasePedido && quasePedido.seq !== ultimoQuase) {
     setUltimoQuase(quasePedido.seq)
@@ -262,14 +288,36 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
       if (!podeDisparar(p.acao, temCategoria) || !quadroRespondido) return null
       if (pedeCategoria && !categoria) return null
       if (pergunta.tipo === 'JA_PAGA' && !pagaOk) return null
-      if (pergunta.tipo !== 'DIRETO' && pergunta.excesso > 0 && !(motivo && (motivo !== 'OUTRO' || livre.trim().length > 1))) return null
-      const alvo = pergunta.tipo !== 'DIRETO' && pergunta.excesso > 0 && motivo
-        ? { ...p.alvo, diferencaAceita: pergunta.excesso, motivoDaDiferenca: motivo, ...(motivo === 'OUTRO' ? { motivoLivre: livre } : {}) }
+      if (pergunta.tipo !== 'DIRETO' && pergunta.excesso > 0 && !(motivoFatura !== 'OUTRO' || livreFatura.trim().length > 1)) return null
+      const alvo = pergunta.tipo !== 'DIRETO' && pergunta.excesso > 0
+        ? { ...p.alvo, diferencaAceita: pergunta.excesso, motivoDaDiferenca: motivoFatura, ...(motivoFatura === 'OUTRO' ? { motivoLivre: livreFatura } : {}) }
         : p.alvo
       return { tipo: 'GESTO', corpo: corpoDoGesto(apoio.empresaId, l.id, p.acao, alvo, pergunta.tipo === 'DIRETO' ? escolhas() : { categoryId: categoria }), rotulo: p.titulo }
     }
     const g = (acao: AcaoDoBalcao, alvo: Record<string, unknown>, rotulo: string, e: Partial<EscolhasDoGesto> = {}): Execucao =>
       ({ tipo: 'GESTO', corpo: corpoDoGesto(apoio.empresaId, l.id, acao, alvo, escolhas({ diferenca: null, distanciaAceita: null, ...e })), rotulo })
+    /** ⭐⭐ v7 R116 — UM gesto por ponte, o mesmo pro rádio e pro ⌄ (os motores de sempre, via resolver) */
+    const gestoDaPonte = (tipo: Ponte, id: string): Execucao | null => {
+      if (tipo === 'PARCELA') {
+        const c = apoio.contratos.find((x) => x.id === id)
+        return c ? g('PARCELA_EMPRESTIMO', { loanId: c.id, installmentNumber: c.parcela }, `parcela ${c.parcela} · ${c.nome}`) : null
+      }
+      if (tipo === 'APORTE') {
+        const c = apoio.investimentos.find((x) => x.id === id)
+        return c ? g('APORTE_INVESTIMENTO', { contractId: c.id }, `aporte · ${c.nome}`) : null
+      }
+      const [cardId, invoiceMonth] = id.split('|')
+      const f = apoio.cartoes.find((k) => k.id === cardId)?.faturas.find((x) => x.invoiceMonth === invoiceMonth)
+      if (!cardId || !invoiceMonth) return null
+      const q = perguntaAntesDeQuitar(valor, f)
+      if (q.tipo === 'JA_PAGA' && !pagaOk) return null
+      if (q.tipo !== 'DIRETO' && q.excesso > 0) {
+        if (motivoFatura === 'OUTRO' && livreFatura.trim().length < 2) return null
+        return g('PGTO_CARTAO', { cardId, invoiceMonth, diferencaAceita: q.excesso, motivoDaDiferenca: motivoFatura, ...(motivoFatura === 'OUTRO' ? { motivoLivre: livreFatura } : {}) }, `fatura ${invoiceMonth}`)
+      }
+      return g('PGTO_CARTAO', { cardId, invoiceMonth }, `fatura ${invoiceMonth}`)
+    }
+    if (!alt && ponte) return gestoDaPonte(ponte.tipo, ponte.id)
     const nomeCat = validas.find((c) => c.id === categoria)?.name ?? ''
     switch (alt) {
       case 'CASAR': {
@@ -294,26 +342,7 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
       case 'AVULSA': return categoria ? g('AVULSA_CONFIRMADA', {}, `avulsa · ${nomeCat}`) : null
       case 'ESTORNO': return categoria ? g('ESTORNO', alvoEscolhido ? { estornoDeTxId: alvoEscolhido } : {}, `estorno · ${nomeCat}`) : null
       case 'IGNORAR': return g('IGNORAR', {}, 'ignorada')
-      case 'PARCELA': {
-        const c = apoio.contratos.find((x) => x.id === alvoEscolhido)
-        return c ? g('PARCELA_EMPRESTIMO', { loanId: c.id, installmentNumber: c.parcela }, `parcela ${c.parcela} · ${c.nome}`) : null
-      }
-      case 'APORTE': {
-        const c = apoio.investimentos.find((x) => x.id === alvoEscolhido)
-        return c ? g('APORTE_INVESTIMENTO', { contractId: c.id }, `aporte · ${c.nome}`) : null
-      }
-      case 'FATURA': {
-        const [cardId, invoiceMonth] = alvoEscolhido.split('|')
-        const f = apoio.cartoes.find((k) => k.id === cardId)?.faturas.find((x) => x.invoiceMonth === invoiceMonth)
-        if (!cardId || !invoiceMonth) return null
-        const q = perguntaAntesDeQuitar(valor, f)
-        if (q.tipo === 'JA_PAGA' && !pagaOk) return null
-        if (q.tipo !== 'DIRETO' && q.excesso > 0) {
-          if (!motivo || (motivo === 'OUTRO' && livre.trim().length < 2)) return null
-          return g('PGTO_CARTAO', { cardId, invoiceMonth, diferencaAceita: q.excesso, motivoDaDiferenca: motivo, ...(motivo === 'OUTRO' ? { motivoLivre: livre } : {}) }, `fatura ${invoiceMonth}`)
-        }
-        return g('PGTO_CARTAO', { cardId, invoiceMonth }, `fatura ${invoiceMonth}`)
-      }
+      case 'PARCELA': case 'APORTE': case 'FATURA': return alvoEscolhido ? gestoDaPonte(alt, alvoEscolhido) : null
       case 'TRANSFERENCIA': {
         const outro = apoio.linhasPorId.get(parEscolhido)
         if (!outro) return null
@@ -404,23 +433,129 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
     </div>
   ) : null
 
-  const perguntaDaFatura = (q: ReturnType<typeof perguntaAntesDeQuitar>) => q.tipo === 'DIRETO' ? null : (
-    <div className="mt-2 rounded-[10px] p-2 text-[11.5px]" style={{ background: ACABAMENTO.evAmb.bg, color: ACABAMENTO.evAmb.cor }} data-pergunta-fatura>
-      {q.tipo === 'JA_PAGA' && (
-        <label className="flex items-start gap-2 font-bold"><input type="checkbox" checked={pagaOk} onChange={(e) => setPagaOk(e.target.checked)} />
-          Esta fatura JÁ ESTÁ PAGA — é mesmo outro pagamento dela?</label>
-      )}
-      {q.excesso > 0 && (
-        <div className="mt-1">Paga {brl(q.excesso)} a mais do que falta ({brl(q.falta)}) — o que é?
-          <div className="mt-1 flex flex-wrap gap-1">{MOTIVOS_DA_DIFERENCA.map((m) => (
-            <button key={m.chave} type="button" onClick={() => setMotivo(m.chave)} className="rounded-full px-2 py-[2px] text-[10.5px] font-bold"
-              style={{ background: motivo === m.chave ? PELE.ok : PELE.banco, color: motivo === m.chave ? ACABAMENTO.okGoTinta : PELE.ink2 }}>{m.rotulo}</button>
-          ))}</div>
-          {motivo === 'OUTRO' && <input value={livre} onChange={(e) => setLivre(e.target.value)} className="mt-1 h-7 w-full rounded-[8px] px-2" style={{ background: PELE.banco, color: PELE.ink }} placeholder="o que é a diferença?" />}
+  /**
+   * ⭐⭐ v7 R116 · 1.3 — O QUADRO DA FATURA na gramática da diferença: "430,51 de 527,82 · 97,31 a mais"
+   * → acréscimo da fatura ✓ (padrão; juros/multa nos chips viram despesa financeira — o destino de
+   * sempre, `destinoDaDiferenca`) + o efeito no cartão. Paga a menor: a fatura fica PARCIAL (o motor de hoje).
+   */
+  const quadroDaFatura = (f: FaturaPraQuitar | undefined) => {
+    const q = perguntaAntesDeQuitar(valor, f)
+    const excesso = q.tipo === 'DIRETO' ? 0 : q.excesso
+    const sf = f ? somaDaFatura(valor, f.falta) : null
+    const fin = excesso > 0 && destinoDaDiferenca(motivoFatura, excesso).dre
+    return (
+      <div data-quadro-fatura>
+        {sf && (sf.aMais > 0 || sf.aMenos > 0) && (
+          <div className="mt-2 flex items-baseline gap-2 pt-2 font-extrabold tabular-nums" style={{ borderTop: PONTES.soma2.borda, fontSize: PONTES.px.soma2, color: PELE.ink2 }} data-soma-fatura>
+            {fmt(sf.falta)} de {fmt(sf.linha)} · <b style={{ color: PONTES.soma2.mais }}>{sf.aMais > 0 ? `${fmt(sf.aMais)} a mais` : `faltam ${fmt(sf.aMenos)}`}</b>
+          </div>
+        )}
+        {q.tipo === 'JA_PAGA' && (
+          <label className="mt-2 flex items-start gap-2 text-[11.5px] font-bold" style={{ color: ACABAMENTO.evAmb.cor }} data-ja-paga><input type="checkbox" checked={pagaOk} onChange={(e) => setPagaOk(e.target.checked)} />
+            Esta fatura JÁ ESTÁ PAGA — é mesmo outro pagamento dela?</label>
+        )}
+        <div className="mt-2 flex flex-wrap gap-[5px]">
+          {excesso > 0 && <span data-destino-fatura><Selo t={`+${fmt(excesso)} → ${fin ? 'despesa financeira' : ACRESCIMO_DA_FATURA} ✓ rastro`} tom="amb" /></span>}
+          {sf && sf.aMenos > 0 ? <Selo t={`fatura fica PARCIAL — faltam ${fmt(sf.aMenos)}`} tom="amb" /> : <Selo t="fatura fica PAGA no cartão ✓" />}
+          {excesso === 0 && sf && sf.aMais === 0 && sf.aMenos === 0 && <Selo t="valor exato ✓" />}
         </div>
-      )}
-    </div>
+        {excesso > 0 && (
+          <div className="mt-[6px] flex flex-wrap gap-1" data-motivos-fatura>
+            <button type="button" onClick={(x) => { x.stopPropagation(); setMotivo(null); setLivre('') }} className="rounded-full px-2 py-[2px] text-[10.5px] font-bold" data-motivo="ACRESCIMO"
+              style={{ background: !motivo ? PELE.ok : PELE.banco, color: !motivo ? ACABAMENTO.okGoTinta : PELE.ink2 }}>{ACRESCIMO_DA_FATURA}</button>
+            {MOTIVOS_DA_DIFERENCA.filter((m) => m.chave !== 'DESCONTO').map((m) => (
+              <button key={m.chave} type="button" onClick={(x) => { x.stopPropagation(); setMotivo(m.chave) }} className="rounded-full px-2 py-[2px] text-[10.5px] font-bold" data-motivo={m.chave}
+                style={{ background: motivo === m.chave ? PELE.ok : PELE.banco, color: motivo === m.chave ? ACABAMENTO.okGoTinta : PELE.ink2 }}>{m.rotulo}</button>
+            ))}
+            {motivo === 'OUTRO' && <input value={livre} onChange={(e) => setLivre(e.target.value)} onClick={(x) => x.stopPropagation()} className="mt-1 h-7 w-full rounded-[8px] px-2" style={{ background: PELE.banco, color: PELE.ink }} placeholder="o que são os R$ a mais?" />}
+          </div>
+        )}
+      </div>
+    )
+  }
+  /** ⭐ v7 R116 · 1.4 — o aporte não é despesa: não afeta o DRE e o patrimônio sobe */
+  const selosDoAporte = (valorParcela: number | null) => {
+    const d = valorParcela == null ? null : Math.round((valor - valorParcela) * 100) / 100
+    return (
+      <div className="mt-2 flex flex-wrap items-center gap-[5px]" data-selos-aporte>
+        {d != null && (Math.abs(d) <= 0.01 ? <Selo t="valor = parcela ✓" /> : <Selo t={`Δ ${fmt(Math.abs(d))} · grava ${fmt(valor)}`} tom="amb" />)}
+        <SeloCurto t="NÃO AFETA DRE" tom="ng" />
+        <Selo t="patrimônio ↑" tom="rox" />
+      </div>
+    )
+  }
+  const trocar = (t: string, onClick: () => void) => (
+    <button type="button" onClick={(x) => { x.stopPropagation(); onClick() }} className="font-semibold underline-offset-2 hover:underline" data-trocar-ponte>{t}</button>
   )
+  /** ⭐⭐ v7 R116 · 1.1 — o PALPITE das pontes ganha cartão PRÓPRIO (estilo R112): alvo · dinheiro · trocar ⌄ · selos */
+  const cartaoDaPonte = (pp: PalpiteDaLinha): ReactNode => {
+    if (pp.acao === 'PGTO_CARTAO') {
+      const cardId = String(pp.alvo.cardId ?? '')
+      const mes = String(pp.alvo.invoiceMonth ?? '')
+      const card = apoio.cartoes.find((k) => k.id === cardId)
+      return (
+        <div data-cartao-ponte="FATURA">
+          {linhaAlvo(`${card?.nome ?? 'cartão'} · ${mes ? mesDaFatura(mes) : '—'}`, faturaDoPalpite ? faturaDoPalpite.falta : valor)}
+          {sub(trocar('trocar cartão ou fatura ⌄', () => { setAlt('FATURA'); setAlvoEscolhido(`${cardId}|${mes}`) }))}
+          {quadroDaFatura(faturaDoPalpite)}
+        </div>
+      )
+    }
+    if (pp.acao === 'PARCELA_EMPRESTIMO') {
+      const loanId = String(pp.alvo.loanId ?? '')
+      const n = Number(pp.alvo.installmentNumber)
+      const c = apoio.contratos.find((x) => x.id === loanId)
+      const exato = !!c && c.parcela === n && c.falta != null && Math.abs(c.falta - valor) <= 0.01
+      return (
+        <div data-cartao-ponte="PARCELA">
+          {linhaAlvo(`${c?.credor ?? c?.nome ?? 'contrato'} · parcela nº ${n}`, valor)}
+          {sub(trocar('trocar parcela ⌄', () => { setAlt('PARCELA'); setAlvoEscolhido(loanId) }))}
+          <div className="mt-2 flex flex-wrap gap-[5px]">
+            <Selo t={exato ? 'ao centavo ✓' : pp.diferenca.startsWith('✓') ? 'valor exato ✓' : pp.diferenca} tom={exato || pp.diferenca.startsWith('✓') ? undefined : 'amb'} />
+            <Selo t={`vínculo ao contrato${c ? ` ${c.nome}` : ''}`} tom="rox" />
+          </div>
+        </div>
+      )
+    }
+    const contractId = String(pp.alvo.contractId ?? '')
+    const inv = apoio.investimentos.find((x) => x.id === contractId)
+    return (
+      <div data-cartao-ponte="APORTE">
+        {linhaAlvo(inv?.nome ?? pp.titulo, valor)}
+        {sub(<>{inv ? `parcela cadastrada ${fmt(inv.valorParcela)} · ` : ''}{trocar('trocar contrato ⌄', () => { setAlt('APORTE'); setAlvoEscolhido(contractId) })}</>)}
+        {selosDoAporte(inv?.valorParcela ?? null)}
+      </div>
+    )
+  }
+  /** ⭐⭐ v7 R116 · 1.2 — o SELETOR da ponte, CONTIDO, ali mesmo no rádio (R100): recuo + traço da lei */
+  const seletorDaPonte = (tipo: Ponte) => {
+    const alvos = alvosDaPonte(tipo, valor, apoioDasPontes)
+    const escolhido = ponte?.tipo === tipo ? ponte.id : null
+    const vazio = tipo === 'FATURA' ? 'nenhum cartão com fatura aberta' : tipo === 'PARCELA' ? 'nenhum contrato com parcela aberta' : 'nenhum contrato de investimento ativo'
+    return (
+      <div className="overflow-y-auto" style={{ margin: `4px 0 6px ${PONTES.selet.recuo}px`, borderLeft: PONTES.selet.borda, paddingLeft: 12, maxHeight: GRAMATICA.px.listaMax }} data-seletor-ponte={tipo}>
+        {alvos.map((a, i) => {
+          const mostra = escolhido ? escolhido === a.id : i === 0
+          const exato = a.delta != null && Math.abs(a.delta) <= 0.01
+          const extra = mostra && a.delta != null
+            ? <span className="ml-2" data-delta-ponte>{exato ? <Selo t={tipo === 'APORTE' ? 'valor = parcela ✓' : 'ao centavo ✓'} /> : <Selo t={tipo === 'APORTE' ? `Δ ${fmt(Math.abs(a.delta))} · grava ${fmt(valor)}` : `Δ ${fmt(Math.abs(a.delta))}`} tom="amb" />}</span>
+            : null
+          return <Opcao key={a.id} compacta texto={a.texto} valor={a.valor != null ? fmt(a.valor) : 'a apurar'} extra={extra} on={escolhido === a.id}
+            onClick={() => { setPonte({ tipo, id: a.id }); setPagaOk(false); setMotivo(null); setLivre('') }} dados={{ 'data-alvo-ponte': a.id }} />
+        })}
+        {alvos.length === 0 && <div className="py-1 text-[12px]" style={{ color: PELE.ink2 }}>{vazio}</div>}
+      </div>
+    )
+  }
+  /** o que aparece DEBAIXO da ponte escolhida: o quadro da fatura / os selos do aporte */
+  const efeitoDaPonte = (tipo: Ponte, id: string) => {
+    if (tipo === 'FATURA') {
+      const [cardId, mes] = id.split('|')
+      return quadroDaFatura(apoio.cartoes.find((k) => k.id === cardId)?.faturas.find((x) => x.invoiceMonth === mes))
+    }
+    if (tipo === 'APORTE') return selosDoAporte(apoio.investimentos.find((x) => x.id === id)?.valorParcela ?? null)
+    return null
+  }
 
   // ── ⭐ R99 — as contas do MESMO sentido e os quase-palpites por nome ──
   const tipoDaConta = l.sentido === 'SAIDA' ? 'PAGAR' : 'RECEBER'
@@ -475,6 +610,7 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
         </div>
       )
     }
+    if (p && (p.acao === 'PGTO_CARTAO' || p.acao === 'PARCELA_EMPRESTIMO' || p.acao === 'APORTE_INVESTIMENTO')) return cartaoDaPonte(p)
     if (p) {
       // ⭐ v4 R100 — o palpite ENXUTO: etiqueta ⌄ + alvo + dinheiro · sub · selos. As alternativas moram no ⌄.
       const casar = p.acao === 'CASAR_PAGAR' || p.acao === 'CASAR_RECEBER'
@@ -489,7 +625,6 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
             {casar && l.categoriaDaConta && <Selo t={`herda da conta: ${l.categoriaDaConta}`} />}
           </div>
           {qp && quadroUI(qp)}
-          {p.acao === 'PGTO_CARTAO' && perguntaDaFatura(pergunta)}
           {(pedeCategoria || (casar && !l.categoriaDaConta) || (!casar && !podeDisparar(p.acao, !!categoria || typeof p.alvo.categoryId === 'string'))) && (
             <div className="mt-2 text-[12px]" style={{ color: ACABAMENTO.evAmb.cor }}>a conta não tem categoria — diga qual é (ela fica gravada na conta):{seletorDeCategoria}</div>
           )}
@@ -504,10 +639,32 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
           {linhaAlvo('O que é isto?', valor)}
           {l.avisoCategoriaSemVinculo && <div className="mt-[6px]"><Selo t={l.avisoCategoriaSemVinculo} tom="amb" /></div>}
           <div data-radio-lista>
-            {opcoes.map((o) => (
-              <Opcao key={o.chave} texto={o.texto} valor={o.valor != null ? fmt(o.valor) : null} delta={o.delta} mais={o.porta}
-                onClick={o.acao === 'CONTA' ? () => entrarNoCasamento(o.chave) : o.acao === 'BUSCA' ? () => abrirBusca() : () => { setAlt('CATEGORIA'); setCategoria(null) }}
-                dados={o.acao === 'CONTA' ? { 'data-quase': o.chave } : o.acao === 'BUSCA' ? { 'data-busca-contas': 'true' } : { 'data-porta-categoria': 'true' }} />
+            {/* ⭐⭐ v7 R116 — as PONTES nomeadas (candidato ao centavo) primeiro; depois os quase; depois as pontes sem candidato; depois as 2 portas */}
+            {opcoesPontes.filter((o) => o.candidato).map((o) => (
+              <div key={o.ponte}>
+                <Opcao texto={o.texto} valor={o.candidato!.valor != null ? fmt(o.candidato!.valor) : null} on={ponte?.id === o.candidato!.id}
+                  extra={<span className="ml-2"><Selo t="ao centavo ✓" /></span>}
+                  onClick={() => { setPonte({ tipo: o.ponte, id: o.candidato!.id }); setPonteAberta(null); setPagaOk(false); setMotivo(null); setLivre('') }}
+                  dados={{ 'data-ponte': o.ponte, 'data-ponte-nomeada': 'true' }} />
+                {ponte?.id === o.candidato!.id && efeitoDaPonte(o.ponte, o.candidato!.id)}
+              </div>
+            ))}
+            {opcoes.filter((o) => o.acao === 'CONTA').map((o) => (
+              <Opcao key={o.chave} texto={o.texto} valor={o.valor != null ? fmt(o.valor) : null} delta={o.delta} onClick={() => entrarNoCasamento(o.chave)} dados={{ 'data-quase': o.chave }} />
+            ))}
+            {opcoesPontes.filter((o) => !o.candidato).map((o) => (
+              <div key={o.ponte}>
+                <Opcao texto={o.texto} mais aberta={ponteAberta === o.ponte} cor={PONTES.aberta[o.ponte]}
+                  onClick={() => { setPonteAberta(ponteAberta === o.ponte ? null : o.ponte); if (ponte?.tipo !== o.ponte) setPonte(null) }}
+                  dados={{ 'data-ponte': o.ponte }} />
+                {ponteAberta === o.ponte && seletorDaPonte(o.ponte)}
+                {ponteAberta === o.ponte && ponte?.tipo === o.ponte && efeitoDaPonte(o.ponte, ponte.id)}
+              </div>
+            ))}
+            {opcoes.filter((o) => o.acao !== 'CONTA').map((o) => (
+              <Opcao key={o.chave} texto={o.texto} mais={o.porta}
+                onClick={o.acao === 'BUSCA' ? () => abrirBusca() : () => { setAlt('CATEGORIA'); setCategoria(null) }}
+                dados={o.acao === 'BUSCA' ? { 'data-busca-contas': 'true' } : { 'data-porta-categoria': 'true' }} />
             ))}
           </div>
         </div>
@@ -616,6 +773,7 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
           <div data-sub-porta="investimento">
             {apoio.investimentos.map((c) => <Opcao key={c.id} texto={c.nome} valor={<span data-acumulado>{c.detalhe}</span>} on={alvoEscolhido === c.id} onClick={() => setAlvoEscolhido(c.id)} dados={{ 'data-investimento': c.id }} />)}
             {apoio.investimentos.length === 0 && <span className="text-[12px]" style={{ color: PELE.ink2 }}>nenhum contrato de investimento ativo</span>}
+            {alvoEscolhido && selosDoAporte(apoio.investimentos.find((x) => x.id === alvoEscolhido)?.valorParcela ?? null)}
           </div>
         </Porta>
       )}
@@ -623,9 +781,9 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
         <Porta id="fatura">
           {apoio.cartoes.flatMap((k) => k.faturas.map((f) => ({ k, f }))).map(({ k, f }) => {
             const id = `${k.id}|${f.invoiceMonth}`
-            return <Opcao key={id} texto={`${k.nome} · ${f.invoiceMonth}${f.jaPaga ? ' · paga' : ''}`} valor={fmt(f.net)} on={alvoEscolhido === id} onClick={() => { setAlvoEscolhido(id); setPagaOk(false); setMotivo(null) }} />
+            return <Opcao key={id} texto={`${k.nome} · ${mesDaFatura(f.invoiceMonth)}${f.jaPaga ? ' · paga' : ''}`} valor={fmt(f.jaPaga ? f.net : f.falta)} on={alvoEscolhido === id} onClick={() => { setAlvoEscolhido(id); setPagaOk(false); setMotivo(null); setLivre('') }} />
           })}
-          {alvoEscolhido && perguntaDaFatura(perguntaAntesDeQuitar(valor, apoio.cartoes.find((k) => k.id === alvoEscolhido.split('|')[0])?.faturas.find((x) => x.invoiceMonth === alvoEscolhido.split('|')[1])))}
+          {alvoEscolhido && quadroDaFatura(apoio.cartoes.find((k) => k.id === alvoEscolhido.split('|')[0])?.faturas.find((x) => x.invoiceMonth === alvoEscolhido.split('|')[1]))}
         </Porta>
       )}
       {alt === 'TRANSFERENCIA' && (
@@ -652,12 +810,15 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
   )
 
   // ⭐ v3 CLAREZA — o MODO da resposta (a etiqueta colorida que abre o cartão)
-  const modo = modoDaResposta({
+  const modoBase = modoDaResposta({
     par: !!par, alt,
     acao: p?.acao ?? null, familia: p?.familia ?? null,
     contas: alt === 'CASAR' ? marcadas.length : Array.isArray(p?.alvo.contaIds) ? (p!.alvo.contaIds as unknown[]).length : 1,
     ligaLinha: alt === 'ESTORNO' ? !!alvoEscolhido : typeof p?.alvo.estornoDeTxId === 'string',
   })
+  // ⭐ v7 R116 — sem resposta: a etiqueta é a da ponte escolhida, ou a da primeira NOMEADA (lei: a linha da CEF diz PARCELA)
+  const semResposta = !alt && !p && !par && !desconhecido
+  const modo: ModoDaResposta = semResposta ? (ponte?.tipo ?? etiquetaDasPontes(opcoesPontes) ?? modoBase) : modoBase
 
   const largo = palco ? 'md' : 'min-[1100px]'
   const grade = palco ? 'grid-cols-1 md:grid-cols-[1fr_92px_1fr]' : 'grid-cols-1 min-[1100px]:grid-cols-[1fr_92px_1fr]'
@@ -678,7 +839,7 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
               : { background: PELE.linha, color: PELE.tinta3 }}>
           {ocupado ? '…' : okTxt}{!ocupado && okFinal !== 'rox' && <><br /><span className="text-[11px]">⏎</span></>}
         </button>
-        <span className="relative z-[1] font-extrabold tracking-[.04em]" style={{ fontSize: VIDA.px.legenda, color: VIDA.mk }}>{okFinal === 'rox' ? 'casar par' : !p && !alt && !par ? 'responder' : alt === 'CASAR' && !emCasamento ? 'soma fecha' : 'confirmar'}</span>
+        <span className="relative z-[1] font-extrabold tracking-[.04em]" style={{ fontSize: VIDA.px.legenda, color: VIDA.mk }}>{okFinal === 'rox' ? 'casar par' : !p && !alt && !par && !ponte ? 'responder' : alt === 'CASAR' && !emCasamento ? 'soma fecha' : p?.acao === 'PGTO_CARTAO' || (!alt && ponte?.tipo === 'FATURA') || alt === 'FATURA' ? 'pagar fatura' : 'confirmar'}</span>
       </div>
       {/* A RESPOSTA — a etiqueta de MODO abre o cartão (o rótulo repetido morreu, R-clareza) */}
       <div className="min-w-0 rounded-[16px] border px-4 py-[13px]" style={{ background: VIDA.papelFundo, borderColor: PELE.papelb, boxShadow: VIDA.cartaoSombra, color: PELE.ink, padding: palco ? '20px 22px' : undefined }} data-lado="sistema">

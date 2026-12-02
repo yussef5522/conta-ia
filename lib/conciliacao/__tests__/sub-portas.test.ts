@@ -25,7 +25,8 @@ describe('⭐ R88 — sub-portas da mesa', () => {
       id: l.id, parcela: l.proximaParcelaNumero!, nome: `${l.lender}${l.contractNumber ? ` · ${l.contractNumber}` : ''}`,
       detalhe: `parcela ${l.proximaParcelaNumero}${l.proximaParcelaDate ? ` · vence ${dia(l.proximaParcelaDate.slice(0, 10))}` : ''}${l.proximaParcelaValor != null ? ` · ${brl(l.proximaParcelaValor)}` : ''}`,
     }))
-    expect(opcoesDeContrato(loans)).toEqual(velho)
+    // ⭐ os campos da tela antiga são IDÊNTICOS; a v7 só ACRESCENTA credor/falta (a porta nomeada da R116)
+    expect(opcoesDeContrato(loans).map(({ id, parcela, nome, detalhe }) => ({ id, parcela, nome, detalhe }))).toEqual(velho)
     expect(opcoesDeContrato(loans)[0].detalhe).toBe(`parcela 16 · vence 15/12 · ${brl(4147.07)}`)
   })
   it('aporte: destino · parcela · ACUMULADO (o que distingue dois contratos)', () => {

@@ -13,6 +13,7 @@ import type { PrismaClient } from '@prisma/client'
 import type { AuthContext } from '@/lib/auth/rbac'
 import { logAudit } from '@/lib/audit'
 import { undoReconciliation, ReconciliationError } from './reconcile'
+import { desfazerBaixasDoGrupo } from './aplicar-baixa-parcial'
 
 export interface MembroDoGrupo {
   id: string; origin: string; amount: number; description: string; categoryId: string | null; type: string
@@ -20,6 +21,8 @@ export interface MembroDoGrupo {
 
 export interface ResultadoDoGrupo {
   ok: boolean; groupId: string; undone: number; adjustmentsDeleted: number; failed: number; total: number
+  /** ⭐ v7 P34 — as baixas parciais (`ConciliacaoBaixaParcial`) que o grupo tinha e saíram junto */
+  baixasDesfeitas: number
   errors: Array<{ id: string; error: string }>
 }
 
@@ -72,5 +75,13 @@ export async function desfazerGrupo(db: PrismaClient, ctx: AuthContext, groupId:
     })
   }
 
-  return { ok: failed === 0, groupId, undone, adjustmentsDeleted, failed, total: members.length, errors }
+  /**
+   * 3) ⭐⭐ v7 P34 (01/12) — AS BAIXAS PARCIAIS DO GRUPO SAEM JUNTO. A baixa parcial (find & match
+   * com diferença) liga a conta ao grupo SÓ pelo texto do `reconcileGroupId` — nada cascateia no
+   * banco. Sem este passo, desfazer o grupo deixava a baixa viva e a conta seguia "paga" no
+   * `jaPagoPorConta` (o dinheiro de volta em aberto contado como pago). A função dona é a de sempre.
+   */
+  const baixasDesfeitas = await desfazerBaixasDoGrupo(groupId, db)
+
+  return { ok: failed === 0, groupId, undone, adjustmentsDeleted, failed, total: members.length, errors, baixasDesfeitas }
 }

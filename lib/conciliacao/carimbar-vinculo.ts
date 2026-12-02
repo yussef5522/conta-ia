@@ -23,6 +23,7 @@
 
 import type { PrismaClient, Prisma } from '@prisma/client'
 import { seloDoSistema, STATUS_DE_QUEM_TEM_VINCULO, type SeloDoSistema } from './selo-do-sistema'
+import { enforceStatusLadder } from '@/lib/transacoes/needs-review'
 
 /**
  * ⚠️ O `select` que responde a pergunta. **As duas portas do empréstimo** estão aqui porque
@@ -136,4 +137,32 @@ type LinhaComVinculoCrua = Omit<LinhaCrua, 'id' | 'status'>
 /** ⭐ `true` quando o sistema já sabe o que a linha é — a pergunta que a escada de status faz */
 export function temVinculoDeGesto(t: LinhaComVinculoCrua): boolean {
   return seloDoSistema(paraSelo({ ...t, id: '', status: '' } as LinhaCrua)) !== null
+}
+
+/**
+ * ⭐⭐ v7 R115/R118 (01/12/2026) — O INVERSO DO CARIMBO, NO MESMO LUGAR.
+ *
+ * O gesto 🏦/💳/📈 carimba RECONCILED porque o vínculo existe; quando o desfazer TIRA o vínculo, o
+ * carimbo tem que sair junto — senão a linha fica "conciliada" sem vínculo e sem categoria (a
+ * Transações mostrava "Conciliada" numa linha que voltou pra mesa). ⛔ Mora AQUI e é chamado
+ * DENTRO dos desfazeres de cada motor (parcela, fatura, aporte): a tela antiga e a mesa desfazem
+ * pela mesma função e gravam igual (R87). A régua do status é a escada de sempre.
+ * ⚠️ Relê o vínculo: se a linha AINDA tem outro (ex.: outro pedaço), não mexe. IGNORED não se mexe.
+ */
+export async function descarimbarSemVinculo(
+  db: PrismaClient | Prisma.TransactionClient,
+  txIds: readonly string[],
+): Promise<number> {
+  if (!txIds.length) return 0
+  const linhas = (await db.transaction.findMany({
+    where: { id: { in: [...txIds] } },
+    select: { ...SELECT_DO_VINCULO, categoryId: true, bankAccount: { select: { accountType: true } } },
+  })) as unknown as (LinhaCrua & { categoryId: string | null; bankAccount: { accountType: string } | null })[]
+  let n = 0
+  for (const t of linhas) {
+    if (t.status === 'IGNORED' || seloDoSistema(paraSelo(t))) continue
+    const s = enforceStatusLadder({ categoryId: t.categoryId, accountType: t.bankAccount?.accountType ?? null, temVinculoDeGesto: false })
+    if (s !== t.status) { await db.transaction.update({ where: { id: t.id }, data: { status: s } }); n++ }
+  }
+  return n
 }

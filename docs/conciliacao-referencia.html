@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CONCILIAÇÃO (financeiro) — referência v6 APROVADA</title>
+<title>CONCILIAÇÃO (financeiro) — referência v7 APROVADA</title>
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
 CONCILIAÇÃO — ARQUIVO-LEI v2 · 29/11/2026
@@ -59,6 +59,93 @@ v6 = EMENDA do pente de 01/12 20h12 ("tela antiga a gente tem opção de ver
 as contas conciliadas já e agora não tem — muito importante quando tem uma
 conciliada errada pra ir lá e ajustar") + dossiê de 20h19.
 v6 APROVADA pelo dono em 01/12 20h29 ("ok vamos fazer") — R114 + R115.
+
+v7 = CAMPANHA DAS PONTES, do pente de 01/12 22h33 ("antes agente tinha
+part aonde conectado com tela de cartão de crédito... e mesmo coisa com as
+empréstimos e com investimentos tipo agente tenha consórcio e capitalização
+— precisamos ter isso de volta, muito mais organizado e mais bonito") +
+dossiê das pontes. Pente de 22h54 ("tem como eu escolher manual?") →
+ESCOLHA MANUAL GARANTIDA incorporada à R116.
+v7 APROVADA pelo dono em 01/12 22h58 ("vamos fazer") — R116 + R117 + R118
++ curas de ferro.
+
+R116 — A PONTE TEM PORTA COM NOME E CANDIDATO. Fatura, parcela e aporte
+      existem na mesa desde sempre (os motores são os mesmos da tela
+      antiga e o reflexo nas telas donas funciona), mas moram ENTERRADAS
+      no ⌄ da etiqueta — o rádio-lista sem palpite só oferece conta e
+      categoria. A lei: quando o motor acha CANDIDATO (fatura aberta do
+      cartão no mês, parcela aberta com valor que bate, contrato de
+      investimento com parcela = valor), a porta entra NOMEADA no
+      rádio-lista, com o candidato na cara e na gramática R102:
+      "parcela de empréstimo → CEF · nº 34 · 2.988,34 ✓". Candidato
+      forte vira palpite com etiqueta própria (FATURA ciano · PARCELA
+      azul · APORTE teal) e cartão único estilo R112. Fatura paga a
+      maior: o quadro declara "+97,31 → acréscimo da fatura ✓" (campo
+      que já existe no motor) — mesma gramática do quadro da diferença.
+      Aporte leva os selos NÃO AFETA DRE e patrimônio ↑. QuickBooks
+      nomeia a porta na linha do feed ("Record as credit card payment");
+      o Xero nem cronograma de empréstimo tem — aqui o cronograma já
+      existe (R103), faltava a porta.
+
+      ESCOLHA MANUAL GARANTIDA (pente de 01/12 22h54: "tem como eu
+      escolher manual? parcela de empréstimo ou investimento ou
+      pagamento de cartão?"): as TRÊS pontes aparecem SEMPRE no
+      rádio-lista da linha sem resposta — escondida só no ⌄ NUNCA MAIS.
+      Sem candidato, a porta vem com "→" e abre o seletor ALI MESMO,
+      contido (R100): fatura → teus cartões com a fatura aberta de cada
+      um; parcela → teus contratos com a próxima parcela em aberto;
+      aporte → teus contratos de investimento com a parcela cadastrada.
+      A ordem do rádio segue o CHEIRO do texto (linha com "CONSORCIO"
+      sobe a ponte de aporte pro topo). Valor que não bate com a parcela
+      do contrato não trava a escolha manual: o seletor mostra o Δ de
+      cada contrato e o aporte grava o VALOR REAL da linha. O ⌄ completo
+      continua existindo por cima de tudo (R95).
+
+R117 — OS PEDAÇOS DO DIA SÃO UM GESTO SÓ (conta garantida, regra de
+      19/10). As linhas AMORTIZACAO/LIQUIDACAO CONTRATO-C61 do MESMO dia
+      se apresentam JUNTAS: um cartão só, etiqueta CONTA GARANTIDA, os
+      pedaços listados com a soma, e o palpite da parcela do contrato
+      PRINCIPAL quando a soma bate (caso real de 25/11: 7.353,39 +
+      2.636,78 + 244,18 = 10.234,35 = Sicredi nº 24). Um OK casa os 3.
+      Vínculo ao contrato principal, NUNCA despesa financeira (selo na
+      cara — principal como despesa distorce o Lucro Real). Hoje a regra
+      só roda no detalhe do contrato; na mesa o palpite devolve
+      NAO_CADASTRADO e o dono liga pedaço por pedaço no escuro (6 linhas
+      C61 soltas em prod).
+
+R118 — A VISTA CONTA TUDO (emenda da R114). Os 7 tipos entram na vista:
+      casamento · avulsa · parcela · fatura · aporte · transferência ·
+      só-categorizada — chip com contagem cada um, e o contador da porta
+      é a SOMA dos chips (número se prova, S17: 561 nos últimos 30 dias,
+      8.296 desde o começo; o 1.041/9.958 de antes contava linha marcada
+      por qualquer caminho, até as que a vista não listava). Alvo
+      visível por tipo: contrato·parcela, cartão·fatura, contrato de
+      investimento, par da transferência, categoria dada. Desfazer por
+      tipo: parcela/fatura/aporte pela porta da mesa (o motor já existe),
+      transferência pelo unpair, só-categorizada devolve a categoria
+      anterior. Período padrão: últimos 30 dias, rolante — a porta não
+      abre mais num mês recém-nascido quase vazio.
+
+      CURAS DE FERRO v7 (no sprint, sem desenho):
+      ① a rota da tela de Cartões ganha o carimbo que falta (defeito
+        1-de-1 achado em 01/12: casar pela tela de Cartões deixava a
+        linha PENDING);
+      ② desfazer-grupo chama desfazerBaixasDoGrupo (bomba desarmada);
+      ③ os 4 detectores de par de transferência viram UM — o
+        pareador-de-lei, com teste-espelho;
+      ④ o category-picker de despesas passa a usar secoesDoMenu;
+      ⑤ EXCLUIR em investimentos (o DELETE existe no servidor sem botão)
+        com dupla confirmação — e a mensagem que aponta pra botão
+        inexistente morre;
+      ⑥ sondas velhas do servidor: identificar o processo que escreve
+        .perf-serie.tsv, encerrar, e apagar .probe/.sonda da raiz.
+
+      BASE REAL (dossiê 01/12): 19 faturas casadas (1 paga a maior —
+      97,31 de acréscimo gravado no motor) · 75 parcelas (CEF nº34
+      2.988,34 ao centavo; Sicredi nº24 em 3 pedaços = 10.234,35) · 18
+      aportes em 4 contratos (as 2 CAPITALIZACAO 297,84 de 01/12 estão
+      na mesa HOJE — com o RG corrigido devem ganhar palpite) · 64
+      transferências e 213 só-categorizadas em 30 dias.
 
 R114 — A CONCILIADA MORA NA MESA (a mesa vira pra trás). A porta
       "✓ conciliadas · N" vive no topo da mesa e abre a vista das
@@ -399,6 +486,30 @@ body{background:#F4F5F7;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
 .flex-tel{display:flex;gap:40px;align-items:flex-start}
 .tel-notas{font-size:13px;color:#5A6475;max-width:420px;line-height:1.7;padding-top:8px}
 .tel-notas b{color:#0B1220}
+/* ═══ v7: as pontes (R116/R117) ═══ */
+.b-cai{background:linear-gradient(135deg,#00385E,#0C7DC4);box-shadow:0 3px 10px rgba(12,125,196,.45)}
+.m-fat{background:linear-gradient(135deg,#06B6D4,#0E7490)}
+.m-parc{background:linear-gradient(135deg,#3B82F6,#1D4ED8)}
+.m-apo{background:linear-gradient(135deg,#14B8A6,#0F766E)}
+.m-c61{background:linear-gradient(135deg,#6366F1,#4338CA)}
+.ctp{font-size:9px;font-weight:900;border-radius:999px;padding:3px 8px;letter-spacing:.4px;white-space:nowrap}
+.tt-par{background:rgba(59,130,246,.2);color:#93C5FD}
+.tt-fat{background:rgba(6,182,212,.2);color:#67E8F9}
+.tt-apo{background:rgba(20,184,166,.2);color:#5EEAD4}
+.tt-tra{background:rgba(139,92,246,.2);color:#C4B5FD}
+.tt-cat{background:rgba(148,163,184,.2);color:#CBD5E1}
+.pped{display:flex;flex-direction:column;gap:5px;margin-top:10px}
+.pped .pl{display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--ink2)}
+.pped .pl b{font-variant-numeric:tabular-nums;color:#BE123C;font-weight:800}
+.psum{border-top:1.5px dashed #E3D9C4;margin-top:4px;padding-top:7px;display:flex;justify-content:space-between;font-size:13.5px;font-weight:900}
+.psum b{font-variant-numeric:tabular-nums;color:#BE123C}
+.soma2{display:flex;gap:8px;align-items:baseline;border-top:1px solid #EDE4D0;margin-top:8px;padding-top:8px;font-size:12.5px;font-weight:800;color:var(--ink2)}
+.soma2 b{color:#92610A}
+.selo2{font-size:9px;font-weight:900;letter-spacing:.5px;border-radius:6px;padding:3px 8px;background:rgba(16,185,129,.14);color:#047857;border:1px solid rgba(16,185,129,.3);white-space:nowrap;display:inline-flex;align-items:center}
+.selo2.ng{background:rgba(99,102,241,.1);color:#4338CA;border-color:rgba(99,102,241,.3)}
+.selo2.ros{background:rgba(244,63,94,.08);color:#BE123C;border-color:rgba(244,63,94,.3)}
+.selet{margin:4px 0 6px 24px;border-left:2.5px dashed #D8CDB4;padding-left:12px}
+.selet .opt{margin-top:5px;padding:7px 12px;font-size:12.5px}
 /* ═══ v6: as conciliadas (R114/R115) ═══ */
 .btn-cnc{border:1px solid rgba(16,185,129,.45);border-radius:12px;padding:10px 16px;font-size:13px;font-weight:800;cursor:pointer;background:rgba(16,185,129,.12);color:#6EE7B7}
 .cnc-count{font-size:12px;color:var(--tinta2);white-space:nowrap} .cnc-count b{color:#fff;font-size:15px}
@@ -454,7 +565,7 @@ dialog p{font-size:13.5px;color:#5A6475;margin-bottom:6px}
     <span class="busca">/ buscar valor, nome, banco…</span>
     <button class="btn-turbo">⚡ modo turbo</button>
     <button class="btn-lote">✓ confirmar 6 prontos · L</button>
-    <button class="btn-cnc">✓ conciliadas · 1.041</button>
+    <button class="btn-cnc">✓ conciliadas · 561</button>
   </div>
 
   <div class="livros"><span class="lt">O BANCO DIZ</span><span></span><span class="lt dir">O SISTEMA RESPONDE</span></div>
@@ -465,20 +576,90 @@ dialog p{font-size:13.5px;color:#5A6475;margin-bottom:6px}
 </div>
 </div>
 
-<section class="secao" id="t1b"><div class="rot">TELA 1B — AS CONCILIADAS (a mesma mesa, virada pra trás · R114 R115)</div></section>
+<section class="secao" id="t1b"><div class="rot">TELA 1B — AS CONCILIADAS (a mesma mesa, virada pra trás · R114 R115 R118)</div></section>
 <div class="secao" style="padding-bottom:8px">
 <div class="mesa" id="w1b">
   <div class="mtopo">
     <h2>Conciliadas</h2>
-    <span class="cnc-count num"><b>1.041</b> em novembro · 9.958 desde o começo</span>
+    <span class="cnc-count num"><b>561</b> nos últimos 30 dias · 8.296 desde o começo</span>
     <span class="busca" style="flex:1;max-width:400px">/ buscar — extrato, conta, valor, nº da nota…</span>
-    <span class="per num">01/11 → 30/11 ⌄</span>
+    <span class="per num">últimos 30 dias ⌄</span>
     <span class="per">todos os bancos ⌄</span>
     <button class="btn-volta">← mesa</button>
   </div>
-  <div class="cnc-chips"><span class="cch on">todas · 1.041</span><span class="cch">com conta · 747</span><span class="cch">grupos N:1</span><span class="cch">avulsas</span><span class="cch">com diferença · 7</span></div>
+  <div class="cnc-chips"><span class="cch on">todas · 561</span><span class="cch">casamento · 247</span><span class="cch">avulsa · 17</span><span class="cch">parcela · 12</span><span class="cch">fatura · 2</span><span class="cch">aporte · 6</span><span class="cch">transferência · 64</span><span class="cch">só categoria · 213</span><span class="cch">com diferença · 7</span></div>
   <div id="cnc-rows"></div>
   <div class="cfoot num">↓ rolar carrega +100</div>
+</div>
+</div>
+
+<section class="secao" id="t1c"><div class="rot">TELA 1C — AS PONTES (fatura · parcela · aporte · conta garantida — R116 · R117)</div></section>
+<div class="secao" style="padding-bottom:8px">
+<div class="mesa" id="w1c">
+
+  <div class="mrow">
+    <div class="lado banco"><div class="topo1"><span class="bq b-ban">BANRISUL</span><span>23/11 · SAÍDA</span></div>
+      <div class="ds">PIX - MERCADO PAGO INSTITUICAO DE PAGAMENTO</div><div class="vl neg">− R$ 527,82</div></div>
+    <div class="meio"><button class="okc">OK<br>⏎</button><span class="mk">pagar fatura</span></div>
+    <div class="lado sist"><span class="modo m-fat">FATURA <i style="font-style:normal;opacity:.75">⌄</i></span>
+      <div class="linha-alvo"><div class="alvo">mercado pago · nov/2026</div><div class="dinheiro num">R$ 430,51</div></div>
+      <div class="sub2">trocar cartão ou fatura ⌄</div>
+      <div class="soma2 num">430,51 de 527,82 · <b>97,31 a mais</b></div>
+      <div class="evid"><span class="ev amb num">+97,31 → acréscimo da fatura ✓ rastro</span><span class="ev">fatura fica PAGA no cartão ✓</span></div></div>
+  </div>
+
+  <div class="mrow">
+    <div class="lado banco"><div class="topo1"><span class="bq b-cai">CAIXA</span><span>27/11 · SAÍDA</span></div>
+      <div class="ds">DEBITO PRESTA SIEMP</div><div class="vl neg">− R$ 2.988,34</div></div>
+    <div class="meio"><button class="okc off">✓</button><span class="mk">responder</span></div>
+    <div class="lado sist"><span class="modo m-parc">PARCELA <i style="font-style:normal;opacity:.75">⌄</i></span>
+      <div class="opt"><span class="rb"></span>parcela de empréstimo → CEF · nº 34<b>2.988,34</b><span class="ev" style="margin-left:8px">ao centavo ✓</span></div>
+      <div class="opt mais"><span class="rb"></span>outra conta a pagar…<b>→</b></div>
+      <div class="opt mais"><span class="rb"></span>despesa direta (categoria)…<b>→</b></div></div>
+  </div>
+
+  <div class="mrow">
+    <div class="lado banco"><div class="topo1"><span class="bq b-cai">CAIXA</span><span>01/12 · SAÍDA · ×2 hoje</span></div>
+      <div class="ds">CAPITALIZACAO RIO GRANDE</div><div class="vl neg">− R$ 297,84</div></div>
+    <div class="meio"><button class="okc">OK<br>⏎</button><span class="mk">confirmar</span></div>
+    <div class="lado sist"><span class="modo m-apo">APORTE <i style="font-style:normal;opacity:.75">⌄</i></span>
+      <div class="linha-alvo"><div class="alvo">Capitalização RG 297.84</div><div class="dinheiro num">R$ 297,84</div></div>
+      <div class="sub2">parcela cadastrada 297,84 · trocar contrato ⌄</div>
+      <div class="evid"><span class="ev">valor = parcela ✓</span><span class="selo2 ng">NÃO AFETA DRE</span><span class="ev rox">patrimônio ↑</span></div></div>
+  </div>
+
+  <div class="mrow">
+    <div class="lado banco"><div class="topo1"><span class="bq b-sic">SICREDI</span><span>25/11 · 3 SAÍDAS</span></div>
+      <div class="ds">AMORTIZACAO / LIQUIDACAO CONTRATO-C61***</div>
+      <div class="pped"><div class="pl"><span>AMORTIZACAO</span><b>− 7.353,39</b></div>
+        <div class="pl"><span>LIQUIDACAO</span><b>− 2.636,78</b></div>
+        <div class="pl"><span>LIQUIDACAO</span><b>− 244,18</b></div>
+        <div class="psum"><span>Σ os 3 pedaços</span><b class="num">− R$ 10.234,35</b></div></div></div>
+    <div class="meio"><button class="okc">OK<br>⏎</button><span class="mk">casar os 3</span></div>
+    <div class="lado sist"><span class="modo m-c61">CONTA GARANTIDA <i style="font-style:normal;opacity:.75">⌄</i></span>
+      <div class="linha-alvo"><div class="alvo">Sicredi · parcela nº 24</div><div class="dinheiro num">R$ 10.234,35</div></div>
+      <div class="sub2">3 pedaços somam a parcela ✓ · trocar parcela ⌄</div>
+      <div class="evid"><span class="ev">soma ao centavo ✓</span><span class="ev rox">vínculo ao contrato principal</span><span class="selo2 ros">NUNCA DESPESA FINANCEIRA</span></div></div>
+  </div>
+
+  <div class="mrow">
+    <div class="lado banco"><div class="topo1"><span class="bq b-cai">CAIXA</span><span>10/11 · SAÍDA</span></div>
+      <div class="ds">ADMINISTRADORA DE CONSORCIO NAC</div><div class="vl neg">− R$ 669,31</div></div>
+    <div class="meio"><button class="okc off">✓</button><span class="mk">responder</span></div>
+    <div class="lado sist"><span class="modo m-ros">RESPONDER <i style="font-style:normal;opacity:.75">⌄</i></span>
+      <div class="opt" style="border-color:#0F766E"><span class="rb" style="border-color:#0F766E;background:radial-gradient(circle,#0F766E 42%,transparent 48%)"></span>aporte em investimento…<b>⌄</b></div>
+      <div class="selet">
+        <div class="opt"><span class="rb"></span>Consórcio Banco Caixa<b>642,95</b><span class="ev amb num" style="margin-left:8px">Δ 26,36 · grava 669,31</span></div>
+        <div class="opt mais"><span class="rb"></span>Consórcio Banrisul<b>1.478,51</b></div>
+        <div class="opt mais"><span class="rb"></span>Capitalização RG 297.84<b>297,84</b></div>
+        <div class="opt mais"><span class="rb"></span>Capitalização RG 70<b>70,02</b></div>
+      </div>
+      <div class="opt mais"><span class="rb"></span>pagamento de fatura…<b>→</b></div>
+      <div class="opt mais"><span class="rb"></span>parcela de empréstimo…<b>→</b></div>
+      <div class="opt mais"><span class="rb"></span>outra conta a pagar…<b>→</b></div>
+      <div class="opt mais"><span class="rb"></span>despesa direta (categoria)…<b>→</b></div></div>
+  </div>
+
 </div>
 </div>
 
@@ -617,7 +798,27 @@ const CAIXA={total:17,feitas:6,pares:1};
 /* ── v6: as conciliadas (R114/R115) — dados reais do dossiê 01/12 ── */
 const CONCILIADAS_VISTA={sobreviveReload:true,buscaAcha:['extrato','conta','valor','nº da nota'],
  periodo:true,banco:true,grupoInteiro:true,avulsaSempre:true,rolagem:'continua-100',paginacao25:false,
- linkDireto:true,trocarCategoriaInline:true,portaR85:true,novembro:1041,desde:9958,comConta:747,comDiferenca:7};
+ linkDireto:true,trocarCategoriaInline:true,portaR85:true,periodo30d:561,desde:8296,comConta:747,comDiferenca:7,
+ periodoPadrao:'ultimos-30-dias'};
+
+/* ── v7: as pontes (R116/R117) e a vista completa (R118) ── */
+const PONTES={
+ fatura:{banco:527.82,fatura:430.51,aMais:97.31,destino:'acréscimo da fatura',cartao:'mercado pago',mes:'nov/2026',ficaPagaNoCartao:true},
+ parcela:{banco:2988.34,contrato:'CEF',n:34,exato:true,portaNomeadaNoRadio:true},
+ aporte:{banco:297.84,contrato:'Capitalização RG 297.84',parcela:297.84,vezesHoje:2,afetaDre:false,patrimonioSobe:true},
+ c61:{pedacos:[7353.39,2636.78,244.18],soma:10234.35,contrato:'Sicredi',n:24,umGestoCasaOs3:true,
+      vinculoAoPrincipal:true,nuncaDespesaFinanceira:true},
+ portaNomeadaSoComCandidato:true,colapsoCompletoSempre:true,etiquetas:['FATURA','PARCELA','APORTE','CONTA GARANTIDA'],
+ escolhaManual:{sempreNoRadio:true,nuncaSoNoColapso:true,inline:true,contido:true,ordemPeloCheiro:true,
+  seletores:{fatura:'cartão + fatura aberta',parcela:'contrato + próxima parcela',aporte:'contrato de investimento'},
+  aporteGravaValorReal:true,caso:{linha:669.31,contrato:'Consórcio Banco Caixa',parcela:642.95,delta:26.36}}};
+const TIPOS_VISTA={casamento:{d30:247,total:747},avulsa:{d30:17,total:22},parcela:{d30:12,total:75},
+ fatura:{d30:2,total:18},aporte:{d30:6,total:18},transferencia:{d30:64,total:347},categoria:{d30:213,total:7069}};
+const DESFAZER_POR_TIPO={casamento:'mesa',avulsa:'mesa',parcela:'mesa',fatura:'mesa',aporte:'mesa',
+ transferencia:'unpair',categoria:'devolve-anterior'};
+const CURAS_V7={carimboRotaCartoes:true,baixaParcialNoDesfazerGrupo:true,detectoresUnificados:4,
+ pareadorDeLei:true,categoryPickerUsaSecoesDoMenu:true,excluirInvestimentos:true,duplaConfirmacao:true,
+ msgBotaoInexistenteMorre:true,sondasVelhasInvestigadas:true};
 const DESFAZER_DEVOLVE={contaAberta:true,dataOriginal:true,notaLimpa:true,filhoMorre:true,
  linhaVoltaPraMesa:true,statusVolta:true,rastroComUsuario:true,
  categoriaFica:true,categoriaAnteriorNoRastro:true,
@@ -648,8 +849,18 @@ const CONCILIADAS=[
   cat:'Matéria-Prima - Alimentos',dif:{v:61.38,motivo:'JUROS',destino:'Juros e Multas Bancárias'},
   quem:'yussef',quando:'30/11 20:04',confirmInline:true},
  {tipo:'grupo',am:true,bq:'b-ban',bk:'BANRISUL',d:'28/11',ds:'PAGAMENTO FORNECEDOR FRIGORIFICO',v:-4812.30,n:3,
-  conta:{ds:'soma de 3 notas do fornecedor',sub:'soma fecha ✓',v:4812.30},
+  conta:{ds:'soma de 3 notas do fornecedor',sub:'soma fecha ✓',v:4812.30},exato:true,
   cat:'Matéria-Prima - Alimentos',quem:'tiele',quando:'28/11 16:40'},
+ {tipo:'parcela',bq:'b-ban',bk:'BANRISUL',d:'26/11',ds:'EMPRESTIMO',v:-2340.45,tp:'PARCELA',tpc:'tt-par',
+  alvo:'contrato Banrisul · parcela nº 61',exato:true},
+ {tipo:'fatura',bq:'b-sto',bk:'STONE',d:'23/11',ds:'CARTOES CAIXA VISA PJ - Pagamento',v:-480.77,tp:'FATURA',tpc:'tt-fat',
+  alvo:'banco caixa · fatura nov/2026',exato:true},
+ {tipo:'aporte',bq:'b-ban',bk:'BANRISUL',d:'10/11',ds:'PAGAMENTO CONSORCIO',v:-1478.51,tp:'APORTE',tpc:'tt-apo',
+  alvo:'Consórcio Banrisul · aporte',exato:true},
+ {tipo:'transferencia',am:true,bq:'b-ban',bk:'BANRISUL',d:'28/11',ds:'PIX ENVIADO - CONTA STONE',v:-15000.00,tp:'TRANSF',tpc:'tt-tra',
+  alvo:'par: entrada 15.000,00 na stone · 28/11',exato:true,quem:'yussef',quando:'28/11 10:05'},
+ {tipo:'categoria',am:true,bq:'b-sic',bk:'SICREDI',d:'27/11',ds:'TAR MANUT CONTA',v:-89.90,tp:'CATEGORIA',tpc:'tt-cat',
+  alvo:'categoria dada: Tarifas Bancárias',quem:'tiele',quando:'27/11 08:15'},
  {tipo:'avulsa',am:true,bq:'b-sic',bk:'SICREDI',d:'25/11',ds:'TAR PACOTE SERVICOS',v:-49.90,
   cat:'Tarifas Bancárias',motivo:'tarifa mensal',quem:'yussef',quando:'25/11 09:12'},
 ];
@@ -729,7 +940,7 @@ const PINOS=[
     && V.avulsaSempre && V.rolagem==='continua-100' && V.paginacao25===false && V.linkDireto
     && V.trocarCategoriaInline && V.portaR85
     && t.has('par') && t.has('grupo') && t.has('avulsa')
-    && V.novembro===1041 && V.desde===9958
+    && V.periodo30d===561 && V.desde===8296
     && o.dif.v===35.46 && dv.dif.v===68.49 && !!rg && !rg.dif
     && Math.abs(o.conta.v+o.dif.v-Math.abs(o.v))<0.01 && Math.abs(dv.conta.v+dv.dif.v-Math.abs(dv.v))<0.01;}],
  ['P29 R115 desfazer devolve TUDO: conta aberta + data original + notes limpo + filho morto + linha volta + status volta + rastro; categoria FICA (anterior no rastro); confirm() nativo morto → confirmação inline; ajuste antigo desfazível na mesa',()=>{
@@ -740,6 +951,34 @@ const PINOS=[
     && CONCILIADAS.some(c=>c.confirmInline);}],
  ['P30 R95 checklist: as 8 funções da tela antiga atravessam vivas, cada uma ganhando algo',()=>{
    return CHECKLIST_R95_CNC.length===8 && CHECKLIST_R95_CNC.every(x=>x.viva===true && x.ganha.length>3);}],
+ ['P31 R116 porta com nome e candidato: fatura 430,51+97,31=527,82 com acréscimo e fica paga; parcela CEF nº34 ao centavo NOMEADA no rádio; aporte = parcela cadastrada, não afeta DRE, ×2 hoje; porta nomeada só com candidato; ⌄ completo sempre',()=>{
+   const P=PONTES;
+   return Math.abs(P.fatura.fatura+P.fatura.aMais-P.fatura.banco)<0.005 && P.fatura.ficaPagaNoCartao
+    && P.parcela.exato && P.parcela.banco===2988.34 && P.parcela.portaNomeadaNoRadio
+    && P.aporte.banco===P.aporte.parcela && P.aporte.afetaDre===false && P.aporte.vezesHoje===2 && P.aporte.patrimonioSobe
+    && P.portaNomeadaSoComCandidato && P.colapsoCompletoSempre && P.etiquetas.length===4
+    && P.escolhaManual.sempreNoRadio && P.escolhaManual.nuncaSoNoColapso && P.escolhaManual.inline
+    && P.escolhaManual.ordemPeloCheiro && Object.keys(P.escolhaManual.seletores).length===3
+    && P.escolhaManual.aporteGravaValorReal
+    && Math.abs(P.escolhaManual.caso.linha-P.escolhaManual.caso.parcela-P.escolhaManual.caso.delta)<0.005;}],
+ ['P32 R117 conta garantida: os 3 pedaços do dia somam a parcela ao centavo (7.353,39+2.636,78+244,18=10.234,35 → Sicredi nº24), um gesto casa os 3, vínculo ao principal, NUNCA despesa financeira',()=>{
+   const C=PONTES.c61, s=C.pedacos.reduce((a,b)=>a+b,0);
+   return C.pedacos.length===3 && Math.abs(s-C.soma)<0.005 && C.n===24
+    && C.umGestoCasaOs3 && C.vinculoAoPrincipal && C.nuncaDespesaFinanceira;}],
+ ['P33 R118 a vista conta tudo: 7 tipos com chip, contador = soma dos chips (561 em 30d · 8.296 total), alvo visível nos tipos novos, desfazer mapeado por tipo (transferência=unpair, categoria=devolve anterior), período padrão 30 dias',()=>{
+   const T=TIPOS_VISTA, ks=Object.keys(T);
+   const s30=ks.reduce((a,k)=>a+T[k].d30,0), stot=ks.reduce((a,k)=>a+T[k].total,0);
+   const novos=CONCILIADAS.filter(c=>c.tp);
+   return ks.length===7 && s30===CONCILIADAS_VISTA.periodo30d && stot===CONCILIADAS_VISTA.desde
+    && novos.length===5 && novos.every(c=>c.alvo && c.alvo.length>5)
+    && Object.keys(DESFAZER_POR_TIPO).length===7 && DESFAZER_POR_TIPO.transferencia==='unpair'
+    && DESFAZER_POR_TIPO.categoria==='devolve-anterior' && DESFAZER_POR_TIPO.parcela==='mesa'
+    && CONCILIADAS_VISTA.periodoPadrao==='ultimos-30-dias';}],
+ ['P34 curas de ferro v7: carimbo da rota de Cartões, baixa parcial no desfazer-grupo, 4 detectores viram o pareador-de-lei, category-picker unificado, EXCLUIR em investimentos com dupla confirmação, sondas velhas investigadas',()=>{
+   const C=CURAS_V7;
+   return C.carimboRotaCartoes && C.baixaParcialNoDesfazerGrupo && C.detectoresUnificados===4 && C.pareadorDeLei
+    && C.categoryPickerUsaSecoesDoMenu && C.excluirInvestimentos && C.duplaConfirmacao
+    && C.msgBotaoInexistenteMorre && C.sondasVelhasInvestigadas;}],
 ];
 function rodaPinos(){const f=[];for(const[n,fn]of PINOS){let ok=false;try{ok=!!fn()}catch(e){ok=false}if(!ok)f.push(n)}
  if(f.length)throw new Error('PINOS FALHARAM: '+f.join(' | '));return 'PINOS OK'}
@@ -820,21 +1059,22 @@ function render(){
 function renderCnc(){
  const m=document.getElementById('cnc-rows'); if(!m) return;
  CONCILIADAS.forEach(c=>{
-  const tipoChip=c.tipo==='grupo'?`<span class="ev rox" style="margin-left:8px;flex:0 0 auto">GRUPO · ${c.n} NOTAS</span>`:(c.tipo==='avulsa'?`<span class="ev amb" style="margin-left:8px;flex:0 0 auto">AVULSA</span>`:'');
+  const tipoChip=c.tp?`<span class="ctp ${c.tpc}" style="margin-left:8px;flex:0 0 auto">${c.tp}</span>`:(c.tipo==='grupo'?`<span class="ev rox" style="margin-left:8px;flex:0 0 auto">GRUPO · ${c.n} NOTAS</span>`:(c.tipo==='avulsa'?`<span class="ev amb" style="margin-left:8px;flex:0 0 auto">AVULSA</span>`:''));
   const amostra=c.am?`<span class="ev" style="margin-left:6px;opacity:.6;flex:0 0 auto;background:rgba(255,255,255,.1);color:#93A0BC">~ amostra</span>`:'';
-  const dir=c.tipo==='avulsa'
+  const dir=c.alvo?`<div class="cds2">${c.alvo}</div>`
+   :(c.tipo==='avulsa'
    ?`<div class="cds2">arquivada como despesa avulsa<span class="csub"> · motivo: ${c.motivo}</span></div>`
-   :`<div class="cds2">${c.conta.ds}${c.conta.sub?`<span class="csub"> · ${c.conta.sub}</span>`:''}</div>`;
-  const dif=c.tipo==='avulsa'?'':(c.dif?`<span class="cdif num">+${fmt(c.dif.v)} ${c.dif.motivo.toLowerCase()}</span>`:`<span class="cdif zero">ao centavo ✓</span>`);
-  const acao=c.tipo==='avulsa'?`<span class="cdesf">↩ trazer de volta</span>`:`<span class="cdesf">desfazer</span>`;
+   :`<div class="cds2">${c.conta.ds}${c.conta.sub?`<span class="csub"> · ${c.conta.sub}</span>`:''}</div>`);
+  const dif=c.dif?`<span class="cdif num">+${fmt(c.dif.v)} ${c.dif.motivo.toLowerCase()}</span>`:(c.exato?`<span class="cdif zero">ao centavo ✓</span>`:'');
+  const acao=c.tipo==='avulsa'?`<span class="cdesf">↩ trazer de volta</span>`:(c.tipo==='transferencia'?`<span class="cdesf">desfazer (par)</span>`:`<span class="cdesf">desfazer</span>`);
   m.appendChild(el(`<div class="crow${c.exp?' on':''}">
    <div class="cdata"><span>${c.d}</span><span class="bq ${c.bq}">${c.bk}</span></div>
    <div class="cds"><span class="ct">${c.ds}</span>${tipoChip}${amostra}</div>
    <div class="cvl num">− ${fmt(Math.abs(c.v))}</div>
    <div class="seta">⇄</div>
    ${dir}
-   <div class="cpills"><span class="ccat">${c.cat}</span>${dif}</div>
-   <div class="cquem">${c.quem} · ${c.quando}</div>
+   <div class="cpills">${c.cat?`<span class="ccat">${c.cat}</span>`:''}${dif}</div>
+   <div class="cquem">${c.quem?`${c.quem} · ${c.quando}`:'—'}</div>
    ${acao}</div>`));
   if(c.confirmInline) m.appendChild(el(`<div class="cconf"><span>desfazer este casamento?</span><span class="num" style="font-weight:700;opacity:.85">a linha volta pra mesa · a conta reabre · ${fmt(c.dif.v)} sai do DRE</span><b class="sim">desfazer</b><b class="nao">não</b></div>`));
   if(c.exp) m.appendChild(el(`<div class="cexp">

@@ -19,6 +19,8 @@ import { handleApiError } from '@/lib/api/handle-error'
 import { JanelaBancariaNoFlexivelError, ehJanelaBancaria } from '@/lib/loans/janela-bancaria'
 import { vincularPagamentoDeParcela, VinculoDeParcelaError } from '@/lib/loans/vincular-pagamento'
 import { desfazerVinculoDeParcela, DesfazerVinculoError } from '@/lib/loans/desfazer-vinculo'
+import { carimbarSeTemVinculo } from '@/lib/conciliacao/carimbar-vinculo'
+import { logAudit } from '@/lib/audit'
 
 interface Params {
   params: Promise<{ id: string; loanId: string; number: string }>
@@ -56,9 +58,23 @@ export async function POST(request: NextRequest, { params }: Params) {
       return NextResponse.json({ erro: e.message, code: e.code }, { status: 422 })
     }
 
-    const r = await prisma.$transaction((db) =>
-      vincularPagamentoDeParcela({ db, companyId: empresaId, loanId, installmentNumber: number, transactionIds }),
-    )
+    const r = await prisma.$transaction(async (db) => {
+      const v = await vincularPagamentoDeParcela({ db, companyId: empresaId, loanId, installmentNumber: number, transactionIds })
+      /**
+       * ⭐⭐ v7 P34 + REGRA 14 (01/12) — o IRMÃO da rota de Cartões: o vínculo nascia e a linha
+       * ficava `PENDING`. O carimbo é o choke-point de sempre (relê o vínculo, nunca a intenção);
+       * dentro da MESMA transação: vínculo e carimbo nascem juntos ou nenhum nasce.
+       */
+      for (const txId of transactionIds) await carimbarSeTemVinculo(db, txId, empresaId)
+      return v
+    })
+    // ⭐ o rastro por LINHA (é por ela que o dono procura) — a vista das conciliadas lê quem·quando daqui
+    for (const txId of transactionIds) {
+      await logAudit(ctx, {
+        action: 'UPDATE', entityType: 'Transaction', entityId: txId,
+        metadata: { gesto: 'PARCELA_EMPRESTIMO', loanId, installmentNumber: number, pedacos: transactionIds.length, origem: 'parcela-do-contrato' },
+      }).catch(() => {})
+    }
     return NextResponse.json({
       ok: true,
       status: r.status,

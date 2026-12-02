@@ -10,6 +10,8 @@
 // TRANSFER herda o dedupHash da transação ORIGINAL DAQUELA conta. Re-import
 // do OFX bate na constraint UNIQUE e skipa naturalmente. Zero duplicação.
 
+import { parDeLei, diaDe, type LinhaDoPar } from './pareador-de-lei'
+import { CENT_TOLERANCE, MAX_DELTA_DAYS } from './score-pair'
 import type { Prisma } from '@prisma/client'
 import { TransferValidationError } from './validate'
 
@@ -65,9 +67,7 @@ export interface PairPendentesOperations {
   auditMetadata: PairPendentesAuditMetadata
 }
 
-const CENT = 0.01
 const MS_PER_DAY = 24 * 60 * 60 * 1000
-const MAX_DATE_DELTA_DAYS = 3
 
 export function buildPairPendentes(
   input: BuildPairPendentesInput,
@@ -105,10 +105,14 @@ export function buildPairPendentes(
     )
   }
 
-  // Valores devem coincidir (tolerância 1 centavo)
-  if (Math.abs(txA.amount - txB.amount) > CENT) {
+  /**
+   * ⭐⭐ v7 P34 (01/12) — A RÉGUA É A DO PAREADOR DE LEI (±0,015 · D±3 por DIA). Este detector
+   * tinha a sua (`CENT = 0.01` e a janela em MILISSEGUNDOS): um par que a lei aceita (1,5 centavo,
+   * ou D+3 com a hora mais tarde) era RECUSADO aqui. As mensagens dizem por que; quem decide é `parDeLei`.
+   */
+  if (Math.abs(Math.abs(txA.amount) - Math.abs(txB.amount)) > CENT_TOLERANCE) {
     throw new TransferValidationError(
-      `Valores divergem: ${txA.amount} vs ${txB.amount} (tolerância R$ 0,01)`,
+      `Valores divergem: ${txA.amount} vs ${txB.amount} (tolerância R$ 0,015)`,
     )
   }
 
@@ -118,11 +122,16 @@ export function buildPairPendentes(
 
   // Datas próximas (±3 dias). Defensivo — a rota /candidatas já filtra,
   // mas o caller poderia chamar com IDs arbitrários.
-  const deltaDays = Math.abs(txA.date.getTime() - txB.date.getTime()) / MS_PER_DAY
-  if (deltaDays > MAX_DATE_DELTA_DAYS) {
+  const deltaDays = Math.abs(Math.round(Date.parse(`${diaDe(txA.date)}T00:00:00Z`) / MS_PER_DAY) - Math.round(Date.parse(`${diaDe(txB.date)}T00:00:00Z`) / MS_PER_DAY))
+  if (deltaDays > MAX_DELTA_DAYS) {
     throw new TransferValidationError(
-      `Datas distantes: ${deltaDays.toFixed(1)} dias (máximo ${MAX_DATE_DELTA_DAYS})`,
+      `Datas distantes: ${deltaDays} dias (máximo ${MAX_DELTA_DAYS})`,
     )
+  }
+  // ⛔ a decisão final é UMA função — as checagens acima só explicam a recusa
+  const linha = (t: typeof txA): LinhaDoPar => ({ id: t.id, bankAccountId: t.bankAccountId, contaDaCasa: true, type: t.type, amount: t.amount, dia: diaDe(t.date), description: '' })
+  if (!parDeLei(linha(txA), linha(txB))) {
+    throw new TransferValidationError('Este par não passa na régua do pareador de lei (contas diferentes, sentidos opostos, valor ±0,015, D±3).')
   }
 
   // ============================================================

@@ -17,7 +17,7 @@ import { join } from 'node:path'
 import vm from 'node:vm'
 import { renderToStaticMarkup } from 'react-dom/server'
 import * as M from '@/lib/conciliacao/regua-da-mesa'
-import { PELE, ACABAMENTO, VIDA, GRAMATICA, CASAMENTO, CONCILIADAS } from '@/lib/conciliacao/pele-da-mesa'
+import { PELE, ACABAMENTO, VIDA, GRAMATICA, CASAMENTO, CONCILIADAS, PONTES } from '@/lib/conciliacao/pele-da-mesa'
 import { LinhaConciliada } from '@/components/conciliacao/mesa/vista-das-conciliadas'
 import { LOTE_DAS_CONCILIADAS, FILTROS_DAS_CONCILIADAS, alvosDaTrocaDeCategoria, type ConciliadaDTO } from '@/lib/conciliacao/conciliadas'
 import { SocioNaMesa } from '@/components/conciliacao/mesa/socio-na-mesa'
@@ -28,6 +28,12 @@ import { quasePalpitesPorNome } from '@/lib/conciliacao/quase-palpite'
 import type { ContaAberta } from '@/lib/conciliacao/mesa-extras'
 import type { LinhaDoPar } from '@/lib/transfers/pareador-de-lei'
 import { LinhaDaMesa, EtiquetaDeModo, type ApoioDaMesa, type LinhaDaCaixaDTO } from '@/components/conciliacao/mesa/linha-da-mesa'
+import { LinhaDaContaGarantida } from '@/components/conciliacao/mesa/linha-da-conta-garantida'
+import { pontesDaLinha, ordemDasPontes, alvosDaPonte, somaDaFatura, etiquetaDasPontes, ACRESCIMO_DA_FATURA, type ApoioDasPontes } from '@/lib/conciliacao/pontes-da-mesa'
+import { gruposDaContaGarantida, parcelaDosPedacos } from '@/lib/conciliacao/conta-garantida-na-mesa'
+import { CHIPS_DA_VISTA, DESFAZER_DO_TIPO, ultimos30Dias, tipoDaLinha } from '@/lib/conciliacao/conciliadas'
+import type { OpcaoDeContrato, OpcaoDeAporte } from '@/lib/conciliacao/sub-portas'
+import type { FaturaPraQuitar } from '@/lib/credit-card-pj/faturas-pra-quitar'
 
 const RAIZ = join(__dirname, '..', '..')
 const LEI = readFileSync(join(RAIZ, 'docs/conciliacao-referencia.html'), 'utf8')
@@ -69,13 +75,13 @@ function pinosContraALib() {
     trecho('const SAIDA2500=', 'const ENTRADA2500='), trecho('const ENTRADA2500=', '/* R82'),
     trecho('const MESA=[', '/* ══════════ PINOS'), trecho('const PINOS=[', '/* ══════════ RENDER'),
   ].join('\n')
-  vm.runInContext(`${constantes}\n;globalThis.__lei={PINOS,rodaPinos,MESA,CAIXA}`, ctx)
+  vm.runInContext(`${constantes}\n;globalThis.__lei={PINOS,rodaPinos,MESA,CAIXA,PONTES,TIPOS_VISTA,DESFAZER_POR_TIPO,CURAS_V7}`, ctx)
   return (ctx as { __lei: { PINOS: [string, () => boolean][]; rodaPinos: () => string } }).__lei
 }
 
 describe('a lei é a aprovada e roda', () => {
   it('título exato + o script da lei passa os pinos dela em node', () => {
-    expect(LEI).toContain('<title>CONCILIAÇÃO (financeiro) — referência v6 APROVADA</title>')
+    expect(LEI).toContain('<title>CONCILIAÇÃO (financeiro) — referência v7 APROVADA</title>')
     const ctx: Record<string, unknown> = { console: { log: () => {} } }
     vm.createContext(ctx)
     vm.runInContext(`${SCRIPT}\n;globalThis.__r=rodaPinos()`, ctx)
@@ -83,10 +89,10 @@ describe('a lei é a aprovada e roda', () => {
   })
 })
 
-describe('⭐ os 30 pinos da lei contra a LIB REAL', () => {
+describe('⭐ os 34 pinos da lei contra a LIB REAL', () => {
   const L = pinosContraALib()
-  it('são 30, e TODOS passam com as funções da lib no lugar das da lei', () => {
-    expect(L.PINOS).toHaveLength(30)
+  it('são 34, e TODOS passam com as funções da lib no lugar das da lei', () => {
+    expect(L.PINOS).toHaveLength(34)
     const falhos = L.PINOS.filter(([, fn]) => { try { return !fn() } catch { return true } }).map(([n]) => n)
     expect(falhos).toEqual([])
   })
@@ -152,11 +158,16 @@ describe('⭐ R99 — a tecla "/" e o modo da resposta (lib)', () => {
     expect(M.alvoDaBarra({ palpite: false, par: true, desconhecido: false, sentido: 'SAIDA' })).toBe('MESA')
     expect(M.alvoDaBarra({ palpite: false, par: false, desconhecido: true, sentido: 'SAIDA' })).toBe('MESA')
   })
-  it('as 9 ETIQUETAS são exatamente as da mesa da lei (texto e cor da classe) — v4 traz RETIRADA DE SÓCIO', () => {
+  it('as 9 ETIQUETAS da mesa são exatamente as da lei (texto e cor da classe) — v4 traz RETIRADA DE SÓCIO; v7 soma as 4 das PONTES', () => {
     const L = pinosContraALib() as unknown as { MESA: { modo: string; mcls: string }[] }
     const daLei = new Map(L.MESA.map((l) => [l.modo, l.mcls.replace('m-', '')]))
-    const daLib = new Map(Object.values(M.ETIQUETAS).map((e) => [e.texto, e.tom]))
+    const PONTE_TONS = ['fat', 'parc', 'apo', 'c61']
+    const daLib = new Map(Object.values(M.ETIQUETAS).filter((e) => !PONTE_TONS.includes(e.tom)).map((e) => [e.texto, e.tom]))
     expect(daLib).toEqual(daLei)
+    // ⭐ v7 — as 4 das pontes: texto e classe da TELA 1C (a lei pinta sem sombra)
+    expect(Object.values(M.ETIQUETAS).filter((e) => PONTE_TONS.includes(e.tom)).map((e) => `${e.texto}|${e.tom}`)).toEqual(['FATURA|fat', 'PARCELA|parc', 'APORTE|apo', 'CONTA GARANTIDA|c61'])
+    for (const [tom, c] of Object.entries(PONTES.modo)) expect(regra(`.m-${tom}`), tom).toBe(`background:${c.fundo}`)
+    for (const t of ['FATURA', 'PARCELA', 'APORTE', 'CONTA GARANTIDA']) expect(LEI).toContain(`m-${({ FATURA: 'fat', PARCELA: 'parc', APORTE: 'apo', 'CONTA GARANTIDA': 'c61' } as Record<string, string>)[t]}">${t} <i`)
     for (const [tom, c] of Object.entries(VIDA.modo)) {
       expect(regra(`.m-${tom}`), tom).toBe(`background:${c.fundo};box-shadow:${c.sombra}`)
     }
@@ -277,6 +288,8 @@ describe('R82 — a linha da mesa renderizada', () => {
     const h = render(base({ id: 'oesa', valor: 700.47, data: '2026-11-30', descricao: LINHA_OESA.descricao, conta: 'stone' }))
     expect(opcoes(h)).toEqual([
       'opcao:OESA COMERCIO E REPR. · venceu 25/11 · NF 51.340 ✓', 'opcao:OESA COMERCIO E REPR. · vence 09/12 · NF 51.999 ✓',
+      // ⭐ v7 R116 — as TRÊS pontes SEMPRE no rádio (sem candidato: "…→", abrem o seletor ali mesmo)
+      'mais:pagamento de fatura…', 'mais:parcela de empréstimo…', 'mais:aporte em investimento…',
       'mais:outra conta a pagar…', 'mais:despesa direta (categoria)…',
     ])
     expect([...h.matchAll(/data-quase="([^"]+)"/g)].map((m) => m[1])).toEqual(['oesa1', 'oesa2'])
@@ -293,7 +306,8 @@ describe('R82 — a linha da mesa renderizada', () => {
   it('⭐ R102 — as portas são da MESMA espécie (linha-opção), tracejadas; e a lista mostra no máximo 2 quase-palpites', () => {
     const h = render(base({ id: 'oesa', valor: 700.47, data: '2026-11-30', descricao: LINHA_OESA.descricao }))
     const estilos = [...h.matchAll(/<button[^>]*data-opt="(opcao|mais)"[^>]*style="([^"]*)"/g)].map((m) => `${m[1]}|${/border:1\.5px (dashed|solid)/.exec(m[2])?.[1]}`)
-    expect(estilos).toEqual(['opcao|solid', 'opcao|solid', 'mais|dashed', 'mais|dashed'])
+    // ⭐ v7 R116 — as 3 pontes sem candidato entram tracejadas entre os quase e as 2 portas (P31 sempreNoRadio)
+    expect(estilos).toEqual(['opcao|solid', 'opcao|solid', 'mais|dashed', 'mais|dashed', 'mais|dashed', 'mais|dashed', 'mais|dashed'])
     const tres = M.opcoesDoSemPalpite('SAIDA', [1, 2, 3].map((i) => ({ contaId: `q${i}`, texto: `q${i}`, valor: i, diferenca: i })))
     expect(tres.map((o) => o.chave)).toEqual(['q1', 'q2', 'outra-conta', 'direta'])
   })
@@ -334,11 +348,13 @@ describe('R82 — a linha da mesa renderizada', () => {
     ]
     for (const h of estados) expect(visivel(h).match(/\p{Extended_Pictographic}/gu) ?? []).toEqual([])
   })
-  it('⭐ as 9 etiquetas renderizam com o texto e a cor da lei; com troca, o ⌄ vem junto', () => {
+  it('⭐ as 13 etiquetas renderizam com o texto e a cor da lei; com troca, o ⌄ vem junto', () => {
+    expect(Object.keys(M.ETIQUETAS)).toHaveLength(13)
     for (const [modo, e] of Object.entries(M.ETIQUETAS)) {
       const h = renderToStaticMarkup(<EtiquetaDeModo modo={modo as M.ModoDaResposta} />)
       expect(h, modo).toContain(`>${e.texto}</span>`)
-      expect(h, modo).toContain(`background:${VIDA.modo[e.tom].fundo}`)
+      const cor = e.tom === 'fat' || e.tom === 'parc' || e.tom === 'apo' || e.tom === 'c61' ? PONTES.modo[e.tom] : VIDA.modo[e.tom]
+      expect(h, modo).toContain(`background:${cor.fundo}`)
     }
     expect(renderToStaticMarkup(<EtiquetaDeModo modo="CASAR_CONTA" onTrocar={() => {}} />)).toMatch(/<button[^>]*>CASAR CONTA<i[^>]*>⌄<\/i><\/button>/)
   })
@@ -544,7 +560,7 @@ describe('⭐⭐ v5 — R112 ESCOLHEU, ESCOLHIDO + R113 a categoria no casamento
   it('⛔ TRAVA (uso, sem comentário): o clique no quase NUNCA volta a abrir a lista geral; teclado 1/2 e Esc/← pelo mesmo caminho', () => {
     const LINHA = ler('components/conciliacao/mesa/linha-da-mesa.tsx')
     const MESA = ler('components/conciliacao/mesa/mesa-de-dois-livros.tsx')
-    expect(LINHA).toContain("onClick={o.acao === 'CONTA' ? () => entrarNoCasamento(o.chave) :")
+    expect(LINHA).toContain("onClick={() => entrarNoCasamento(o.chave)} dados={{ 'data-quase': o.chave }}")
     expect(LINHA).not.toContain('abrirBusca([o.chave])')
     expect(LINHA).not.toMatch(/abrirBusca\(\[/)
     // a tecla e o clique chamam a MESMA função
@@ -564,6 +580,7 @@ describe('⭐⭐ v6 — R114 a conciliada mora na mesa + R115 o desfazer na linh
     linhaId: o.linhaId ?? 'x', tipo: 'par', data: '2026-11-30T12:00:00.000Z', banco: { id: 'b', nome: 'stone' }, descricao: o.descricao ?? '', valor: o.valor ?? 0,
     contas: [o.conta], categoria: o.conta.categoria, categoriaDaLinha: o.conta.categoria?.id ?? null, diferenca: o.diferenca ?? null, avulsa: null,
     quem: 'Yussef Musa', quando: o.quando ?? '2026-12-01T21:21:00.000Z', efeitoDoDesfazer: o.efeitoDoDesfazer ?? 'a linha volta pra mesa · a conta reabre',
+    chip: 'casamento', alvo: null, transferGroupId: null, desfazer: { modo: 'mesa', esperado: 'CASAMENTO' },
   })
   const MP = { id: 'mp', nome: 'Matéria-Prima - Alimentos' }
   const OESA = par({ linhaId: 'oesa', descricao: 'OESA COMERCIO E REPRESENTACOES S A - Pagamento', valor: -700.47, conta: { id: 'c-oesa', descricao: 'OESA COMERCIO E REPRESENTACOES SA', valor: 665.01, vencimento: '2026-11-26', nota: '4086444', categoria: MP }, diferenca: { valor: 35.46, motivo: 'juros', destino: 'Juros e Multas Bancárias', filho: true }, efeitoDoDesfazer: 'a linha volta pra mesa · a conta reabre · 35,46 sai do DRE' })
@@ -624,7 +641,8 @@ describe('⭐⭐ v6 — R114 a conciliada mora na mesa + R115 o desfazer na linh
   })
   it('P28/P29 (lib) — lote de 100, os 5 chips da lei, e trocar a categoria nunca toca o vínculo (só conta e, se herdou, a linha)', () => {
     expect(LOTE_DAS_CONCILIADAS).toBe(100)
-    expect([...FILTROS_DAS_CONCILIADAS]).toEqual(['todas', 'comConta', 'grupos', 'avulsas', 'comDiferenca'])
+    // ⭐ v7 R118 — os chips da lei v7 (TELA 1B emendada): todas + os 7 tipos + com diferença
+    expect([...FILTROS_DAS_CONCILIADAS]).toEqual(['todas', 'casamento', 'avulsa', 'parcela', 'fatura', 'aporte', 'transferencia', 'categoria', 'comDiferenca'])
     expect(alvosDaTrocaDeCategoria(OESA, 'c-oesa', 'en')).toEqual(['c-oesa', 'oesa'])
     expect(alvosDaTrocaDeCategoria(OESA, 'c-oesa', 'mp')).toEqual([])
     expect(alvosDaTrocaDeCategoria(AVULSA, null, 'x')).toEqual(['a'])
@@ -638,7 +656,9 @@ describe('⭐⭐ v6 — R114 a conciliada mora na mesa + R115 o desfazer na linh
     expect(VISTA).not.toMatch(/limit=|[?&]page=|[>'"`]\s*(Anterior|Próxima)\b|\b25\b/)
     expect(VISTA).toContain('`/api/conciliacao/conciliadas?${q}`')
     expect(VISTA).toContain("fetch('/api/conciliacao/desfazer-na-mesa'")
-    expect(VISTA).toContain("esperado: c.tipo === 'avulsa' ? 'AVULSA' : 'CASAMENTO'")
+    // ⭐ v7 R118 — cada tipo pela SUA porta: o esperado vem do servidor (DESFAZER_DO_TIPO); transferência pelo unpair
+    expect(VISTA).toContain('esperado: c.desfazer.esperado')
+    expect(VISTA).toContain("c.desfazer.modo === 'unpair' && c.transferGroupId")
     expect(VISTA).toContain("for (const id of alvosDaTrocaDeCategoria(c, contaId, nova)) {")
     expect(VISTA).toContain("fetch(`/api/transacoes/${id}`, { method: 'PUT'")
     expect(VISTA).toContain('new IntersectionObserver(')
@@ -652,3 +672,168 @@ describe('⭐⭐ v6 — R114 a conciliada mora na mesa + R115 o desfazer na linh
     expect(PAGE).toContain("searchParams.get('vista') === 'conciliadas'")
   })
 })
+
+describe('⭐⭐⭐ v7 — R116 as pontes com porta nomeada · R117 a conta garantida · R118 a vista conta tudo · curas de ferro (01/12)', () => {
+  type Lei7 = {
+    PONTES: { fatura: { banco: number; fatura: number; aMais: number; cartao: string }; parcela: { banco: number; contrato: string; n: number }
+      aporte: { banco: number; contrato: string; parcela: number }; c61: { pedacos: number[]; soma: number; contrato: string; n: number }
+      escolhaManual: { caso: { linha: number; contrato: string; parcela: number; delta: number } } }
+    TIPOS_VISTA: Record<string, { d30: number; total: number }>
+    DESFAZER_POR_TIPO: Record<string, string>
+  }
+  const LEI7 = pinosContraALib() as unknown as Lei7
+  const P = LEI7.PONTES
+  // ⭐ o mundo da TELA 1C, com os números REAIS da lei
+  const CONTRATOS: OpcaoDeContrato[] = [
+    { id: 'cef', nome: 'Caixa Econômica Federal', detalhe: '', parcela: P.parcela.n, credor: P.parcela.contrato, falta: P.parcela.banco },
+    { id: 'sic', nome: 'Sicredi · C41022227-1', detalhe: '', parcela: P.c61.n, credor: P.c61.contrato, falta: P.c61.soma },
+    { id: 'ban', nome: 'Banrisul', detalhe: '', parcela: 61, credor: 'Banrisul', falta: 2340.45 },
+  ]
+  const FATURA_MP: FaturaPraQuitar = { invoiceMonth: '2026-11', net: P.fatura.fatura, vencimento: '2026-11-25', jaPaga: false, estado: 'fechada', falta: P.fatura.fatura, vencida: false, quitacao: false }
+  const CARTOES = [{ id: 'mp', nome: P.fatura.cartao, faturas: [FATURA_MP] }]
+  const C = P.escolhaManual.caso
+  const INVESTIMENTOS: OpcaoDeAporte[] = [
+    { id: 'cbc', nome: C.contrato, detalhe: '', valorParcela: C.parcela, totalAportado: 0 },
+    { id: 'cbr', nome: 'Consórcio Banrisul', detalhe: '', valorParcela: 1478.51, totalAportado: 0 },
+    { id: 'rg', nome: P.aporte.contrato, detalhe: '', valorParcela: P.aporte.parcela, totalAportado: 0 },
+    { id: 'rg70', nome: 'Capitalização RG 70', detalhe: '', valorParcela: 70.02, totalAportado: 0 },
+  ]
+  const AP = { cartoes: CARTOES, contratos: CONTRATOS, investimentos: INVESTIMENTOS } satisfies ApoioDasPontes
+  const render7 = (l: LinhaDaCaixaDTO) => renderToStaticMarkup(<LinhaDaMesa l={l} apoio={{ ...apoio([l]), ...AP }} par={null} desconhecido={false} ativa={false} ocupado={false} erro={null} pedeCategoria={false} onExecutar={() => {}} onFocar={() => {}} trocaPedida={null} />)
+  const opcoes = (h: string) => [...h.matchAll(/data-opt="(opcao|mais)"[^>]*>.*?<span class="min-w-0">([^<]*)<\/span>/g)].map((m) => `${m[1]}:${m[2]}`)
+
+  it('P31 (lib × lei) — as TRÊS pontes sempre no rádio da saída; a nomeada só com candidato ao centavo; a ordem pelo cheiro', () => {
+    const cef = pontesDaLinha('SAIDA', 'DEBITO PRESTA SIEMP', P.parcela.banco, AP)
+    expect(cef.map((o) => o.texto)).toEqual([`parcela de empréstimo → ${P.parcela.contrato} · nº ${P.parcela.n}`, 'pagamento de fatura…', 'aporte em investimento…'])
+    expect(etiquetaDasPontes(cef)).toBe('PARCELA')
+    // ⭐ a NOMEADA sobe mesmo contra o cheiro: texto sem cheiro (ordem fatura·parcela·aporte), candidato só no aporte
+    const semCheiro = pontesDaLinha('SAIDA', 'PIX 0123 TITULO', P.aporte.banco, AP)
+    expect(semCheiro.map((o) => o.ponte)).toEqual(['APORTE', 'FATURA', 'PARCELA'])
+    expect(semCheiro[0].texto).toBe(`aporte em investimento → ${P.aporte.contrato}`)
+    expect(pontesDaLinha('ENTRADA', 'DEBITO PRESTA SIEMP', P.parcela.banco, AP)).toEqual([])
+    expect(ordemDasPontes('CAPITALIZACAO RIO GRANDE')[0]).toBe('APORTE')
+    expect(ordemDasPontes('ADMINISTRADORA DE CONSORCIO NAC')[0]).toBe('APORTE')
+    expect(ordemDasPontes('PAGAMENTO CARTAO DE CREDITO')[0]).toBe('FATURA')
+    expect(ordemDasPontes('EMPRESTIMO')[0]).toBe('PARCELA')
+    // ⛔ dois batendo = nenhum nomeado (porta nomeada SÓ com candidato único)
+    const dois = pontesDaLinha('SAIDA', 'X', P.parcela.banco, { ...AP, contratos: [...CONTRATOS, { ...CONTRATOS[0], id: 'cef2' }] })
+    expect(dois.every((o) => !o.candidato)).toBe(true)
+    // a fatura a maior (P31): 430,51 + 97,31 = 527,82 → acréscimo (o destino padrão, sem despesa financeira)
+    expect(somaDaFatura(P.fatura.banco, P.fatura.fatura).aMais).toBe(P.fatura.aMais)
+    expect(ACRESCIMO_DA_FATURA).toBe('acréscimo da fatura')
+    // a escolha manual do aporte: Δ 26,36 e o mais perto primeiro (grava o valor REAL da linha)
+    const a = alvosDaPonte('APORTE', C.linha, AP)
+    expect(a[0].texto).toBe(C.contrato); expect(a[0].delta).toBe(C.delta)
+  })
+  it('P32 (lib × lei) — conta garantida: os pedaços do dia num grupo só, Σ ao centavo, a parcela do contrato principal', () => {
+    const linhas = P.c61.pedacos.map((v, i) => ({ id: `p${i}`, descricao: `${i === 0 ? 'AMORTIZACAO' : 'LIQUIDACAO'} CONTRATO-C61022527`, data: '2026-11-25', conta: 'sicredi', valor: -v, sentido: 'SAIDA' as const }))
+    const g = gruposDaContaGarantida([...linhas, { ...linhas[0], id: 'outro-dia', data: '2026-11-26' }])
+    expect(g).toHaveLength(1)
+    expect(g[0].pedacos.map((p) => p.valor)).toEqual(P.c61.pedacos)
+    expect(g[0].soma).toBe(P.c61.soma)
+    expect(parcelaDosPedacos(g[0].soma, CONTRATOS)?.parcela).toBe(P.c61.n)
+    // ⛔ um pedaço só não é grupo; outra conta não junta
+    expect(gruposDaContaGarantida([linhas[0], { ...linhas[1], conta: 'banrisul' }])).toEqual([])
+  })
+  it('P33 (lib × lei) — a vista conta os 7 tipos (um tipo por linha: a régua anti-dupla), desfazer por tipo, período 30 dias', () => {
+    expect([...CHIPS_DA_VISTA]).toEqual(Object.keys(LEI7.TIPOS_VISTA))
+    const modoDaLei = (v: string) => (v === 'devolve-anterior' ? 'mesa' : v)
+    for (const k of CHIPS_DA_VISTA) expect(DESFAZER_DO_TIPO[k].modo, k).toBe(modoDaLei(LEI7.DESFAZER_POR_TIPO[k]))
+    expect(DESFAZER_DO_TIPO.categoria.esperado).toBe('CATEGORIA')
+    expect(DESFAZER_DO_TIPO.transferencia.esperado).toBeNull()
+    expect(ultimos30Dias(new Date('2026-12-01T15:00:00Z'))).toEqual({ de: '2026-11-02', ate: '2026-12-01' })
+    // ⭐ a avulsa TEM categoria — e é avulsa, nunca "só categoria" também (o mock somava duas vezes)
+    const vazia = { reconciledFrom: [], loanInstallmentPayments: [], isCardPayment: false, businessCreditCardId: null, investmentContribution: null, transferGroupId: null, status: 'RECONCILED', categoryId: 'tarifas' }
+    expect(tipoDaLinha(vazia, true)).toBe('avulsa')
+    expect(tipoDaLinha(vazia, false)).toBe('categoria')
+    expect(tipoDaLinha({ ...vazia, investmentContribution: { contract: { nome: 'x' } } }, false)).toBe('aporte')
+    expect(tipoDaLinha({ ...vazia, status: 'PENDING', categoryId: null }, false)).toBeNull()
+  })
+  it('⭐ a TELA 1C renderizada — parcela nomeada no rádio · aporte pelo cheiro · fatura a maior · aporte palpite · conta garantida', () => {
+    const cef = render7(base({ id: 'cef', valor: -P.parcela.banco, data: '2026-11-27', descricao: 'DEBITO PRESTA SIEMP', conta: 'banco caixa' }))
+    expect(opcoes(cef)).toEqual([`opcao:parcela de empréstimo → ${P.parcela.contrato} · nº ${P.parcela.n}`, 'mais:pagamento de fatura…', 'mais:aporte em investimento…', 'mais:outra conta a pagar…', 'mais:despesa direta (categoria)…'])
+    expect(cef).toContain('data-modo="PARCELA"'); expect(cef).toContain('ao centavo ✓'); expect(cef).toContain('data-ok="off"')
+    const cons = render7(base({ id: 'cons', valor: -C.linha, data: '2026-11-10', descricao: 'ADMINISTRADORA DE CONSORCIO NAC', conta: 'banco caixa' }))
+    expect(opcoes(cons)[0]).toBe('mais:aporte em investimento…')
+    expect(cons).toContain('data-modo="RESPONDER"')
+    const PALPITE = (acao: string, alvo: Record<string, unknown>) => ({ acao, familia: 'x', titulo: 't', detalhe: '', diferenca: '✓ valor exato', botao: '', alvo, confianca: 'ALTA' as const, diferencaValor: 0 })
+    const mp = render7(base({ id: 'mp', valor: -P.fatura.banco, data: '2026-11-23', descricao: 'PIX - MERCADO PAGO INSTITUICAO DE PAGAMENTO', palpite: PALPITE('PGTO_CARTAO', { cardId: 'mp', invoiceMonth: '2026-11' }) as never }))
+    expect(visivel(mp)).toContain(`${P.fatura.cartao} · nov/2026`)
+    expect(visivel(mp)).toContain('430,51 de 527,82 · 97,31 a mais')
+    expect(mp).toContain('+97,31 → acréscimo da fatura ✓ rastro'); expect(mp).toContain('fatura fica PAGA no cartão ✓')
+    expect(mp).toContain('data-modo="FATURA"'); expect(mp).toContain('data-ok="go"'); expect(mp).toContain('pagar fatura')
+    const rg = render7(base({ id: 'rg', valor: -P.aporte.banco, data: '2026-12-01', descricao: 'CAPITALIZACAO RIO GRANDE', palpite: PALPITE('APORTE_INVESTIMENTO', { contractId: 'rg' }) as never }))
+    expect(visivel(rg)).toContain(`parcela cadastrada ${M.fmt(P.aporte.parcela)}`)
+    for (const t of ['valor = parcela ✓', 'NÃO AFETA DRE', 'patrimônio ↑']) expect(rg, t).toContain(t)
+    expect(rg).toContain('data-modo="APORTE"'); expect(rg).toContain('data-ok="go"')
+    const linhas = P.c61.pedacos.map((v, i) => ({ id: `p${i}`, descricao: `${i === 0 ? 'AMORTIZACAO' : 'LIQUIDACAO'} CONTRATO-C61022527`, data: '2026-11-25', conta: 'sicredi', valor: -v, sentido: 'SAIDA' as const }))
+    const g = gruposDaContaGarantida(linhas)[0]
+    const ap = { ...apoio([]), ...AP }
+    const cg = renderToStaticMarkup(<LinhaDaContaGarantida g={g} apoio={ap} ativa={false} ocupado={false} erro={null} onExecutar={() => {}} onFocar={() => {}} onSeparar={() => {}} />)
+    for (const t of ['Σ os 3 pedaços', '10.234,35', `${P.c61.contrato} · parcela nº ${P.c61.n}`, 'NUNCA DESPESA FINANCEIRA', 'vínculo ao contrato principal', 'casar os 3', 'soma ao centavo ✓', 'CONTA GARANTIDA']) expect(visivel(cg), t).toContain(t)
+    expect(cg).toContain('data-ok="go"')
+    // 2.4 — soma que não bate: sem palpite, juntos, o seletor aberto e a saída "um a um"
+    const sem = renderToStaticMarkup(<LinhaDaContaGarantida g={g} apoio={{ ...ap, contratos: [] }} ativa={false} ocupado={false} erro={null} onExecutar={() => {}} onFocar={() => {}} onSeparar={() => {}} />)
+    expect(visivel(sem)).toContain('qual parcela os 3 pedaços pagam?'); expect(sem).toContain('data-ok="off"'); expect(sem).toContain('data-seletor-ponte="PARCELA"'); expect(sem).toContain('data-separar-pedacos')
+  })
+  it('⭐ a vista renderiza os tipos novos: etiqueta do tipo, alvo, "ao centavo ✓"; transferência desfaz (par)', () => {
+    const novo = (tipo: ConciliadaDTO['tipo'], alvo: string): ConciliadaDTO => ({
+      linhaId: tipo, tipo, data: '2026-11-26T12:00:00.000Z', banco: { id: 'b', nome: 'banrisul' }, descricao: 'EMPRESTIMO', valor: -2340.45, contas: [], categoria: null, categoriaDaLinha: null,
+      diferenca: null, avulsa: null, quem: null, quando: null, efeitoDoDesfazer: 'a linha volta pra mesa', chip: tipo === 'par' || tipo === 'grupo' ? 'casamento' : tipo, alvo, transferGroupId: tipo === 'transferencia' ? 'g1' : null,
+      desfazer: DESFAZER_DO_TIPO[tipo === 'par' || tipo === 'grupo' ? 'casamento' : tipo],
+    })
+    const h = (c: ConciliadaDTO) => renderToStaticMarkup(<LinhaConciliada c={c} aberta={false} confirmando={false} ocupado={false} erro={null} trocando={null} categorias={[]} frequentes={{ EXPENSE: [], INCOME: [] }} onAbrir={() => {}} onPedirDesfazer={() => {}} onCancelar={() => {}} onDesfazer={() => {}} onTrocar={() => {}} onEscolher={() => {}} />)
+    const par = h(novo('parcela', 'contrato Banrisul · parcela nº 61'))
+    expect(par).toContain('data-chip-tipo="parcela">PARCELA<'); expect(par).toContain('contrato Banrisul · parcela nº 61'); expect(par).toContain('ao centavo ✓')
+    expect(h(novo('fatura', 'banco caixa · fatura nov/2026'))).toContain('>FATURA<')
+    expect(h(novo('aporte', 'Consórcio Banrisul · aporte nov/2026'))).toContain('>APORTE<')
+    const tr = h(novo('transferencia', 'par: entrada 15.000,00 na stone · 28/11'))
+    expect(tr).toContain('>TRANSF<'); expect(visivel(tr)).toContain('desfazer (par)')
+    const cat = h(novo('categoria', 'categoria dada: Tarifas Bancárias'))
+    expect(cat).toContain('>CATEGORIA<'); expect(cat).not.toContain('ao centavo ✓')
+  })
+  it('⭐ a pele das pontes e dos tipos, POR VALOR (lei v7: .tt-* · .selo2 · .pped · .psum · .soma2 · .selet)', () => {
+    const tt: Record<string, keyof typeof CONCILIADAS.tipo> = { '.tt-par': 'PARCELA', '.tt-fat': 'FATURA', '.tt-apo': 'APORTE', '.tt-tra': 'TRANSF', '.tt-cat': 'CATEGORIA' }
+    for (const [sel, k] of Object.entries(tt)) expect(regra(sel), sel).toBe(`background:${CONCILIADAS.tipo[k].fundo};color:${CONCILIADAS.tipo[k].tinta}`)
+    expect(regra('.ctp')).toContain(`font-size:${CONCILIADAS.px.tipo}px`)
+    expect(regra('.selo2')).toContain(`background:${PONTES.selo.ok.fundo};color:${PONTES.selo.ok.tinta};border:${PONTES.selo.ok.borda}`)
+    expect(regra('.selo2')).toContain(`font-size:${PONTES.px.selo}px`)
+    for (const k of ['ng', 'ros'] as const) expect(regra(`.selo2.${k}`), k).toBe(`background:${PONTES.selo[k].fundo};color:${PONTES.selo[k].tinta};border-color:${PONTES.selo[k].borda.replace('1px solid ', '')}`)
+    expect(regra('.pped .pl b')).toContain(`color:${PONTES.pedaco.tinta}`)
+    expect(regra('.psum')).toContain(`border-top:${PONTES.pedaco.soma}`)
+    expect(regra('.psum')).toContain(`font-size:${PONTES.px.soma}px`)
+    expect(regra('.soma2')).toContain(`border-top:${PONTES.soma2.borda}`)
+    expect(regra('.soma2 b')).toBe(`color:${PONTES.soma2.mais}`)
+    expect(regra('.selet')).toBe(`margin:4px 0 6px ${PONTES.selet.recuo}px;border-left:${PONTES.selet.borda};padding-left:12px`)
+    expect(regra('.selet .opt')).toContain(`font-size:${PONTES.px.seletOpt}px`)
+    for (const t of ['fatura fica PAGA no cartão ✓', 'NÃO AFETA DRE', 'patrimônio ↑', 'NUNCA DESPESA FINANCEIRA', 'vínculo ao contrato principal', 'trocar parcela ⌄', 'trocar cartão ou fatura ⌄', 'aporte em investimento…', 'pagamento de fatura…', 'parcela de empréstimo…']) expect(LEI, t).toContain(t)
+  })
+  it('⛔ TRAVAS (uso, sem comentário) — as pontes no rádio, os pedaços pela rota do contrato, e as 6 curas de ferro no USO', () => {
+    const LINHA = ler('components/conciliacao/mesa/linha-da-mesa.tsx')
+    const MESA = ler('components/conciliacao/mesa/mesa-de-dois-livros.tsx')
+    expect(LINHA).toContain('const opcoesPontes = pontesDaLinha(l.sentido, l.descricao, valor, apoioDasPontes)')
+    expect(LINHA).toContain("dados={{ 'data-ponte': o.ponte, 'data-ponte-nomeada': 'true' }}")
+    expect(LINHA).toContain('{ponteAberta === o.ponte && seletorDaPonte(o.ponte)}')
+    expect(LINHA).toContain('if (!alt && ponte) return gestoDaPonte(ponte.tipo, ponte.id)')
+    expect(MESA).toContain('gruposDaContaGarantida(todas.map(')
+    expect(MESA).toContain("await postar(`/api/empresas/${empresaId}/emprestimos/${e.loanId}/parcelas/${e.installmentNumber}`, { transactionIds: e.transactionIds })")
+    expect(MESA).toContain("await postar('/api/conciliacao/desfazer-na-mesa', { empresaId, txId: a.id, categoriaAnterior: null, esperado: a.desfazer.esperado })")
+    // as curas de ferro (P34)
+    expect(ler('app/api/empresas/[id]/cartoes/[cardId]/casar-pagamento/route.ts')).toContain('await carimbarSeTemVinculo(prisma, targetTx.id, companyId)')
+    expect(ler('app/api/empresas/[id]/emprestimos/[loanId]/parcelas/[number]/route.ts')).toContain('for (const txId of transactionIds) await carimbarSeTemVinculo(db, txId, empresaId)')
+    expect(ler('lib/conciliacao/desfazer-grupo.ts')).toContain('const baixasDesfeitas = await desfazerBaixasDoGrupo(groupId, db)')
+    const PICKER = ler('app/(dashboard)/empresas/[id]/despesas/category-picker.tsx')
+    expect(PICKER).toContain("return secoesDoMenu(categorias.map((c) => ({ ...c, type: c.type ?? '' })), 'SAIDA')"); expect(PICKER).not.toContain('GROUP_ORDER')
+    const BPP = ler('lib/transfers/build-pair-pendentes.ts')
+    expect(BPP).toContain('if (!parDeLei(linha(txA), linha(txB)))'); expect(BPP).not.toMatch(/const CENT = 0\.01/)
+    const ATD = ler('lib/conciliation/active-transfer-detector.ts')
+    expect(ATD).toContain("creditsDaJanela.filter((c) => parDeLei(linhaDe(debit, 'DEBIT'), linhaDe(c, 'CREDIT')))"); expect(ATD).not.toContain('amount: debit.amount,'); expect(ATD).not.toMatch(/setDate\(/)
+    expect(ler('lib/ofx/detect-transfer.ts')).toContain('if (!parDeLei(')
+    const INV = ler('app/(dashboard)/empresas/[id]/investimentos/page.tsx')
+    expect(INV).toContain('data-excluir-de-vez'); expect(INV).toContain("setExcluir({ id: c.id, passo: 2 })")
+    expect(ler('lib/investimentos/registrar-aporte.ts')).not.toContain('Reative-o')
+    const DEL = ler('app/api/empresas/[id]/investimentos/[contratoId]/route.ts')
+    expect(DEL).toContain("await desfazerNaMesa(prisma, ctx, { companyId: empresaId, txId: a.transactionId, categoriaAnterior: null, esperado: 'APORTE' })"); expect(DEL).not.toContain('TEM_HISTORICO')
+  })
+})
+

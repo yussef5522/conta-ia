@@ -6560,3 +6560,24 @@ Lei `docs/emprestimos-referencia.html` (md5 f44e8305…; 18 pinos rodam contra a
 - ⚠️ **Cicatriz achada no caminho:** o ajuste B.4.1 nasce com `reconciledWithId = NULL` (só o grupo o liga) — quem procura
   ajuste só em `reconciledFrom` não o vê. O desfazer e a vista acham pelos dois caminhos.
 - ⚠️ REGRA 13 de novo: `NOT startsWith 'dif-'` sobre `reconcileGroupId` NULLABLE sumiria com todo par comum (NULL). Replantio: 5 vermelhos.
+
+### Emenda v7 — R116 as pontes com porta · R117 conta garantida · R118 a vista conta tudo + curas de ferro (01/12/2026, lei v7 md5 d7a5e543…)
+- **R116** (`lib/conciliacao/pontes-da-mesa.ts`): o rádio da saída traz SEMPRE as 3 pontes; nomeada só com candidato ÚNICO ao centavo
+  (parcela pelo `proximaParcelaFalta` — campo aditivo da rota de empréstimos —, fatura pelo `falta`, aporte pela parcela cadastrada);
+  ordem pelo cheiro; sem candidato abre o seletor contido (`.selet`). Palpite de fatura/parcela/aporte ganha cartão e etiqueta próprios
+  (FATURA ciano · PARCELA azul · APORTE teal). Fatura a maior → **acréscimo da fatura** (motivo OUTRO dito; juros/multa nos chips viram
+  despesa financeira — o `destinoDaDiferenca` de sempre). Aporte grava o valor REAL da linha (Δ mostrado, nunca trava).
+- **R117** (`conta-garantida-na-mesa.ts` + `linha-da-conta-garantida.tsx`): pedaços AMORTIZACAO/LIQUIDACAO do mesmo dia/conta = 1 cartão
+  (regex `CONTA_GARANTIDA` exportada de `link-payment.ts`); candidato = parcela cujo falta = Σ; o OK posta na rota do detalhe do contrato
+  (registro idêntico, R87); o desfazer devolve os pedaços do dia JUNTOS.
+- **R118** (`conciliadas.ts`): universo = `WHERE_ORIGEM_DO_EXTRATO` ∩ (7 vínculos); `tipoDaLinha` dá UM tipo por linha (o mock da lei
+  somava a avulsa duas vezes); período padrão = últimos 30 dias; desfazer por tipo (`DESFAZER_DO_TIPO`: transferência = unpair);
+  "já resolvidas ⌄" ganhou o botão. Categoria de antes do gesto vai pro rastro (`antes-do-gesto.ts`, nas 2 portas que chamam o resolver)
+  — **medido: antes da v7 o rastro do gesto CATEGORIA NÃO guardava a anterior**; antigas desfazem sem categoria e o rastro declara.
+- **Curas**: carimbo na rota de Cartões E na rota do contrato (REGRA 14); `descarimbarSemVinculo` nos 3 desfazeres de motor (R87: a tela
+  antiga e a mesa gravam igual); o desfazer do cartão devolve o `acrescimo` da fatura e a nota `[FATURA]` (**defeito achado na v7**);
+  `desfazerGrupo` chama `desfazerBaixasDoGrupo`; build-pair-pendentes, active-transfer-detector e o detector do OFX decidem por `parDeLei`
+  (o 4º já é o motor do pareador); category-picker de Despesas usa `secoesDoMenu`; EXCLUIR investimento com dupla confirmação (desfaz os
+  aportes pela porta da mesa antes); a série de performance saiu da raiz do repo pra `/var/log/conta-ia/perf-serie.tsv` (era dado de
+  deploy, não sonda — movida com a história).
+- Provas: guard 65 · integração v7 14 (rotas reais) · replantio 22/22 vermelhos.

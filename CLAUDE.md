@@ -133,6 +133,10 @@ corpo = `corpoDoCasamento` (`lib/conciliacao/casamento.ts`) ≡ busca manual, pr
 **v6 (R114–R115, 01/12):** as conciliadas moram NA mesa (`?vista=conciliadas`, `lerConciliadas` — unidade = LINHA do banco, grupo
 inteiro, avulsa sempre, lote 100 com cursor). Desfazer devolve TUDO: o casar guarda `antes` (data/categoria/nota anexada) +
 `ofxBefore.status` no metadata do rastro; casamento antigo declara `naoDevolvido`. Categoria FICA na conta. Zero `confirm()` na vista.
+**v7 (R116–R118, 01/12):** as PONTES têm porta: o rádio da saída traz SEMPRE fatura · parcela · aporte (`pontesDaLinha`: nomeada só
+com candidato ÚNICO ao centavo; ordem pelo cheiro; sem candidato abre o seletor contido); fatura a maior → ACRÉSCIMO da fatura (motivo
+OUTRO, sem despesa financeira). Conta garantida: pedaços do dia = UM cartão (`gruposDaContaGarantida`, a regex de 19/10) → rota do contrato.
+A vista conta os 7 tipos (`tipoDaLinha`, um tipo por linha; porta = Σ chips). O carimbo sai com o vínculo (`descarimbarSemVinculo` nos desfazeres).
 
 **CONTAS A PAGAR v3 (R88–R95, 30/11)** — lei `docs/contas-referencia.html`. PAGAR tem UMA porta (`lib/contas-pagar/pagar.ts`
 `pagarContas`: EFFECTED + conta de saída OBRIGATÓRIA; banco = "aguardando extrato" casável, cofre = RECONCILED; desfazer na

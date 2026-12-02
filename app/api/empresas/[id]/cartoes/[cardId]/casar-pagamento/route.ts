@@ -11,6 +11,7 @@ import { getAuthContext } from '@/lib/auth/rbac'
 import { logAudit } from '@/lib/audit'
 import { prisma } from '@/lib/db'
 import { casarPagamentoDeCartao, CasarPagamentoError, desfazerCasamentoDeCartao, DesfazerCasamentoError } from '@/lib/credit-card-pj/casar-pagamento'
+import { carimbarSeTemVinculo } from '@/lib/conciliacao/carimbar-vinculo'
 
 interface Params { params: Promise<{ id: string; cardId: string }> }
 
@@ -148,6 +149,14 @@ export async function POST(request: NextRequest, { params }: Params) {
       prisma,
     )
     /**
+     * ⭐⭐ v7 P34 (01/12) — O GESTO TERMINA O SERVIÇO TAMBÉM AQUI. O casamento pela tela de
+     * Cartões criava o vínculo e deixava a linha `PENDING` (o caso de 16/11, R$ 11.321,03: fatura
+     * PAGA no cartão e "Pendente" em Transações). O carimbo é o MESMO choke-point do resolver
+     * (`carimbarSeTemVinculo` relê o vínculo — nunca a intenção). Fail-soft como lá, nunca calado.
+     */
+    let carimbo: { carimbou: boolean; falhou?: boolean } = { carimbou: false }
+    try { carimbo = { carimbou: (await carimbarSeTemVinculo(prisma, targetTx.id, companyId)).carimbou } } catch { carimbo = { carimbou: false, falhou: true } }
+    /**
      * ⭐ O rastro diz **de onde veio a competência** — `tela` (o dono/banner mandou) ou
      * `resolvida-por-valor` (o servidor casou). Era exatamente esta distinção que faltava pra
      * perícia de 20/10 saber se o 2026-09 foi escolha de alguém ou chute do resolvedor.
@@ -166,6 +175,7 @@ export async function POST(request: NextRequest, { params }: Params) {
       deltaDespesaRemovidoDoDRE: r.deltaDespesaRemovidoDoDRE,
       acrescimoDeclarado: r.acrescimoDeclarado,
       motivoDoAcrescimo: body.diferencaAMaior?.motivo ?? null,
+      carimbo,
     })
     return NextResponse.json({
       casado: true,
@@ -175,6 +185,8 @@ export async function POST(request: NextRequest, { params }: Params) {
       previousCategoryName: targetTx.category?.name ?? null,
       deltaDespesaRemovidoDoDRE: r.deltaDespesaRemovidoDoDRE,
       fatura: r.fatura,
+      carimbou: carimbo.carimbou,
+      ...(carimbo.falhou ? { aviso: 'a linha segue marcada como pendente (o carimbo falhou)' } : {}),
     })
   } catch (e) {
     if (e instanceof CasarPagamentoError) return NextResponse.json({ erro: e.message }, { status: 422 })
