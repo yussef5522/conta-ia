@@ -160,18 +160,14 @@ describe('⭐⭐ L4 — régua forte no cabeçalho, divisor de 1px, zebra e hove
   })
 
   /**
-   * ⛔ AS ALTURAS NÃO FORAM TOCADAS — é o que mantém `lib/contas-pagar/virtualization.ts`
-   * (que DUPLICA 36/48/60) honesto. A proibição da casa é sobre elas.
+   * ⛔ AS ALTURAS NÃO FORAM TOCADAS. A proibição da casa é sobre elas.
+   * (02/12: `lib/contas-pagar/virtualization.ts`, que DUPLICAVA 36/48/60, era órfão e saiu na
+   * faxina fase 0 — a metade do guard que lia ele saiu junto; a régua das alturas fica.)
    */
-  it('⛔⛔ as alturas do `density-*` seguem 36/48/60 — a virtualização depende delas', () => {
+  it('⛔⛔ as alturas do `density-*` seguem 36/48/60', () => {
     expect(bloco('.density-compact tbody tr')).toMatch(/height: 36px/)
     expect(bloco('.density-normal tbody tr')).toMatch(/height: 48px/)
     expect(bloco('.density-comfortable tbody tr')).toMatch(/height: 60px/)
-
-    const virt = ler('lib/contas-pagar/virtualization.ts')
-    for (const h of ['36', '48', '60']) {
-      expect(virt, `a virtualização conta com ${h}px`).toMatch(new RegExp(`\\b${h}\\b`))
-    }
   })
 })
 

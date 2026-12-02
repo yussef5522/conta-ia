@@ -231,29 +231,5 @@ describe('Sprint Trava-Permanente — Excel confirm seta cashCoded em EFFECTED �
   })
 })
 
-// ============================================================================
-// (d) Monitor — função de saúde countOrphanEffected
-// ============================================================================
-describe('Sprint Trava-Permanente — monitor countOrphanEffected', () => {
-  const PATH = join(__dirname, '..', 'lib/lifecycle/orphan-monitor.ts')
-  const code = readFileSync(PATH, 'utf-8')
-
-  it('exporta countOrphanEffected e listOrphanEffected', () => {
-    expect(code).toMatch(/export async function countOrphanEffected/)
-    expect(code).toMatch(/export async function listOrphanEffected/)
-  })
-
-  it('filtros corretos: EFFECTED + bankNull + !cashCoded + !reconciled + !TRANSFER', () => {
-    expect(code).toMatch(/lifecycle:\s*'EFFECTED'/)
-    expect(code).toMatch(/bankAccountId:\s*null/)
-    expect(code).toMatch(/cashCoded:\s*false/)
-    expect(code).toMatch(/reconciledWithId:\s*null/)
-    expect(code).toMatch(/type:\s*\{\s*not:\s*'TRANSFER'/)
-  })
-
-  it('scope por companyId via OR (bankAccount/category/supplier) — pega tx sem bank', () => {
-    expect(code).toMatch(/bankAccount:\s*\{\s*companyId\s*\}/)
-    expect(code).toMatch(/category:\s*\{\s*companyId\s*\}/)
-    expect(code).toMatch(/supplier:\s*\{\s*companyId\s*\}/)
-  })
-})
+// (d) o monitor countOrphanEffected saiu em 02/12 (faxina fase 0): lib/lifecycle/orphan-monitor.ts
+// nunca teve chamador (nenhum import) e o bloco só lia o texto dele.
