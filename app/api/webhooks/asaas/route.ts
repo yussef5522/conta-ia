@@ -21,6 +21,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/db'
+import { ehPlanoId } from '@/lib/planos/config'
+import { versoesDoPlano } from '@/lib/planos/catalogo'
+import { contratoNaAtivacao } from '@/lib/planos/contrato'
 import {
   validateAsaasToken,
   parseExternalReference,
@@ -40,7 +43,22 @@ interface IdentifiedSubscription {
   status: string
   currentPeriodEnd: Date | null
   gatewaySubscriptionId: string | null
+  // ⭐ R105 — o contrato guardado (grandfathering): só a ativação que muda plano/ciclo o reescreve
+  planId: string
+  precoContratado: Prisma.Decimal | null
+  cicloContratado: string | null
 }
+
+const SELECT_IDENTIFICADA = {
+  id: true,
+  userId: true,
+  status: true,
+  currentPeriodEnd: true,
+  gatewaySubscriptionId: true,
+  planId: true,
+  precoContratado: true,
+  cicloContratado: true,
+} as const
 
 export async function POST(request: NextRequest) {
   // ============================================================
@@ -159,6 +177,23 @@ export async function POST(request: NextRequest) {
     })
   }
 
+  // ⭐⭐ R105 — GRANDFATHERING (Sprint Admin 1, 02/12/2026): na ativação, a assinatura passa a
+  // GUARDAR o contrato — o valor que o gateway COBROU, o plano e o ciclo do externalReference.
+  // Renovação do mesmo plano+ciclo não reescreve (o preço nasce uma vez). Sem ref → não mexe.
+  let contrato: ReturnType<typeof contratoNaAtivacao> = null
+  if (action === 'ACTIVATE') {
+    const ref = parseExternalReference(body.payment?.externalReference)
+    if (ref && ehPlanoId(ref.planId)) {
+      contrato = contratoNaAtivacao(
+        identified,
+        { planId: ref.planId, ciclo: ref.ciclo },
+        body.payment?.value,
+        await versoesDoPlano(ref.planId),
+        new Date(),
+      )
+    }
+  }
+
   // Aplica efeito + grava WebhookEvent no MESMO atomic
   try {
     await prisma.$transaction(async (tx) => {
@@ -195,6 +230,7 @@ export async function POST(request: NextRequest) {
             currentPeriodEnd: newPeriodEnd,
             gatewaySubscriptionId: newGwSubId,
             canceledAt: null, // limpa cancel anterior se for reativação
+            ...(contrato ?? {}),
           },
         })
       } else if (action === 'PAST_DUE') {
@@ -290,13 +326,7 @@ async function identifySubscription(
   if (parsed) {
     const sub = await prisma.subscription.findUnique({
       where: { userId: parsed.userId },
-      select: {
-        id: true,
-        userId: true,
-        status: true,
-        currentPeriodEnd: true,
-        gatewaySubscriptionId: true,
-      },
+      select: SELECT_IDENTIFICADA,
     })
     if (sub) return sub
   }
@@ -305,13 +335,7 @@ async function identifySubscription(
   if (payment.subscription) {
     const sub = await prisma.subscription.findFirst({
       where: { gatewaySubscriptionId: payment.subscription },
-      select: {
-        id: true,
-        userId: true,
-        status: true,
-        currentPeriodEnd: true,
-        gatewaySubscriptionId: true,
-      },
+      select: SELECT_IDENTIFICADA,
     })
     if (sub) return sub
   }
@@ -320,13 +344,7 @@ async function identifySubscription(
   if (payment.customer) {
     const sub = await prisma.subscription.findFirst({
       where: { gatewayCustomerId: payment.customer },
-      select: {
-        id: true,
-        userId: true,
-        status: true,
-        currentPeriodEnd: true,
-        gatewaySubscriptionId: true,
-      },
+      select: SELECT_IDENTIFICADA,
     })
     if (sub) return sub
   }

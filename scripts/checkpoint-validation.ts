@@ -130,12 +130,11 @@ async function main() {
   console.log('\n━━━ CENÁRIO 3: B2 — nada bloqueia o acesso atual ━━━\n')
 
   console.log('  Funções expostas (UI pode chamar pra mostrar "upgrade"):')
-  console.log(`    getEmpresaLimit("inteligencia") = ${getEmpresaLimit('inteligencia')}`)
-  console.log(`    getEmpresaLimit("performance")  = ${getEmpresaLimit('performance')}`)
-  console.log(`    canAccessFeature("inteligencia", "ia") = ${canAccessFeature('inteligencia', 'ia')}`)
-  console.log(
-    `    canAccessFeature("inicio", "ia")        = ${canAccessFeature('inicio', 'ia')}`,
-  )
+  // ⭐ R105 (02/12/2026): limite/IA vêm da versão vigente do catálogo, não mais de um switch.
+  const { lerCatalogoVigente } = await import('../lib/planos/catalogo')
+  for (const p of await lerCatalogoVigente(prisma)) {
+    console.log(`    ${p.codigo}: getEmpresaLimit = ${getEmpresaLimit(p)} · ia = ${canAccessFeature(p, 'ia')}`)
+  }
 
   console.log('\n  ⚠️  IMPORTANTE: nenhum endpoint do app está chamando essas')
   console.log('       funções pra bloquear acesso ainda. Yussef + os 4 users')

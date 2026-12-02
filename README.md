@@ -50,7 +50,7 @@ npm run db:seed
 
 Cria o usuário admin:
 - **E-mail:** `admin@contaia.com.br`
-- **Senha:** `ContaIA@2025`
+- **Senha:** a que você exportar em `SEED_ADMIN_PASSWORD` antes do `npm run db:seed` (nunca cravada no repo)
 
 ### 5. Iniciar o servidor de desenvolvimento
 

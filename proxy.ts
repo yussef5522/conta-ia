@@ -21,6 +21,19 @@ import {
   ADMIN_COOKIE_NAME,
   verifyAdminToken,
 } from '@/lib/admin-auth/jwt'
+import { assinaturaBloqueadaAgora } from '@/lib/subscription/relogio'
+
+/**
+ * ⭐⭐ R111 — BLOQUEIO SEM ESPERAR RE-LOGIN (Sprint Admin 1, 02/12/2026; lei docs/admin-referencia.html).
+ * Antes, o "trial vencido" vivia SÓ no JWT (`subscriptionExpired`, calculado no login, 24h de vida):
+ * quem vencia logado seguia usando até o token morrer, e quem ganhava cortesia seguia bloqueado.
+ * Agora a pergunta é ao VIVO (o estado da assinatura DA EMPRESA no banco, cache de 30s). Banco fora →
+ * cai no flag do JWT (o comportamento antigo), nunca libera nem bloqueia no escuro.
+ */
+async function assinaturaExpirada(userId: string, flagDoJwt: boolean | undefined): Promise<boolean> {
+  const aoVivo = await assinaturaBloqueadaAgora(userId)
+  return aoVivo ?? !!flagDoJwt
+}
 
 const PUBLIC_PAGES = [
   '/',
@@ -195,8 +208,8 @@ export async function proxy(request: NextRequest) {
         if (payload.mustChangePassword) {
           return NextResponse.redirect(new URL('/trocar-senha', request.url))
         }
-        // Sprint Engine de Assinatura FATIA 1: trial expirou → /assinar
-        if (payload.subscriptionExpired) {
+        // Sprint Engine de Assinatura FATIA 1: trial expirou → /assinar (R111: ao vivo)
+        if (await assinaturaExpirada(payload.sub, payload.subscriptionExpired)) {
           return NextResponse.redirect(new URL('/assinar', request.url))
         }
         return NextResponse.redirect(new URL('/dashboard', request.url))
@@ -258,29 +271,23 @@ export async function proxy(request: NextRequest) {
     // Sprint Engine de Assinatura FATIA 1 (31/05/2026) — trial expirado.
     // Permite SÓ: /assinar (placeholder), /api/subscription/*, logout, me.
     // Tudo o resto: redirect /assinar (página) ou 403 SUBSCRIPTION_EXPIRED.
-    if (payload.subscriptionExpired) {
-      const EXPIRED_ALLOWED = [
-        '/assinar',
-        '/api/subscription',
-        '/api/auth/logout',
-        '/api/auth/me',
-      ]
-      const isAllowed = EXPIRED_ALLOWED.some(
-        (p) => pathname === p || pathname.startsWith(p + '/'),
-      )
-      if (!isAllowed) {
-        if (isApiPath) {
-          return NextResponse.json(
-            {
-              erro:
-                'Seu período de teste acabou. Assine um plano pra continuar.',
-              code: 'SUBSCRIPTION_EXPIRED',
-            },
-            { status: 403 },
-          )
-        }
-        return NextResponse.redirect(new URL('/assinar', request.url))
+    // ⭐ R111 (02/12/2026): o estado vem do BANCO a cada pedido (cache 30s), não só do JWT de 24h.
+    const EXPIRED_ALLOWED_PREFIXOS = ['/assinar', '/api/subscription', '/api/auth/logout', '/api/auth/me']
+    const naListaDoExpirado = EXPIRED_ALLOWED_PREFIXOS.some(
+      (p) => pathname === p || pathname.startsWith(p + '/'),
+    )
+    if (!naListaDoExpirado && (await assinaturaExpirada(payload.sub, payload.subscriptionExpired))) {
+      if (isApiPath) {
+        return NextResponse.json(
+          {
+            erro:
+              'Seu período de teste acabou. Assine um plano pra continuar.',
+            code: 'SUBSCRIPTION_EXPIRED',
+          },
+          { status: 403 },
+        )
       }
+      return NextResponse.redirect(new URL('/assinar', request.url))
     }
 
     return NextResponse.next()

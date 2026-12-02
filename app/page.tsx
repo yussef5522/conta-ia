@@ -8,36 +8,42 @@
 //   - Resultado: TTFB de 566ms → ~50ms (Yussef logado continua sendo
 //     redirecionado pelo middleware antes de chegar nesta página).
 //
+//   - ⭐ Sprint Admin 1 (02/12/2026, R105): os preços vêm do CATÁLOGO (banco). A página segue
+//     estática via ISR (`revalidate = 60`) — o TTFB estático fica, e mudança de preço aparece
+//     sem deploy em até 60s.
+//
 //   - Lazy-load dos blocos abaixo-do-fold via next/dynamic com
 //     ssr:true (SEO preservado, zero layout shift). Tira ~120KB
 //     gzipped do bundle inicial.
 
 import type { Metadata } from 'next'
-import dynamic from 'next/dynamic'
+import nextDynamic from 'next/dynamic'
 import { LandingHeader } from '@/components/landing/header'
+import { lerCatalogoDaVitrine } from '@/lib/planos/catalogo'
+import { montarVitrine } from '@/lib/planos/vitrine'
 import { LandingHero } from '@/components/landing/hero'
 
 // Above-the-fold: Header + Hero síncronos (carga imediata)
 // Abaixo-do-fold: lazy via dynamic, com SSR mantido pra SEO + LCP.
-const LandingSocialProof = dynamic(
+const LandingSocialProof = nextDynamic(
   () => import('@/components/landing/social-proof').then((m) => m.LandingSocialProof),
 )
-const LandingFeatures = dynamic(
+const LandingFeatures = nextDynamic(
   () => import('@/components/landing/features').then((m) => m.LandingFeatures),
 )
-const LandingComparativo = dynamic(
+const LandingComparativo = nextDynamic(
   () => import('@/components/landing/comparativo').then((m) => m.LandingComparativo),
 )
-const LandingPricingSummary = dynamic(
+const LandingPricingSummary = nextDynamic(
   () => import('@/components/landing/pricing-summary').then((m) => m.LandingPricingSummary),
 )
-const LandingCTA = dynamic(
+const LandingCTA = nextDynamic(
   () => import('@/components/landing/cta-final').then((m) => m.LandingCTA),
 )
-const LandingFooter = dynamic(
+const LandingFooter = nextDynamic(
   () => import('@/components/landing/footer').then((m) => m.LandingFooter),
 )
-const WhatsAppFloat = dynamic(
+const WhatsAppFloat = nextDynamic(
   () => import('@/components/landing/whatsapp-float').then((m) => m.WhatsAppFloat),
 )
 
@@ -60,7 +66,9 @@ export const metadata: Metadata = {
   },
 }
 
-export default function Home() {
+export const revalidate = 60
+
+export default async function Home() {
   return (
     <main className="min-h-screen bg-slate-950 text-slate-900 antialiased">
       <LandingHeader />
@@ -68,7 +76,7 @@ export default function Home() {
       <LandingSocialProof />
       <LandingFeatures />
       <LandingComparativo />
-      <LandingPricingSummary />
+      <LandingPricingSummary planos={montarVitrine(await lerCatalogoDaVitrine())} />
       <LandingCTA />
       <LandingFooter />
       <WhatsAppFloat />

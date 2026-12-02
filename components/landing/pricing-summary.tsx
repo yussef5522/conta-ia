@@ -7,15 +7,24 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Check, Sparkles } from 'lucide-react'
-import { PLANOS, DESCONTO_ANUAL, featuresCumulativas, formatPreco } from '@/lib/planos/config'
-import type { Plano } from '@/lib/planos/config'
+// ⭐ R105 (Sprint Admin 1, 02/12/2026): preço é DADO — vem do catálogo pela prop `planos`
+// (lida no servidor, lib/planos/catalogo.ts). Nada de preço/desconto cravado aqui.
+import {
+  featuresCumulativas,
+  formatPreco,
+  mensalEquivalenteDoAnual,
+  mesesGratisNoAnual,
+  type PlanoDaVitrine,
+} from '@/lib/planos/vitrine'
 import { SectionReveal } from './section-reveal'
 import { fadeUp, EASE_OUT_EXPO } from '@/lib/motion/variants'
 
 type Periodo = 'mensal' | 'anual'
 
-export function LandingPricingSummary() {
+export function LandingPricingSummary({ planos }: { planos: PlanoDaVitrine[] }) {
   const [periodo, setPeriodo] = useState<Periodo>('mensal')
+  // ausência ≠ zero: catálogo vazio não mostra preço nenhum (nem a seção)
+  if (planos.length === 0) return null
 
   return (
     <section id="planos-resumo" className="relative py-28 sm:py-36 overflow-hidden bg-white">
@@ -41,12 +50,12 @@ export function LandingPricingSummary() {
           </div>
         </SectionReveal>
 
-        <BillingToggle value={periodo} onChange={setPeriodo} />
+        <BillingToggle value={periodo} onChange={setPeriodo} mesesGratis={mesesGratisNoAnual(planos[0])} />
 
         <div className="mt-14 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-5 items-stretch">
-          {PLANOS.map((plano, idx) => (
+          {planos.map((plano, idx) => (
             <SectionReveal
-              key={plano.id}
+              key={plano.codigo}
               variants={{
                 hidden: { opacity: 0, y: 24 },
                 visible: {
@@ -57,7 +66,7 @@ export function LandingPricingSummary() {
               }}
               className="h-full"
             >
-              <PricingCard plano={plano} periodo={periodo} />
+              <PricingCard plano={plano} vitrine={planos} periodo={periodo} />
             </SectionReveal>
           ))}
         </div>
@@ -81,9 +90,12 @@ export function LandingPricingSummary() {
 export function BillingToggle({
   value,
   onChange,
+  mesesGratis,
 }: {
   value: Periodo
   onChange: (v: Periodo) => void
+  /** medido do catálogo (mesesGratisNoAnual), nunca suposto */
+  mesesGratis: number
 }) {
   return (
     <div className="mt-12 flex items-center justify-center">
@@ -116,9 +128,11 @@ export function BillingToggle({
           ].join(' ')}
         >
           Anual
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-700">
-            −{Math.round(DESCONTO_ANUAL * 100)}%
-          </span>
+          {mesesGratis > 0 && (
+            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-700">
+              {mesesGratis}m grátis
+            </span>
+          )}
         </button>
       </div>
     </div>
@@ -127,16 +141,20 @@ export function BillingToggle({
 
 export function PricingCard({
   plano,
+  vitrine,
   periodo,
   mostrarTodasFeatures = false,
 }: {
-  plano: Plano
+  plano: PlanoDaVitrine
+  /** a escada inteira — pras features cumulativas */
+  vitrine: PlanoDaVitrine[]
   periodo: Periodo
   mostrarTodasFeatures?: boolean
 }) {
-  const preco = periodo === 'anual' ? plano.precoAnual : plano.precoMensal
+  // anual: mostra o equivalente por mês e, embaixo, o total cobrado no ano (números do catálogo)
+  const preco = periodo === 'anual' ? mensalEquivalenteDoAnual(plano) : plano.precoMensal
   const features = mostrarTodasFeatures
-    ? featuresCumulativas(plano.id)
+    ? featuresCumulativas(vitrine, plano.codigo)
     : plano.featuresIncrementais
 
   return (
@@ -198,7 +216,7 @@ export function PricingCard({
         <div className="mt-6 flex items-baseline gap-1.5">
           <AnimatePresence mode="wait">
             <motion.span
-              key={`${plano.id}-${periodo}`}
+              key={`${plano.codigo}-${periodo}`}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
@@ -227,7 +245,7 @@ export function PricingCard({
               plano.destaque ? 'text-violet-300' : 'text-emerald-600',
             ].join(' ')}
           >
-            Cobrado anual · economize {Math.round(DESCONTO_ANUAL * 100)}%
+            {formatPreco(plano.precoAnual)} cobrado por ano · {mesesGratisNoAnual(plano)} meses grátis
           </p>
         )}
 

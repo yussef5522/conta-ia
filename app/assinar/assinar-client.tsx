@@ -5,13 +5,19 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { PLANOS, type PlanoId } from '@/lib/planos/config'
+import type { PlanoId } from '@/lib/planos/config'
+import { mesesGratisNoAnual, type PlanoDaVitrine } from '@/lib/planos/vitrine'
+import { precoParaCobrar, type ContratoGuardado } from '@/lib/planos/contrato'
 
 type Ciclo = 'MONTHLY' | 'YEARLY'
 type Method = null | 'PIX' | 'CARTAO'
 type Step = 'plano' | 'metodo' | 'pix' | 'cartao'
 
 interface Props {
+  /** ⭐ R105: o catálogo vigente (preço é DADO), lido no servidor. */
+  planos: PlanoDaVitrine[]
+  /** O contrato GUARDADO na assinatura (grandfathering) — null sem contrato. */
+  contrato: ContratoGuardado | null
   userName: string
   userEmail: string
   cpfCnpjExistente: string | null
@@ -36,7 +42,7 @@ function maskCpfCnpj(value: string): string {
     .replace(/(\d{4})(\d{1,2})$/, '$1-$2')
 }
 
-export function AssinarClient({ cpfCnpjExistente }: Props) {
+export function AssinarClient({ planos, contrato, cpfCnpjExistente }: Props) {
   const [step, setStep] = useState<Step>('plano')
   const [planoId, setPlanoId] = useState<PlanoId>('inteligencia')
   const [ciclo, setCiclo] = useState<Ciclo>('MONTHLY')
@@ -57,8 +63,11 @@ export function AssinarClient({ cpfCnpjExistente }: Props) {
   const [copied, setCopied] = useState(false)
   const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
-  const plano = PLANOS.find((p) => p.id === planoId)!
-  const valor = ciclo === 'YEARLY' ? plano.precoAnual * 12 : plano.precoMensal
+  // ⚠️ a página só monta este cliente com catálogo NÃO vazio (app/assinar/page.tsx)
+  const plano = planos.find((p) => p.codigo === planoId) ?? planos[0]!
+  // ⭐ o valor mostrado é o MESMO que o checkout cobra (mesma função, mesmo contrato guardado)
+  const valor = precoParaCobrar(contrato, plano, ciclo).valor
+  const mesesGratis = mesesGratisNoAnual(plano)
 
   // ===== Pix polling =====
   useEffect(() => {
@@ -211,9 +220,9 @@ export function AssinarClient({ cpfCnpjExistente }: Props) {
                 ].join(' ')}
               >
                 {c === 'MONTHLY' ? 'Mensal' : 'Anual'}
-                {c === 'YEARLY' && (
+                {c === 'YEARLY' && mesesGratis > 0 && (
                   <span className="ml-1.5 text-[10px] bg-emerald-400/20 text-emerald-300 px-1.5 py-0.5 rounded">
-                    −20%
+                    {mesesGratis} meses grátis
                   </span>
                 )}
               </button>
@@ -222,13 +231,13 @@ export function AssinarClient({ cpfCnpjExistente }: Props) {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {PLANOS.map((p) => {
-            const selected = planoId === p.id
-            const preco = ciclo === 'YEARLY' ? p.precoAnual : p.precoMensal
+          {planos.map((p) => {
+            const selected = planoId === p.codigo
+            const preco = precoParaCobrar(contrato, p, ciclo).valor
             return (
               <button
-                key={p.id}
-                onClick={() => setPlanoId(p.id)}
+                key={p.codigo}
+                onClick={() => setPlanoId(p.codigo)}
                 className={[
                   'relative text-left rounded-2xl p-5 border transition-all hover:-translate-y-0.5',
                   selected
@@ -262,7 +271,7 @@ export function AssinarClient({ cpfCnpjExistente }: Props) {
                     {formatBRL(preco)}
                   </span>
                   <span className={selected ? 'text-xs text-slate-500' : 'text-xs text-slate-400'}>
-                    /mês
+                    {ciclo === 'YEARLY' ? '/ano' : '/mês'}
                   </span>
                 </div>
                 <p

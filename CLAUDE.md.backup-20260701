@@ -126,7 +126,7 @@ conta-ia/
 - [x] CRUD de usuários
 - [x] CRUD de empresas com `company_type` (service, retail, restaurant, industry, mixed, other)
 - [x] Middleware `proxy.ts` protege rotas privadas
-- [x] Seed: admin@contaia.com.br / ContaIA@2025
+- [x] Seed: admin@contaia.com.br / <senha removida do repo — Sprint Admin 1>
 
 ### ✅ FASE 2 — Bancos e OFX (CONCLUÍDA)
 - [x] CRUD de contas bancárias (`bank_accounts`)

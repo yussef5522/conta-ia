@@ -9,7 +9,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getAuthUser } from '@/lib/auth'
 import { prisma } from '@/lib/db'
-import { PLANOS, type PlanoId } from '@/lib/planos/config'
+import { COPY_DOS_PLANOS, ehPlanoId, type PlanoId } from '@/lib/planos/config'
+import { planoVigente } from '@/lib/planos/catalogo'
+import { precoParaCobrar } from '@/lib/planos/contrato'
 import { isValidCpfCnpj, onlyDigits } from '@/lib/validation/cpf-cnpj'
 import { createOrGetCustomerForUser } from '@/lib/asaas/customers'
 import {
@@ -61,9 +63,17 @@ export async function POST(request: NextRequest) {
   }
 
   const planId = parsed.data.planId as PlanoId
-  const plano = PLANOS.find((p) => p.id === planId)
-  if (!plano) {
+  // ⭐ R105 (Sprint Admin 1, 02/12/2026): o preço vem do CATÁLOGO (dado com vigência), não do código.
+  if (!ehPlanoId(planId)) {
     return NextResponse.json({ erro: 'Plano não existe' }, { status: 400 })
+  }
+  const plano = await planoVigente(planId)
+  if (!plano) {
+    // ausência ≠ zero: sem versão vigente o plano não está à venda — nunca um preço default
+    return NextResponse.json(
+      { erro: 'Este plano está sem preço vigente no catálogo.', code: 'PLANO_SEM_PRECO_VIGENTE' },
+      { status: 503 },
+    )
   }
 
   // 🚨 Bloqueio GRANTED
@@ -118,7 +128,8 @@ export async function POST(request: NextRequest) {
 
   // Cria checkout hosted
   const ciclo = parsed.data.ciclo
-  const valor = ciclo === 'YEARLY' ? plano.precoAnual * 12 : plano.precoMensal
+  // ⭐ grandfathering: quem já tem contrato neste plano+ciclo paga o GUARDADO, não o de hoje
+  const { valor } = precoParaCobrar(sub, plano, ciclo)
   const today = new Date()
   const nextDueDate = today.toISOString().slice(0, 10)
   const endDate = new Date(today.getTime() + 5 * 365 * 24 * 60 * 60 * 1000)
@@ -137,7 +148,7 @@ export async function POST(request: NextRequest) {
     items: [
       {
         name: `CAIXAOS ${plano.nome} (${ciclo === 'YEARLY' ? 'anual' : 'mensal'})`,
-        description: plano.tagline,
+        description: COPY_DOS_PLANOS[plano.codigo].tagline,
         quantity: 1,
         value: Math.round(valor * 100) / 100,
       },

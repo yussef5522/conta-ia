@@ -13,7 +13,7 @@ import { test, expect } from '@playwright/test'
 
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:3000'
 const USER_EMAIL = process.env.E2E_USER_EMAIL ?? 'admin@contaia.com.br'
-const USER_PASSWORD = process.env.E2E_USER_PASSWORD ?? 'ContaIA@2025'
+const USER_PASSWORD = process.env.E2E_USER_PASSWORD ?? '' // sem default: senha nunca cravada no repo
 
 async function login(page) {
   await page.goto(`${BASE_URL}/login`)

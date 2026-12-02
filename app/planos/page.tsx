@@ -3,18 +3,24 @@
 // Middleware proxy.ts já redireciona logado → /dashboard via PUBLIC_PAGES.
 
 import type { Metadata } from 'next'
-import dynamic from 'next/dynamic'
+import nextDynamic from 'next/dynamic'
 import { LandingHeader } from '@/components/landing/header'
 import { MeshBg } from '@/components/landing/mesh-bg'
 import { PlanosClient } from './planos-client'
+import { lerCatalogoDaVitrine } from '@/lib/planos/catalogo'
+import { montarVitrine } from '@/lib/planos/vitrine'
 
-const LandingCTA = dynamic(
+// ⭐ R105 (Sprint Admin 1, 02/12/2026): o preço é DADO do catálogo. A página segue estática (ISR):
+// regenerada do banco no máximo a cada 60s — mudança de catálogo aparece sem deploy.
+export const revalidate = 60
+
+const LandingCTA = nextDynamic(
   () => import('@/components/landing/cta-final').then((m) => m.LandingCTA),
 )
-const LandingFooter = dynamic(
+const LandingFooter = nextDynamic(
   () => import('@/components/landing/footer').then((m) => m.LandingFooter),
 )
-const PlanosFAQ = dynamic(
+const PlanosFAQ = nextDynamic(
   () => import('@/components/landing/planos-faq').then((m) => m.PlanosFAQ),
 )
 
@@ -24,7 +30,7 @@ export const metadata: Metadata = {
     'Escolha o plano CAIXAOS que cabe no seu negócio. Do MEI à holding multi-empresa. Teste grátis, sem cartão.',
 }
 
-export default function PlanosPage() {
+export default async function PlanosPage() {
   return (
     <main className="min-h-screen bg-white text-slate-900 antialiased">
       <LandingHeader />
@@ -47,7 +53,7 @@ export default function PlanosPage() {
         </div>
       </section>
 
-      <PlanosClient />
+      <PlanosClient planos={montarVitrine(await lerCatalogoDaVitrine())} />
 
       <PlanosFAQ />
       <LandingCTA />

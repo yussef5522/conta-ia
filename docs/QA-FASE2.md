@@ -26,7 +26,7 @@ npm run dev
 ```
 
 Acesse: http://localhost:3000  
-Login: `admin@contaia.com.br` / `ContaIA@2025`
+Login: `admin@contaia.com.br` / `<senha removida do repo — Sprint Admin 1>`
 
 ---
 

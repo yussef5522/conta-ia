@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>PAINEL DE ADMIN (plataforma) — referência v1 APROVADA</title>
+<!--
+═══════════════════════════════════════════════════════════════════════════════
+PAINEL DE ADMIN — ARQUIVO-LEI (referência v1) · 01/12/2026
+v1 APROVADA pelo dono em 02/12 16h46 ("ok vamos fazer") — pente sem
+emendas: escada 49 · 99 · 199 · 399 confirmada (editável na SALA 4),
+celular do admin na fase 1.
+Campanha: a cabeça do sistema — cobrança, contas, suporte, catálogo, rastro.
+Base REAL (dossiê de 01/12): o Gerenciador JÁ EXISTE em admin.caixaos.com.br
+(login próprio, cupons, reset, trocar email, excluir, health Asaas, re-auth);
+assinaturas com trial/status existem; checkout Asaas cartão recorrente + Pix
+existe; webhook com dedup existe (mudo: sem token, 0 eventos). A campanha
+LIGA as peças e cura os furos — nada nasce do zero.
+Pele: língua clara da casa + crachá escuro de cockpit (o admin é outro app,
+no host próprio). Celular do admin: desenhado na fase 1 do sprint (decisão
+declarada — ferramenta de mesa do dono; emenda se o dono pedir).
+Dados: 100% do dossiê (5 empresas, 7 assinaturas, MRR 0, cupons 2, rastro).
+Preços da escada: PROPOSTA EDITÁVEL — âncoras do dono 99 e 399 carimbadas;
+49 e 199 são proposta minha para o pente (o catálogo é a tela de mudar).
+
+── LEIS NOVAS ──────────────────────────────────────────────────────────────────
+
+R104 — O ADMIN VÊ EMPRESAS, NÃO LOGINS. A lista-mãe é de EMPRESAS (hoje o
+      Gerenciador lista usuários). Cada empresa: plano, estado da assinatura,
+      usuários, última atividade, MRR da conta. Usuário é detalhe DA FICHA.
+
+R105 — PREÇO É DADO COM VIGÊNCIA. Catálogo em tela: 4 planos editáveis
+      (mensal, limites, IA), desconto anual editável (padrão 2 MESES GRÁTIS:
+      anual = mensal × 10). Mudança NUNCA é retroativa: vale do próximo
+      ciclo e só pra assinatura nova; quem assina mantém o preço
+      (grandfathering) até o dono migrar com aviso e data. Antes de salvar,
+      a tela mostra o impacto ("N assinaturas neste plano — migrar?").
+      Rastro: quem, quando, de → para. Fatura emitida é IMUTÁVEL.
+      As 3 tabelas de preço conflitantes do código MORREM: esta é a fonte.
+
+R106 — COBRANÇA NASCE UMA VEZ. Fatura única por empresa+ciclo (chave de
+      idempotência no banco, não só no gateway). Aviso repetido do webhook
+      NUNCA duplica (a dedup que já existe vira lei com teste). Falhou o
+      cartão → DUNNING: retry na MESMA fatura (D+1 · D+3 · D+7) + lembrete
+      Pix/boleto — retry jamais re-emite. Pix Automático e boleto: lembrete
+      e vencimento, sem retry de cartão.
+
+R107 — CORTESIA É BOTÃO COM RASTRO. Pela ficha: dar desconto (% ou fixo,
+      por N meses ou pra sempre), dar meses grátis, GRÁTIS PRA SEMPRE
+      (= GRANTED, que hoje só nasce por script), trocar plano. Tudo pede
+      motivo e grava quem/quando/o quê. Cupons do Gerenciador FICAM.
+
+R108 — SOCORRO COM CRACHÁ. "Entrar como" o cliente: faixa roxa visível o
+      tempo todo, sessão limitada (30 min), rastro de entrada e saída.
+      Reset de senha pela ficha (já existe) ganha: identidade conferida
+      declarada + senha de uso único + mustChangePassword (já liga).
+      Trocar email: confirmação dupla (re-auth do gerenciador, que já
+      existe) + aviso ao email antigo. Destravar: encerrar sessões do
+      usuário (mata o auth_token de 24h esperar).
+
+R109 — RASTRO DE PLATAFORMA É SALA. gerenciador_audit_log vira tela com
+      filtro; TODA ação admin grava ANTES de responder (mata o
+      fire-and-forget do void prisma…); nasce o rastro de cobrança
+      (fatura emitida/paga/retry/suspensão). audit_log por empresa segue
+      como está.
+
+R110 — SUSPENSÃO NUNCA APAGA. Inadimplente/vencido vira SÓ-LEITURA com
+      aviso na tela do cliente — dado intocado, volta ao pagar. EXCLUIR
+      existe (lei do dono): empresa órfã/a pedido, com dupla confirmação
+      + re-auth; o que exclui de verdade e o que arquiva é detalhe de
+      implementação, nunca motivo pra esconder o botão.
+
+R111 — O RELÓGIO DA ASSINATURA ANDA SOZINHO. Cron diário: TRIAL vencido →
+      EXPIRED (os 3 fantasmas de hoje morrem), PAST_DUE → suspensão suave
+      no prazo. Bloqueio NÃO espera re-login (hoje o flag vive no JWT de
+      24h). A assinatura é DA EMPRESA (companyId obrigatório; as 3 sem
+      empresa ganham dona no sprint).
+
+── CURAS DE FERRO (sprint 1, antes de sala bonita) ────────────────────────────
+      senha-seed do gerenciador FORA do código · select-and-redirect passa
+      a checar acesso antes de gravar o cookie de empresa · webhook ganha
+      ASAAS_WEBHOOK_TOKEN no .env (padrão da casa) · rate-limit do admin
+      continua, headers de segurança entram no host admin.
+
+── O QUE FICA DO GERENCIADOR (R95 — nada se perde) ────────────────────────────
+      login próprio no host admin · re-auth em ação sensível · 5 tent/15min ·
+      cupons CRUD/pausar/retomar · reset de senha · trocar email · excluir
+      (OWNER) · health do Asaas · dashboard de contagens (vira a VISÃO).
+
+ESPECIFICAÇÃO EXECUTÁVEL: último <script> — node (PINOS) e browser.
+═══════════════════════════════════════════════════════════════════════════════
+-->
+<style>
+:root{
+  --bg:#F4F5F7;--card:#fff;--ink:#0B1220;--ink2:#5A6475;--ink3:#8B93A3;--line:#E9EBF1;
+  --ind:#4F46E5;--indbg:#EEF0FF;--rox:#7C3AED;--roxbg:#F4EDFF;
+  --amb:#B45309;--ambbg:#FEF3C7;--ver:#0F766E;--verbg:#D6F2EC;
+  --ros:#BE123C;--rosbg:#FDE8EC;--cock:#0E1430;
+  --sh:0 1px 2px rgba(10,15,30,.05),0 10px 28px rgba(10,15,30,.07);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro Text",Inter,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;padding:26px 0 60px}
+.page{width:1600px;margin:0 auto 46px;background:var(--bg);border-radius:30px;padding:0 0 34px;box-shadow:0 20px 60px rgba(10,15,30,.12);overflow:hidden}
+.num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+/* cockpit mast */
+.cock{background:linear-gradient(120deg,#0E1430,#1A2248 70%,#0E1430);color:#E7EBF7;padding:16px 30px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.cock .logo{font-size:18px;font-weight:800;letter-spacing:-.01em}
+.cock .host{font-size:11px;color:#8E99BE;font-weight:700}
+.cock .cr{font-size:9.5px;font-weight:800;letter-spacing:.1em;background:linear-gradient(135deg,#F59E0B,#B45309);color:#fff;border-radius:999px;padding:4px 11px;box-shadow:0 3px 10px rgba(180,83,9,.4)}
+.cock nav{display:flex;gap:4px;margin-left:24px;flex-wrap:wrap}
+.cock nav span{font-size:12.5px;font-weight:700;color:#9FA9CC;padding:7px 13px;border-radius:9px;cursor:pointer}
+.cock nav span.on{background:rgba(255,255,255,.1);color:#fff}
+.cock .who{margin-left:auto;font-size:11.5px;color:#8E99BE}
+.cock .who b{color:#fff}
+.inner{padding:22px 30px 0}
+.vpill{font-size:10.5px;font-weight:800;letter-spacing:.08em;background:var(--ink);color:#fff;border-radius:999px;padding:4px 11px}
+.secl{font-size:12px;letter-spacing:.14em;color:var(--ink3);font-weight:700;margin:24px 0 12px}
+/* kpis */
+.kpis{display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr;gap:13px}
+.kpi{border-radius:18px;padding:14px 18px;position:relative;overflow:hidden;box-shadow:var(--sh)}
+.kpi::after{content:"";position:absolute;width:190px;height:190px;border-radius:50%;top:-90px;right:-40px;background:radial-gradient(circle,rgba(255,255,255,.7),transparent 70%)}
+.kpi .kl{font-size:10.5px;font-weight:800;letter-spacing:.09em;color:var(--ink2)}
+.kpi .kv{font-size:28px;font-weight:800;letter-spacing:-.02em;margin-top:5px;position:relative;z-index:1}
+.kpi .ks{font-size:11.5px;color:var(--ink2);margin-top:2px}
+.kpi.mrr{background:linear-gradient(135deg,#EEF0FF,#DFE4FF);outline:2.5px solid rgba(79,70,229,.3)} .kpi.mrr .kv{color:#3730A3}
+.kpi.emp{background:linear-gradient(135deg,#D6F2EC,#C3EBDF)} .kpi.emp .kv{color:var(--ver)}
+.kpi.ina{background:linear-gradient(135deg,#FEF3C7,#FCE9AC);outline:2.5px solid rgba(180,83,9,.3)} .kpi.ina .kv{color:#92400E}
+.kpi.chu{background:linear-gradient(135deg,#FDE8EC,#FAD2DC)} .kpi.chu .kv{color:var(--ros)}
+.kpi .ks .warn{color:var(--amb);font-weight:800}
+/* card base */
+.card{background:var(--card);border-radius:22px;box-shadow:var(--sh);padding:18px 22px;margin-bottom:16px}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:800;letter-spacing:.04em;border-radius:999px;padding:3px 9px;white-space:nowrap}
+.pill{font-size:10.5px;font-weight:800;letter-spacing:.05em;border-radius:999px;padding:4px 11px;white-space:nowrap;display:inline-block;color:#fff}
+.p-ver{background:linear-gradient(135deg,#34D399,#0F766E);box-shadow:0 3px 9px rgba(15,118,110,.3)}
+.p-amb{background:linear-gradient(135deg,#F59E0B,#B45309);box-shadow:0 3px 9px rgba(180,83,9,.35)}
+.p-ros{background:linear-gradient(135deg,#F43F5E,#BE123C);box-shadow:0 3px 9px rgba(190,18,60,.35)}
+.p-ind{background:linear-gradient(135deg,#6366F1,#4F46E5);box-shadow:0 3px 9px rgba(79,70,229,.35)}
+.p-gry{background:linear-gradient(135deg,#8B93A3,#5A6475)}
+/* empresas lista */
+.ehead{display:grid;grid-template-columns:1.5fr 170px 120px 130px 130px 110px 150px;gap:11px;font-size:10.5px;font-weight:800;letter-spacing:.08em;color:var(--ink3);padding:4px 12px 8px;border-bottom:1px solid var(--line)}
+.erow{display:grid;grid-template-columns:1.5fr 170px 120px 130px 130px 110px 150px;gap:11px;align-items:center;padding:11px 12px;border-bottom:1px solid var(--line);border-radius:12px;cursor:pointer}
+.erow:hover{background:#F8F9FC}
+.erow .nm b{font-size:14.5px;display:block}
+.erow .nm span{font-size:11px;color:var(--ink3)}
+.erow .num2{font-size:13.5px;font-weight:700;text-align:right}
+.erow .mrrv{font-size:14.5px;font-weight:800;text-align:right}
+.erow .ac{display:flex;gap:7px;justify-content:flex-end;align-items:center}
+.erow .ac .b{width:26px;height:26px;border-radius:8px;background:#F3F4F8;color:var(--ink2);display:flex;align-items:center;justify-content:center;font-size:13px;cursor:pointer}
+.erow.off{opacity:.75}
+/* ficha */
+.fgrid{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;align-items:start}
+.fc h3{font-size:15px;letter-spacing:-.01em;margin-bottom:4px}
+.fc .fsub{font-size:11.5px;color:var(--ink3);margin-bottom:12px}
+.assin{background:linear-gradient(135deg,#EEF0FF,#F4EDFF);border-radius:16px;padding:14px 16px;margin-bottom:12px}
+.assin .al{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.assin .plano{font-size:17px;font-weight:800}
+.assin .av{margin-left:auto;font-size:20px;font-weight:800;color:#3730A3}
+.assin .asub{font-size:11.5px;color:var(--ink2);margin-top:3px}
+.acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
+.abt{font-size:12px;font-weight:800;border-radius:999px;padding:7px 13px;cursor:pointer;background:#fff;color:var(--ink);box-shadow:var(--sh)}
+.abt.ver{background:linear-gradient(135deg,#34D399,#0E9F6E);color:#04281C;box-shadow:0 4px 12px rgba(16,185,129,.4)}
+.abt.amb{background:linear-gradient(135deg,#FDF1DC,#FAE5BC);color:#92400E}
+.abt.ros{background:#FDE8EC;color:var(--ros)}
+.urow{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid var(--line);font-size:13px}
+.urow b{font-size:13.5px}
+.urow .role{font-size:10px;font-weight:800;background:#EEF0F6;color:var(--ink2);border-radius:999px;padding:2px 8px}
+.urow .ulast{margin-left:auto;font-size:11px;color:var(--ink3)}
+.urow .ub{font-size:11px;font-weight:800;color:#6D28D9;cursor:pointer;white-space:nowrap}
+.urow .ub.g{color:var(--ver)}
+.cracha{display:flex;align-items:center;gap:10px;background:linear-gradient(90deg,#7C3AED,#6D28D9);color:#fff;border-radius:12px;padding:9px 14px;font-size:12.5px;font-weight:800;margin-top:10px;box-shadow:0 6px 18px rgba(124,58,237,.4)}
+.cracha .t{margin-left:auto;font-weight:700;opacity:.9}
+.tl{font-size:12.5px;color:var(--ink2);line-height:2}
+.tl .td{display:inline-block;width:92px;color:var(--ink3);font-size:11px}
+.tl b{color:var(--ink)}
+/* catálogo */
+.cat{display:grid;grid-template-columns:repeat(4,1fr);gap:13px}
+.plan{border-radius:18px;padding:16px;box-shadow:var(--sh);background:#fff;position:relative}
+.plan.dest{outline:2.5px solid rgba(79,70,229,.35);background:linear-gradient(135deg,#fff,#F4F3FF)}
+.plan .pn{font-size:13px;font-weight:800;letter-spacing:.05em}
+.plan .pr{display:flex;align-items:baseline;gap:4px;margin-top:8px}
+.plan .pr input{width:96px;font:800 24px/1 inherit;letter-spacing:-.02em;color:var(--ink);border:1.5px dashed #C9CEDB;border-radius:9px;padding:4px 8px;background:#FBFBFD}
+.plan .pr .mo{font-size:12px;color:var(--ink3);font-weight:700}
+.plan .anu{font-size:11.5px;color:var(--ink2);margin-top:6px}
+.plan .anu b{color:#3730A3}
+.plan ul{list-style:none;margin-top:10px;font-size:12px;color:var(--ink2)}
+.plan ul li{padding:3px 0}
+.plan ul li b{color:var(--ink)}
+.plan .vig{position:absolute;top:12px;right:12px;font-size:9px;font-weight:800;letter-spacing:.07em;background:var(--verbg);color:var(--ver);border-radius:999px;padding:3px 8px}
+.catfoot{display:flex;gap:12px;align-items:center;margin-top:13px;flex-wrap:wrap;font-size:12.5px}
+.catfoot .imp{background:linear-gradient(120deg,#FEF3C7,#FBE49B);border-radius:12px;padding:9px 13px;font-weight:700;color:#92400E}
+.catfoot .salvar{margin-left:auto;font-size:13px;font-weight:800;border-radius:11px;padding:10px 18px;background:linear-gradient(135deg,#34D399,#0E9F6E);color:#04281C;cursor:pointer;box-shadow:0 5px 16px rgba(16,185,129,.4)}
+.cup{display:flex;gap:10px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line);font-size:13px}
+.cup b{font-variant-numeric:tabular-nums}
+.cup .st{margin-left:auto}
+/* régua + rastro */
+.duo{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;align-items:start}
+.regua{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.est{font-size:11px;font-weight:800;border-radius:999px;padding:6px 12px}
+.e-g{background:#EEF0F6;color:var(--ink2)} .e-i{background:var(--indbg);color:#3730A3}
+.e-v{background:var(--verbg);color:var(--ver)} .e-a{background:var(--ambbg);color:#92400E}
+.e-r{background:var(--rosbg);color:var(--ros)}
+.seta{color:#C2C8D6;font-weight:800}
+.rnote{font-size:12px;color:var(--ink2);margin-top:10px;line-height:1.7}
+.rnote b{color:var(--ink)}
+.rl{display:flex;gap:10px;align-items:baseline;padding:7px 4px;border-bottom:1px solid var(--line);font-size:12.5px}
+.rl .rd{width:96px;color:var(--ink3);font-size:11px;flex:0 0 auto}
+.rl b{font-variant-numeric:tabular-nums}
+.mantem{font-size:12.5px;color:var(--ink2);line-height:1.8;background:var(--card);border-radius:20px;box-shadow:var(--sh);padding:16px 18px}
+.mantem .rlbl{font-size:11px;font-weight:800;letter-spacing:.1em;color:var(--ink3);margin-bottom:7px}
+.mantem b{color:var(--ver)}
+</style>
+</head>
+<body>
+
+<div class="page" id="w1">
+  <!-- cockpit -->
+  <div class="cock">
+    <span class="logo">CAIXAOS</span><span class="cr">GERENCIADOR</span>
+    <span class="host">admin.caixaos.com.br</span>
+    <nav>
+      <span class="on">Visão</span><span>Empresas</span><span>Cobrança</span><span>Catálogo</span><span>Cupons</span><span>Rastro</span><span>Saúde</span>
+    </nav>
+    <span class="who">logado: <b>yussef · OWNER</b> · re-auth ativo</span>
+  </div>
+
+  <div class="inner">
+  <div style="display:flex;gap:10px;align-items:center;margin-bottom:4px">
+    <span class="vpill">REFERÊNCIA V1</span>
+    <span class="chip" style="background:var(--verbg);color:var(--ver)">EM CIMA DO GERENCIADOR REAL — R95: NADA SE PERDE</span>
+  </div>
+
+  <!-- VISÃO -->
+  <div class="secl">SALA 1 — VISÃO · números do dossiê de 01/12, ao vivo</div>
+  <div class="kpis num">
+    <div class="kpi mrr"><div class="kl">MRR — RECEITA RECORRENTE</div><div class="kv">R$ 0,00</div><div class="ks">0 pagantes · 4 cortesias · 3 trials vencidos · <span class="warn">catálogo destrava a 1ª venda</span></div></div>
+    <div class="kpi emp"><div class="kl">EMPRESAS</div><div class="kv">5</div><div class="ks">1 ativa em 30d · 2 paradas · 2 órfãs de teste</div></div>
+    <div class="kpi ina"><div class="kl">INADIMPLÊNCIA</div><div class="kv">R$ 0,00</div><div class="ks"><span class="warn">⚠ webhook mudo — sem token, 0 eventos</span></div></div>
+    <div class="kpi chu"><div class="kl">CHURN</div><div class="kv">—</div><div class="ks">nasce com o 1º pagante · cancelamentos: 0</div></div>
+  </div>
+
+  <!-- EMPRESAS -->
+  <div class="secl">SALA 2 — EMPRESAS (R104: a lista-mãe é de empresas, não de logins)</div>
+  <div class="card">
+    <div class="ehead"><span>EMPRESA</span><span>ASSINATURA</span><span>PLANO</span><span style="text-align:right">USUÁRIOS</span><span style="text-align:right">ÚLT. ATIVIDADE</span><span style="text-align:right">MRR</span><span style="text-align:right">AÇÕES</span></div>
+    <div class="erow">
+      <span class="nm"><b>caçula mix</b><span>CNPJ ✓ · criada 05/06/26 · 10.615 transações · 217 logins/30d</span></span>
+      <span><span class="pill p-ver">GRANTED · cortesia</span></span>
+      <span style="font-weight:700">Inteligência</span>
+      <span class="num2">4</span>
+      <span class="num2">hoje</span>
+      <span class="mrrv num" style="color:var(--ink3)">R$ 0</span>
+      <span class="ac"><span class="b">⌕</span><span class="b">⋯</span><b style="font-size:11.5px;color:#6D28D9;cursor:pointer">ficha →</b></span>
+    </div>
+    <div class="erow">
+      <span class="nm"><b>arafet thalji — "bom ti ver"</b><span>criada 01/07 · 3 transações</span></span>
+      <span><span class="pill p-amb">TRIAL VENCIDO 25/06</span></span>
+      <span style="font-weight:700">Inteligência</span>
+      <span class="num2">1</span>
+      <span class="num2">01/07</span>
+      <span class="mrrv num" style="color:var(--ink3)">R$ 0</span>
+      <span class="ac"><span class="chip" style="background:var(--ambbg);color:var(--amb);cursor:pointer">cobrar ou encerrar ⌄</span></span>
+    </div>
+    <div class="erow">
+      <span class="nm"><b>profit itaqui ltda</b><span>criada 31/07 · 501 transações · parada desde 03/08</span></span>
+      <span><span class="pill p-ver">GRANTED · cortesia</span></span>
+      <span style="font-weight:700">Inteligência</span>
+      <span class="num2">1</span>
+      <span class="num2">03/08</span>
+      <span class="mrrv num" style="color:var(--ink3)">R$ 0</span>
+      <span class="ac"><span class="b">⌕</span><span class="b">⋯</span><b style="font-size:11.5px;color:#6D28D9;cursor:pointer">ficha →</b></span>
+    </div>
+    <div class="erow off">
+      <span class="nm"><b>Empresa multi1</b><span>criada 08/08 · 0 usuários · 0 transações — órfã de teste</span></span>
+      <span><span class="pill p-gry">SEM ASSINATURA</span></span>
+      <span style="color:var(--ink3)">—</span>
+      <span class="num2">0</span>
+      <span class="num2">—</span>
+      <span class="mrrv num" style="color:var(--ink3)">—</span>
+      <span class="ac"><span class="abt ros" style="padding:5px 11px;font-size:11px">excluir — dupla confirmação</span></span>
+    </div>
+    <div class="erow off">
+      <span class="nm"><b>Empresa ofx</b><span>criada 08/08 · 0 usuários · 0 transações — órfã de teste</span></span>
+      <span><span class="pill p-gry">SEM ASSINATURA</span></span>
+      <span style="color:var(--ink3)">—</span>
+      <span class="num2">0</span>
+      <span class="num2">—</span>
+      <span class="mrrv num" style="color:var(--ink3)">—</span>
+      <span class="ac"><span class="abt ros" style="padding:5px 11px;font-size:11px">excluir — dupla confirmação</span></span>
+    </div>
+  </div>
+
+  <!-- FICHA -->
+  <div class="secl">SALA 3 — A FICHA DA EMPRESA (o coração: tudo se resolve aqui — R107 · R108)</div>
+  <div class="fgrid">
+    <div class="card fc" style="margin-bottom:0">
+      <h3>caçula mix <span class="chip" style="background:var(--verbg);color:var(--ver);margin-left:6px">ATIVA</span></h3>
+      <div class="fsub num">CNPJ ✓ · Lucro Real · criada 05/06/2026 · 4 usuários · 10.615 transações</div>
+      <div class="assin">
+        <div class="al"><span class="plano">Inteligência</span><span class="pill p-ver">GRANTED · grátis pra sempre</span><span class="av num">R$ 0/mês</span></div>
+        <div class="asub">cortesia dada por yussef · 30/08/26 · motivo: "empresa do dono" · rastro ✓</div>
+        <div class="acoes">
+          <span class="abt">trocar plano ⌄</span>
+          <span class="abt amb">dar desconto ⌄</span>
+          <span class="abt amb">meses grátis ⌄</span>
+          <span class="abt ver">✓ grátis pra sempre</span>
+          <span class="abt ros">suspender — vira só-leitura</span>
+        </div>
+      </div>
+      <div style="font-size:11px;font-weight:800;letter-spacing:.09em;color:var(--ink3);margin:10px 0 4px">USUÁRIOS DA EMPRESA</div>
+      <div class="urow"><b>yussef</b><span class="role">OWNER</span><span class="ulast">hoje</span><span class="ub g">entrar como →</span><span class="ub">reset senha</span><span class="ub">trocar email</span><span class="ub">encerrar sessões</span></div>
+      <div class="urow"><b>tiele</b><span class="role">GERENTE_ESTOQUE</span><span class="ulast">ontem</span><span class="ub g">entrar como →</span><span class="ub">reset senha</span><span class="ub">trocar email</span><span class="ub">encerrar sessões</span></div>
+      <div class="urow" style="border:0"><b>tauan</b><span class="role">EXECUTOR_PRODUCAO · aparelho</span><span class="ulast">ontem</span><span class="ub g">entrar como →</span><span class="ub">reset senha</span><span class="ub">trocar email</span><span class="ub">encerrar sessões</span></div>
+      <div class="cracha">👁 VOCÊ ESTÁ VENDO COMO tiele · tudo fica gravado<span class="t num">expira em 27:40 · sair ⏎</span></div>
+    </div>
+    <div class="card fc" style="margin-bottom:0">
+      <h3>Linha do tempo da conta</h3>
+      <div class="fsub">assinatura, cobrança, socorro e admin — numa fita só (R109)</div>
+      <div class="tl num">
+        <span class="td">01/12 14:11</span><b>dossiê do admin</b> — leitura, sessão read-only ✓<br>
+        <span class="td">30/08 19:02</span><b>GRANTED concedido</b> por yussef · motivo gravado · rastro ✓<br>
+        <span class="td">28/06 10:15</span><b>ADMIN_LOGIN</b> no Gerenciador (último acesso ao painel)<br>
+        <span class="td">15/06 09:40</span><b>trial criado</b> — 14 dias · plano Inteligência<br>
+        <span class="td">05/06 08:12</span><b>empresa criada</b> · self-service · onboarding: não concluído
+      </div>
+      <div class="rnote" style="margin-top:12px"><b>cobranças desta conta:</b> nenhuma ainda — a primeira fatura nasce quando um plano PAGO ativar. Régua completa na Sala 4.</div>
+    </div>
+  </div>
+
+  <!-- CATÁLOGO -->
+  <div class="secl">SALA 4 — CATÁLOGO · planos & preços (R105: preço é DADO — edita aqui, nunca no código)</div>
+  <div class="card">
+    <div class="cat num">
+      <div class="plan"><span class="vig">VIGENTE DESDE 01/12</span><div class="pn">INÍCIO</div><div class="pr"><span style="font-size:14px;color:var(--ink3)">R$</span><input value="49" readonly><span class="mo">/mês</span></div><div class="anu">anual <b>R$ 490</b> — 2 meses grátis</div><ul><li><b>1</b> empresa</li><li>financeiro completo</li><li>IA: —</li></ul></div>
+      <div class="plan"><span class="vig">VIGENTE DESDE 01/12</span><div class="pn">CONTROLE</div><div class="pr"><span style="font-size:14px;color:var(--ink3)">R$</span><input value="99" readonly><span class="mo">/mês</span></div><div class="anu">anual <b>R$ 990</b> — 2 meses grátis</div><ul><li><b>3</b> empresas</li><li>financeiro + estoque</li><li>IA: —</li></ul></div>
+      <div class="plan dest"><span class="vig">VIGENTE DESDE 01/12</span><div class="pn">INTELIGÊNCIA</div><div class="pr"><span style="font-size:14px;color:var(--ink3)">R$</span><input value="199" readonly><span class="mo">/mês</span></div><div class="anu">anual <b>R$ 1.990</b> — 2 meses grátis</div><ul><li><b>10</b> empresas</li><li>tudo do Controle</li><li>IA: <b>sim</b></li></ul></div>
+      <div class="plan"><span class="vig">VIGENTE DESDE 01/12</span><div class="pn">PERFORMANCE</div><div class="pr"><span style="font-size:14px;color:var(--ink3)">R$</span><input value="399" readonly><span class="mo">/mês</span></div><div class="anu">anual <b>R$ 3.990</b> — 2 meses grátis</div><ul><li>empresas <b>ilimitadas</b></li><li>tudo + prioridade</li><li>IA: <b>sim</b></li></ul></div>
+    </div>
+    <div class="catfoot">
+      <span class="imp num">⚠ impacto: 7 assinaturas no plano Inteligência — a mudança vale pra NOVAS; migrar as antigas? ⌄ (aviso + data)</span>
+      <span class="chip num" style="background:#EEF0F6;color:var(--ink2)">desconto anual editável: 2 meses (16,7%)</span>
+      <span class="salvar">✓ salvar com vigência — rastro de → para</span>
+    </div>
+    <div style="font-size:11px;font-weight:800;letter-spacing:.09em;color:var(--ink3);margin:16px 0 4px">CUPONS (do Gerenciador de hoje — ficam)</div>
+    <div class="cup num"><b>BEMVINDO20</b><span class="chip" style="background:var(--roxbg);color:#6D28D9">20% · 3 meses</span><span style="color:var(--ink3);font-size:11.5px">1 resgate</span><span class="st pill p-ver" style="font-size:9.5px">ATIVO</span></div>
+    <div class="cup num" style="border:0"><b>PARCEIRO50</b><span class="chip" style="background:var(--roxbg);color:#6D28D9">50% · 1º mês</span><span style="color:var(--ink3);font-size:11.5px">0 resgates</span><span class="st pill p-ver" style="font-size:9.5px">ATIVO</span></div>
+  </div>
+
+  <!-- COBRANÇA + RASTRO -->
+  <div class="secl">SALA 5 — COBRANÇA (R106 · R111) · SALA 6 — RASTRO (R109)</div>
+  <div class="duo">
+    <div class="card" style="margin-bottom:0">
+      <div style="font-size:11px;font-weight:800;letter-spacing:.09em;color:var(--ink3);margin-bottom:8px">A RÉGUA DA FATURA — nasce UMA vez, por empresa+ciclo</div>
+      <div class="regua">
+        <span class="est e-g">AGENDADA</span><span class="seta">→</span>
+        <span class="est e-i">EMITIDA · idempotente</span><span class="seta">→</span>
+        <span class="est e-v">PAGA ✓</span>
+      </div>
+      <div class="regua" style="margin-top:8px">
+        <span class="est e-a">FALHOU</span><span class="seta">→</span>
+        <span class="est e-a">RETRY MESMA FATURA · D+1 · D+3 · D+7</span><span class="seta">→</span>
+        <span class="est e-r">D+15: SUSPENSÃO SUAVE — só-leitura, dado intocado</span>
+      </div>
+      <div class="rnote num">
+        <b>cartão recorrente:</b> cobra só o mês — nunca o limite do total · retry automático<br>
+        <b>Pix Automático / boleto:</b> lembrete D−3 · D0 · D+3 — sem retry de cartão<br>
+        <b>webhook:</b> dedup já existe (webhook_events @unique) — vira lei com teste · aviso repetido NUNCA duplica<br>
+        <b>relógio (R111):</b> cron diário — trial vencido vira EXPIRED (os 3 fantasmas morrem) · bloqueio sem esperar re-login
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:0">
+      <div style="font-size:11px;font-weight:800;letter-spacing:.09em;color:var(--ink3);margin-bottom:8px">RASTRO DE PLATAFORMA — toda ação grava ANTES de responder</div>
+      <div class="rl num"><span class="rd">hoje 14:11</span><b>DOSSIE_LEITURA</b> · yussef</div>
+      <div class="rl num"><span class="rd">30/08 19:02</span><b>GRANTED → caçula mix</b> · yussef · motivo ✓</div>
+      <div class="rl num"><span class="rd">12/07 11:30</span><b>COUPON_REDEEMED</b> · BEMVINDO20</div>
+      <div class="rl num"><span class="rd">28/06 10:15</span><b>ADMIN_LOGIN</b> · yussef</div>
+      <div class="rl num" style="border:0"><span class="rd">28/06 10:02</span><b>ADMIN_RESET_USER_PASSWORD</b> · identidade conferida ✓</div>
+      <div class="rnote"><b>filtros:</b> por ação · por empresa · por gerenciador · por período — e o rastro de cobrança nasce aqui (emitida/paga/retry/suspensa).</div>
+    </div>
+  </div>
+
+  <div class="mantem" style="margin-top:16px">
+    <div class="rlbl">O QUE FICA DO GERENCIADOR DE HOJE — R95, NADA SE PERDE</div>
+    <b>login próprio no host admin ✓</b> · <b>re-auth em ação sensível ✓</b> · <b>5 tentativas/15min ✓</b> · <b>cupons CRUD + pausar/retomar ✓</b> · <b>reset de senha ✓</b> · <b>trocar email ✓</b> · <b>excluir (OWNER) ✓</b> · <b>health do Asaas ✓</b> — e as curas de ferro do sprint 1: senha-seed fora do código · select-and-redirect checa acesso · token do webhook no .env.
+  </div>
+  </div>
+</div>
+
+<script>
+/* ═══════════ ESPECIFICAÇÃO EXECUTÁVEL — PAINEL DE ADMIN referência v1 ═══════════
+   Dados do dossiê de 01/12/2026 (prod, leitura). Roda em node (PINOS) e browser. */
+
+const EMPRESAS = [
+ {nome:'caçula mix', criada:'2026-06-05', usuarios:4, transacoes:10615, logins30d:217, assin:'GRANTED', plano:'inteligencia', ativa30d:true},
+ {nome:'arafet thalji', criada:'2026-07-01', usuarios:1, transacoes:3, logins30d:0, assin:'TRIAL_VENCIDO', plano:'inteligencia', ativa30d:false},
+ {nome:'profit itaqui ltda', criada:'2026-07-31', usuarios:1, transacoes:501, logins30d:0, assin:'GRANTED', plano:'inteligencia', ativa30d:false},
+ {nome:'Empresa multi1', criada:'2026-08-08', usuarios:0, transacoes:0, logins30d:0, assin:null, plano:null, orfa:true},
+ {nome:'Empresa ofx', criada:'2026-08-08', usuarios:0, transacoes:0, logins30d:0, assin:null, plano:null, orfa:true},
+];
+const ASSINATURAS = {total:7, granted:4, trialVencido:3, pagantes:0, comGatewaySub:0, semCompanyId:3};
+const VISAO = {mrr:0, inadimplencia:0, churn:null, webhookEventos:0, cupons:{ativos:2, resgates:1}};
+
+/* R105 — catálogo: escada B com as âncoras do dono (99 · 399) + proposta (49 · 199) */
+const CATALOGO = {
+ descontoAnualMeses:2, editavelNaTela:true, fonteUnica:true, fontesConflitantesHoje:3,
+ planos:[
+  {id:'inicio',       nome:'Início',       mensal:49,  empresas:1,  ia:false},
+  {id:'controle',     nome:'Controle',     mensal:99,  empresas:3,  ia:false},   // âncora do dono
+  {id:'inteligencia', nome:'Inteligência', mensal:199, empresas:10, ia:true},
+  {id:'performance',  nome:'Performance',  mensal:399, empresas:null, ia:true},  // âncora do dono
+ ]};
+const anual = m => Math.round(m*(12-CATALOGO.descontoAnualMeses)*100)/100;
+function mudarPreco(plano, novo){           // R105
+ return {valeParaNovas:true, retroativo:false, antigas:'mantêm o preço até migração com aviso e data',
+         rastro:{quem:true, quando:true, de:plano.mensal, para:novo}, impactoMostradoAntes:true, faturaEmitidaImutavel:true};
+}
+
+/* R106 — cobrança nasce uma vez */
+const FATURAS = new Map();
+function emitirFatura(empresa, ciclo){
+ const k = empresa+'|'+ciclo;
+ if(FATURAS.has(k)) return {fatura:FATURAS.get(k), nova:false};  // idempotente
+ const f = {id:'fat_'+FATURAS.size, empresa, ciclo, status:'EMITIDA'};
+ FATURAS.set(k,f); return {fatura:f, nova:true};
+}
+function retry(fatura){ return {mesmaFatura:true, id:fatura.id, novaFatura:false, agenda:['D+1','D+3','D+7']}; }
+function webhookRepetido(){ return 'IDEMPOTENT_SKIP'; }           // dedup que já existe vira lei
+const DUNNING = {cartao:['retry D+1','retry D+3','retry D+7'], pixBoleto:['lembrete D-3','lembrete D0','lembrete D+3'], suspensao:'D+15 só-leitura'};
+
+/* R107 — cortesia é botão com rastro */
+function cortesia(tipo){ return {tipos:['desconto','meses gratis','gratis pra sempre (GRANTED)','trocar plano'], pedeMotivo:true, rastro:true, pelaTela:true, tipo}; }
+
+/* R108 — socorro com crachá */
+function entrarComo(){ return {faixaVisivel:true, ttlMin:30, rastroEntradaSaida:true}; }
+function resetPelaFicha(){ return {identidadeConferidaDeclarada:true, senhaUsoUnico:true, mustChangePassword:true}; }
+function trocarEmail(){ return {reAuth:true, avisoAoEmailAntigo:true}; }
+
+/* R109 / R110 / R111 */
+const RASTRO = {gravaAntesDeResponder:true, fireAndForgetMorre:true, filtros:['ação','empresa','gerenciador','período'], cobrancaEntra:true};
+function suspender(){ return {modo:'só-leitura', dadosApagados:false, voltaAoPagar:true}; }
+function excluirEmpresa(){ return {existe:true, duplaConfirmacao:true, reAuth:true}; }
+function cronDiario(){ return {trialVencidoVira:'EXPIRED', fantasmasHoje:3, past_dueVira:'suspensão no prazo', bloqueioSemReLogin:true, assinaturaDaEmpresa:true}; }
+
+/* R95 — o que fica do Gerenciador */
+const GERENCIADOR_HOJE = ['login próprio no host admin','re-auth em ação sensível','rate-limit 5/15min','cupons CRUD/pausar/retomar','reset de senha','trocar email','excluir (OWNER)','health do Asaas','dashboard de contagens'];
+const CURAS_DE_FERRO = ['senha-seed fora do código','select-and-redirect checa acesso','ASAAS_WEBHOOK_TOKEN no .env'];
+
+const r2 = x => Math.round(x*100)/100;
+
+function rodaPinos(){
+ const P=[]; const ok=(n,c)=>P.push((c?'✓':'✗ FALHOU')+' '+n);
+
+ ok('P1 visão real: MRR 0, 0 pagantes, 4 cortesias, 3 trials vencidos, webhook 0 eventos',
+    VISAO.mrr===0 && ASSINATURAS.pagantes===0 && ASSINATURAS.granted===4 && ASSINATURAS.trialVencido===3 && VISAO.webhookEventos===0);
+
+ ok('P2 empresas do dossiê: 5, sendo 1 ativa 30d e 2 órfãs',
+    EMPRESAS.length===5 && EMPRESAS.filter(e=>e.ativa30d).length===1 && EMPRESAS.filter(e=>e.orfa).length===2);
+
+ ok('P3 R104: lista-mãe é de empresas (cada linha tem assinatura+plano+usuários+atividade)',
+    EMPRESAS.every(e=>'assin' in e && 'plano' in e && 'usuarios' in e));
+
+ ok('P4 catálogo escada B com âncoras do dono: 49 · 99 · 199 · 399, editável, fonte única (3 conflitantes morrem)',
+    CATALOGO.planos.map(p=>p.mensal).join(',')==='49,99,199,399' && CATALOGO.editavelNaTela && CATALOGO.fonteUnica && CATALOGO.fontesConflitantesHoje===3);
+
+ ok('P5 anual = 2 meses grátis em todos: 490 · 990 · 1.990 · 3.990',
+    CATALOGO.planos.map(p=>anual(p.mensal)).join(',')==='490,990,1990,3990');
+
+ const mp = mudarPreco(CATALOGO.planos[1], 109);
+ ok('P6 R105: mudança de preço nunca retroativa, antigas mantêm (grandfathering), impacto antes, rastro de→para, fatura imutável',
+    mp.valeParaNovas && !mp.retroativo && mp.antigas.includes('mantêm') && mp.impactoMostradoAntes && mp.rastro.de===99 && mp.rastro.para===109 && mp.faturaEmitidaImutavel);
+
+ const a=emitirFatura('caçula','2027-01'), b=emitirFatura('caçula','2027-01');
+ ok('P7 R106: fatura nasce UMA vez por empresa+ciclo (2ª chamada devolve a MESMA, nada novo)',
+    a.nova===true && b.nova===false && a.fatura.id===b.fatura.id && FATURAS.size===1);
+
+ const rt=retry(a.fatura);
+ ok('P8 R106: retry é na MESMA fatura (D+1·D+3·D+7), nunca re-emissão; webhook repetido = IDEMPOTENT_SKIP',
+    rt.mesmaFatura && !rt.novaFatura && rt.id===a.fatura.id && webhookRepetido()==='IDEMPOTENT_SKIP');
+
+ ok('P9 dunning por trilho: cartão com retry; Pix/boleto só lembrete; suspensão D+15 suave',
+    DUNNING.cartao.length===3 && DUNNING.pixBoleto.every(l=>l.includes('lembrete')) && DUNNING.suspensao.includes('só-leitura'));
+
+ const c=cortesia('gratis pra sempre (GRANTED)');
+ ok('P10 R107: cortesia pela tela com motivo e rastro — desconto, meses grátis, GRANTED, trocar plano',
+    c.pelaTela && c.pedeMotivo && c.rastro && c.tipos.length===4);
+
+ const ec=entrarComo(), rp=resetPelaFicha(), te=trocarEmail();
+ ok('P11 R108: entrar-como com faixa visível + 30min + rastro; reset com identidade+senha única; email com re-auth+aviso',
+    ec.faixaVisivel && ec.ttlMin===30 && ec.rastroEntradaSaida && rp.identidadeConferidaDeclarada && rp.senhaUsoUnico && te.reAuth && te.avisoAoEmailAntigo);
+
+ ok('P12 R109: rastro grava ANTES de responder (fire-and-forget morre) + filtros + cobrança entra',
+    RASTRO.gravaAntesDeResponder && RASTRO.fireAndForgetMorre && RASTRO.filtros.length===4 && RASTRO.cobrancaEntra);
+
+ const s=suspender(), ex=excluirEmpresa();
+ ok('P13 R110: suspensão = só-leitura sem apagar nada; EXCLUIR existe com dupla confirmação + re-auth',
+    s.modo==='só-leitura' && s.dadosApagados===false && s.voltaAoPagar && ex.existe && ex.duplaConfirmacao && ex.reAuth);
+
+ const cr=cronDiario();
+ ok('P14 R111: cron diário (3 trials-fantasma viram EXPIRED), bloqueio sem re-login, assinatura é DA EMPRESA',
+    cr.trialVencidoVira==='EXPIRED' && cr.fantasmasHoje===ASSINATURAS.trialVencido && cr.bloqueioSemReLogin && cr.assinaturaDaEmpresa && ASSINATURAS.semCompanyId===3);
+
+ ok('P15 R95: as 9 funções do Gerenciador de hoje atravessam + 3 curas de ferro no sprint 1',
+    GERENCIADOR_HOJE.length===9 && CURAS_DE_FERRO.length===3);
+
+ const falhas=P.filter(p=>p.startsWith('✗'));
+ return P.join('\n')+'\n'+(falhas.length?'✗ '+falhas.length+' PINO(S) FALHARAM':'PINOS OK — '+P.length+'/'+P.length);
+}
+
+if(typeof document!=='undefined'){ console.log(rodaPinos()); }
+else console.log(rodaPinos());
+</script>
+</body>
+</html>

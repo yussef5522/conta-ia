@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 // Sprint Engine de Assinatura FATIA 1 — Simula o estado de PROD em DEV
 // pra mostrar EXATAMENTE o que o backfill vai fazer com os 4 users.
 // USADO APENAS NO CHECKPOINT PRÉ-DEPLOY.
@@ -37,7 +38,8 @@ async function main() {
       data: {
         email: u.email,
         name: u.name,
-        password: await bcrypt.hash('FakeDevPassword123!', 10),
+        // senha aleatória por usuário fictício: ninguém loga nesses, e nada fica cravado no repo
+        password: await bcrypt.hash(randomUUID(), 10),
         createdAt: u.createdAt,
       },
     })

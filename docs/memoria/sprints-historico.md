@@ -6581,3 +6581,11 @@ Lei `docs/emprestimos-referencia.html` (md5 f44e8305…; 18 pinos rodam contra a
   aportes pela porta da mesa antes); a série de performance saiu da raiz do repo pra `/var/log/conta-ia/perf-serie.tsv` (era dado de
   deploy, não sonda — movida com a história).
 - Provas: guard 65 · integração v7 14 (rotas reais) · replantio 22/22 vermelhos.
+
+## Sprint Admin 1 — A FUNDAÇÃO (02/12/2026) · lei `docs/admin-referencia.html` (md5 fd993520…, PINOS 15/15)
+- **Curas de ferro:** senha-seed do gerenciador e do admin SAEM do código (`lib/admin-auth/senha-do-seed.ts`: env obrigatória, sem default; `prisma/seed.ts` recusa prod). Guard `__tests__/seguranca/sem-segredo-no-codigo.test.ts` (varre o repo; as 2 senhas já vazadas reconhecidas por sha256). ⚠️ seguem no HISTÓRICO do git → trocar no painel.
+- **Cookie de empresa = porta única:** `setCurrentEmpresaCookie(prova: VinculoProvado)` — só `provarVinculoComEmpresa` (as DUAS portas: RBAC + legado) fabrica a prova; recusa grava `EMPRESA_SELECAO_RECUSADA` antes de responder. Irmã curada: `/api/empresas/atual` checava só `userCompany` (recusava convidado RBAC).
+- **Catálogo é DADO (R105):** tabela `plano_catalogo` (versão por `validFrom`, CHECKs), escada só em `prisma/seeds/catalogo-planos.ts`; leitura `lib/planos/catalogo.ts`; texto de venda em `config.ts`; vitrine pura `vitrine.ts`. Landing e /planos seguem ESTÁTICAS via ISR 60s. Guard de preço cravado em `__tests__/planos/catalogo-fonte-unica.test.ts` (abre a lei e compara por valor).
+- **Grandfathering de nascença:** `Subscription.precoContratado/cicloContratado/planoCatalogoId/precoContratadoEm`. `lib/planos/contrato.ts`: checkout cobra o GUARDADO no mesmo plano+ciclo; os DOIS caminhos de ativação (webhook + polling Pix) gravam o COBRADO pela mesma decisão. ⛔ Achado: o polling trocava `planId` sem tocar no preço (o webhook depois não corrigiria).
+- **Relógio (R111):** `lib/subscription/relogio.ts` + `scripts/cron-trial.ts` (cron 03:15) — só TRIAL vencido → EXPIRED com rastro; proxy pergunta AO VIVO (`assinaturaBloqueadaAgora`, cache 30s, banco fora → flag do JWT). Cortesia manual: `scripts/dar-cortesia.ts` (empresa por ID, motivo, simula antes).
+- **Asaas:** `scripts/set-asaas-sandbox.sh` (read -s, só aceita `$aact_hmlg_`, valida no sandbox ANTES de gravar, escapa o `$`, prova a leitura do dotenv, imprime o token só na tela do dono).

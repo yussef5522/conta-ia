@@ -3,6 +3,7 @@
 // quando quiser (B2 do plano: NÃO bloqueia nada hoje).
 
 import type { PlanoId } from '@/lib/planos/config'
+import type { PlanoVigente } from '@/lib/planos/vitrine'
 import type {
   EffectiveSubscriptionStatus,
   SubscriptionFeature,
@@ -10,37 +11,32 @@ import type {
   SubscriptionStatus,
 } from './types'
 
-/** Limite de empresas por plano. `Infinity` = ilimitado. */
-export function getEmpresaLimit(planoId: PlanoId | string): number {
-  switch (planoId) {
-    case 'inicio':
-      return 1
-    case 'controle':
-      return 3
-    case 'inteligencia':
-      return 10
-    case 'performance':
-      return Number.POSITIVE_INFINITY
-    default:
-      // Plano desconhecido — conservador: 1 empresa
-      return 1
-  }
+/**
+ * Limite de empresas do plano. `Infinity` = ilimitado.
+ *
+ * ⛔ R105 (Sprint Admin 1, 02/12/2026): era um `switch` com 1/3/10/∞ cravados — a 2ª das "3 tabelas
+ * conflitantes". Agora o número vem da VERSÃO do catálogo (`plano_catalogo.limiteEmpresas`, null =
+ * ilimitado), lida por lib/planos/catalogo.ts.
+ */
+export function getEmpresaLimit(plano: Pick<PlanoVigente, 'limiteEmpresas'>): number {
+  return plano.limiteEmpresas === null ? Number.POSITIVE_INFINITY : plano.limiteEmpresas
 }
 
-/** True se o plano tem direito à feature. */
+/** True se o plano tem direito à feature. IA e limites vêm do catálogo; o resto é regra de produto por código. */
 export function canAccessFeature(
-  planoId: PlanoId | string,
+  plano: Pick<PlanoVigente, 'codigo' | 'limiteEmpresas' | 'temIA'>,
   feature: SubscriptionFeature,
 ): boolean {
+  const planoId = plano.codigo
   switch (feature) {
     case 'ia':
-      return planoId === 'inteligencia' || planoId === 'performance'
+      return plano.temIA
     case 'multi-empresa':
-      return getEmpresaLimit(planoId) > 1
+      return getEmpresaLimit(plano) > 1
     case 'multi-empresa-3':
-      return getEmpresaLimit(planoId) > 3
+      return getEmpresaLimit(plano) > 3
     case 'multi-empresa-10':
-      return getEmpresaLimit(planoId) > 10
+      return getEmpresaLimit(plano) > 10
     case 'dre-avancado':
       return planoId !== 'inicio'
     case 'export-pdf':

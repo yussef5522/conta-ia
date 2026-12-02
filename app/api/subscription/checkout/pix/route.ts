@@ -11,7 +11,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getAuthUser } from '@/lib/auth'
 import { prisma } from '@/lib/db'
-import { PLANOS, type PlanoId } from '@/lib/planos/config'
+import { ehPlanoId, type PlanoId } from '@/lib/planos/config'
+import { planoVigente } from '@/lib/planos/catalogo'
+import { precoParaCobrar } from '@/lib/planos/contrato'
 import { isValidCpfCnpj, onlyDigits } from '@/lib/validation/cpf-cnpj'
 import { createOrGetCustomerForUser } from '@/lib/asaas/customers'
 import { createPixCharge, getPixQrCode } from '@/lib/asaas/pix'
@@ -52,9 +54,17 @@ export async function POST(request: NextRequest) {
   }
 
   const planId = parsed.data.planId as PlanoId
-  const plano = PLANOS.find((p) => p.id === planId)
-  if (!plano) {
+  // ⭐ R105 (Sprint Admin 1, 02/12/2026): o preço vem do CATÁLOGO (dado com vigência), não do código.
+  if (!ehPlanoId(planId)) {
     return NextResponse.json({ erro: 'Plano não existe' }, { status: 400 })
+  }
+  const plano = await planoVigente(planId)
+  if (!plano) {
+    // ausência ≠ zero: sem versão vigente o plano não está à venda — nunca um preço default
+    return NextResponse.json(
+      { erro: 'Este plano está sem preço vigente no catálogo.', code: 'PLANO_SEM_PRECO_VIGENTE' },
+      { status: 503 },
+    )
   }
 
   // 🚨 Bloqueio GRANTED (Yussef + family acidentalmente clicando)
@@ -89,8 +99,8 @@ export async function POST(request: NextRequest) {
   }
 
   // Valor + dias de acesso conforme ciclo
-  const valor =
-    parsed.data.ciclo === 'YEARLY' ? plano.precoAnual * 12 : plano.precoMensal
+  // ⭐ grandfathering: quem já tem contrato neste plano+ciclo paga o GUARDADO, não o de hoje
+  const { valor } = precoParaCobrar(sub, plano, parsed.data.ciclo)
   const diasAcesso = parsed.data.ciclo === 'YEARLY' ? 365 : 30
 
   // Persiste cpfCnpj se faltava (User não tem ainda)
@@ -139,7 +149,7 @@ export async function POST(request: NextRequest) {
     paymentId: payment.id,
     valor,
     diasAcesso,
-    plano: { id: plano.id, nome: plano.nome },
+    plano: { id: plano.codigo, nome: plano.nome },
     ciclo: parsed.data.ciclo,
     qrImageBase64: qr.encodedImage,
     copiaECola: qr.payload,

@@ -13,6 +13,8 @@ import { prisma } from '@/lib/db'
 import { getEffectiveStatusByUserId } from '@/lib/subscription/queries'
 import { MeshBg } from '@/components/landing/mesh-bg'
 import { AssinarClient } from './assinar-client'
+import { lerCatalogoVigente } from '@/lib/planos/catalogo'
+import { montarVitrine } from '@/lib/planos/vitrine'
 
 export const metadata: Metadata = {
   title: 'Assinar',
@@ -51,6 +53,17 @@ export default async function AssinarPage() {
   })
   if (!user) redirect('/login')
 
+  // ⭐ R105: preço é DADO — o catálogo vigente + o contrato GUARDADO (grandfathering), que é a mesma
+  // assinatura que o checkout usa (por userId). Só leitura: esta página não cria assinatura.
+  const planos = montarVitrine(await lerCatalogoVigente())
+  const sub = await prisma.subscription.findUnique({
+    where: { userId: user.id },
+    select: { planId: true, precoContratado: true, cicloContratado: true },
+  })
+  const contrato = sub
+    ? { planId: sub.planId, cicloContratado: sub.cicloContratado, precoContratado: sub.precoContratado === null ? null : Number(sub.precoContratado.toString()) }
+    : null
+
   return (
     <main className="relative min-h-screen bg-slate-950 text-white overflow-hidden">
       <MeshBg variant="hero-immersive" grid noise />
@@ -67,11 +80,18 @@ export default async function AssinarPage() {
           </p>
         </header>
 
+        {planos.length === 0 ? (
+          // ausência ≠ zero: sem catálogo vigente não se mostra preço nenhum (nunca um default)
+          <p className="text-center text-slate-300">Os planos estão indisponíveis no momento. Tente de novo em instantes.</p>
+        ) : (
         <AssinarClient
+          planos={planos}
+          contrato={contrato}
           userName={user.name}
           userEmail={user.email}
           cpfCnpjExistente={user.cpfCnpj}
         />
+        )}
       </div>
     </main>
   )

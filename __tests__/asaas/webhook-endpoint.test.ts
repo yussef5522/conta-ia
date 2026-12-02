@@ -97,14 +97,29 @@ function genEventId(suffix: string): string {
 // 1. Autenticação
 // ============================================================
 describe('autenticação asaas-access-token', () => {
-  test('sem header → 401', async () => {
-    const res = await POST(makeReq({ id: genEventId('a1'), event: 'PAYMENT_CREATED' }, { token: null }))
+  // ⭐ Sprint Admin 1 (02/12/2026, R106 da lei docs/admin-referencia.html): 401 só vale se NADA
+  // foi gravado — um 401 que grava o evento antes de recusar seria idempotência envenenada (o
+  // aviso legítimo depois cairia em IDEMPOTENT_SKIP).
+  test('sem header → 401 e NADA gravado', async () => {
+    const id = genEventId('a1')
+    const res = await POST(makeReq({ id, event: 'PAYMENT_CREATED' }, { token: null }))
     expect(res.status).toBe(401)
+    expect(await prisma.webhookEvent.count({ where: { asaasEventId: id } })).toBe(0)
   })
 
-  test('token errado → 401', async () => {
-    const res = await POST(makeReq({ id: genEventId('a2'), event: 'PAYMENT_CREATED' }, { token: 'wrong' }))
+  test('token errado → 401 e NADA gravado', async () => {
+    const id = genEventId('a2')
+    const res = await POST(makeReq({ id, event: 'PAYMENT_CREATED' }, { token: 'wrong' }))
     expect(res.status).toBe(401)
+    expect(await prisma.webhookEvent.count({ where: { asaasEventId: id } })).toBe(0)
+  })
+
+  test('token quase certo (último caractere trocado, MESMO tamanho) → 401', async () => {
+    const quase = TEST_TOKEN.slice(0, -1) + (TEST_TOKEN.endsWith('x') ? 'y' : 'x')
+    const id = genEventId('a2b')
+    const res = await POST(makeReq({ id, event: 'PAYMENT_CREATED' }, { token: quase }))
+    expect(res.status).toBe(401)
+    expect(await prisma.webhookEvent.count({ where: { asaasEventId: id } })).toBe(0)
   })
 
   test('tamanho diferente do esperado → 401 (timingSafeEqual guard)', async () => {
@@ -112,10 +127,11 @@ describe('autenticação asaas-access-token', () => {
     expect(res.status).toBe(401)
   })
 
-  test('token correto + body válido → 200', async () => {
+  test('token correto + body válido → 200 e o evento é GRAVADO', async () => {
     const eventId = genEventId('a4')
     const res = await POST(makeReq({ id: eventId, event: 'PAYMENT_CREATED' }))
     expect(res.status).toBe(200)
+    expect(await prisma.webhookEvent.count({ where: { asaasEventId: eventId } })).toBe(1)
   })
 
   test('ASAAS_WEBHOOK_TOKEN ausente → 401 (fail closed)', async () => {

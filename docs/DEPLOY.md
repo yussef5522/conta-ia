@@ -219,7 +219,7 @@ pm2 logs conta-ia --lines 50
 ```
 
 Teste no navegador: `http://167.172.159.101:3001`  
-Login: `admin@contaia.com.br` / `ContaIA@2025`
+Login: `admin@contaia.com.br` / `<senha removida do repo — Sprint Admin 1>`
 
 ---
 

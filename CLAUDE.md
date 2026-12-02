@@ -145,6 +145,10 @@ lista só por LEITURA (`de-outras-telas.ts`, nunca cria conta). Prova de equival
 **v5 (R96–R98, 30/11 15h16):** a lista é os 4 grupos-placar (vencidas→hoje→a vencer→pagas) por rolagem contínua, sem
 página; grupo e "todas do filtro" pedem pela MESMA porta (`paramsDoGrupo` em `lista-da-lei.ts`); toda linha é `linhaDaLei`.
 
+**ADMIN 1 (02/12)** — lei `docs/admin-referencia.html`. Preço é DADO (`plano_catalogo`; escada só no seed); assinatura GUARDA
+o contratado e nada a re-precifica (`lib/planos/contrato.ts`). Cookie de empresa só com `VinculoProvado`. Bloqueio de trial é
+AO VIVO no proxy (`relogio.ts`), nunca só no JWT. Senha de seed só por env. Detalhe: `sprints-historico.md`.
+
 **REGRA 1** teste que falha antes e passa depois · **REGRA 2** feature só está pronta se o
 dono VÊ na tela (o clique é dele) · **REGRA 3** teste EXECUTA o comportamento, nunca grep de
 string (*grep não distingue "refatorei" de "quebrei"*) · **REGRA 6** o caso NEGATIVO
@@ -183,7 +187,7 @@ coluna nullable é lógica de TRÊS valores (`IS NOT NULL` explícito e PRIMEIRO
 
 ## Visão geral
 
-**Conta IA** — SaaS de gestão financeira para PMEs BR. Domínio `contaia.com.br`. Tagline "seu contador inteligente que nunca dorme". Diferenciais: (1) IA agentica que aprende contabilidade BR, (2) pronto para Reforma Tributária 2026 (IBS/CBS), (3) Open Finance nativo (Pluggy — FASE 10), (4) multi-empresa PJ + PF, (5) preço acessível. Pricing: Starter R$149 / Business R$399 / Enterprise R$999.
+**Conta IA** — SaaS de gestão financeira para PMEs BR. Domínio `contaia.com.br`. Tagline "seu contador inteligente que nunca dorme". Diferenciais: (1) IA agentica que aprende contabilidade BR, (2) pronto para Reforma Tributária 2026 (IBS/CBS), (3) Open Finance nativo (Pluggy — FASE 10), (4) multi-empresa PJ + PF, (5) preço acessível. Pricing: **é DADO** — tabela `plano_catalogo` (R105, Sprint Admin 1 02/12); escada aprovada só em `prisma/seeds/catalogo-planos.ts`, nunca aqui.
 
 ## Stack real
 

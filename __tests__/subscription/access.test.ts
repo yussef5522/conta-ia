@@ -9,41 +9,51 @@ import {
   getEmpresaLimit,
   isTrialExpired,
 } from '@/lib/subscription/access'
+import { ESCADA_APROVADA } from '@/prisma/seeds/catalogo-planos'
 
 const NOW = new Date('2026-05-31T12:00:00Z')
 const FUTURE = new Date('2026-06-14T12:00:00Z') // +14 dias
 const PAST = new Date('2026-05-30T12:00:00Z') // -1 dia
 
-describe('getEmpresaLimit', () => {
-  test('inicio = 1 empresa', () => expect(getEmpresaLimit('inicio')).toBe(1))
-  test('controle = 3 empresas', () => expect(getEmpresaLimit('controle')).toBe(3))
-  test('inteligencia = 10 empresas', () => expect(getEmpresaLimit('inteligencia')).toBe(10))
-  test('performance = Infinity', () =>
-    expect(getEmpresaLimit('performance')).toBe(Number.POSITIVE_INFINITY))
-  test('plano desconhecido fallback = 1 (conservador)', () =>
-    expect(getEmpresaLimit('nao-existe' as 'inicio')).toBe(1))
+// ⭐ R105 (Sprint Admin 1, 02/12/2026): limite e IA vêm da VERSÃO do catálogo — os planos do teste
+// são montados da escada do seed (a fonte única), não de números repetidos aqui.
+const p = (codigo: string) => {
+  const e = ESCADA_APROVADA.find((x) => x.codigo === codigo)!
+  return { codigo: e.codigo, limiteEmpresas: e.limiteEmpresas, temIA: e.temIA }
+}
+
+describe('getEmpresaLimit (do catálogo)', () => {
+  test('inicio = 1 empresa', () => expect(getEmpresaLimit(p('inicio'))).toBe(1))
+  test('controle = 3 empresas', () => expect(getEmpresaLimit(p('controle'))).toBe(3))
+  test('inteligencia = 10 empresas', () => expect(getEmpresaLimit(p('inteligencia'))).toBe(10))
+  test('performance (null no catálogo) = Infinity', () =>
+    expect(getEmpresaLimit(p('performance'))).toBe(Number.POSITIVE_INFINITY))
+  test('o limite SEGUE o catálogo: versão nova com 5 → 5 (nada cravado no código)', () =>
+    expect(getEmpresaLimit({ limiteEmpresas: 5 })).toBe(5))
 })
 
-describe('canAccessFeature("ia")', () => {
-  test('inicio = false', () => expect(canAccessFeature('inicio', 'ia')).toBe(false))
-  test('controle = false', () => expect(canAccessFeature('controle', 'ia')).toBe(false))
-  test('inteligencia = true', () => expect(canAccessFeature('inteligencia', 'ia')).toBe(true))
-  test('performance = true', () => expect(canAccessFeature('performance', 'ia')).toBe(true))
+describe('canAccessFeature("ia") (do catálogo)', () => {
+  test('inicio = false', () => expect(canAccessFeature(p('inicio'), 'ia')).toBe(false))
+  test('controle = false', () => expect(canAccessFeature(p('controle'), 'ia')).toBe(false))
+  test('inteligencia = true', () => expect(canAccessFeature(p('inteligencia'), 'ia')).toBe(true))
+  test('performance = true', () => expect(canAccessFeature(p('performance'), 'ia')).toBe(true))
+  test('IA SEGUE o catálogo: controle com temIA=true → true', () =>
+    expect(canAccessFeature({ ...p('controle'), temIA: true }, 'ia')).toBe(true))
 })
 
 describe('canAccessFeature multi-empresa', () => {
   test('multi-empresa true desde controle', () => {
-    expect(canAccessFeature('inicio', 'multi-empresa')).toBe(false)
-    expect(canAccessFeature('controle', 'multi-empresa')).toBe(true)
-    expect(canAccessFeature('inteligencia', 'multi-empresa')).toBe(true)
+    expect(canAccessFeature(p('inicio'), 'multi-empresa')).toBe(false)
+    expect(canAccessFeature(p('controle'), 'multi-empresa')).toBe(true)
+    expect(canAccessFeature(p('inteligencia'), 'multi-empresa')).toBe(true)
   })
   test('multi-empresa-3 só inteligencia+', () => {
-    expect(canAccessFeature('controle', 'multi-empresa-3')).toBe(false)
-    expect(canAccessFeature('inteligencia', 'multi-empresa-3')).toBe(true)
+    expect(canAccessFeature(p('controle'), 'multi-empresa-3')).toBe(false)
+    expect(canAccessFeature(p('inteligencia'), 'multi-empresa-3')).toBe(true)
   })
   test('multi-empresa-10 só performance', () => {
-    expect(canAccessFeature('inteligencia', 'multi-empresa-10')).toBe(false)
-    expect(canAccessFeature('performance', 'multi-empresa-10')).toBe(true)
+    expect(canAccessFeature(p('inteligencia'), 'multi-empresa-10')).toBe(false)
+    expect(canAccessFeature(p('performance'), 'multi-empresa-10')).toBe(true)
   })
 })
 

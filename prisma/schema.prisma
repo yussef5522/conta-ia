@@ -2258,6 +2258,17 @@ model Subscription {
   // Usado pra dedup (cliques rápidos) e callback /assinar/sucesso.
   checkoutSessionId String?
 
+  // ⭐⭐ R105 — GRANDFATHERING DE NASCENÇA (Sprint Admin 1, 02/12/2026; lei docs/admin-referencia.html).
+  // O preço CONTRATADO mora NO REGISTRO da assinatura, copiado do catálogo vigente no checkout.
+  // ⛔ Nada lê o preço de uma assinatura existente no catálogo: mudança de catálogo NUNCA a alcança.
+  // NULL = assinatura sem contrato pago (trial / cortesia / legado) — ausência ≠ zero.
+  // Os dois andam juntos (CHECK chk_subscriptions_contrato_coerente).
+  precoContratado   Decimal?
+  cicloContratado   String? // MONTHLY | YEARLY (CHECK de lista)
+  // id da VERSÃO do catálogo (plano_catalogo.id) vigente no contrato. Não-FK: histórico preservado.
+  planoCatalogoId   String?
+  precoContratadoEm DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -2269,6 +2280,28 @@ model Subscription {
   @@index([status])
   @@index([trialEndsAt])
   @@map("subscriptions")
+}
+
+// ⭐⭐ R105 — PREÇO É DADO COM VIGÊNCIA (Sprint Admin 1, 02/12/2026; lei docs/admin-referencia.html).
+// O catálogo de planos é DADO: cada linha é uma VERSÃO de um plano, válida a partir de `validFrom`.
+// A versão vigente de um plano = a de maior `validFrom` <= agora, com `ativo`.
+// ⛔ Mudar preço = INSERIR versão nova (nunca UPDATE do preço de uma versão): o histórico é a prova.
+// ⛔ Assinatura existente NÃO lê daqui — ela guarda o preço contratado (Subscription.precoContratado).
+// Fonte única de preço/limite/IA: lib/planos/catalogo.ts (leitura) · prisma/seeds/catalogo-planos.ts (escada).
+model PlanoCatalogo {
+  id             String   @id @default(cuid())
+  codigo         String // inicio | controle | inteligencia | performance (CHECK de lista)
+  nome           String
+  precoMensal    Decimal // > 0 (CHECK)
+  precoAnual     Decimal // > 0 (CHECK) — o TOTAL do ano (padrão: mensal × 10 = 2 meses grátis)
+  limiteEmpresas Int? // NULL = ILIMITADO (declarado); nunca 0 (CHECK > 0)
+  temIA          Boolean
+  validFrom      DateTime
+  ativo          Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  @@unique([codigo, validFrom])
+  @@map("plano_catalogo")
 }
 
 // Sprint Asaas FATIA 3C (02/06/2026) — Webhook events do Asaas.

@@ -17,7 +17,7 @@ npm run dev  # porta 3000 default
 # 3. Configurar credenciais em .env.test
 echo "E2E_BASE_URL=http://localhost:3000" >> .env.test
 echo "E2E_USER_EMAIL=admin@contaia.com.br" >> .env.test
-echo "E2E_USER_PASSWORD=ContaIA@2025" >> .env.test
+read -s E2E_USER_PASSWORD && echo "E2E_USER_PASSWORD=$E2E_USER_PASSWORD" >> .env.test
 
 # 4. Rodar
 npx playwright test tests/e2e/workspace-switcher

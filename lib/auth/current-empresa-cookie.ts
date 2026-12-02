@@ -10,6 +10,7 @@
 //   - Secure conforme COOKIE_SECURE env (mesma flag do auth_token)
 
 import { cookies } from 'next/headers'
+import type { VinculoProvado } from '@/lib/auth/vinculo-com-empresa'
 
 export const CURRENT_EMPRESA_COOKIE = 'current_empresa_id'
 const MAX_AGE_SECONDS = 90 * 24 * 60 * 60 // 90 dias
@@ -25,12 +26,17 @@ export async function getCurrentEmpresaIdFromCookie(): Promise<string | null> {
   return store.get(CURRENT_EMPRESA_COOKIE)?.value ?? null
 }
 
-/** Seta cookie (use em route handler POST) */
-export async function setCurrentEmpresaCookie(empresaId: string): Promise<void> {
+/**
+ * Seta cookie (use em route handler).
+ *
+ * ⛔ Exige `VinculoProvado` (Sprint Admin 1, 02/12/2026): o cookie de empresa só nasce depois de
+ * `provarVinculoComEmpresa` — ver lib/auth/vinculo-com-empresa.ts. Um id cru da URL não compila.
+ */
+export async function setCurrentEmpresaCookie(prova: VinculoProvado): Promise<void> {
   const store = await cookies()
   store.set({
     name: CURRENT_EMPRESA_COOKIE,
-    value: empresaId,
+    value: prova.companyId,
     httpOnly: true,
     sameSite: 'lax',
     secure: isSecure(),

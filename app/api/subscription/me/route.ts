@@ -6,7 +6,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAuthUser } from '@/lib/auth'
 import { getOrCreateSubscription } from '@/lib/subscription/queries'
 import { getEffectiveSubscriptionStatus } from '@/lib/subscription/access'
-import { PLANOS } from '@/lib/planos/config'
+import { planoVigente } from '@/lib/planos/catalogo'
 
 export async function GET(request: NextRequest) {
   const sessionUser = await getAuthUser(request)
@@ -31,7 +31,8 @@ export async function GET(request: NextRequest) {
   })
   const podeGerenciar = await podeGerenciarPlano(sessionUser.sub)
 
-  const plano = PLANOS.find((p) => p.id === sub.planId)
+  // só o NOME vem do catálogo; preço de assinatura existente nunca é lido de lá (R105)
+  const plano = await planoVigente(sub.planId)
 
   return NextResponse.json({
     podeGerenciar,

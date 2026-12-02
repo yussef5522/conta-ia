@@ -1,9 +1,14 @@
 // Sprint Asaas 3B — endpoints integração + GRANTED block + sanitização
 
-import { afterAll, beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import bcrypt from 'bcryptjs'
 import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/db'
+import { semearCatalogoDePlanos, ESCADA_APROVADA } from '@/prisma/seeds/catalogo-planos'
+
+// ⭐ R105 (Sprint Admin 1, 02/12/2026): o checkout lê o preço do CATÁLOGO — sem ele, 503 nomeado.
+beforeAll(async () => { await semearCatalogoDePlanos(prisma) })
+const PRECO_INTELIGENCIA = ESCADA_APROVADA.find((p) => p.codigo === 'inteligencia')!.precoMensal
 
 const FAKE_KEY = '$aact_EP_3B_zzz'
 const ENV_SANDBOX = { ASAAS_API_KEY: FAKE_KEY, ASAAS_ENV: 'sandbox' }
@@ -257,7 +262,7 @@ describe('Fluxo Pix end-to-end (mock fetch)', () => {
     expect(data.paymentId).toBe('pay_e2e_001')
     expect(data.qrImageBase64).toBe('iVBORw0KGgoAAAA')
     expect(data.copiaECola).toContain('BR.GOV.BCB.PIX')
-    expect(data.valor).toBe(149.99)
+    expect(data.valor).toBe(PRECO_INTELIGENCIA) // o número do catálogo, não um cravado
     expect(data.diasAcesso).toBe(30)
   })
 })
@@ -306,6 +311,9 @@ describe('Polling Pix status', () => {
     const sub = await prisma.subscription.findUnique({ where: { userId: u.id } })
     expect(sub?.status).toBe('ACTIVE')
     expect(sub?.currentPeriodEnd).not.toBeNull()
+    // ⭐ R105 (Sprint Admin 1): o 2º caminho de ativação também GUARDA o contrato — o valor COBRADO
+    // (149,99 é um valor fora do catálogo → versão null declarada, preço guardado = o real).
+    expect([Number(sub?.precoContratado), sub?.cicloContratado, sub?.planoCatalogoId]).toEqual([149.99, 'MONTHLY', null])
   })
 
   test('PENDING → status PENDING, Subscription INALTERADA', async () => {

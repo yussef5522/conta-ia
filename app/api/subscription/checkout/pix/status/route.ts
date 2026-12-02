@@ -10,7 +10,10 @@ import { z } from 'zod'
 import { getAuthUser } from '@/lib/auth'
 import { prisma } from '@/lib/db'
 import { getPaymentStatus, isPaymentConfirmed } from '@/lib/asaas/pix'
-import type { PlanoId } from '@/lib/planos/config'
+import { ehPlanoId, type PlanoId } from '@/lib/planos/config'
+import { versoesDoPlano } from '@/lib/planos/catalogo'
+import { contratoNaAtivacao } from '@/lib/planos/contrato'
+import { parseExternalReference } from '@/lib/asaas/webhook'
 
 const querySchema = z.object({
   paymentId: z.string().min(5),
@@ -56,6 +59,26 @@ export async function GET(request: NextRequest) {
     const dias = matchDias ? parseInt(matchDias[1], 10) : 30
     const currentPeriodEnd = new Date(Date.now() + dias * 24 * 60 * 60 * 1000)
 
+    // ⭐⭐ R105 — GRANDFATHERING (Sprint Admin 1, 02/12/2026). Este é o 2º caminho de ATIVAÇÃO (o 1º é
+    // o webhook): os dois gravam o contrato pela MESMA decisão (`contratoNaAtivacao`). Sem isto, o
+    // polling trocava o `planId` e deixava o preço do plano VELHO no registro — e o webhook, vendo
+    // "mesmo plano com preço", não corrigia mais.
+    const refParsed = parseExternalReference(payment.externalReference)
+    let contrato: ReturnType<typeof contratoNaAtivacao> = null
+    const atual = await prisma.subscription.findUnique({
+      where: { userId: sessionUser.sub },
+      select: { planId: true, precoContratado: true, cicloContratado: true, status: true },
+    })
+    if (atual && atual.status !== 'GRANTED' && refParsed && ehPlanoId(refParsed.planId)) {
+      contrato = contratoNaAtivacao(
+        atual,
+        { planId: refParsed.planId, ciclo: refParsed.ciclo },
+        payment.value,
+        await versoesDoPlano(refParsed.planId),
+        new Date(),
+      )
+    }
+
     await prisma.subscription.updateMany({
       where: { userId: sessionUser.sub, status: { not: 'GRANTED' } },
       data: {
@@ -64,6 +87,7 @@ export async function GET(request: NextRequest) {
         trialEndsAt: null,
         currentPeriodEnd,
         // ciclo registrado via reference no Asaas (3C webhook usará)
+        ...(contrato ?? {}),
       },
     })
 

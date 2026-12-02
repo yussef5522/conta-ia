@@ -116,7 +116,7 @@ Sprint 1.6 estendeu `proxy.ts`:
 
 `scripts/seed-gerenciador.ts` (idempotente):
 - Email: `gerenciador@caixaos.com.br`
-- Senha temporária: `CaixaOS@Founder2026!` (Yussef troca depois)
+- Senha temporária: `<removida do repo em 02/12/2026 — ver scripts/seed-gerenciador.ts (env GERENCIADOR_SEED_PASSWORD)>` (Yussef troca depois)
 - Name: `Yussef Musa`
 - Role: `OWNER`
 
@@ -181,7 +181,7 @@ pm2 reload conta-ia --update-env
 ```
 URL:    https://admin.caixaos.com.br/login
 Email:  gerenciador@caixaos.com.br
-Senha:  CaixaOS@Founder2026!
+Senha:  <removida do repo em 02/12/2026 — ver scripts/seed-gerenciador.ts (env GERENCIADOR_SEED_PASSWORD)>
 ```
 
 **Troque a senha** após o primeiro login (Sprint 1.7+ adiciona `/admin/perfil`; por ora trocar via SQL):

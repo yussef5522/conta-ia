@@ -4,7 +4,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
-import { prisma } from '@/lib/db'
+import { provarVinculoComEmpresa } from '@/lib/auth/vinculo-com-empresa'
 import { verifyToken } from '@/lib/auth'
 import { handleApiError } from '@/lib/api/handle-error'
 import {
@@ -35,16 +35,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, empresaId: null })
     }
 
-    // Valida que user tem acesso (multi-tenant guard)
-    const access = await prisma.userCompany.findUnique({
-      where: { userId_companyId: { userId: payload.sub, companyId: empresaId } },
-      select: { id: true },
+    // Valida que user tem acesso (multi-tenant guard) — pelas DUAS portas (RBAC + legado).
+    // ⚠️ Era `userCompany.findUnique` (só a porta antiga): o convidado (RBAC) era recusado.
+    const prova = await provarVinculoComEmpresa(payload.sub, empresaId, {
+      origem: 'empresas/atual',
+      ipAddress: request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null,
+      userAgent: request.headers.get('user-agent'),
     })
-    if (!access) {
+    if (!prova) {
       return NextResponse.json({ erro: 'Sem acesso a essa empresa' }, { status: 403 })
     }
 
-    await setCurrentEmpresaCookie(empresaId)
+    await setCurrentEmpresaCookie(prova)
     return NextResponse.json({ ok: true, empresaId })
   } catch (error) {
     return handleApiError(error)
