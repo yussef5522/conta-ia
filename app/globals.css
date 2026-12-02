@@ -501,8 +501,9 @@
    tela por tela, e aí não é global: é fase 2 com outro nome.
 
    ⚠️⚠️ **E ISTO NÃO EDITA O `.density-*` QUE A CASA MANDA NÃO EDITAR.** A proibição (CLAUDE.md)
-   existe porque `lib/contas-pagar/virtualization.ts` DUPLICA as ALTURAS (36/48/60) pra
-   virtualizar >100 linhas, e mexer nelas quebra o cálculo. Aqui nenhuma altura é tocada: só
+   nasceu porque `lib/contas-pagar/virtualization.ts` DUPLICAVA as ALTURAS (36/48/60) pra
+   virtualizar >100 linhas (esse arquivo era órfão e saiu na faxina de 02/12; a régua das
+   alturas segue no guard tinta-e-linha-da-fundacao). Aqui nenhuma altura é tocada: só
    borda, peso e cor. As declarações originais ficam intactas acima.
    ═══════════════════════════════════════════════════════════════════════════════════════════ */
 

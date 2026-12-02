@@ -288,16 +288,8 @@ describe('⛔ ninguém calcula custo de saída por conta própria', () => {
        */
       'lib/stock/itens/mesclar.ts',
 
-      /**
-       * ⚠️⚠️ `cascata-de-custo.ts` — ESTE **É** CUSTO DE SAÍDA, e tem o MESMO `: 0` que este
-       * sprint acabou de fechar na baixa. É a ferramenta de CIRURGIA (19/09) que estorna e
-       * relança uma sequência de movimentos reconstruindo o custo médio a cada passo.
-       * ⛔ Ficou de fora de propósito: ela RECONSTITUI a história, e fazê-la usar a memória
-       * de HOJE mudaria o preview de uma cirurgia retroativa — contrato diferente, caminho
-       * não-diário, e mexer nele no meio deste sprint seria alterar o que o dono vê antes de
-       * aprovar uma cirurgia. **Débito reportado, não corrigido.**
-       */
-      'lib/stock/producao/cascata-de-custo.ts',
+      // (02/12) `cascata-de-custo.ts` morava aqui como débito reportado; era órfão (nenhum
+      // chamador) e saiu do repo na faxina fase 0 — a entrada da lista saiu com ele.
     ])
     const culpados: string[] = []
     const anda = (dir: string) => {
