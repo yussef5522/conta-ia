@@ -1563,6 +1563,8 @@ A ROTA: SAÍDAS 1 · ENTRADAS 0 · ARQUIVO 220 · TOTAL 221 · Σ fecha ✓
 
 **⚠️ E EU ERREI UMA CLASSIFICAÇÃO NO MEIO DA FAXINA:** apaguei o `SourceBadge` como "órfão" — ele tinha **2 chamadores**, e os dois eram justamente as capacidades que o dono mandou guardar. **Restaurado no mesmo passo.** *Órfão de segundo grau não é órfão: é peça de quem está guardado.*
 
+**✅ SOLTAS EM 02/12/2026** (decisão do dono, 02/12 14h57: *"vamos fazer como tu recomendou"*) — **funções fichadas** logo abaixo (*"CAPACIDADES SOLTAS EM 02/12"*); o texto original segue pra história.
+
 **⚠️⚠️ FICARAM COM SELO DE DÍVIDA (decisão do dono: *"guardar e registrar"*) — 4 arquivos SEM chamador, de propósito:** `AutoCategorizePreviewModal` (auto-categorizar em lote com prévia) · `VendorSuggestionBanner` (o selo *"sugerido por IA"* com a fonte) · `AprenderEAplicarModal` (criar regra aprendida ao categorizar — o ciclo que este doc registra como **nunca provado E2E**) · `SourceBadge`. **A caixa não tem nenhuma das três**, e *"remoção sem realocação é perda"*. Cada arquivo abre com o selo **`CAPACIDADE GUARDADA — NÃO É LIXO, É DÍVIDA REGISTRADA`**, e há guard exigindo que o selo continue lá: sem ele, a próxima faxina trata como lixo.
 
 **⭐ O REDIRECT FICA, MARCADO:** `/pendentes` e `/empresas/:id/pendentes` abrem com **`ROTA LEGADA, REDIRECT PERMANENTE`**. *Link velho em e-mail, no histórico ou num print não pode virar 404 — redirect de uma linha não é lixo, é cortesia.*
@@ -1591,6 +1593,31 @@ O BADGE             conciliacao = {"pendentes":0,"caixa":1}
 
 ⚠️ **RESSALVA NOMEADA, não escondida:** o badge agora mede a CAIXA, então **conta a pagar com par pronto cuja linha já foi categorizada** não acende o badge (a linha saiu da caixa, a conta segue esperando). É a fronteira de 07/09 (*"ter categoria não quita conta nenhuma"*) aparecendo no contador. Ela fica **visível nos 3 stats do topo** quando o dono abre a tela; se incomodar, a saída é o badge mostrar os dois números lado a lado — não somá-los.
 
+
+### 🗂️ CAPACIDADES SOLTAS EM 02/12 — AS FICHAS DE FUNÇÃO (a realocação antes do corte)
+
+**O que aconteceu:** as 6 capacidades com selo `CAPACIDADE GUARDADA` (os 4 do Pendentes acima + `bloco-do-setor` de 04/10 + `lib/vendas/resumo-periodo` de 10/10) e o reboque `lib/pendentes/detect-outliers` **saíram do repo em 02/12** — *depois* das três amarras, porque *remoção sem realocação é perda* (15/09). O git guarda o código; **o que não pode se perder é a FUNÇÃO**, e ela mora aqui:
+
+- **Números reais de agosto** (o único lugar que os travava era o teste do `resumo-periodo`) → migraram pra `lib/vendas/__tests__/agosto-real-no-v4.test.ts`, contra o **motor vivo** do Vendas v4 (`montarDias`/`montarCartoes`/`composicaoPorMeio`), pelo mesmo caminho da rota. Identidade travada: Σ dias medidos (105.402,78) + bloco 31/07–02/08 (58.852,69) + bloco 07–09/08 (58.572,95) = **222.828,42** = Σ meios (CARTÃO 138.075,82 · PIX 50.937,99 · DINHEIRO 33.814,61). REGRA 11: 2 defeitos repostos no motor → 10 e 4 vermelhos.
+- **Avisos só no sininho** (decisão de 04/10) → continua travada, agora **sem apontar arquivo**: `avisos-so-no-sininho` prova que **a única tela que chama `/api/empresas/${id}/avisos` é o sininho**, e os testes de "falha não é zero" foram reapontados pro sininho (`central-de-avisos-na-tela`).
+- **SourceBadge** → redundante com `components/transacoes/ai-source-badge.tsx` (vivo em `/transacoes`). Sem ficha própria.
+- **AutoCategorizePreviewModal** (auto-categorizar tudo com prévia) → coberto em parte pelo *"confirmar N prontos"* da mesa (R77, `/api/conciliacao/bulk-confirmar`). O pedaço que falta (o LOTE de parecidas) está na FICHA 1.
+
+#### FICHA 1 — "aplicar em N parecidas na mesa"
+
+- **O gesto:** o dono dá nome (categoria/conta) a UMA linha na mesa → a mesa oferece **as N linhas parecidas ainda abertas** pra aplicar de uma vez, com marcar/desmarcar e busca.
+- **O destaque que vem junto:** a linha que **foge do padrão** fica marcada (o caso real: **uma TED no meio de 117 PIX**). A régua que existia (`detect-outliers`, solto): "forma" da descrição = maiúsculas com dígitos virando `#`; as 2 formas mais frequentes são o padrão; outlier = forma fora delas. Salvaguardas: **mínimo 5 itens** e a forma nº 1 cobrindo **≥ 60%** (senão a variância é natural e não há outlier confiável). ⚠️ *Heurística SUGERE, nunca decide*: o outlier vem DESMARCADO/destacado, nunca excluído em silêncio.
+- **⛔ A gravação é SEMPRE pela porta única** — cada linha do lote monta o corpo por `corpoDoGesto` e grava pelo `/api/conciliacao/resolver` (R87; prova de equivalência campo a campo). As rotas velhas `app/api/transacoes/[id]/similares` e `/classificar-com-aprendizado` gravavam **por fora** dela — servem de referência de leitura (o "parecidas"), nunca de caminho de escrita.
+- **O que a mesa JÁ tem:** a oferta de regra (R80 — *"confirmou 2× igual → vira regra?"*, `/api/conciliacao/regra-oferta`) e o lote de palpites de confiança alta (R77). **Falta só o LOTE de parecidas** a partir de um gesto manual.
+- **Débito herdado:** o ciclo "regra aprendida" do modal velho nunca foi provado E2E (`pendencias-debitos.md`).
+
+#### FICHA 2 — "sugestão de fornecedor na mesa"
+
+- **O que mostra:** por linha do extrato, o fornecedor descoberto — **nome/razão social, CNPJ, CNAE, categoria sugerida pela IA**, sinal de confiança e a **fonte** — com **Aceitar / Rejeitar**.
+- **O backend está VIVO e inteiro** (fica intocado): `lib/vendor-discovery/` (`discover.ts` com `discoverVendor`, `cache-global.ts`, `claude-vendor.ts`, `cnae-to-category.ts`, `keyword-fallback.ts`, `normalize.ts`) e as APIs `app/api/empresas/[id]/vendor-discovery/{discover,batch,accept,reject,historico,redo-rejected,clean-cache}`.
+- **⚠️ VERIFICADO EM 02/12 (a pendência do levantamento):** o **import NÃO chama o vendor-discovery**. Nenhuma função dele (`discoverVendor`, `lookupCacheGlobal`, `askClaudeAboutVendor`, `inferirCategoriaContabilFromCNAE`, `persistDiscovery`, `normalizeVendorName`) é usada fora do próprio backend — o único chamador era o `VendorSuggestionBanner`, solto. Nginx de prod: **0 chamadas** às rotas `vendor-discovery` em 14 dias (18/11–02/12). Hoje é **motor sem maçaneta**.
+- **Religar =** (1) a mesa chamar o `batch` ao carregar as linhas sem palpite; (2) o **aceite gravar pela porta única** (`/api/conciliacao/resolver`), não pelo `accept` direto; o `accept`/`reject` do backend ficam só como registro de aprendizado do cache.
+- ⚠️ *Categoria é decisão do DONO*: a sugestão é OFERTA (quadro R88), nunca gravação automática.
 
 ### ⭐⭐⭐ O EXTRATO EM 3 ESTAÇÕES — O PENDENTES MORRE COMO TELA (15/09)
 
