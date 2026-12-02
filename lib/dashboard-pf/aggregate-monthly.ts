@@ -4,7 +4,8 @@
 // Output: array de N pontos (do mais antigo pro mais recente) com
 // entradas/saídas/net/saldo cumulativo.
 //
-// Usado pelo MonthlyEvolutionChart (12 meses). Saldo cumulativo é
+// Servido por /api/perfis/[id]/evolucao-mensal (o MonthlyEvolutionChart que o
+// desenhava saiu na faxina de 02/12 — a API fica pra fase 1). Saldo cumulativo é
 // calculado retrocedendo a partir do saldoAtual (mesma técnica do
 // Hero do PJ — Sprint 1 Dia 1).
 
