@@ -24,22 +24,5 @@ describe('gatilho: regra CONTRAPARTE nunca nasce em silêncio (4.3)', () => {
   })
 })
 
-describe('modal: aditivo — tx SEM contraparte idêntica a hoje (4.1)', () => {
-  const modal = read('components/pendentes/AprenderEAplicarModal.tsx')
-  it('learnPattern (regra por descrição) reseta pra !base.counterpartyName', () => {
-    // sem contraparte → !undefined = true (comportamento de hoje preservado);
-    // com contraparte → false (evita regra por descrição genérica)
-    expect(modal).toMatch(/setLearnPattern\(!base\.counterpartyName\)/)
-  })
-  it('opção de contraparte tem default OFF (2.2)', () => {
-    expect(modal).toMatch(/useState\(false\)/) // createCpRule
-    expect(modal).toMatch(/setCreateCpRule\(false\)/)
-  })
-  it('opção de contraparte só renderiza quando a tx TEM contraparte (1.4)', () => {
-    expect(modal).toMatch(/base\.counterpartyName\s*&&\s*categoria\s*&&/)
-  })
-  it('convivência: os dois flags viajam separados no body (4.6)', () => {
-    expect(modal).toMatch(/learnPattern,/)
-    expect(modal).toMatch(/createCounterpartyRule:\s*createCpRule/)
-  })
-})
+// (02/12) o describe 'modal: aditivo' lia o AprenderEAplicarModal, solto na faxina (função fichada em
+// docs/memoria/infra-deploy.md, FICHA 1). O gatilho do ENDPOINT, acima, continua guardado.

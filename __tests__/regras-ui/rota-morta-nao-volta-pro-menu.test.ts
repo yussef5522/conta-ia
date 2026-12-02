@@ -90,23 +90,30 @@ describe('⛔ o que morreu não deixou arquivo pra alguém remontar', () => {
 })
 
 /**
- * ⚠️⚠️ AS CAPACIDADES GUARDADAS — decisão do dono na faxina: *"guardar e registrar como
- * dívida"*. Elas ficam SEM CHAMADOR de propósito, e o selo no topo do arquivo é o que
- * impede a próxima faxina de as tratar como lixo. **Remoção sem realocação é perda.**
+ * ⚠️⚠️ AS CAPACIDADES GUARDADAS FORAM SOLTAS EM 02/12 — decisão do dono (*"vamos fazer como tu
+ * recomendou"*, 02/12 14h57). De 15/09 a 02/12 este bloco exigia que elas EXISTISSEM (*"remoção
+ * sem realocação é perda"*). A régua não afrouxou, mudou de lado: agora exige as DUAS metades —
+ * **o arquivo fora E a função realocada** (ficha na memória, números num teste do motor vivo).
+ * Apagar sem ficha seria perda; ficha sem apagar seria o arquivo morto voltando a pesar.
  */
-describe('⚠️ capacidade guardada não pode virar lixo silencioso', () => {
-  const GUARDADAS = [
-    'components/pendentes/AutoCategorizePreviewModal.tsx',
-    'components/pendentes/VendorSuggestionBanner.tsx',
-    'components/pendentes/AprenderEAplicarModal.tsx',
-    'components/pendentes/SourceBadge.tsx',
+describe('⚠️ capacidade solta só sai FICHADA — o arquivo fora, a função guardada', () => {
+  const MEMORIA = 'docs/memoria/infra-deploy.md'
+  const SOLTAS: { arquivo: string; ondeFicou: string; marca: RegExp }[] = [
+    { arquivo: 'components/pendentes/AprenderEAplicarModal.tsx', ondeFicou: MEMORIA, marca: /#### FICHA 1 — "aplicar em N parecidas na mesa"/ },
+    { arquivo: 'lib/pendentes/detect-outliers.ts', ondeFicou: MEMORIA, marca: /TED no meio de 117 PIX[\s\S]*mínimo 5 itens[\s\S]*≥ 60%/ },
+    { arquivo: 'components/pendentes/VendorSuggestionBanner.tsx', ondeFicou: MEMORIA, marca: /#### FICHA 2 — "sugestão de fornecedor na mesa"/ },
+    { arquivo: 'components/pendentes/AutoCategorizePreviewModal.tsx', ondeFicou: MEMORIA, marca: /AutoCategorizePreviewModal\*\* \(auto-categorizar tudo com prévia\)/ },
+    { arquivo: 'components/pendentes/SourceBadge.tsx', ondeFicou: 'components/transacoes/ai-source-badge.tsx', marca: /./ },
+    { arquivo: 'components/avisos/bloco-do-setor.tsx', ondeFicou: '__tests__/regras-ui/avisos-so-no-sininho.test.ts', marca: /só o sininho chama a rota de avisos/ },
+    { arquivo: 'lib/vendas/resumo-periodo.ts', ondeFicou: 'lib/vendas/__tests__/agosto-real-no-v4.test.ts', marca: /toBe\(222828\.42\)/ },
   ]
 
-  for (const f of GUARDADAS) {
-    it(`⭐ ${f.split('/').pop()} existe e diz POR QUE existe`, () => {
-      const p = join(raiz, f)
-      expect(existsSync(p), `${f} foi apagado — era capacidade a migrar, não lixo`).toBe(true)
-      expect(readFileSync(p, 'utf-8')).toMatch(/CAPACIDADE GUARDADA/)
+  for (const c of SOLTAS) {
+    it(`⭐ ${c.arquivo.split('/').pop()} saiu — e a função mora em ${c.ondeFicou.split('/').pop()}`, () => {
+      expect(existsSync(join(raiz, c.arquivo)), `${c.arquivo} voltou — foi solto em 02/12`).toBe(false)
+      const p = join(raiz, c.ondeFicou)
+      expect(existsSync(p), `a realocação de ${c.arquivo} sumiu (${c.ondeFicou}) — remoção sem realocação é perda`).toBe(true)
+      expect(readFileSync(p, 'utf-8'), `a ficha de ${c.arquivo} não diz mais o que ela fazia`).toMatch(c.marca)
     })
   }
 })

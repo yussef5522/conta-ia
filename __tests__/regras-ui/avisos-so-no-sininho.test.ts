@@ -25,7 +25,8 @@ const semComentario = (s: string) =>
   s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/^\s*\/\/.*$/gm, '')
 
 const HOME = 'app/(dashboard)/empresas/[id]/estoque/producao/page.tsx'
-const BLOCO = 'components/avisos/bloco-do-setor.tsx'
+const BLOCO = 'components/avisos/bloco-do-setor.tsx' // solto em 02/12 — só pra provar que não volta
+const SININHO = 'components/avisos/sininho.tsx'
 const ORDEM = 'app/(dashboard)/empresas/[id]/estoque/producao/[ordemId]/page.tsx'
 
 // ─────────────────── 1. avisos SÓ no sininho ───────────────────
@@ -50,7 +51,6 @@ describe('⛔⛔ 1. nenhum aviso INLINE em tela nenhuma — só o sininho', () =
         if (n === 'node_modules' || n === '.next') continue
         if (statSync(join(RAIZ, rel)).isDirectory()) { varrer(rel); continue }
         if (!/\.tsx?$/.test(n)) continue
-        if (rel === BLOCO) continue // ⭐ o próprio componente guardado
         if (semComentario(readFileSync(join(RAIZ, rel), 'utf8')).includes('<BlocoDeAvisos')) ofensores.push(rel)
       }
     }
@@ -79,10 +79,31 @@ describe('⛔⛔ 1. nenhum aviso INLINE em tela nenhuma — só o sininho', () =
     expect(sino, 'e o "o que fazer"').toMatch(/O que fazer:/)
   })
 
-  /** ⛔ o componente fica GUARDADO com selo — senão a próxima faxina trata como código morto */
-  it('⛔ o bloco existe com o selo de CAPACIDADE GUARDADA', () => {
-    expect(existsSync(join(RAIZ, BLOCO))).toBe(true)
-    expect(ler(BLOCO)).toMatch(/CAPACIDADE GUARDADA/)
+  /**
+   * ⛔⛔ A REGRA SEM APONTAR ARQUIVO (02/12): o bloco guardado foi SOLTO na faxina, e a decisão
+   * de 04/10 não pode depender de um nome de componente — um bloco novo com OUTRO nome passaria
+   * pelo `<BlocoDeAvisos` acima. O que é estrutural: **a única tela que chama a rota de avisos é
+   * o sininho.** Qualquer outra superfície que liste avisos tem que buscar o dado — e cai aqui.
+   */
+  it('⛔⛔ só o sininho chama a rota de avisos (nenhuma outra tela lista aviso)', () => {
+    const ofensores: string[] = []
+    const varrer = (dir: string) => {
+      for (const n of readdirSync(join(RAIZ, dir))) {
+        const rel = `${dir}/${n}`
+        if (n === 'node_modules' || n === '.next' || rel === 'app/api') continue
+        if (statSync(join(RAIZ, rel)).isDirectory()) { varrer(rel); continue }
+        if (!/\.tsx?$/.test(n) || rel === SININHO) continue
+        if (/\/api\/empresas\/\$\{[^}]+\}\/avisos\b/.test(semComentario(readFileSync(join(RAIZ, rel), 'utf8')))) ofensores.push(rel)
+      }
+    }
+    varrer('app')
+    varrer('components')
+    expect(ofensores, `outra superfície busca avisos: ${ofensores.join(', ')}`).toEqual([])
+  })
+
+  /** ⛔ o bloco inline foi SOLTO em 02/12 (função fichada; o sininho é a superfície) */
+  it('⛔ o bloco inline não existe mais', () => {
+    expect(existsSync(join(RAIZ, BLOCO)), 'o bloco solto voltou — avisos são só no sininho').toBe(false)
   })
 })
 

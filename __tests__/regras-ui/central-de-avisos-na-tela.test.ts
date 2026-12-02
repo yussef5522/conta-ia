@@ -11,7 +11,7 @@
  * composição por viewport, tela decidindo regra de permissão).
  */
 import { describe, it, expect } from 'vitest'
-import { readFileSync, existsSync } from 'fs'
+import { readFileSync, existsSync, readdirSync } from 'fs'
 import { join } from 'path'
 
 const RAIZ = process.cwd()
@@ -19,7 +19,8 @@ const ler = (p: string) => readFileSync(join(RAIZ, p), 'utf8')
 const semComentario = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
 
 const HOME = 'app/(dashboard)/empresas/[id]/estoque/producao/page.tsx'
-const BLOCO = 'components/avisos/bloco-do-setor.tsx'
+// (02/12) o `bloco-do-setor` (BlocoDeAvisos) foi SOLTO na faxina — os testes que liam o arquivo
+// dele saíram ou foram reapontados pro sininho, que é a ÚNICA superfície de avisos.
 const SINO = 'components/avisos/sininho.tsx'
 
 /**
@@ -104,21 +105,10 @@ describe('⛔⛔⛔ A LEI na tela: a home de produção pede PRODUÇÃO, e só',
   it('⛔⛔ a home NÃO monta bloco inline — e a lei segue no servidor', () => {
     const s = semComentario(ler(HOME))
     expect(s, 'aviso inline na tela de trabalho morreu por decisão do dono').not.toMatch(/<BlocoDeAvisos/)
-    // ⭐ e a capacidade continua TIPADA por setor (o componente guardado não virou genérico)
-    expect(semComentario(ler(BLOCO))).toMatch(/setor \}: \{ empresaId: string; setor: Setor \}/)
   })
 
-  /**
-   * ⛔⛔ O setor NÃO pode vir da URL nem de estado da tela: `?setor=financeiro` numa tela de
-   * produção seria a lei do dono virando combinado. A tela recebe por PROP e não tem como
-   * pedir outro.
-   */
-  it('⛔⛔ o setor nunca sai de query/estado — é prop', () => {
-    const s = semComentario(ler(BLOCO))
-    expect(s, 'o bloco não lê a URL').not.toMatch(/useSearchParams|searchParams/)
-    expect(s, 'nem guarda setor em estado').not.toMatch(/useState<Setor>|setSetor/)
-    expect(s).toMatch(/setor \}: \{ empresaId: string; setor: Setor \}/)
-  })
+  // (02/12) 'o setor nunca sai de query/estado — é prop' era propriedade do bloco inline solto;
+  // a lei do setor segue no SERVIDOR (o teste abaixo), que é onde ela sempre foi aplicada.
 
   /**
    * ⛔⛔ E A LEI É APLICADA NO SERVIDOR. Se só a tela filtrasse, a rota teria mandado o dado —
@@ -131,44 +121,36 @@ describe('⛔⛔⛔ A LEI na tela: a home de produção pede PRODUÇÃO, e só',
     expect(s).toMatch(/status: 403/)
   })
 
-  /** ⭐ um componente, três telas — dois blocos "quase iguais" divergem na 1ª frase ajustada */
-  it('⭐ o bloco é um componente só, reusável por setor', () => {
-    expect(existsSync(join(RAIZ, BLOCO))).toBe(true)
-    const s = ler(BLOCO)
-    expect(s).toMatch(/export function BlocoDeAvisos/)
-    // ⛔ e não existe um segundo bloco "de produção"
-    expect(existsSync(join(RAIZ, 'components/avisos/bloco-de-producao.tsx'))).toBe(false)
+  /** ⛔ não existe bloco INLINE de avisos — a superfície é UMA: o sininho (decisão de 04/10) */
+  it('⛔ components/avisos não tem bloco inline — só o sininho', () => {
+    const blocos = readdirSync(join(RAIZ, 'components/avisos')).filter((n) => /^bloco/.test(n))
+    expect(blocos, `bloco inline de avisos voltou: ${blocos.join(', ')}`).toEqual([])
+    expect(existsSync(join(RAIZ, SINO))).toBe(true)
   })
 })
 
-describe('⛔ o bloco SOME quando zera — mas falha NÃO é zero', () => {
-  it('⭐ lista vazia não desenha nada', () => {
-    const s = semComentario(ler(BLOCO))
-    expect(s).toMatch(/avisos\.length === 0\) return null/)
+describe('⛔ o sininho diz quando está vazio — mas falha NÃO é zero', () => {
+  it('⭐ lista vazia diz "nada pendente" (estado OK com zero), nunca um silêncio', () => {
+    const s = semComentario(ler(SINO))
+    expect(s).toMatch(/estado === 'OK' && dados!\.avisos\.length === 0/)
+    expect(s).toMatch(/nada pendente/)
   })
 
   /**
    * ⛔⛔ *"Erro disfarçado de vazio"* é a doença que esta casa já pagou com *"ninguém da cozinha
    * cadastrado"* (09/09) e com *"Tudo conciliado ✓"* em cima de 16 pagamentos (10/09).
+   * (02/12: reapontado do bloco solto pro sininho — a mesma régua, na superfície que ficou.)
    */
   it('⛔⛔ carregamento que FALHA mostra o motivo e o "tentar de novo"', () => {
-    const s = semComentario(ler(BLOCO))
+    const s = semComentario(ler(SINO))
     const falhou = s.slice(s.indexOf("estado === 'FALHOU'"))
     expect(falhou).toMatch(/tentar de novo/)
     expect(falhou).toMatch(/\{erro\}/)
   })
 
   /** ⛔⛔ "O que fazer" aparece SEMPRE — é o que separa aviso de ruído */
-  it('⛔⛔ as duas superfícies mostram o "o que fazer"', () => {
-    expect(ler(BLOCO)).toMatch(/a\.oQueFazer/)
+  it('⛔⛔ o sininho mostra o "o que fazer"', () => {
     expect(ler(SINO)).toMatch(/O que fazer:/)
-  })
-
-  /** ⭐ "ver todos" abre NO LUGAR — não expulsa o dono da tela onde o trabalho está (14/09) */
-  it('⭐ "ver todos" não navega pra outra página', () => {
-    const s = semComentario(ler(BLOCO))
-    expect(s).toMatch(/ver todos \(\$\{avisos\.length\}\)/)
-    expect(s, 'o "ver todos" é botão de expandir, não link').toMatch(/onClick=\{\(\) => setTudo/)
   })
 })
 
