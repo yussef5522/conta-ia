@@ -136,25 +136,8 @@ describe('c2) UI dashboard: seletor de mês', () => {
   })
 })
 
-describe('d) TransferPanel da conciliação vira link útil', () => {
-  const code = read('components/conciliacao/xero-row.tsx')
-  it('recebe empresaId', () => {
-    expect(code).toMatch(/function TransferPanel\(\{\s*empresaId/)
-  })
-  it('link aponta pra /transferencias/parear', () => {
-    expect(code).toMatch(/\/empresas\/\$\{empresaId\}\/transferencias\/parear/)
-  })
-  it('label "Ir para Parear transferências"', () => {
-    expect(code).toMatch(/Ir para Parear transferências/)
-  })
-  it('NÃO tem mais o texto "Fase B.3" no TransferPanel', () => {
-    // Ainda pode existir "Fase B.3" no cabeçalho do arquivo (comentário
-    // histórico) e no DiscussPanel. Limita ao bloco TransferPanel.
-    const bloco = code.match(/function TransferPanel[\s\S]+?^\}/m)?.[0] ?? ''
-    expect(bloco).not.toMatch(/Fase B\.3/)
-    expect(bloco).not.toMatch(/reusar fluxo de Transferências/)
-  })
-})
+// (d) saiu em 02/12 (faxina fase 0): o TransferPanel morava no xero-row, órfão sem
+// nenhum import — o arquivo e o guard que só lia ele saíram juntos.
 
 describe('e) Preservação — endpoint pair-pendentes intacto', () => {
   const code = read('app/api/transferencias/pair-pendentes/route.ts')

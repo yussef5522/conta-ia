@@ -457,12 +457,6 @@ describe('Sprint Find&Match World-Class — Painel UI (presença)', () => {
     expect(code).toMatch(/abortRef\.current\.abort\(\)/)
   })
 
-  it('XeroRow passa onSwitchToCreate que troca pra aba CREATE', () => {
-    const xeroCode = readFileSync(
-      join(__dirname, '..', 'components/conciliacao/xero-row.tsx'),
-      'utf-8',
-    )
-    expect(xeroCode).toMatch(/onSwitchToCreate=\{\(\) => \{/)
-    expect(xeroCode).toMatch(/setTab\('CREATE'\)/)
-  })
+  // 'XeroRow passa onSwitchToCreate' saiu em 02/12 (faxina fase 0): xero-row era órfão.
+
 })

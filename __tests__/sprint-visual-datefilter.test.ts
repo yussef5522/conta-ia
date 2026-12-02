@@ -57,37 +57,8 @@ describe('Sprint Visual — DateRangeFilter upgrade (popover + presets + Calenda
   })
 })
 
-describe('Sprint Visual — ActiveFilterChips', () => {
-  const PATH = join(ROOT, 'components/shared/ActiveFilterChips.tsx')
-
-  it('exporta ActiveFilterChips + ActiveChip type', () => {
-    const code = readFileSync(PATH, 'utf-8')
-    expect(code).toMatch(/export function ActiveFilterChips/)
-    expect(code).toMatch(/export interface ActiveChip/)
-  })
-
-  it('chip tem label + botão X (onRemove)', () => {
-    const code = readFileSync(PATH, 'utf-8')
-    expect(code).toMatch(/chip\.label/)
-    expect(code).toMatch(/onClick=\{chip\.onRemove\}/)
-    expect(code).toMatch(/<X className/)
-  })
-
-  it('estilo primary (token roxo) + ring 0.5px + rounded-full', () => {
-    const code = readFileSync(PATH, 'utf-8')
-    expect(code).toMatch(/bg-primary\/10/)
-    expect(code).toMatch(/ring-\[0\.5px\] ring-primary\/30/)
-    expect(code).toMatch(/rounded-full/)
-  })
-
-  it('expõe "Limpar tudo" + contagem opcional', () => {
-    const code = readFileSync(PATH, 'utf-8')
-    expect(code).toMatch(/Limpar tudo/)
-    expect(code).toMatch(/onClearAll/)
-    expect(code).toMatch(/count !== undefined/)
-  })
-})
-
+// 'Sprint Visual — ActiveFilterChips' saiu em 02/12 (faxina fase 0): o componente era
+// órfão (nenhum import) e o bloco só lia o arquivo dele.
 describe('Sprint Visual — calendar.tsx (shadcn) cores via tokens', () => {
   const PATH = join(ROOT, 'components/ui/calendar.tsx')
 
