@@ -89,7 +89,6 @@ const DIVIDA_DE_HEX = new Set<string>([
    * paisagem*, e paisagem é como a dívida sobrevive a quem a pagou.
    */
   'app/(dashboard)/empresas/[id]/estoque/contagens/page.tsx',
-  'app/(dashboard)/empresas/[id]/estoque/contas-a-pagar/page.tsx',
   'app/(dashboard)/empresas/[id]/estoque/entrada-manual/page.tsx',
   'app/(dashboard)/empresas/[id]/estoque/entradas/[entradaId]/page.tsx',
   'app/(dashboard)/empresas/[id]/estoque/etiquetas/modelo/page.tsx',
@@ -248,8 +247,8 @@ describe('⭐⭐⭐ a catraca do hex cravado', () => {
   it('⭐ a dívida de 14/10 tem o tamanho que foi medido', () => {
     expect(
       DIVIDA_DE_HEX.size,
-      'medida em 113 (14/10) → 112 (sininho) → 109 (produção, 15/10) → 107 (componentes da contagem) → 106 (painel de produção, lei v9, 13/11) → 101 (13/11, lei R1: Por pessoa, Relatórios, placar, ações do gerente e redesignar morreram com as telas velhas) → 102 (30/11: a tela de contas de hoje mudou pra /antiga, MESMO código, sai em 07/12 e a conta volta a 101)',
-    ).toBe(102)
+      'medida em 113 (14/10) → 112 (sininho) → 109 (produção, 15/10) → 107 (componentes da contagem) → 106 (painel de produção, lei v9, 13/11) → 101 (13/11, lei R1: Por pessoa, Relatórios, placar, ações do gerente e redesignar morreram com as telas velhas) → 102 (30/11: a tela de contas de hoje mudou pra /antiga, MESMO código, sai em 07/12 e a conta volta a 101) → 101 (02/12, faxina fase 0: a tela morta /estoque/contas-a-pagar saiu do repo; a /antiga de 07/12 leva a 100)',
+    ).toBe(101)
     expect(TELAS.length, 'o universo varrido').toBeGreaterThan(400)
   })
 })
