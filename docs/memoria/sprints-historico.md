@@ -6620,6 +6620,12 @@ categoria e o `PEDE_CATEGORIA` morria sem porta (beco desde a v5).
   `iatMs` no token, régua em milissegundo; token antigo sem `iatMs` conta como início do segundo (empate morre).
 - ⛔ **Cicatriz 2:** re-auth (3/15min) contava a tentativa CERTA e a de nome errado — o dono tomava 429 na exclusão legítima. Fix: conferências
   baratas (nome, trava do dado) ANTES da re-auth.
+- ⛔ **Cicatriz 3 (medida em PROD depois do 1º deploy):** `admin.caixaos.com.br/visao` sem sessão dava **200** (a página de 403, zero
+  dado). O rewrite do host admin (`/visao` → `/admin/visao`) acontece ANTES do gate de sessão do proxy → a PÁGINA é a única trava (o
+  `/dashboard` velho já se protegia sozinho). Fix `40803299`: `exigirOwnerNaPagina` redireciona pro login. ⚠️ Toda página nova do admin
+  TEM que chamar a guarda — o proxy não a protege.
+- **Prod (03/12):** deploys `e610bfe3` + `40803299`, GATE 5/5 ×2; `prova-check-admin-2` 16/16 (zero escrita); SALA 1 real = MRR 0 · 0
+  pagantes · 4 cortesias · 3 vencidos · 5 empresas (1 ativa, 2 paradas, 2 órfãs) · 4 sem dona · webhook 1 (IGNORED).
 - **Fora (declarado):** cobrança/fatura (sprint 3) — desconto e meses grátis ficam GUARDADOS e a ficha diz isso; salas Cobrança/Catálogo/
   Rastro (nav mostra "sprint N"); suspensão vê empresa por caminho+cookie+"todas do usuário" (rota com companyId só no corpo + cookie em
   outra empresa viva não é vista); Gerenciador antigo vivo 7 dias (R87) — remover depois de 09/12.
