@@ -4239,3 +4239,9 @@ REPRESENTACOES com valor exato virou palpite pra linha da OESA. Pendente de deci
 
 **Lição:** palavra que diz o TIPO de empresa não diz QUEM é. *"O nome bate" precisa da palavra
 que só aquele fornecedor tem* — senão é casar por assunto, que é palpite.
+
+## ⛔⛔ A TRAVA QUE SAÍA DA FRENTE — "AGUARDANDO O PAR" ABRIA A PORTA PRA REGRA DE RECEITA (03/12/2026)
+
+- **O caso (pego pela integração v9, nunca chegou a prod):** a 1ª cura do re-oferecimento pôs `!l.pendingTransfer` DENTRO da condição `daCasa`. Linha da casa marcada "aguardando o par" (que SEGUE na caixa, R70) deixava de ser "da casa" → caía no `else` → a regra torta de receita a via → o 2º lote a confirmava como RECEITA (3 linhas).
+- **A lição:** trava de ouro é sobre O QUE a linha É, nunca sobre o estado dela. O estado só decide se re-oferece; a regra fica no ELSE de "é da casa" SEMPRE. Guard: o regex estrutural do bloco + `not.toMatch(/const daCasa = …pendingTransfer/)`, replantado vermelho.
+- **E a sonda que mentiu:** comparar rastros com `findMany` sem `orderBy` (2 rastros por gesto) deu vermelho intermitente na equivalência R87 — o defeito era da régua de medir, não do código.

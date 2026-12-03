@@ -6629,3 +6629,15 @@ categoria e o `PEDE_CATEGORIA` morria sem porta (beco desde a v5).
 - **Fora (declarado):** cobrança/fatura (sprint 3) — desconto e meses grátis ficam GUARDADOS e a ficha diz isso; salas Cobrança/Catálogo/
   Rastro (nav mostra "sprint N"); suspensão vê empresa por caminho+cookie+"todas do usuário" (rota com companyId só no corpo + cookie em
   outra empresa viva não é vista); Gerenciador antigo vivo 7 dias (R87) — remover depois de 09/12.
+
+### Emenda v9 — R120 aprende com um gesto · R121 regras por pagador acordam · R122 a prévia do L (03/12/2026, lei v9 md5 d1afeeb8…, PINOS OK 38)
+
+- **O caso:** caixa da profit com 538 abertas (399 entradas, 0 palpite). Dossiê 00h58: a oferta R80 pedia 2× conciliadas iguais (a profit tinha 2 recebimentos na vida); o índice da mesa ignorava CONTRAPARTE; o L confirmava às cegas.
+- **R120:** `aprenderDoGesto` (`lib/conciliacao/regras-na-caixa.ts`) — 1 gesto com categoria → regra CONTRAPARTE (pagador declarado) ou CONTA_DESCRICAO; nunca valor. Rota `regra-oferta` virou o "aprender" (rastro `REGRA_DO_GESTO`). Faixa "⚙ aprendi · N parecidas · revisar as N / agora não".
+- **TRAVA DE OURO:** `pagadorEhAPropriaEmpresa` (`lib/fluxo-caixa/fila.ts`, porta única com a `caraDeDestino`) — curou o nome com espaço ("PRO FIT" × "PROFIT"). Palpite `TRANSFERENCIA_RECEBIDA` + `alvo.propriaEmpresa` grava pela fila (TRANSFERENCIA_MINHA), na linha (DESTINO) e no lote (`resolverDaFila`). A regra mora no ELSE da casa.
+- **R121:** `buildRuleIndex` → `contraparteRules`; `casarContraparte` só pelo `counterpartyName`, com sinal e empresa. `predictCategory` (import) intocado.
+- **R122:** `lib/conciliacao/previa-do-lote.ts` + `components/conciliacao/mesa/previa-do-lote.tsx`. Outlier = régua ORIGINAL do `detect-outliers` (forma nº1 ≥60% + formas >10%; mín. 5) — a ficha dizia "top 2", que nunca acusaria a TED do caso real dela.
+- **Provas:** guard v9 19 · integração v9 7 (3× verde) · 14 replantios VERMELHOS · suíte 14.879 verdes / 7 perenes · tsc 0 · build ok · `pg_dump pre-mesa-v9-20261203-013017.dump` (18,0 MB, 211 tabelas) · deploy 5/5 `8YfLB8YSdOWZMw1EVYfav` commit `96e0ce2d`.
+- **Prod pós-subida (profit):** entradas 399 → 42 com palpite (todas TRANSFERÊNCIA MINHA, trava de ouro) · 357 esperam o 1º gesto do dono (R120). Saídas: 6 acordaram pela CONTRAPARTE, todas MÉDIA (categorias administrativas/comerciais não fecham a linha sozinhas). Prévia do L hoje: 42 prontas · 1 grupo (PROFIT ITAQUI → TRANSFERÊNCIA ⇄) · R$ 63.272,70. Caçula: 0 entradas na caixa.
+- **Medido antes de codar:** as 19 regras CONTRAPARTE da profit são TODAS de despesa (15 pessoal, 3 adm, 1 comercial) → 0 entradas alcançáveis; o ganho das entradas é da R120, não da R121.
+- **Conflitos na lei (pro dono emendar):** P13 ("2× igual vira oferta") × P36 (2→1) — o guard declara a substituição (`SUBSTITUIDOS`); o painel de regras da TELA 1 ainda escreve "confirmou 2× igual → o sistema oferece a regra" (a mesa agora diz "respondeu uma vez → o sistema aprende"); o outlier do mock (R.C.A. 31.050) é por VALOR, a lei manda forma da descrição.
