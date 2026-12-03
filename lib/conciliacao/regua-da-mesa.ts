@@ -78,10 +78,13 @@ export function confirmarLote(f: Array<{ ok?: boolean; par?: boolean; resposta?:
 }
 
 /**
- * ⛔ R80 "confirmou 2× igual → o sistema oferece a regra" MORREU em 03/12 (lei v9, R120): a régua
- * caiu pra UM gesto e mora no servidor (`aprenderDoGesto`). O pino P13 da lei ainda descreve o 2×
- * — a P36 o substitui; o guard declara a troca em vez de manter uma função viva só pra um pino.
+ * ⭐ R120 (v9) — UM gesto igual vira regra (a P13 da lei, sincronizada na v10). O servidor aplica a
+ * MESMA régua: `aprenderDoGesto` aprende no 1º gesto com categoria (nenhuma contagem de histórico).
  */
+export const VEZES_PRA_APRENDER = 1
+export function ofereceRegra(historico: readonly string[], chave: string): boolean {
+  return historico.filter((x) => x === chave).length >= VEZES_PRA_APRENDER
+}
 
 /** ⭐ R81 — transferência é pareador INLINE, nunca link */
 export const ACAO_TRANSFERENCIA = { tipo: 'inline', abre: 'pareador' } as const

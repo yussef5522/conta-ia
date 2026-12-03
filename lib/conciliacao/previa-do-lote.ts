@@ -35,6 +35,10 @@ export interface GrupoDaPrevia {
   /** os outliers PRIMEIRO (o topo do grupo), depois as demais por data desc */
   linhas: LinhaDaPrevia[]
   foraDoPadrao: ReadonlySet<string>
+  /** ⭐ R124 — POR QUE cada uma está fora: a forma da descrição (ficha 02/12) ou o VALOR (3× a mediana) */
+  motivoDoFora: ReadonlyMap<string, 'FORMA' | 'VALOR'>
+  /** ⭐ R123 — o grupo é uma família (operação + conta + direção), não um pagador */
+  familia: boolean
 }
 
 /** a forma da descrição: maiúsculas, cada número vira `#`, espaços colapsados */
@@ -58,6 +62,29 @@ export function teclaDaPrevia(key: string): 'FECHAR' | null {
   return key === 'Escape' ? 'FECHAR' : null
 }
 
+/**
+ * ⭐⭐ R124 — O FAROL POR VALOR (no lote INTEIRO): em grupo com ≥ 5 itens, valor acima de 3× a MEDIANA
+ * do grupo é suspeito (a aluna de 5.000 no meio dos 99,90). 199,80 no meio de 99,90 NÃO dispara (2× =
+ * plano maior). Grupo pequeno não tem farol (variância natural). ⛔ Sugere, nunca decide.
+ */
+export const FAROL_DO_VALOR = { minimo: 5, multiplo: 3 } as const
+
+export function mediana(vs: readonly number[]): number {
+  const o = [...vs].sort((a, b) => a - b)
+  if (!o.length) return 0
+  const m = Math.floor(o.length / 2)
+  return o.length % 2 ? o[m]! : (o[m - 1]! + o[m]!) / 2
+}
+
+/** o farol da lei, na forma dela: `farolValor(v, mediana, n)` */
+export const farolValor = (v: number, med: number, n: number): boolean => n >= FAROL_DO_VALOR.minimo && v > med * FAROL_DO_VALOR.multiplo
+
+export function foraPeloValor(itens: ReadonlyArray<{ id: string; valor: number }>): Set<string> {
+  if (itens.length < FAROL_DO_VALOR.minimo) return new Set()
+  const med = mediana(itens.map((i) => Math.abs(i.valor)))
+  return new Set(itens.filter((i) => farolValor(Math.abs(i.valor), med, itens.length)).map((i) => i.id))
+}
+
 /** a chave do grupo: a REGRA (alvo.regraId); pronto que não veio de regra agrupa pela família */
 export function chaveDoGrupo(p: PalpiteDaLinha): string {
   return typeof p.alvo.regraId === 'string' && p.alvo.regraId ? p.alvo.regraId : `acao:${p.acao}`
@@ -76,7 +103,12 @@ export function gruposDaPrevia(linhas: readonly LinhaDaPrevia[], filtro?: string
   const grupos = [...por.entries()].map(([chave, ls]): GrupoDaPrevia => {
     const p = ls[0]!.palpite
     const propria = chave === GRUPO_DA_PROPRIA_EMPRESA
-    const fora = foraDoPadrao(ls)
+    const porForma = foraDoPadrao(ls)
+    const porValor = foraPeloValor(ls)
+    const motivo = new Map<string, 'FORMA' | 'VALOR'>()
+    for (const id of porForma) motivo.set(id, 'FORMA')
+    for (const id of porValor) motivo.set(id, 'VALOR')
+    const fora = new Set(motivo.keys())
     const porData = [...ls].sort((a, b) => (a.data < b.data ? 1 : a.data > b.data ? -1 : 0))
     return {
       chave,
@@ -86,10 +118,23 @@ export function gruposDaPrevia(linhas: readonly LinhaDaPrevia[], filtro?: string
       selo: propria ? SELO_DA_PROPRIA_EMPRESA : null,
       linhas: [...porData.filter((l) => fora.has(l.id)), ...porData.filter((l) => !fora.has(l.id))],
       foraDoPadrao: fora,
+      motivoDoFora: motivo,
+      familia: p.alvo.familia === true,
     }
   })
   // os grupos maiores primeiro; a trava de ouro fecha a lista (é a única que não é receita/despesa)
   return grupos.sort((a, b) => Number(a.propriaEmpresa) - Number(b.propriaEmpresa) || b.linhas.length - a.linhas.length)
+}
+
+/** o cabeçalho da prévia: "35 prontas · 3 regras" · "38 prontas · 1 família" · "40 prontas · 2 regras · 1 família" */
+export function cabecalhoDaPrevia(grupos: readonly GrupoDaPrevia[]): string {
+  const n = grupos.reduce((s, g) => s + g.linhas.length, 0)
+  const f = grupos.filter((g) => g.familia).length
+  const r = grupos.length - f
+  const partes = [`${n} pronta${n === 1 ? '' : 's'}`]
+  if (r || !f) partes.push(`${r} regra${r === 1 ? '' : 's'}`)
+  if (f) partes.push(`${f} família${f === 1 ? '' : 's'}`)
+  return partes.join(' · ')
 }
 
 /** ⭐ o estado inicial: tudo marcado MENOS o fora do padrão (sugere, nunca decide) */

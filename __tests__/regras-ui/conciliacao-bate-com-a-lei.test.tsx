@@ -69,7 +69,7 @@ function pinosContraALib() {
       return achada ? antigas[antigas.map(paraLib).findIndex((x) => x.id === achada.id)] : null
     },
     linhaMesa: M.linhaMesa, turboProximo: M.turboProximo, tempoRestante: M.tempoRestante, somaFecha: M.somaFecha,
-    TECLAS: M.TECLAS, gesto: M.gesto, desfazer: M.desfazer, confirmarLote: M.confirmarLote,
+    TECLAS: M.TECLAS, gesto: M.gesto, desfazer: M.desfazer, confirmarLote: M.confirmarLote, ofereceRegra: M.ofereceRegra,
     ACAO_TRANSFERENCIA: M.ACAO_TRANSFERENCIA,
   }
   vm.createContext(ctx)
@@ -83,7 +83,7 @@ function pinosContraALib() {
 
 describe('a lei é a aprovada e roda', () => {
   it('título exato + o script da lei passa os pinos dela em node', () => {
-    expect(LEI).toContain('<title>CONCILIAÇÃO (financeiro) — referência v9 APROVADA</title>')
+    expect(LEI).toContain('<title>CONCILIAÇÃO (financeiro) — referência v10 APROVADA</title>')
     const ctx: Record<string, unknown> = { console: { log: () => {} } }
     vm.createContext(ctx)
     vm.runInContext(`${SCRIPT}\n;globalThis.__r=rodaPinos()`, ctx)
@@ -91,24 +91,11 @@ describe('a lei é a aprovada e roda', () => {
   })
 })
 
-/**
- * ⛔ v9 (03/12) — a P13 ("2× igual vira oferta de regra") foi SUBSTITUÍDA pela P36 da própria lei
- * (R120: régua 2→1). A lei ainda carrega o pino antigo; a lib NÃO mantém uma função viva só pra ele.
- * A troca é DECLARADA aqui (nunca um pino pulado em silêncio): se a P13 sumir da lei ou a P36 deixar
- * de dizer 2→1, este teste acusa.
- */
-const SUBSTITUIDOS: Record<string, string> = { P13: 'P36' }
-
-describe('⭐ os 38 pinos da lei contra a LIB REAL', () => {
+describe('⭐ os 40 pinos da lei contra a LIB REAL', () => {
   const L = pinosContraALib()
-  it('são 38, e TODOS passam com as funções da lib no lugar das da lei (menos os substituídos, declarados)', () => {
-    expect(L.PINOS).toHaveLength(38)
-    const nome = (n: string) => n.split(' ')[0]!
-    for (const [velho, novo] of Object.entries(SUBSTITUIDOS)) {
-      expect(L.PINOS.find(([n]) => nome(n) === velho)?.[0]).toMatch(/2× igual vira oferta de regra/)
-      expect(L.PINOS.find(([n]) => nome(n) === novo)?.[0]).toMatch(/aprende com UM gesto: régua 2→1/)
-    }
-    const falhos = L.PINOS.filter(([n]) => !SUBSTITUIDOS[nome(n)]).filter(([, fn]) => { try { return !fn() } catch { return true } }).map(([n]) => n)
+  it('são 40, e TODOS passam com as funções da lib no lugar das da lei (a P13 sincronizada na v10 roda contra a régua de 1 gesto)', () => {
+    expect(L.PINOS).toHaveLength(40)
+    const falhos = L.PINOS.filter(([, fn]) => { try { return !fn() } catch { return true } }).map(([n]) => n)
     expect(falhos).toEqual([])
   })
   it('P17 (lib) — categoria: as frequentes do tipo primeiro, e a busca completa sempre existe', () => {

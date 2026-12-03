@@ -36,7 +36,24 @@ const CASAR: readonly string[] = ['CASAR_PAGAR', 'CASAR_RECEBER']
 /** ⭐ R120 — o palpite da TRAVA DE OURO (a casa pagando a si mesma): grava pela porta da fila, nunca o resolver */
 export const ehDaPropriaEmpresa = (p: PalpiteDaLinha | null | undefined): boolean => p?.alvo?.propriaEmpresa === true
 
+/** ⭐ R123 — o palpite de FAMÍLIA (operação + conta + direção) */
+export const ehDaFamilia = (p: PalpiteDaLinha | null | undefined): boolean => p?.alvo?.familia === true
+
+/**
+ * ⛔⛔ R123 — A FAMÍLIA NUNCA CONFIRMA SOZINHA, em NENHUMA confiança: ela nunca é "pronto" (nem o
+ * caso PALPITE da caixa). A ÚNICA porta dela é a PRÉVIA do lote, onde o dono carimba linha a linha.
+ */
+export function daFamiliaNoLote(p: PalpiteDaLinha | null | undefined): boolean {
+  return !!p && ehDaFamilia(p) && p.alvo.familiaNoLote === true && Math.abs(p.diferencaValor ?? 0) <= 0.02
+}
+
+/** ⭐ o que a prévia do L mostra: os prontos + a família (que só entra por aqui) */
+export function entraNoLote(p: PalpiteDaLinha | null | undefined, ctx: { categoriaDaConta: string | null }): boolean {
+  return ehPronto(p, ctx) || daFamiliaNoLote(p)
+}
+
 export function ehPronto(p: PalpiteDaLinha | null | undefined, ctx: { categoriaDaConta: string | null }): boolean {
+  if (ehDaFamilia(p)) return false
   if (!p || p.confianca !== 'ALTA') return false
   if (ehDaPropriaEmpresa(p)) return true
   if (!ACOES_DO_LOTE.includes(p.acao)) return false
@@ -91,6 +108,8 @@ export function corpoDoGesto(
   // ⚠️ o que só serve à tela não viaja (o zod recortaria de qualquer jeito)
   delete alvo.regraId
   delete alvo.regraRotulo
+  delete alvo.familia
+  delete alvo.familiaNoLote
   return JSON.parse(JSON.stringify({ empresaId, txId, acao, ...alvo }))
 }
 
@@ -129,7 +148,7 @@ export async function confirmarProntos(
   for (const r of naCaixa) {
     const p = palpites.get(r.id)
     const primeira = p ? idsDoAlvo(p.alvo)[0] : undefined
-    if (!p || !ehPronto(p, { categoriaDaConta: primeira ? catDaConta.get(primeira) ?? null : null })) { out.puladas++; continue }
+    if (!p || !entraNoLote(p, { categoriaDaConta: primeira ? catDaConta.get(primeira) ?? null : null })) { out.puladas++; continue }
     try {
       if (ehDaPropriaEmpresa(p)) {
         // ⛔ R120 — a MESMA porta do "é transferência minha" da linha (R70): a fila do fluxo marca "aguardando o par"
@@ -140,6 +159,10 @@ export async function confirmarProntos(
       }
       await comAntesDoGesto(db, ctx, { companyId: empresaId, txId: r.id, acao: p.acao }, () => resolverLinha(entradaDoResolver(corpoDoGesto(empresaId, r.id, p.acao, p.alvo), ctx), db))
       out.confirmadas++
+      // ⭐ R123 — o painel de regras mostra o que a família já pegou (só conta, nunca decide)
+      if (ehDaFamilia(p) && typeof p.alvo.regraId === 'string') {
+        await db.aiLearningRule.update({ where: { id: p.alvo.regraId }, data: { vezesAplicada: { increment: 1 } } }).catch(() => {})
+      }
     } catch (e) {
       out.erros.push({ txId: r.id, erro: e instanceof ResolverError ? e.message : 'falhou no meio — nada gravado nesta linha' })
     }

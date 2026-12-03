@@ -19,16 +19,18 @@ import type { CategoriaDoMenu } from '@/lib/conciliacao/categorias-do-gesto'
 import type { ExtrasDaMesa } from '@/lib/conciliacao/mesa-extras'
 import type { FaturaPraQuitar } from '@/lib/credit-card-pj/faturas-pra-quitar'
 import { opcoesDeContrato, opcoesDeAporte, type EmprestimoDaLista, type InvestimentoDaLista } from '@/lib/conciliacao/sub-portas'
-import { LinhaDaMesa, LadoDoBanco, EtiquetaDeModo, Selo, alternativasDoSentido, type ApoioDaMesa, type Execucao, type LinhaDaCaixaDTO } from './linha-da-mesa'
+import { LinhaDaMesa, LadoDoBanco, EtiquetaDeModo, Selo, SeloCurto, Opcao, alternativasDoSentido, type ApoioDaMesa, type Execucao, type LinhaDaCaixaDTO } from './linha-da-mesa'
 import { SocioNaMesa } from './socio-na-mesa'
 import { PreviaDoLote } from './previa-do-lote'
 import { gruposDaPrevia, chaveDoGrupo, confirmarEmFatias, type PlacarDoLote } from '@/lib/conciliacao/previa-do-lote'
+import { familiaDaDescricao, contagemDaFamilia, nomeDaFamilia, TIPO_FAMILIA, ETIQUETA_DA_FAMILIA } from '@/lib/conciliacao/familia'
+import { daFamiliaNoLote } from '@/lib/conciliacao/prontos'
 import { LinhaDaContaGarantida } from './linha-da-conta-garantida'
 import { gruposDaContaGarantida } from '@/lib/conciliacao/conta-garantida-na-mesa'
 import { posicaoDoSocio } from '@/lib/conciliacao/socio-na-mesa'
 
 interface CaixaDTO { linhas: (LinhaDaCaixaDTO & { soPeloCaso?: boolean })[]; contadores: { saidas: number; entradas: number; arquivo: number; total: number } }
-interface Feito { linhaId: string; rotulo: string; quem: string; hora: string; desfazer: { tipo: 'GESTO'; txId: string; categoriaAnterior: string | null } | { tipo: 'PAR'; groupId: string } | null; aprendeu?: { regraId: string; rotulo: string; categoria: string } | null; consequencia?: string | null }
+interface Feito { linhaId: string; rotulo: string; quem: string; hora: string; desfazer: { tipo: 'GESTO'; txId: string; categoriaAnterior: string | null } | { tipo: 'PAR'; groupId: string } | null; aprendeu?: { regraId: string; rotulo: string; categoria: string } | null; familia?: { txId: string; categoryId: string; categoria: string; prefixo: string; sentido: 'ENTRADA' | 'SAIDA'; conta: string | null; pagador: string } | null; consequencia?: string | null }
 
 const hora = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 const ehCelular = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
@@ -148,7 +150,8 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
       .filter((l) => !q || l.descricao.toLowerCase().includes(q) || (l.conta ?? '').toLowerCase().includes(q) || (!Number.isNaN(num) && num > 0 && Math.abs(Math.abs(l.valor) - num) <= 0.01))
   }, [todas, parDaLinha, linhasPorId, busca, pedacosEscondidos])
   filaRef.current = fila
-  const prontos = useMemo(() => todas.filter((l) => l.caso?.tipo === 'PALPITE' && !parDaLinha.has(l.id)), [todas, parDaLinha])
+  // ⭐ R122/R123 — o que o L leva pra PRÉVIA: os prontos (caso PALPITE) + a família (que só entra por aqui, nunca sozinha)
+  const prontos = useMemo(() => todas.filter((l) => (l.caso?.tipo === 'PALPITE' || daFamiliaNoLote(l.palpite)) && !parDaLinha.has(l.id)), [todas, parDaLinha])
   const desconhecidos = useMemo(() => new Set(extras?.desconhecidos ?? []), [extras])
 
   const apoio: ApoioDaMesa = useMemo(() => ({
@@ -203,7 +206,13 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
         const a = await fetchComTimeout<{ regra: { regraId: string; rotulo: string; categoria: string } | null }>('/api/conciliacao/regra-oferta', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ empresaId, txId: l.id, categoryId: e.corpo.categoryId }), timeoutMs: 15_000 })
         if (a.ok && a.data?.regra) aprendeu = { regraId: a.data.regra.regraId, rotulo: a.data.regra.rotulo, categoria: a.data.regra.categoria }
       }
-      setFeitos((f) => [{ linhaId: l.id, rotulo: e.rotulo, quem: nomeDoDono, hora: hora(), desfazer, aprendeu, consequencia }, ...f].slice(0, 20))
+      // ⭐⭐ R123 — a linha tem cara de FAMÍLIA (operação + nome)? a oferta ganha o 2º nível (só no clique do dono)
+      let familia: Feito['familia'] = null
+      if (e.tipo === 'GESTO' && typeof e.corpo.categoryId === 'string' && ['CATEGORIA', 'RECEBIMENTO_VENDA', 'AVULSA_CONFIRMADA'].includes(String(e.corpo.acao)) && l.palpite?.alvo.propriaEmpresa !== true) {
+        const fam = familiaDaDescricao(l.descricao, l.sentido)
+        if (fam) familia = { txId: l.id, categoryId: e.corpo.categoryId, categoria: e.rotulo, prefixo: fam.prefixo, sentido: l.sentido, conta: l.conta, pagador: fam.pagador }
+      }
+      setFeitos((f) => [{ linhaId: l.id, rotulo: e.rotulo, quem: nomeDoDono, hora: hora(), desfazer, aprendeu, familia, consequencia }, ...f].slice(0, 20))
       setFeitasNaSessao((n) => n + 1)
       setPedeCat((x) => ({ ...x, [l.id]: false }))
       await carregar()
@@ -274,6 +283,17 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
       await carregar()
     } catch (err) { setLote(err instanceof Error ? err.message : 'O lote não gravou.') }
     finally { setLoteOcupado(false) }
+  }, [empresaId, carregar])
+
+  /** ⭐⭐ R123 — o dono escolheu "a família": a regra nasce (com rastro) e a PRÉVIA abre filtrada nela */
+  const aprenderFamilia = useCallback(async (f: NonNullable<Feito['familia']>) => {
+    try {
+      const r = await postar<{ familia: { regraId: string } }>('/api/conciliacao/regra-familia', { empresaId, txId: f.txId, categoryId: f.categoryId })
+      setFeitos((xs) => xs.map((x, i) => (i === 0 ? { ...x, familia: null, aprendeu: null, rotulo: `${x.rotulo} · ⚙ família aprendida` } : x)))
+      await carregar()
+      setLote(null)
+      setPrevia({ filtro: r.familia.regraId })
+    } catch (err) { setErros((x) => ({ ...x, [f.txId]: err instanceof Error ? err.message : 'A família não gravou.' })) }
   }, [empresaId, carregar])
 
   // ── R78 — o teclado ──
@@ -458,6 +478,24 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
         ) : (<>
         {topo}
         {faixa}
+        {/* ⭐⭐ R123 — APRENDER em DOIS NÍVEIS: só o pagador (a v9) · a família (sempre pelo lote) */}
+        {ultimo?.familia && !previa && (() => {
+          const f = ultimo.familia
+          const c = contagemDaFamilia(todas.map((l) => ({ conta: l.conta, sentido: l.sentido, descricao: l.descricao, propriaEmpresa: l.palpite?.alvo.propriaEmpresa === true })), f)
+          const nPagador = ultimo.aprendeu ? prontos.filter((l) => l.palpite && chaveDoGrupo(l.palpite) === ultimo.aprendeu!.regraId).length : 0
+          return (
+            <div className="mb-[14px]" data-aprender style={{ background: PREVIA.caixa.fundo, borderRadius: PREVIA.caixa.raio, padding: `${PREVIA.caixa.padY}px ${PREVIA.caixa.padX}px`, boxShadow: PREVIA.caixa.sombra }}>
+              <div className="flex items-baseline gap-3 px-1 pb-3" style={{ borderBottom: PREVIA.cabeca.borda }}>
+                <b style={{ fontSize: PREVIA.cabeca.px, letterSpacing: '.8px', color: PREVIA.cabeca.tinta }}>APRENDER ⌄</b>
+              </div>
+              <Opcao texto={`só ${f.pagador || 'este pagador'}`} valor="1 pagador" dados={{ 'data-aprender-pagador': 'true' }}
+                onClick={() => { setFeitos((xs) => xs.map((x, i) => (i === 0 ? { ...x, familia: null } : x))); if (nPagador > 0) abrirPrevia(ultimo.aprendeu!.regraId) }} />
+              <Opcao texto={`${nomeDaFamilia(f.prefixo, f.sentido, f.conta)} → ${f.categoria}`} extra={<SeloCurto t="SEMPRE PELO LOTE" tom="ng" />}
+                valor={`${c.naCaixa} na caixa · ${c.pagadores} pagador${c.pagadores === 1 ? '' : 'es'}`} dados={{ 'data-aprender-familia': 'true' }}
+                onClick={() => void aprenderFamilia(f)} />
+            </div>
+          )
+        })()}
         {/* ⭐⭐ R122 — a prévia do L: o lote se revisa ANTES de gravar (Esc / "não" fecham sem gravar nada) */}
         {previa && gruposDaVez.length > 0 && (
           <PreviaDoLote key={previa.filtro ?? 'todas'} grupos={gruposDaVez} ocupado={loteOcupado}
@@ -545,16 +583,17 @@ function PainelDeRegras({ empresaId, regras, categorias, onMudou }: { empresaId:
       <div className="flex max-h-[320px] flex-col gap-[4px] overflow-y-auto">
         {regras.map((r) => (
           <div key={r.id} className="flex flex-wrap items-center gap-2 rounded-[8px] px-2 py-[5px]" style={{ background: ACABAMENTO.vidro2, opacity: r.ativa ? 1 : 0.55 }} data-regra={r.id}>
-            <code className="text-[11.5px]" style={{ color: PELE.tinta }}>{r.tipoMatch === 'CONTA_DESCRICAO' ? r.padrao.split('|')[1] ?? r.padrao : r.padrao}</code>
-            <span className="text-[10.5px]" style={{ color: PELE.tinta3 }}>{r.tipoMatch.toLowerCase()} · {r.vezes}×</span>
+            <code className="text-[11.5px]" style={{ color: PELE.tinta }}>{r.rotulo ?? (r.tipoMatch === 'CONTA_DESCRICAO' ? r.padrao.split('|')[1] ?? r.padrao : r.padrao)}</code>
+            <span className="text-[10.5px]" style={{ color: PELE.tinta3 }} data-regra-tipo={r.tipoMatch}>{r.tipoMatch === TIPO_FAMILIA ? `${ETIQUETA_DA_FAMILIA} · pegou ${r.vezes} pelo lote` : `${r.tipoMatch.toLowerCase()} · ${r.vezes}×`}</span>
             <span>→ {editando === r.id ? (
               <select autoFocus defaultValue={r.categoryId ?? ''} onChange={(e) => void trocarCategoria(r.id, e.target.value)} className="rounded px-1 text-[12px]" style={{ background: PELE.banco, color: PELE.ink }}>
                 {categorias.filter((c) => c.isActive !== false).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             ) : <b style={{ color: ACABAMENTO.branco }}>{r.categoria ?? '(sem categoria)'}</b>}</span>
             <span className="ml-auto flex gap-3 text-[11.5px] font-bold" style={{ color: ACABAMENTO.btnTurboTinta }}>
-              {r.tipoMatch !== 'CONTA_DESCRICAO' && <button type="button" onClick={() => setEditando(editando === r.id ? null : r.id)}>editar</button>}
-              <button type="button" onClick={() => void pausar(r.id, r.ativa)}>{r.ativa ? 'pausar' : 'retomar'}</button>
+              {r.tipoMatch !== 'CONTA_DESCRICAO' && r.tipoMatch !== TIPO_FAMILIA && <button type="button" onClick={() => setEditando(editando === r.id ? null : r.id)}>editar</button>}
+              {/* ⭐ R123 — desativar a família = a porta de pausar (rastro RULE_PAUSED); as linhas por confirmar voltam ao normal na recarga */}
+              <button type="button" onClick={() => void pausar(r.id, r.ativa)} data-regra-pausar={r.id}>{r.ativa ? (r.tipoMatch === TIPO_FAMILIA ? 'desativar' : 'pausar') : 'retomar'}</button>
             </span>
           </div>
         ))}

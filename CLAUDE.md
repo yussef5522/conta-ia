@@ -142,6 +142,8 @@ A vista conta os 7 tipos (`tipoDaLinha`, um tipo por linha; porta = Σ chips). O
 **v9 (R120–R122, 03/12):** UM gesto ensina (`aprenderDoGesto`: pagador declarado → CONTRAPARTE, senão conta+descrição; nunca valor);
 o índice lê CONTRAPARTE (`casarContraparte`, só pelo campo); pagador = a própria empresa (`pagadorEhAPropriaEmpresa`) → palpite transferência,
 a regra nunca a vê. O L abre a PRÉVIA (`previa-do-lote.ts`: grupos por regra, outlier desmarcado, fatias de 200) — nunca grava às cegas.
+**v10 (R123–R124, 03/12):** a FAMÍLIA (`lib/conciliacao/familia.ts`: prefixo DECLARADO + conta + direção, medido no Sicredi) é o 2º
+nível do APRENDER; palpite dela é SEMPRE MÉDIA e só entra pela prévia (`daFamiliaNoLote`; `ehPronto` a recusa). Farol por VALOR em todo grupo ≥5: >3× a mediana vem desmarcado.
 
 **CONTAS A PAGAR v3 (R88–R95, 30/11)** — lei `docs/contas-referencia.html`. PAGAR tem UMA porta (`lib/contas-pagar/pagar.ts`
 `pagarContas`: EFFECTED + conta de saída OBRIGATÓRIA; banco = "aguardando extrato" casável, cofre = RECONCILED; desfazer na

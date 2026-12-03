@@ -66,13 +66,13 @@ const lin = (id: string, descricao: string, valor: number, p: PalpiteDaLinha, da
 
 describe('a lei v9 é a aprovada e o que ela pede existe', () => {
   it('título v9 + TELA 1E + PINOS OK em node', () => {
-    expect(LEI).toContain('<title>CONCILIAÇÃO (financeiro) — referência v9 APROVADA</title>')
+    expect(LEI).toContain('<title>CONCILIAÇÃO (financeiro) — referência v10 APROVADA</title>')
     expect(LEI).toContain('id="w1e"')
     const ctx: Record<string, unknown> = { console: { log: () => {} } }
     vm.createContext(ctx)
     vm.runInContext(`${SCRIPT}\n;globalThis.__r=rodaPinos();globalThis.__n=PINOS.length;globalThis.__L=LOTE_V9;globalThis.__R=R122`, ctx)
     expect(ctx.__r).toBe('PINOS OK')
-    expect(ctx.__n).toBe(38)
+    expect(ctx.__n).toBe(40)
     expect((ctx.__R as { lotesDe: number }).lotesDe).toBe(LOTE_MAXIMO)
   })
 })
@@ -110,7 +110,7 @@ describe('R120 — o gesto ENSINA (uma vez basta) e a oferta 2× morreu', () => 
   it('depois de UM gesto com categoria a mesa chama o aprender; o ramo da oferta velha não existe mais', () => {
     const ex = corpo(MESA, 'const executar = useCallback(')
     expect(ex).toMatch(/\['CATEGORIA', 'RECEBIMENTO_VENDA', 'AVULSA_CONFIRMADA'\]\.includes\(String\(e\.corpo\.acao\)\)\) \{\s*const a = await fetchComTimeout<[^>]+>\('\/api\/conciliacao\/regra-oferta', \{ method: 'POST'/)
-    for (const morto of ['ofereceRegra', 'historicoCategorias', 'aceitarRegra', 'virar regra', 'oferta:', '2× a mesma']) expect(MESA).not.toContain(morto)
+    for (const morto of ['historicoCategorias', 'aceitarRegra', 'virar regra', 'oferta:', '2× a mesma']) expect(MESA).not.toContain(morto)
     expect(ler('app/api/conciliacao/regra-oferta/route.ts')).toContain('aprenderDoGesto(prisma, p.data.empresaId, p.data.txId, p.data.categoryId)')
     expect(ler('lib/conciliacao/regras-na-caixa.ts')).not.toMatch(/vezes\s*<\s*2/)
   })

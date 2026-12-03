@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { PREVIA } from '@/lib/conciliacao/pele-da-mesa'
 import {
-  LINHAS_VISIVEIS, teclaDaPrevia, marcadasIniciais, somaDoGrupo, totalDaPrevia, idsMarcados, type GrupoDaPrevia,
+  LINHAS_VISIVEIS, teclaDaPrevia, marcadasIniciais, cabecalhoDaPrevia, somaDoGrupo, totalDaPrevia, idsMarcados, type GrupoDaPrevia,
 } from '@/lib/conciliacao/previa-do-lote'
 import { Selo } from './linha-da-mesa'
 import { formatBRL } from '@/lib/format/money'
@@ -25,7 +25,6 @@ export function PreviaDoLote({ grupos, onConfirmar, onFechar, ocupado }: {
   const [marcadas, setMarcadas] = useState<Set<string>>(() => marcadasIniciais(grupos))
   const [abertos, setAbertos] = useState<ReadonlySet<string>>(new Set())
   const total = useMemo(() => totalDaPrevia(grupos, marcadas), [grupos, marcadas])
-  const prontas = grupos.reduce((s, g) => s + g.linhas.length, 0)
 
   // ⛔ Esc fecha SEM gravar (e não deixa a tecla vazar pra mesa)
   useEffect(() => {
@@ -42,7 +41,7 @@ export function PreviaDoLote({ grupos, onConfirmar, onFechar, ocupado }: {
       <div className="flex flex-wrap items-baseline gap-3 px-1 pb-3" style={{ borderBottom: PREVIA.cabeca.borda }}>
         <b style={{ fontSize: PREVIA.cabeca.px, letterSpacing: '.8px', color: PREVIA.cabeca.tinta }}>REVISAR O LOTE</b>
         <span className="tabular-nums font-extrabold" style={{ fontSize: PREVIA.cabeca.pxNum, color: PREVIA.cabeca.tinta2 }} data-previa-contagem>
-          {prontas} pronta{prontas === 1 ? '' : 's'} · {grupos.length} regra{grupos.length === 1 ? '' : 's'}</span>
+          {cabecalhoDaPrevia(grupos)}</span>
       </div>
 
       {grupos.map((g) => {
@@ -74,7 +73,7 @@ export function PreviaDoLote({ grupos, onConfirmar, onFechar, ocupado }: {
                   <span aria-hidden className="relative flex flex-none items-center justify-center text-[11px] font-black text-white"
                     style={{ width: PREVIA.cb.lado, height: PREVIA.cb.lado, border: on ? `2px solid ${PREVIA.cb.on}` : PREVIA.cb.borda, borderRadius: PREVIA.cb.raio, background: on ? PREVIA.cb.on : PREVIA.cb.fundo }}>{on ? '✓' : ''}</span>
                   <span className="min-w-0 flex-1 truncate font-bold" style={{ color: PREVIA.cabeca.tinta }}>{ddmm(l.data)} · {l.descricao}</span>
-                  {fora && <Selo t={on ? 'fora do padrão — marcada por ti' : 'fora do padrão — desmarcada'} tom="amb" />}
+                  {fora && <Selo t={`${g.motivoDoFora.get(l.id) === 'VALOR' ? 'valor fora do padrão' : 'fora do padrão'} — ${on ? 'marcada por ti' : 'desmarcada'}`} tom="amb" />}
                   <b className="tabular-nums font-extrabold" style={{ color: fora ? PREVIA.fora.tinta : PREVIA.cabeca.tinta }}>{brl(Math.abs(l.valor))}</b>
                 </button>
               )

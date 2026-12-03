@@ -14,6 +14,7 @@ import { estacaoDaLinha, comoFoiResolvida, type LinhaParaEstacao } from './caixa
 import type { EsperadoDoDesfazer } from './desfazer-da-mesa'
 import { sugestoesDePar, diaDe, type ParSugerido } from '@/lib/transfers/pareador-de-lei'
 import { caraDeDestino } from '@/lib/fluxo-caixa/fila'
+import { TIPO_FAMILIA, lerPadraoDaFamilia, nomeDaFamilia } from './familia'
 import { quasePalpitesPorNome, type QuasePalpite } from './quase-palpite'
 
 export interface RastroDaLinha { quem: string; quando: string; gesto: string; efeito: string | null; sistema: boolean }
@@ -29,7 +30,9 @@ export interface ContaAberta {
   /** ⭐ R113/R119 — as categorias mais usadas DESTE credor (ids, mais usada primeiro): dar nome e trocar */
   catsDoCredor?: string[]
 }
-export interface RegraDaMesa { id: string; padrao: string; tipoMatch: string; categoria: string | null; categoryId: string | null; vezes: number; ativa: boolean; fonte: string }
+export interface RegraDaMesa { id: string; padrao: string; tipoMatch: string; categoria: string | null; categoryId: string | null; vezes: number; ativa: boolean; fonte: string
+  /** ⭐ R123 — o nome da FAMÍLIA na tela ("a família · RECEBIMENTO PIX · entrada · sicredi") */
+  rotulo?: string | null }
 export interface Ritmo { porDia: number; recorde: number; porMinuto: number; dias: number }
 
 export interface ExtrasDaMesa {
@@ -152,10 +155,15 @@ export async function lerExtrasDaMesa(db: PrismaClient, empresaId: string, agora
     select: { id: true, padrao: true, tipoMatch: true, categoryId: true, vezesAplicada: true, isActive: true, fonte: true, category: { select: { name: true } } },
     orderBy: [{ isActive: 'desc' }, { vezesAplicada: 'desc' }],
   })
-  const regras: RegraDaMesa[] = regrasDb.map((r) => ({
-    id: r.id, padrao: r.padrao, tipoMatch: r.tipoMatch, categoria: r.category?.name ?? null, categoryId: r.categoryId,
-    vezes: r.vezesAplicada, ativa: r.isActive, fonte: r.fonte,
-  }))
+  const nomeDaConta = new Map((await db.bankAccount.findMany({ where: { companyId: empresaId }, select: { id: true, name: true } })).map((c) => [c.id, c.name]))
+  const regras: RegraDaMesa[] = regrasDb.map((r) => {
+    const f = r.tipoMatch === TIPO_FAMILIA ? lerPadraoDaFamilia(r.padrao) : null
+    return {
+      id: r.id, padrao: r.padrao, tipoMatch: r.tipoMatch, categoria: r.category?.name ?? null, categoryId: r.categoryId,
+      vezes: r.vezesAplicada, ativa: r.isActive, fonte: r.fonte,
+      rotulo: f ? nomeDaFamilia(f.prefixo, f.sentido, nomeDaConta.get(f.bankAccountId) ?? null) : null,
+    }
+  })
 
   // ── R85: as categorias MAIS USADAS de cada tipo (90 dias de linhas efetivas) ──
   const desde90 = new Date(agora.getTime() - 90 * 86_400_000)

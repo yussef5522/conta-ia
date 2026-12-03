@@ -24,28 +24,36 @@ import { TIPO_CONTA_DESCRICAO, padraoContaDescricao, chaveDaDescricao, pagadorEh
 import { categoriaResolveSozinha } from './categoria-nao-quita'
 import type { CandidatoBruto } from './palpite-da-linha'
 import { GRUPO_DA_PROPRIA_EMPRESA, SELO_DA_PROPRIA_EMPRESA } from './propria-empresa'
+import { TIPO_FAMILIA, ETIQUETA_DA_FAMILIA, familiaDaDescricao, padraoDaFamilia, nomeDaFamilia } from './familia'
 
 export interface RegrasDaCaixa {
   index: RuleIndex
   contaDescricao: Map<string, { id: string; categoryId: string; vezes: number }>
   categorias: Map<string, { name: string; dreGroup: string | null; type: string }>
   vezesPorRegra: Map<string, { padrao: string; vezes: number }>
+  /** ⭐ R123 — as FAMÍLIAS ativas (conta|direção|operação → categoria) */
+  familias?: Map<string, { id: string; categoryId: string; vezes: number }>
 }
 
 export async function regrasDaCaixa(db: PrismaClient, companyId: string): Promise<RegrasDaCaixa> {
-  const [snap, cd, cats] = await Promise.all([
+  const [snap, cd, cats, fam] = await Promise.all([
     loadActiveRules(companyId),
     db.aiLearningRule.findMany({
       where: { companyId, tipoMatch: TIPO_CONTA_DESCRICAO, isActive: true, categoryId: { not: null } },
       select: { id: true, padrao: true, categoryId: true, vezesAplicada: true },
     }),
     db.category.findMany({ where: { companyId }, select: { id: true, name: true, dreGroup: true, type: true } }),
+    db.aiLearningRule.findMany({
+      where: { companyId, tipoMatch: TIPO_FAMILIA, isActive: true, categoryId: { not: null } },
+      select: { id: true, padrao: true, categoryId: true, vezesAplicada: true },
+    }),
   ])
   return {
     index: buildRuleIndex(companyId, snap),
     contaDescricao: new Map(cd.map((r) => [r.padrao, { id: r.id, categoryId: r.categoryId!, vezes: r.vezesAplicada }])),
     categorias: new Map(cats.map((c) => [c.id, { name: c.name, dreGroup: c.dreGroup, type: c.type }])),
     vezesPorRegra: new Map(snap.map((r) => [r.id, { padrao: r.padrao, vezes: r.vezesAplicada }])),
+    familias: new Map(fam.map((r) => [r.padrao, { id: r.id, categoryId: r.categoryId!, vezes: r.vezesAplicada }])),
   }
 }
 
@@ -80,9 +88,8 @@ export function palpiteDaRegra(
     rotulo = rotuloDoPadrao(padraoContaDescricao(l.bankAccountId!, desc))
     frase = `tua regra desta conta · aplicada ${cd.vezes}×`
   } else {
-    if (!desc.trim()) return null
-    const p = predictCategory({ description: desc, type: l.type }, r.index)
-    if (!p?.categoryId) return null
+    const p = desc.trim() ? predictCategory({ description: desc, type: l.type }, r.index) : null
+    if (!p?.categoryId) return palpiteDaFamilia(r, l)
     categoryId = p.categoryId; regraId = p.ruleId; confianca = p.confidence
     const v = r.vezesPorRegra.get(p.ruleId)
     rotulo = (v?.padrao ?? '?').toUpperCase()
@@ -123,6 +130,39 @@ export function palpiteDaPropriaEmpresa(nomeDaEmpresa: string): CandidatoBruto {
     diferenca: 0,
     confianca: 'ALTA',
     alvo: { propriaEmpresa: true, regraId: GRUPO_DA_PROPRIA_EMPRESA, regraRotulo: nomeDaEmpresa.toUpperCase() },
+  }
+}
+
+/**
+ * ⭐⭐ R123 — o palpite da FAMÍLIA: só quando NENHUMA regra mais específica falou (o pagador vence a
+ * família). ⛔⛔ SEMPRE 'MEDIA' — família nunca é "pronto" e nunca confirma sozinha: ela só alimenta a
+ * PRÉVIA do lote (R122), onde o dono carimba (`alvo.familia` + `familiaNoLote`, ver `prontos.ts`).
+ */
+export function palpiteDaFamilia(
+  r: RegrasDaCaixa,
+  l: { description: string | null; type: string; bankAccountId: string | null },
+): CandidatoBruto | null {
+  if (!r.familias?.size || !l.bankAccountId) return null
+  const sentido = l.type === 'CREDIT' ? 'ENTRADA' : 'SAIDA'
+  const f = familiaDaDescricao(l.description, sentido)
+  if (!f) return null
+  const fam = r.familias.get(padraoDaFamilia(l.bankAccountId, sentido, f.prefixo))
+  const cat = fam ? r.categorias.get(fam.categoryId) : undefined
+  if (!fam || !cat) return null
+  if (l.type === 'CREDIT' && cat.type === 'EXPENSE') return null
+  if (l.type === 'DEBIT' && cat.type === 'INCOME') return null
+  return {
+    acao: l.type === 'CREDIT' && cat.dreGroup === 'RECEITA_BRUTA' ? 'RECEBIMENTO_VENDA' : 'CATEGORIA',
+    familia: ETIQUETA_DA_FAMILIA,
+    titulo: cat.name,
+    detalhe: `${nomeDaFamilia(f.prefixo, sentido, null)} → tua regra · confirmou ${fam.vezes}× pelo lote`,
+    diferenca: 0,
+    confianca: 'MEDIA',
+    alvo: {
+      categoryId: fam.categoryId, regraId: fam.id, regraRotulo: `FAMÍLIA · ${f.prefixo}`, familia: true,
+      // ⚠️ só entra no lote a família cuja categoria ENCERRA a linha (senão ela voltaria pra caixa depois do OK)
+      familiaNoLote: categoriaResolveSozinha(cat.dreGroup),
+    },
   }
 }
 
@@ -177,4 +217,42 @@ export async function aprenderDoGesto(
     regraId: regra.id, tipo, padrao, rotulo: rotuloDoPadrao(padrao), categoryId, categoria: cat.name,
     nasceu: !antes || antes.categoryId !== categoryId || !antes.isActive,
   }
+}
+
+export interface FamiliaAprendida { regraId: string; padrao: string; prefixo: string; categoryId: string; categoria: string; nasceu: boolean }
+
+/**
+ * ⭐⭐ R123 — "aprender a FAMÍLIA" (o 2º nível da oferta, só no clique do dono). ⛔ Recusa (null):
+ * linha sem cara de família, pagador = a própria empresa, categoria que não se aprende ou que
+ * contradiz o sentido. ⛔ Nunca pelo valor: a chave é conta + direção + operação.
+ */
+export async function aprenderAFamilia(
+  db: PrismaClient, companyId: string, txId: string, categoryId: string,
+): Promise<FamiliaAprendida | null> {
+  const tx = await db.transaction.findFirst({
+    where: { id: txId, bankAccount: { companyId } },
+    select: { bankAccountId: true, description: true, counterpartyName: true, type: true },
+  })
+  if (!tx?.bankAccountId) return null
+  const sentido = tx.type === 'CREDIT' ? 'ENTRADA' : 'SAIDA'
+  const f = familiaDaDescricao(tx.description, sentido)
+  if (!f) return null
+  const empresa = await db.company.findUnique({ where: { id: companyId }, select: { cnpj: true, name: true } })
+  if (empresa && pagadorEhAPropriaEmpresa(`${tx.description ?? ''} ${tx.counterpartyName ?? ''}`, empresa)) return null
+  if (!(await isCategoryLearnable(db as never, categoryId))) return null
+  const cat = await db.category.findFirst({ where: { id: categoryId, companyId }, select: { name: true, type: true } })
+  if (!cat) return null
+  if ((tx.type === 'CREDIT' && cat.type === 'EXPENSE') || (tx.type === 'DEBIT' && cat.type === 'INCOME')) return null
+  const padrao = padraoDaFamilia(tx.bankAccountId, sentido, f.prefixo)
+  const antes = await db.aiLearningRule.findUnique({
+    where: { companyId_tipoMatch_padrao: { companyId, tipoMatch: TIPO_FAMILIA, padrao } },
+    select: { categoryId: true, isActive: true },
+  })
+  const regra = await db.aiLearningRule.upsert({
+    where: { companyId_tipoMatch_padrao: { companyId, tipoMatch: TIPO_FAMILIA, padrao } },
+    create: { companyId, tipoMatch: TIPO_FAMILIA, padrao, categoryId, fonte: 'CONCILIACAO', confianca: 1.0 },
+    update: { categoryId, isActive: true },
+    select: { id: true },
+  })
+  return { regraId: regra.id, padrao, prefixo: f.prefixo, categoryId, categoria: cat.name, nasceu: !antes || antes.categoryId !== categoryId || !antes.isActive }
 }
