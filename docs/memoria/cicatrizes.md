@@ -4245,3 +4245,9 @@ que só aquele fornecedor tem* — senão é casar por assunto, que é palpite.
 - **O caso (pego pela integração v9, nunca chegou a prod):** a 1ª cura do re-oferecimento pôs `!l.pendingTransfer` DENTRO da condição `daCasa`. Linha da casa marcada "aguardando o par" (que SEGUE na caixa, R70) deixava de ser "da casa" → caía no `else` → a regra torta de receita a via → o 2º lote a confirmava como RECEITA (3 linhas).
 - **A lição:** trava de ouro é sobre O QUE a linha É, nunca sobre o estado dela. O estado só decide se re-oferece; a regra fica no ELSE de "é da casa" SEMPRE. Guard: o regex estrutural do bloco + `not.toMatch(/const daCasa = …pendingTransfer/)`, replantado vermelho.
 - **E a sonda que mentiu:** comparar rastros com `findMany` sem `orderBy` (2 rastros por gesto) deu vermelho intermitente na equivalência R87 — o defeito era da régua de medir, não do código.
+
+## ⛔⛔ A BOMBA DE UM CLIQUE — O RESGATE DO CDB COM "RECEITA CARTÃO" COMO 1º BOTÃO (03/12/2026)
+
+**O defeito (latente, estrago medido R$ 0,00):** o menu da mesa mostrava só INCOME na entrada; as categorias certas (TRANSFER/TRANSFERENCIA) não tinham porta, e o 1º chip era a receita mais usada da empresa. Um clique em "Receita Cartão" num RESGATE nascia regra conta+descrição de confiança 1 → palpite ALTA → pronto → o L marcaria TODO resgate seguinte como venda (novembro +67%).
+**A lição:** ⛔ porta que falta vira porta errada — o dono clica no que está na frente. ⛔ "Nenhuma regra aprende X" tem que ser perguntada em TODA porta que aprende: eram 5 (gesto, família, fila do fluxo, contraparte do PUT, memória de fornecedor do PUT — esta última com retroativo). ⛔ E toda porta que GRAVA categoria precisa da trava (resolver, fila, PUT), não só a tela da mesa.
+**Lição 2 (conflito medido):** o farol por valor (R124) num grupo de sweep desmarca 7/17 — valor de sweep não tem "padrão". Regra genérica aplicada a dado mecânico vira alarme falso; decisão levada ao dono, não tomada em silêncio.
