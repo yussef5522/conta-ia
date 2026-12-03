@@ -180,3 +180,17 @@ export const PONTES = {
   aberta: { FATURA: '#0E7490', PARCELA: '#1D4ED8', APORTE: '#0F766E' },
   px: { pedaco: 13, soma: 13.5, soma2: 12.5, selo: 9, seletOpt: 12.5 },
 } as const
+
+/**
+ * ⭐⭐ v8 — A CATEGORIA NA COLUNA DA RESPOSTA (R119), pente de 02/12 23h08. A pílula de cada conta
+ * (roxa = tem nome · âmbar tracejada = "dar nome ⌄"), a fileira de chips das frequentes do credor e o
+ * texto da conta que encolhe com reticências. Valores do <style> da lei v8 (`.lcat` · `.lcat.falta` ·
+ * `.freqrow` · `.fchip` · `.fchip.on`), copiados (o guard compara um por um).
+ */
+export const PILULA = {
+  tem: { fundo: 'rgba(139,92,246,.12)', tinta: '#6D28D9' },
+  falta: { fundo: 'rgba(245,158,11,.14)', tinta: '#92400E', borda: '1px dashed rgba(180,83,9,.5)' },
+  chip: { borda: '1px solid #E3D9C4', fundo: '#fff', tinta: '#4B5565' },
+  chipOn: { fundo: 'linear-gradient(135deg,#F59E0B,#B45309)', tinta: '#fff', sombra: '0 2px 8px rgba(180,83,9,.3)' },
+  px: { fonte: 9.5, padY: 3, padX: 9, max: 170, chip: 10.5, chipY: 5, chipX: 11, gap: 6, recuo: 29, abaixo: 8, acima: 2 },
+} as const

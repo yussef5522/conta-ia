@@ -17,7 +17,9 @@ import { join } from 'node:path'
 import vm from 'node:vm'
 import { renderToStaticMarkup } from 'react-dom/server'
 import * as M from '@/lib/conciliacao/regua-da-mesa'
-import { PELE, ACABAMENTO, VIDA, GRAMATICA, CASAMENTO, CONCILIADAS, PONTES } from '@/lib/conciliacao/pele-da-mesa'
+import { PELE, ACABAMENTO, VIDA, GRAMATICA, CASAMENTO, CONCILIADAS, PONTES, PILULA } from '@/lib/conciliacao/pele-da-mesa'
+import { reguaDoLote, buscaPodeGravar, chipsDaPilula, estadoDaPilula, TEXTO_DAR_NOME, TEXTO_BUSCAR_CATEGORIA } from '@/lib/conciliacao/pilula-da-categoria'
+import { ListaDeContasComPilula } from '@/components/conciliacao/mesa/pilula-da-categoria'
 import { LinhaConciliada } from '@/components/conciliacao/mesa/vista-das-conciliadas'
 import { LOTE_DAS_CONCILIADAS, FILTROS_DAS_CONCILIADAS, alvosDaTrocaDeCategoria, type ConciliadaDTO } from '@/lib/conciliacao/conciliadas'
 import { SocioNaMesa } from '@/components/conciliacao/mesa/socio-na-mesa'
@@ -75,13 +77,13 @@ function pinosContraALib() {
     trecho('const SAIDA2500=', 'const ENTRADA2500='), trecho('const ENTRADA2500=', '/* R82'),
     trecho('const MESA=[', '/* ══════════ PINOS'), trecho('const PINOS=[', '/* ══════════ RENDER'),
   ].join('\n')
-  vm.runInContext(`${constantes}\n;globalThis.__lei={PINOS,rodaPinos,MESA,CAIXA,PONTES,TIPOS_VISTA,DESFAZER_POR_TIPO,CURAS_V7}`, ctx)
+  vm.runInContext(`${constantes}\n;globalThis.__lei={PINOS,rodaPinos,MESA,CAIXA,PONTES,TIPOS_VISTA,DESFAZER_POR_TIPO,CURAS_V7,R119}`, ctx)
   return (ctx as { __lei: { PINOS: [string, () => boolean][]; rodaPinos: () => string } }).__lei
 }
 
 describe('a lei é a aprovada e roda', () => {
   it('título exato + o script da lei passa os pinos dela em node', () => {
-    expect(LEI).toContain('<title>CONCILIAÇÃO (financeiro) — referência v7 APROVADA</title>')
+    expect(LEI).toContain('<title>CONCILIAÇÃO (financeiro) — referência v8 APROVADA</title>')
     const ctx: Record<string, unknown> = { console: { log: () => {} } }
     vm.createContext(ctx)
     vm.runInContext(`${SCRIPT}\n;globalThis.__r=rodaPinos()`, ctx)
@@ -89,10 +91,10 @@ describe('a lei é a aprovada e roda', () => {
   })
 })
 
-describe('⭐ os 34 pinos da lei contra a LIB REAL', () => {
+describe('⭐ os 35 pinos da lei contra a LIB REAL', () => {
   const L = pinosContraALib()
-  it('são 34, e TODOS passam com as funções da lib no lugar das da lei', () => {
-    expect(L.PINOS).toHaveLength(34)
+  it('são 35, e TODOS passam com as funções da lib no lugar das da lei', () => {
+    expect(L.PINOS).toHaveLength(35)
     const falhos = L.PINOS.filter(([, fn]) => { try { return !fn() } catch { return true } }).map(([n]) => n)
     expect(falhos).toEqual([])
   })
@@ -503,7 +505,8 @@ describe('⭐⭐ v5 — R112 ESCOLHEU, ESCOLHIDO + R113 a categoria no casamento
   it('⭐ o caso DIVINE: soma, "por que pagou 68,49 a mais?", juros marcado, desconto riscado, destino na cara, DAR NOME com o credor primeiro', () => {
     const h = renderDivine(DIVINE, ESCOLHE_1)
     const v = visivel(h)
-    expect(v).toContain('DIVINE ALIMENTOS LTDA. · venceu 27/11 · NF 171.035 ✓ 1.123,00 trocar conta →')
+    // ⭐ v8 R119 — a pílula SEMPRE visível no cartão (sem nome → "dar nome ⌄")
+    expect(v).toContain('DIVINE ALIMENTOS LTDA. · venceu 27/11 · NF 171.035 ✓ dar nome ⌄ 1.123,00 trocar conta →')
     expect(v).toContain('1.123,00 de 1.191,49 diferença +68,49')
     expect(v).toContain('POR QUE PAGOU 68,49 A MAIS?')
     expect(h).toMatch(/data-motivo="JUROS"[^>]*>juros de atraso ✓<\/button>/)
@@ -837,3 +840,184 @@ describe('⭐⭐⭐ v7 — R116 as pontes com porta nomeada · R117 a conta gara
   })
 })
 
+
+describe('⭐⭐⭐ v8 — R119 a categoria mora na coluna da resposta (02/12)', () => {
+  type ContaDaLei = { ds: string; v: number; cat?: string; semCat?: boolean; marcada?: boolean; freq?: string[] }
+  type Lei8 = { MESA: { soma?: number; falta?: number; v: number; buscaQ?: string; porValor?: ContaDaLei[] }[]; R119: { estados: string[]; cobre: string[] } }
+  const LEI8 = pinosContraALib() as unknown as Lei8
+  const CRISTIAN = LEI8.MESA.find((l) => l.soma === 291.04)!
+  const HDI = LEI8.MESA.find((l) => l.buscaQ === 'seguro')!
+  // ⭐ as categorias do caso real (as da lei são o caso de 23/11; na tela elas vêm do BANCO)
+  const CATS8 = [
+    { id: 'mpa', name: 'Matéria-Prima - Alimentos', type: 'EXPENSE', dreGroup: 'CUSTO_PRODUTO_VENDIDO' },
+    { id: 'emb', name: 'Embalagens', type: 'EXPENSE', dreGroup: 'CUSTO_PRODUTO_VENDIDO' },
+    { id: 'luz', name: 'Energia Elétrica', type: 'EXPENSE', dreGroup: 'DESPESAS_ADMINISTRATIVAS' },
+    { id: 'hor', name: 'Matéria-Prima - Hortifruti', type: 'EXPENSE', dreGroup: 'CUSTO_PRODUTO_VENDIDO' },
+  ]
+  const idDaCat = (nome?: string) => CATS8.find((c) => c.name === nome)?.id ?? null
+  /** a lista do Cristian traduzida pra forma da lib (a 274,74 da duda: sem nome, credor com Matéria-Prima - Alimentos) */
+  const ABERTAS_CRISTIAN: ContaAberta[] = CRISTIAN.porValor!.map((c, i) => ({
+    id: `k${i}`, tipo: 'PAGAR', descricao: c.ds, fornecedor: c.ds.split(' · ')[0], valor: c.v, vencimento: '2026-11-23', origem: 'NF',
+    categoria: c.cat ?? null, categoriaId: idDaCat(c.cat), ...(c.semCat ? { catsDoCredor: ['mpa'] } : {}),
+  }))
+  const MARCADAS = CRISTIAN.porValor!.map((c, i) => (c.marcada ? `k${i}` : null)).filter((x): x is string => !!x)
+  const SEM_NOME = `k${CRISTIAN.porValor!.findIndex((c) => c.semCat)}`
+  const FREQ_DO_TIPO = ['emb', 'mpa']
+  const nomeDe = (abertas: ContaAberta[]) => (id: string) => abertas.find((a) => a.id === id)?.categoria ?? null
+  const valorDe = (id: string) => ABERTAS_CRISTIAN.find((a) => a.id === id)!.valor
+
+  it('P35 (lib × lei) — o caso Cristian ao centavo: 2 marcadas (uma com nome, uma sem) somam 291,04 e falta 8,96', () => {
+    expect(MARCADAS).toHaveLength(2)
+    const s = M.somaFecha(MARCADAS.map(valorDe), Math.abs(CRISTIAN.v))
+    expect([s.soma, s.falta, s.fecha]).toEqual([CRISTIAN.soma, CRISTIAN.falta, false])
+    expect(MARCADAS.map((id) => estadoDaPilula(ABERTAS_CRISTIAN.find((a) => a.id === id)!))).toEqual(['TEM', 'FALTA'])
+    // a lei lista os 3 estados e os 4 lugares — a lib e a tela cobrem os mesmos
+    expect(LEI8.R119.estados).toHaveLength(3); expect(LEI8.R119.cobre).toEqual(['busca manual', 'soma fecha N:1', 'casamento R112', 'quadro R88'])
+  })
+  it('⭐ 2.1 — o OK do lote: soma fechada E todas as marcadas com nome; a 1ª sem nome é a que a pílula aponta', () => {
+    const r = reguaDoLote({ fecha: true, marcadas: MARCADAS, nomeDe: nomeDe(ABERTAS_CRISTIAN) })
+    expect(r).toEqual({ acende: false, semNome: [SEM_NOME] })
+    const nomeadas = ABERTAS_CRISTIAN.map((a) => (a.id === SEM_NOME ? { ...a, categoria: 'Matéria-Prima - Alimentos' } : a))
+    expect(reguaDoLote({ fecha: true, marcadas: MARCADAS, nomeDe: nomeDe(nomeadas) })).toEqual({ acende: true, semNome: [] })
+    // a trava ÚNICA da busca: N contas → a soma; uma conta → o quadro; e o nome nos dois
+    const base8 = { valorDe, nomeDe: nomeDe(nomeadas), quadro: null }
+    expect(buscaPodeGravar({ ...base8, marcadas: MARCADAS, valorDaLinha: 300 })).toBe(false) // falta 8,96
+    expect(buscaPodeGravar({ ...base8, marcadas: MARCADAS, valorDaLinha: 291.04 })).toBe(true)
+    expect(buscaPodeGravar({ ...base8, nomeDe: nomeDe(ABERTAS_CRISTIAN), marcadas: MARCADAS, valorDaLinha: 291.04 })).toBe(false) // fecha, mas sem nome
+    expect(buscaPodeGravar({ ...base8, nomeDe: nomeDe(ABERTAS_CRISTIAN), marcadas: [SEM_NOME], valorDaLinha: 274.74, quadro: { respondido: true } })).toBe(false)
+    expect(buscaPodeGravar({ ...base8, marcadas: [SEM_NOME], valorDaLinha: 280, quadro: { respondido: true } })).toBe(true)
+    expect(buscaPodeGravar({ ...base8, marcadas: [], valorDaLinha: 0 })).toBe(false)
+  })
+  it('⭐ 1.2 — os chips do "dar nome": as frequentes DO CREDOR primeiro, na ordem e com o texto da lei; "buscar categoria…" no fim', () => {
+    const freqDaLei = CRISTIAN.porValor!.find((c) => c.semCat)!.freq!
+    const chips = chipsDaPilula(CATS8, ['mpa'], FREQ_DO_TIPO)
+    expect([...chips.map((c) => c.rotulo), TEXTO_BUSCAR_CATEGORIA]).toEqual(freqDaLei)
+    // 1.3 — na TROCA a atual não se repete
+    expect(chipsDaPilula(CATS8, ['mpa'], FREQ_DO_TIPO, 'mpa').map((c) => c.cat.id)).toEqual(['emb'])
+  })
+
+  const listaCristian = (abertas: ContaAberta[], pilulaAberta: string | null) => renderToStaticMarkup(
+    <ListaDeContasComPilula contas={abertas} marcadas={MARCADAS} pilulaAberta={pilulaAberta} texto={(a) => a.descricao}
+      validas={CATS8 as never} frequentesDoTipo={FREQ_DO_TIPO} onMarcar={() => {}} onPilula={() => {}} onEscolher={() => {}} />)
+  const pilulas = (h: string) => [...h.matchAll(/data-pilula="(tem|falta)" data-pilula-conta="([^"]+)"[^>]*>([^<]+)<\/button>/g)].map((m) => ({ estado: m[1], conta: m[2], texto: m[3] }))
+
+  it('⭐ SOMA FECHA N:1 (a lei visual) — toda linha com pílula; 16,30 roxa · 274,74 âmbar aberta com os chips do credor', () => {
+    const h = listaCristian(ABERTAS_CRISTIAN, SEM_NOME)
+    const p = pilulas(h)
+    expect(p).toHaveLength(ABERTAS_CRISTIAN.length)
+    expect(p.map((x) => x.texto)).toEqual(CRISTIAN.porValor!.map((c) => c.cat ?? TEXTO_DAR_NOME))
+    expect(p.filter((x) => x.estado === 'falta').map((x) => x.conta)).toEqual([SEM_NOME])
+    // as duas marcadas estão marcadas; os chips moram SOB a linha sem nome (e só nela)
+    expect([...h.matchAll(/data-aberta="([^"]+)" data-marcada="true"/g)].map((m) => m[1])).toEqual(MARCADAS)
+    expect([...h.matchAll(/data-chips-da-pilula="([^"]+)"/g)].map((m) => m[1])).toEqual([SEM_NOME])
+    expect(h.indexOf(`data-aberta="${SEM_NOME}"`)).toBeLessThan(h.indexOf(`data-chips-da-pilula="${SEM_NOME}"`))
+    // a ordem da linha é a da lei: caixa · texto · PÍLULA · valor
+    const linha = h.slice(h.indexOf(`data-aberta="${SEM_NOME}"`), h.indexOf(`data-chips-da-pilula="${SEM_NOME}"`))
+    expect(visivel(linha.slice(linha.indexOf('>') + 1, linha.lastIndexOf('<'))).trim()).toMatch(/duda · vence 23\/11 · nascida da NF ✓ dar nome ⌄ 274,74$/)
+  })
+  it('⭐ a HDI (busca "seguro") também ganhou pílula: Energia Elétrica', () => {
+    expect(HDI.porValor!.every((c) => c.cat || c.semCat)).toBe(true)
+    const abertas = HDI.porValor!.map((c, i) => ({ id: `h${i}`, tipo: 'PAGAR' as const, descricao: c.ds, fornecedor: null, valor: c.v, vencimento: null, origem: 'MANUAL' as const, categoria: c.cat ?? null }))
+    const h = renderToStaticMarkup(<ListaDeContasComPilula contas={abertas} marcadas={[]} pilulaAberta={null} texto={(a) => a.descricao} validas={CATS8 as never} frequentesDoTipo={[]} onMarcar={() => {}} onPilula={() => {}} onEscolher={() => {}} />)
+    expect(pilulas(h).map((x) => x.texto)).toEqual(['Energia Elétrica'])
+  })
+
+  // ── as pílulas nos 4 lugares, na LINHA DA MESA de verdade ──
+  const apoio8 = (l: LinhaDaCaixaDTO, abertas: ContaAberta[]): ApoioDaMesa => ({
+    empresaId: 'e1', categorias: CATS8 as never, frequentes: { EXPENSE: FREQ_DO_TIPO, INCOME: [] }, abertas, cartoes: [], contratos: [], investimentos: [],
+    linhasPorId: new Map([[l.id, l]]),
+    quase: { [l.id]: quasePalpitesPorNome({ descricao: l.descricao, valor: Math.abs(l.valor), data: l.data, sentido: l.sentido }, abertas) },
+  })
+  const render8 = (l: LinhaDaCaixaDTO, abertas: ContaAberta[], extra: Partial<Parameters<typeof LinhaDaMesa>[0]> = {}) =>
+    renderToStaticMarkup(<LinhaDaMesa l={l} apoio={apoio8(l, abertas)} par={null} desconhecido={false} ativa={false} ocupado={false} erro={null} pedeCategoria={false} onExecutar={() => {}} onFocar={() => {}} trocaPedida={null} {...extra} />)
+  const LINHA_CRISTIAN = base({ id: 'cris', valor: CRISTIAN.v, data: '2026-11-23', descricao: 'Cristian de Matos Fortes - Transferência | Pix', conta: 'stone' })
+
+  it('lugar 1 · BUSCA MANUAL ("outra conta a pagar…" → CASAR COM CONTA A PAGAR): toda conta da lista tem pílula', () => {
+    const h = render8(LINHA_CRISTIAN, ABERTAS_CRISTIAN, { trocaPedida: 1 })
+    expect(h).toContain('data-find-match')
+    const linhas = [...h.matchAll(/data-aberta="([^"]+)"/g)].map((m) => m[1])
+    expect(linhas).toHaveLength(ABERTAS_CRISTIAN.length)
+    expect(pilulas(h).map((x) => x.conta)).toEqual(linhas)
+    // nada marcado = OK apagado
+    expect(h).toContain('data-ok="off"')
+  })
+  it('lugar 2 · SOMA FECHA N:1 — a lista da busca é a ListaDeContasComPilula, e o OK passa pela trava única (uso, sem comentário)', () => {
+    const LDM = ler('components/conciliacao/mesa/linha-da-mesa.tsx')
+    expect(LDM.match(/<ListaDeContasComPilula /g) ?? []).toHaveLength(1)
+    expect(LDM).not.toContain('achadas.map(')
+    const caso = LDM.slice(LDM.indexOf("case 'CASAR': {"), LDM.indexOf("case 'CATEGORIA': {"))
+    expect(caso).toContain('if (!buscaPodeGravar({ marcadas, valorDe: ')
+    expect(caso).toContain('quadro: qm, nomeDe })) return null')
+    // ⛔ a régua velha (só a soma / só o quadro) não volta como porta paralela
+    expect(caso).not.toMatch(/s\.fecha\)|qm\.respondido \?|somaFecha\(/)
+    // a pílula que abre sozinha é a 1ª marcada SEM nome (a mesma régua do OK)
+    expect(LDM).toContain('const semNomeMarcadas = reguaDoLote({ fecha: somaMarcadas.fecha, marcadas, nomeDe }).semNome')
+    expect(LDM).toContain('pilulaAberta !== undefined ? pilulaAberta : (semNomeMarcadas[0] ?? null)')
+  })
+  it('lugar 3 · CARTÃO DO CASAMENTO R112 — a pílula SEMPRE: com nome (roxa) e sem nome ("dar nome ⌄", R113 segue)', () => {
+    const conta = (categoria: string | null): ContaAberta => ({ ...ABERTAS_CRISTIAN[1], id: 'duda', fornecedor: 'Cristian de Matos', valor: 300, categoria, categoriaId: idDaCat(categoria ?? undefined) })
+    const com = render8(LINHA_CRISTIAN, [conta('Matéria-Prima - Alimentos')], { quasePedido: { n: 1, seq: 1 } })
+    expect(com).toContain('data-cartao-unico')
+    expect(pilulas(cartaoDaResposta(com))).toEqual([{ estado: 'tem', conta: 'duda', texto: 'Matéria-Prima - Alimentos' }])
+    expect(com).toContain('data-ok="go"')
+    const sem = render8(LINHA_CRISTIAN, [conta(null)], { quasePedido: { n: 1, seq: 1 } })
+    expect(pilulas(cartaoDaResposta(sem))).toEqual([{ estado: 'falta', conta: 'duda', texto: TEXTO_DAR_NOME }])
+    expect(sem).toContain('data-dar-nome'); expect(sem).toContain('data-ok="off"')
+  })
+  it('lugar 4 · QUADRO R88 — o palpite de casar com diferença mostra a pílula da conta logo acima do quadro', () => {
+    const contaP: ContaAberta = { id: 'p1', tipo: 'PAGAR', descricao: 'CEEE fatura out', fornecedor: 'CEEE', valor: 110, vencimento: '2026-11-10', origem: 'MANUAL', categoria: 'Energia Elétrica', categoriaId: 'luz' }
+    const palpite = { acao: 'CASAR_PAGAR' as const, familia: '🧾 CASAR COM CONTA A PAGAR', titulo: 'CEEE', detalhe: 'manual', diferenca: 'paga a mais 25,00', botao: '', alvo: { contaId: 'p1' }, confianca: 'MEDIA' as const, diferencaValor: 25, alvoDetalhe: { descricao: 'CEEE fatura out', valor: 110, vencimento: '2026-11-10', fornecedor: 'CEEE' } }
+    const l = base({ id: 'ceee', valor: 135, data: '2026-11-20', descricao: 'CEEE EQUATORIAL', palpite: palpite as never, categoriaDaConta: 'Energia Elétrica' })
+    const h = render8(l, [contaP])
+    expect(h).toContain('data-quadro-diferenca')
+    expect(pilulas(h)).toEqual([{ estado: 'tem', conta: 'p1', texto: 'Energia Elétrica' }])
+    expect(h.indexOf('data-pilula=')).toBeLessThan(h.indexOf('data-quadro-diferenca'))
+    // o nome vem FRESCO das abertas (a troca pela pílula aparece sem recarregar a caixa)
+    expect(pilulas(render8(l, [{ ...contaP, categoria: 'Embalagens' }]))[0].texto).toBe('Embalagens')
+    // sem nome → âmbar, e o "dar nome" de sempre logo abaixo
+    const sem = render8({ ...l, categoriaDaConta: null }, [{ ...contaP, categoria: null, categoriaId: null }])
+    expect(pilulas(sem)[0]).toMatchObject({ estado: 'falta', texto: TEXTO_DAR_NOME })
+    expect(sem).toContain('data-seletor-categoria')
+  })
+  it('⭐ 2.2 — PEDE_CATEGORIA não é beco: a mesa relê as contas e a pílula da que falta abre sozinha (uso, sem comentário)', () => {
+    const MESA = ler('components/conciliacao/mesa/mesa-de-dois-livros.tsx')
+    expect(MESA).toContain("if (code === 'PEDE_CATEGORIA') { setPedeCat((x) => ({ ...x, [l.id]: true })); void carregar() }")
+    const LDM = ler('components/conciliacao/mesa/linha-da-mesa.tsx')
+    expect(LDM).toContain('if (pedeCategoria !== ultimoPede) { setUltimoPede(pedeCategoria); if (pedeCategoria) setPilulaAberta(undefined) }')
+  })
+  it('⛔ R85 — a pílula grava pela porta de sempre: /api/conciliacao/dar-nome → darNomeAsContas, a MESMA do set_category de Contas a Pagar', () => {
+    const MESA = ler('components/conciliacao/mesa/mesa-de-dois-livros.tsx')
+    expect(MESA).toContain("postar<{ categoria: { id: string; nome: string } }>('/api/conciliacao/dar-nome', { empresaId, contaIds, categoryId })")
+    expect(ler('app/api/conciliacao/dar-nome/route.ts')).toContain('await darNomeAsContas(prisma, ctx, {')
+    const BULK = ler('app/api/empresas/[id]/contas-pagar/bulk/route.ts')
+    expect(BULK).toContain("await darNomeAsContas(prisma, ctx, { companyId: empresaId, ids: found.map((t) => t.id), categoryId: parsed.categoryId, via: 'contas-a-pagar', request })")
+    // ⛔ nenhuma outra gravação de categoria nas duas casas (a porta tem dono)
+    for (const f of [BULK, ler('app/api/conciliacao/dar-nome/route.ts'), ler('components/conciliacao/mesa/pilula-da-categoria.tsx')]) expect(f).not.toMatch(/data: \{ categoryId/)
+    // ⛔ e nunca o PUT da escada de status (numa conta ABERTA, categoria ⇒ RECONCILED e ela sumiria das abertas)
+    expect(ler('components/conciliacao/mesa/pilula-da-categoria.tsx')).not.toContain('/api/transacoes/')
+    expect(MESA.match(/\/api\/transacoes\//g) ?? []).toHaveLength(0)
+  })
+  it('⛔ zero emoji e zero prosa nova: o que a pílula escreve é o nome, "dar nome ⌄" e "buscar categoria…" (as palavras da lei)', () => {
+    expect(LEI).toContain(TEXTO_DAR_NOME); expect(LEI).toContain(TEXTO_BUSCAR_CATEGORIA)
+    const h = listaCristian(ABERTAS_CRISTIAN, SEM_NOME)
+    const v = visivel(h.replace(/<span class="min-w-0[^"]*">[^<]*<\/span>/g, ''))
+    expect(v.match(/\p{Extended_Pictographic}/gu) ?? []).toEqual([])
+    const sobra = v.replace(/[\d.,]+/g, ' ').split(/\s+/).join(' ')
+    for (const c of CATS8) expect(sobra.replaceAll(c.name, '')).not.toContain(c.name)
+    expect(sobra.replace(/Matéria-Prima - Alimentos · frequente do credor|Matéria-Prima - Hortifruti|Matéria-Prima - Alimentos|Energia Elétrica|Embalagens|dar nome ⌄|buscar categoria…|✓/g, '').trim()).toBe('')
+  })
+  it('R84 — a pele da pílula por VALOR: cada token e cada medida estão no <style> da lei v8', () => {
+    const lcat = regra('.lcat'), falta = regra('.lcat.falta'), fr = regra('.freqrow'), fc = regra('.fchip'), on = regra('.fchip.on')
+    expect(lcat).toContain(`font-size:${PILULA.px.fonte}px`); expect(lcat).toContain('font-weight:800'); expect(lcat).toContain('border-radius:999px')
+    expect(lcat).toContain(`padding:${PILULA.px.padY}px ${PILULA.px.padX}px`); expect(lcat).toContain(`background:${PILULA.tem.fundo}`)
+    expect(lcat).toContain(`color:${PILULA.tem.tinta}`); expect(lcat).toContain(`max-width:${PILULA.px.max}px`); expect(lcat).toContain('text-overflow:ellipsis')
+    expect(falta).toContain(`background:${PILULA.falta.fundo}`); expect(falta).toContain(`color:${PILULA.falta.tinta}`); expect(falta).toContain(`border:${PILULA.falta.borda}`)
+    expect(fr).toContain(`gap:${PILULA.px.gap}px`); expect(fr).toContain(`margin:${PILULA.px.acima}px 0 ${PILULA.px.abaixo}px ${PILULA.px.recuo}px`)
+    expect(fc).toContain(`font-size:${PILULA.px.chip}px`); expect(fc).toContain(`padding:${PILULA.px.chipY}px ${PILULA.px.chipX}px`)
+    expect(fc).toContain(`border:${PILULA.chip.borda}`); expect(fc).toContain(`background:${PILULA.chip.fundo}`); expect(fc).toContain(`color:${PILULA.chip.tinta}`)
+    expect(on).toContain(`background:${PILULA.chipOn.fundo}`); expect(on).toContain(`color:${PILULA.chipOn.tinta}`); expect(on).toContain(`box-shadow:${PILULA.chipOn.sombra}`)
+    // e o render usa ESSES tokens (o primeiro chip "on", a pílula âmbar tracejada)
+    const h = listaCristian(ABERTAS_CRISTIAN, SEM_NOME)
+    expect(h).toContain(`border:${PILULA.falta.borda}`); expect(h).toContain(`box-shadow:${PILULA.chipOn.sombra}`)
+  })
+})

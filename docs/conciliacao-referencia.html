@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CONCILIAÇÃO (financeiro) — referência v7 APROVADA</title>
+<title>CONCILIAÇÃO (financeiro) — referência v8 APROVADA</title>
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
 CONCILIAÇÃO — ARQUIVO-LEI v2 · 29/11/2026
@@ -68,6 +68,32 @@ dossiê das pontes. Pente de 22h54 ("tem como eu escolher manual?") →
 ESCOLHA MANUAL GARANTIDA incorporada à R116.
 v7 APROVADA pelo dono em 01/12 22h58 ("vamos fazer") — R116 + R117 + R118
 + curas de ferro.
+
+v8 = EMENDA do pente de 02/12 17h07 (prints vivos do caso Cristian
+300,00: "escolher categoria antes era do lado direito... eu sei que são
+essas 2 contas, quero dar baixa mas não dá pra escolher categoria...
+colocando a categoria do lado direito onde a gente tem bastante espaço:
+quando tem, aparece automático; quando não tem, a gente escolhe; quando
+tá errada, troca fácil").
+v8 APROVADA pelo dono em 02/12 23h08 ("vamos terminar pente de v8") — R119.
+
+R119 — A CATEGORIA MORA NA COLUNA DA RESPOSTA. Toda lista de contas do
+      lado direito (busca manual, SOMA FECHA N:1, casamento R112, quadro
+      R88) mostra a categoria de CADA conta como pílula na própria linha:
+      - TEM categoria → a pílula aparece SOZINHA (roxa) — o dono fica
+        sabendo sem clicar;
+      - NÃO TEM → pílula âmbar "dar nome ⌄" que abre as frequentes DO
+        CREDOR primeiro + buscar categoria (porta R85, a de sempre);
+      - ERRADA → clicar na pílula troca ALI MESMO (mesma porta R85, com
+        rastro — erro de nome não interrompe a baixa).
+      No lote (SOMA FECHA), o OK só acende quando a soma fecha E todas
+      as marcadas têm nome — nenhuma conta entra no DRE sem categoria, e
+      o gesto não manda ninguém pra outra tela (R75). Isso CURA o beco
+      fichado desde a v5: o PEDE_CATEGORIA do servidor nunca mais
+      encontra tela sem porta — todo caminho que grava conta exibe a
+      coluna de categoria. As categorias das pílulas vêm do BANCO (as do
+      mock ilustram o mecanismo com o caso real de 23/11: Cristian
+      300,00 = duda 16,30 ✓ + duda 274,74 ✓ · falta 8,96).
 
 R116 — A PONTE TEM PORTA COM NOME E CANDIDATO. Fatura, parcela e aporte
       existem na mesa desde sempre (os motores são os mesmos da tela
@@ -444,6 +470,14 @@ body{background:#F4F5F7;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
 .fml .cb.on{background:var(--ok);border-color:var(--ok);position:relative}
 .fml .cb.on::after{content:"✓";position:absolute;inset:0;color:#fff;font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center}
 .fml b{margin-left:auto;font-variant-numeric:tabular-nums}
+/* ═══ v8: R119 — a categoria na coluna da resposta ═══ */
+.fml .fds{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fml b{margin-left:0;flex:0 0 auto}
+.lcat{font-size:9.5px;font-weight:800;border-radius:999px;padding:3px 9px;background:rgba(139,92,246,.12);color:#6D28D9;white-space:nowrap;flex:0 0 auto;max-width:170px;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.lcat.falta{background:rgba(245,158,11,.14);color:#92400E;border:1px dashed rgba(180,83,9,.5)}
+.freqrow{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 8px 29px}
+.fchip{font-size:10.5px;font-weight:800;border-radius:999px;padding:5px 11px;border:1px solid #E3D9C4;background:#fff;color:#4B5565;cursor:pointer}
+.fchip.on{background:linear-gradient(135deg,#F59E0B,#B45309);color:#fff;border-color:transparent;box-shadow:0 2px 8px rgba(180,83,9,.3)}
 .fm .soma{display:flex;gap:8px;align-items:baseline;border-top:1px solid var(--papelb);margin-top:6px;padding-top:8px;font-size:12.5px;font-weight:800}
 .fm .soma .ok2{color:#047857} .fm .soma b{margin-left:auto;font-variant-numeric:tabular-nums}
 /* resolvida */
@@ -781,7 +815,19 @@ const MESA=[
  {bq:'b-ban',bk:'BANRISUL',d:'30/11',ds:'SEGURO HDI',v:-168.62,buscaAberta:true,modo:'CASAR CONTA',mcls:'m-ver',
   resposta:'Casar com conta a pagar',buscaQ:'seguro',
   buscaDiz:'nenhuma aberta com este nome — busque por valor, vencimento ou nº da nota',
-  porValor:[{ds:'luz · venceu 23/11 · manual',v:168.39}],falta:168.62},
+  porValor:[{ds:'luz · venceu 23/11 · manual',v:168.39,cat:'Energia Elétrica'}],falta:168.62},
+ {bq:'b-sto',bk:'STONE',d:'23/11',ds:'Cristian de Matos Fortes - Transferência | Pix',v:-300.00,buscaAberta:true,
+  modo:'SOMA FECHA',mcls:'m-ver',resposta:'Casar com contas a pagar',
+  buscaQ:'',buscaDiz:'buscar nas 101 abertas — nome · valor · vencimento · nº da nota',
+  soma:291.04,falta:8.96,
+  porValor:[
+   {ds:'duda · vence 23/11 · nascida da NF ✓',v:16.30,cat:'Matéria-Prima - Alimentos',marcada:true},
+   {ds:'duda · vence 23/11 · nascida da NF ✓',v:274.74,semCat:true,marcada:true,
+    freq:['Matéria-Prima - Alimentos · frequente do credor','Embalagens','buscar categoria…']},
+   {ds:'luz · vence 23/11 · manual',v:168.39,cat:'Energia Elétrica'},
+   {ds:'LATICINIOS SANTO CRISTO LTDA · vence 27/11 · NF 182.623 ✓',v:1203.03,cat:'Matéria-Prima - Alimentos'},
+   {ds:'CIA DA FRUTA COMERCIO DE FRUTAS E VERDURAS EIRELI · vence 30/11 · NF 1.178 ✓',v:663.20,cat:'Matéria-Prima - Hortifruti'},
+   {ds:'M. IVAN LUNARDI OURIQUE LTDA · vence 30/11 · NF 112 ✓',v:437.50,cat:'Matéria-Prima - Alimentos'}]},
  {bq:'b-ban',bk:'BANRISUL',d:'30/11',ds:'RGE SUL DISTRIBUIDORA DE ENERGIA S.A - Transferência | Pix',v:-168.39,socio:true,modo:'RETIRADA DE SÓCIO',mcls:'m-ver',
   resposta:'Distribuição de lucros',
   lucro:{apurado:1124299.01,distribuido:299211.32,disponivel:825087.69,desde:'05/2026',pendentes:{n:12,v:13216.10}},
@@ -819,6 +865,12 @@ const DESFAZER_POR_TIPO={casamento:'mesa',avulsa:'mesa',parcela:'mesa',fatura:'m
 const CURAS_V7={carimboRotaCartoes:true,baixaParcialNoDesfazerGrupo:true,detectoresUnificados:4,
  pareadorDeLei:true,categoryPickerUsaSecoesDoMenu:true,excluirInvestimentos:true,duplaConfirmacao:true,
  msgBotaoInexistenteMorre:true,sondasVelhasInvestigadas:true};
+
+/* ── v8: R119 — a categoria na coluna da resposta ── */
+const R119={pillSempre:true,
+ estados:['tem → pílula aparece sozinha','falta → dar nome ⌄ com frequentes do credor','errada → clicar troca pela R85'],
+ cobre:['busca manual','soma fecha N:1','casamento R112','quadro R88'],
+ loteSoFechaComNome:true,portaR85:true,becoPedeCategoriaCurado:true,categoriasVemDoBanco:true};
 const DESFAZER_DEVOLVE={contaAberta:true,dataOriginal:true,notaLimpa:true,filhoMorre:true,
  linhaVoltaPraMesa:true,statusVolta:true,rastroComUsuario:true,
  categoriaFica:true,categoriaAnteriorNoRastro:true,
@@ -979,6 +1031,16 @@ const PINOS=[
    return C.carimboRotaCartoes && C.baixaParcialNoDesfazerGrupo && C.detectoresUnificados===4 && C.pareadorDeLei
     && C.categoryPickerUsaSecoesDoMenu && C.excluirInvestimentos && C.duplaConfirmacao
     && C.msgBotaoInexistenteMorre && C.sondasVelhasInvestigadas;}],
+ ['P35 R119 a categoria mora na coluna da resposta: pílula em TODA linha da lista (tem → aparece sozinha; falta → dar nome ⌄ com frequentes do credor; clicar → troca pela R85); OK do lote só com soma fechada E todas nomeadas; beco PEDE_CATEGORIA curado; caso Cristian real ao centavo',()=>{
+   const c=MESA.find(l=>l.soma===291.04), hdi=MESA.find(l=>l.buscaQ==='seguro');
+   const m=c.porValor.filter(x=>x.marcada);
+   return R119.pillSempre && R119.loteSoFechaComNome && R119.portaR85 && R119.becoPedeCategoriaCurado
+    && R119.estados.length===3 && R119.cobre.length===4 && R119.categoriasVemDoBanco
+    && m.length===2 && Math.abs(m.reduce((a,x)=>a+x.v,0)-c.soma)<0.005
+    && Math.abs(Math.abs(c.v)-c.soma-c.falta)<0.005
+    && m.some(x=>x.cat) && m.some(x=>x.semCat&&x.freq&&/frequente do credor/.test(x.freq[0]))
+    && c.porValor.every(x=>x.cat||x.semCat)
+    && hdi.porValor.every(x=>x.cat||x.semCat);}],
 ];
 function rodaPinos(){const f=[];for(const[n,fn]of PINOS){let ok=false;try{ok=!!fn()}catch(e){ok=false}if(!ok)f.push(n)}
  if(f.length)throw new Error('PINOS FALHARAM: '+f.join(' | '));return 'PINOS OK'}
@@ -1023,9 +1085,9 @@ function ladoSist(l){
   <div class="opt mais"><span class="rb"></span>despesa direta (categoria)…<b>→</b></div></div>`;
  if(l.buscaAberta) return `<div class="lado sist">${tag}
   <div class="phead">CASAR COM CONTA A PAGAR<span class="voltar">← voltar às duas portas</span></div>
-  <div class="porta" style="margin-top:7px"><div class="fmb">/ "${l.buscaQ}" — ${l.buscaDiz}</div>
-  <div class="lista-contas">${l.porValor.map(c=>`<div class="fml"><span class="cb"></span>${c.ds}<b>${fmt(c.v)}</b></div>`).join('')}</div>
-  <div style="display:flex;gap:8px;align-items:baseline;border-top:1px solid var(--papelb);margin-top:6px;padding-top:8px;font-size:12.5px;font-weight:800"><span style="color:#92400E">falta ${fmt(l.falta)}</span><b style="margin-left:auto;font-variant-numeric:tabular-nums">0,00 de ${fmt(l.falta)}</b></div></div></div>`;
+  <div class="porta" style="margin-top:7px"><div class="fmb">/ ${l.buscaQ?`"${l.buscaQ}" — `:''}${l.buscaDiz}</div>
+  <div class="lista-contas">${l.porValor.map(c=>`<div class="fml"><span class="cb${c.marcada?' on':''}"></span><span class="fds">${c.ds}</span>${c.cat?`<span class="lcat">${c.cat}</span>`:(c.semCat?`<span class="lcat falta">dar nome ⌄</span>`:'')}<b>${fmt(c.v)}</b></div>${c.freq?`<div class="freqrow">${c.freq.map((f,i)=>`<span class="fchip${i===0?' on':''}">${f}</span>`).join('')}</div>`:''}`).join('')}</div>
+  <div style="display:flex;gap:8px;align-items:baseline;border-top:1px solid var(--papelb);margin-top:6px;padding-top:8px;font-size:12.5px;font-weight:800"><span style="color:#92400E">falta ${fmt(l.falta)}</span><b style="margin-left:auto;font-variant-numeric:tabular-nums">${l.soma?`${fmt(l.soma)} de ${fmt(Math.abs(l.v))}`:`0,00 de ${fmt(l.falta)}`}</b></div></div></div>`;
  if(l.socio) return `<div class="lado sist">${tag}
   <div class="linha-alvo"><div class="alvo">${l.resposta}</div>${din(l.v)}</div>
   <div class="porta">
@@ -1050,7 +1112,7 @@ function render(){
   const okTipo=l.par?'rox':(l.resposta&&l.conf>=90?'':'off');
   const okTxt=l.par?'⇄':(l.feita?'✓':'OK<br>⏎');
   const row=el(`<div class="mrow${l.feita?' feita':''}">${ladoBanco(l)}
-   <div class="meio"><button class="okc ${l.par?'rox':(l.desconhecido||l.fm===undefined&&!l.resposta?'off':(l.desconhecido?'off':''))}${l.desconhecido||l.semPalpite?' off':''}">${okTxt}</button><span class="mk">${l.par?'casar par':(l.desconhecido||l.semPalpite?'responder':(l.fm?'soma fecha':'confirmar'))}</span></div>
+   <div class="meio"><button class="okc ${l.par?'rox':(l.desconhecido||l.fm===undefined&&!l.resposta?'off':(l.desconhecido?'off':''))}${l.desconhecido||l.semPalpite||(l.buscaAberta&&l.falta>0)?' off':''}">${okTxt}</button><span class="mk">${l.par?'casar par':(l.desconhecido||l.semPalpite?'responder':(l.fm||l.soma?'soma fecha':'confirmar'))}</span></div>
    ${ladoSist(l)}</div>`);
   m.appendChild(row);
   if(l.feita) m.appendChild(el(`<div class="mrow" style="margin-top:-8px"><div class="faixa">✓ confirmada como recebimento de venda <span class="rastro">· por Yussef · 19:02 · rastro ✓</span><span class="u">desfazer · U</span></div></div>`));

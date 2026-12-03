@@ -20,11 +20,13 @@ export interface RastroDaLinha { quem: string; quando: string; gesto: string; ef
 export interface ContaAberta {
   id: string; tipo: 'PAGAR' | 'RECEBER'; descricao: string; valor: number; vencimento: string | null
   fornecedor: string | null; origem: 'NF' | 'MANUAL'; categoria: string | null
+  /** ⭐ R119 — o id da categoria da conta (a pílula mostra o nome e a troca parte dele) */
+  categoriaId?: string | null
   /** ⭐ R99 — o Nº DA NOTA (nNF da chave do vínculo do estoque, R93): a busca da mesa acha por ele */
   nota?: string | null
   /** ⭐ R90 — paga por banco, esperando a linha do extrato (casável) */
   aguardandoExtrato?: boolean
-  /** ⭐ R113 — conta SEM categoria: as categorias mais usadas DESTE credor (ids, mais usada primeiro) */
+  /** ⭐ R113/R119 — as categorias mais usadas DESTE credor (ids, mais usada primeiro): dar nome e trocar */
   catsDoCredor?: string[]
 }
 export interface RegraDaMesa { id: string; padrao: string; tipoMatch: string; categoria: string | null; categoryId: string | null; vezes: number; ativa: boolean; fonte: string }
@@ -182,7 +184,7 @@ export async function lerExtrasDaMesa(db: PrismaClient, empresaId: string, agora
     },
     select: {
       id: true, lifecycle: true, description: true, amount: true, dueDate: true, date: true, origin: true, supplierId: true,
-      supplier: { select: { razaoSocial: true, nomeFantasia: true } }, category: { select: { name: true } },
+      supplier: { select: { razaoSocial: true, nomeFantasia: true } }, category: { select: { id: true, name: true } },
     },
     orderBy: { dueDate: 'asc' },
   })
@@ -191,7 +193,7 @@ export async function lerExtrasDaMesa(db: PrismaClient, empresaId: string, agora
     descricao: (c.description ?? '').trim() || '(sem descrição)', valor: Math.abs(c.amount),
     vencimento: (c.dueDate ?? c.date)?.toISOString().slice(0, 10) ?? null,
     fornecedor: c.supplier?.nomeFantasia ?? c.supplier?.razaoSocial ?? null,
-    origem: c.origin === 'ESTOQUE_NF' ? 'NF' : 'MANUAL', categoria: c.category?.name ?? null,
+    origem: c.origin === 'ESTOQUE_NF' ? 'NF' : 'MANUAL', categoria: c.category?.name ?? null, categoriaId: c.category?.id ?? null,
     ...(c.lifecycle === 'EFFECTED' ? { aguardandoExtrato: true } : {}),
   }))
 
@@ -202,8 +204,8 @@ export async function lerExtrasDaMesa(db: PrismaClient, empresaId: string, agora
   const notaDe = new Map(links.filter((k) => k.chave && k.chave.length === 44).map((k) => [k.transactionId, String(Number(k.chave!.slice(25, 34)))]))
   for (const a of abertas) a.nota = notaDe.get(a.id) ?? null
 
-  // ── ⭐ R113: a conta SEM categoria pede nome NO casamento — as frequentes DO CREDOR primeiro ──
-  const credorDe = new Map(abertasDb.filter((c) => !c.category && c.supplierId).map((c) => [c.id, c.supplierId!]))
+  // ── ⭐ R113 + R119: as frequentes DO CREDOR primeiro — pra dar nome (sem categoria) e pra trocar (com) ──
+  const credorDe = new Map(abertasDb.filter((c) => c.supplierId).map((c) => [c.id, c.supplierId!]))
   if (credorDe.size) {
     const usoDoCredor = await db.transaction.groupBy({
       by: ['supplierId', 'categoryId'],

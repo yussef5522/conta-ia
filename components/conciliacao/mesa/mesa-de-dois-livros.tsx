@@ -152,6 +152,17 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
     frequentes: extras?.frequentes ?? { EXPENSE: [], INCOME: [] }, abertas: extras?.abertas ?? [], quase: extras?.quase ?? {},
   }), [apoioBase, empresaId, linhasPorId, extras])
 
+  // ── ⭐⭐ R119 — a PÍLULA: o "dar nome" pela porta de sempre (R85); a lista lê o nome novo na hora ──
+  const darNome = useCallback(async (contaIds: string[], categoryId: string): Promise<string | null> => {
+    try {
+      const r = await postar<{ categoria: { id: string; nome: string } }>('/api/conciliacao/dar-nome', { empresaId, contaIds, categoryId })
+      setExtras((x) => x && { ...x, abertas: x.abertas.map((a) => (contaIds.includes(a.id) ? { ...a, categoria: r.categoria.nome, categoriaId: r.categoria.id } : a)) })
+      return null
+    } catch (err) {
+      return err instanceof Error ? err.message : 'A categoria não gravou.'
+    }
+  }, [empresaId])
+
   // ── O GESTO ──
   const executar = useCallback(async (e: Execucao, l: LinhaDaCaixaDTO, categoriaAnterior: string | null) => {
     setOcupado(l.id); setErros((x) => ({ ...x, [l.id]: '' }))
@@ -198,7 +209,11 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
       await carregar()
     } catch (err) {
       const code = (err as { code?: string }).code
-      if (code === 'PEDE_CATEGORIA') setPedeCat((x) => ({ ...x, [l.id]: true }))
+      /**
+       * ⭐⭐ R119 · 2.2 — a recusa PEDE_CATEGORIA nunca mais é beco: a mesa relê as contas do BANCO (a
+       * pílula da que perdeu o nome vira âmbar) e a coluna abre o "dar nome" ali mesmo.
+       */
+      if (code === 'PEDE_CATEGORIA') { setPedeCat((x) => ({ ...x, [l.id]: true })); void carregar() }
       setErros((x) => ({ ...x, [l.id]: err instanceof Error ? err.message : 'Não gravou.' }))
     } finally { setOcupado(null) }
   }, [empresaId, nomeDoDono, carregar])
@@ -317,7 +332,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
     <LinhaDaMesa key={l.id} l={l} apoio={apoio} par={parDaLinha.get(l.id) ?? null} desconhecido={desconhecidos.has(l.id)}
       ativa={!palco && modo === 'mesa' && i === ativa} palco={palco} ocupado={ocupado === l.id} erro={erros[l.id] || null} pedeCategoria={!!pedeCat[l.id]}
       onExecutar={(e, ln, cat) => void executar(e, ln, cat)} onFocar={() => setAtiva(i)} trocaPedida={troca?.id === l.id ? troca.n + troca.seq * 0 : null}
-      quasePedido={quasePedido?.id === l.id ? { n: quasePedido.n, seq: quasePedido.seq } : null} />
+      quasePedido={quasePedido?.id === l.id ? { n: quasePedido.n, seq: quasePedido.seq } : null} onDarNome={darNome} />
   )
 
   /** ⭐⭐ v4 R101 — o painel do sócio abre NA LINHA (o banco à esquerda, a retirada à direita), nunca no topo */

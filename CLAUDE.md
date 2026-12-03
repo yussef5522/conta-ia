@@ -137,6 +137,8 @@ inteiro, avulsa sempre, lote 100 com cursor). Desfazer devolve TUDO: o casar gua
 com candidato ÚNICO ao centavo; ordem pelo cheiro; sem candidato abre o seletor contido); fatura a maior → ACRÉSCIMO da fatura (motivo
 OUTRO, sem despesa financeira). Conta garantida: pedaços do dia = UM cartão (`gruposDaContaGarantida`, a regex de 19/10) → rota do contrato.
 A vista conta os 7 tipos (`tipoDaLinha`, um tipo por linha; porta = Σ chips). O carimbo sai com o vínculo (`descarimbarSemVinculo` nos desfazeres).
+**v8 (R119, 02/12):** toda conta da coluna tem PÍLULA de categoria (busca/SOMA FECHA/cartão R112/palpite R88); nome grava por
+`darNomeAsContas` (nunca o PUT: em conta aberta vira RECONCILED); OK da busca só por `buscaPodeGravar` (soma/quadro + todas com nome).
 
 **CONTAS A PAGAR v3 (R88–R95, 30/11)** — lei `docs/contas-referencia.html`. PAGAR tem UMA porta (`lib/contas-pagar/pagar.ts`
 `pagarContas`: EFFECTED + conta de saída OBRIGATÓRIA; banco = "aguardando extrato" casável, cofre = RECONCILED; desfazer na

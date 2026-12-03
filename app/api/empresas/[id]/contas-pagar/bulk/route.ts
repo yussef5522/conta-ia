@@ -20,6 +20,7 @@ import { handleApiError } from '@/lib/api/handle-error'
 import { logAudit } from '@/lib/audit'
 import { pagarContas, PagarError, declararContaDeSaida } from '@/lib/contas-pagar/pagar'
 import { bulkActionSchema } from '@/lib/contas-pagar/bulk-actions'
+import { darNomeAsContas, DarNomeError } from '@/lib/contas-pagar/dar-nome'
 
 interface Params {
   params: Promise<{ id: string }>
@@ -143,17 +144,14 @@ export async function POST(request: NextRequest, { params }: Params) {
       }
     }
     if (parsed.action === 'set_category') {
-      const cat = await prisma.category.findFirst({ where: { id: parsed.categoryId, companyId: empresaId }, select: { id: true } })
-      if (!cat) return NextResponse.json({ erro: 'Categoria não encontrada nesta empresa', code: 'CATEGORIA' }, { status: 404 })
-      const velhas = await prisma.transaction.findMany({ where: { id: { in: found.map((t) => t.id) } }, select: { id: true, categoryId: true } })
-      await prisma.$transaction(async (tx) => {
-        await tx.transaction.updateMany({ where: { id: { in: velhas.map((v) => v.id) } }, data: { categoryId: cat.id } })
-        // ⭐ R94 — rastro POR CONTA (o histórico da linha lê "categoria dada/trocada")
-        for (const v of velhas) {
-          await logAudit(ctx, { action: 'UPDATE', entityType: 'Transaction', entityId: v.id, fieldsChanged: { categoryId: { before: v.categoryId, after: cat.id } }, metadata: { bulkAction: 'set_category' }, request }, tx)
-        }
-      })
-      return NextResponse.json({ success: velhas.length, action: 'set_category' })
+      // ⭐ R85/R94 — a porta do "dar nome" tem dono (`darNomeAsContas`); a pílula da mesa (R119) é outra cara dela
+      try {
+        const r = await darNomeAsContas(prisma, ctx, { companyId: empresaId, ids: found.map((t) => t.id), categoryId: parsed.categoryId, via: 'contas-a-pagar', request })
+        return NextResponse.json({ success: r.gravadas.length, action: 'set_category' })
+      } catch (e) {
+        if (e instanceof DarNomeError) return NextResponse.json({ erro: e.message, code: e.code }, { status: e.status })
+        throw e
+      }
     }
 
     // ──── delete ────────────────────────────────────────────────────────

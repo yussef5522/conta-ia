@@ -6589,3 +6589,20 @@ Lei `docs/emprestimos-referencia.html` (md5 f44e8305…; 18 pinos rodam contra a
 - **Grandfathering de nascença:** `Subscription.precoContratado/cicloContratado/planoCatalogoId/precoContratadoEm`. `lib/planos/contrato.ts`: checkout cobra o GUARDADO no mesmo plano+ciclo; os DOIS caminhos de ativação (webhook + polling Pix) gravam o COBRADO pela mesma decisão. ⛔ Achado: o polling trocava `planId` sem tocar no preço (o webhook depois não corrigiria).
 - **Relógio (R111):** `lib/subscription/relogio.ts` + `scripts/cron-trial.ts` (cron 03:15) — só TRIAL vencido → EXPIRED com rastro; proxy pergunta AO VIVO (`assinaturaBloqueadaAgora`, cache 30s, banco fora → flag do JWT). Cortesia manual: `scripts/dar-cortesia.ts` (empresa por ID, motivo, simula antes).
 - **Asaas:** `scripts/set-asaas-sandbox.sh` (read -s, só aceita `$aact_hmlg_`, valida no sandbox ANTES de gravar, escapa o `$`, prova a leitura do dotenv, imprime o token só na tela do dono).
+
+### Emenda v8 — R119 a categoria mora na coluna da resposta (02/12/2026, lei v8 md5 11e8a8f2…, PINOS OK 35)
+Caso vivo: Cristian 300,00 (duda 16,30 ✓ + duda 274,74 sem nome, falta 8,96) — o SOMA FECHA não mostrava nem deixava dar/trocar
+categoria e o `PEDE_CATEGORIA` morria sem porta (beco desde a v5).
+- **Pílula em toda conta** da coluna: busca manual + SOMA FECHA (`ListaDeContasComPilula`), cartão R112 (sempre; R113 segue no DAR NOME),
+  palpite de casar com quadro R88 (nome FRESCO das abertas, não do DTO). Roxa = tem; âmbar tracejada "dar nome ⌄" = falta; chips com as
+  frequentes DO CREDOR primeiro (`chipsDaPilula` = régua do R113) + "buscar categoria…".
+- **A porta tem dono:** `darNomeAsContas` (lib/contas-pagar/dar-nome.ts) — o `set_category` de Contas a Pagar e a rota nova
+  `/api/conciliacao/dar-nome` chamam ela. Só `categoryId` muda; rastro por conta before→after. ⛔ NÃO é o `PUT /api/transacoes/[id]`:
+  a escada de status faria a conta ABERTA virar RECONCILED e sumir das abertas (medido lendo `enforceStatusLadder`).
+- **OK da busca:** trava única `buscaPodeGravar` (1 conta → quadro; N → soma; e todas com nome). A 1ª marcada sem nome abre sozinha.
+- **PEDE_CATEGORIA:** a mesa relê as abertas (`carregar`) e a pílula da que falta abre ali. Telas antigas já tinham porta própria.
+- **EXTRA:** `scripts/_db-uri.sh` só definia a função no `source` → `$DB_URI` vazio → `role "root" does not exist`. Agora o `source`
+  preenche, e `bash scripts/_db-uri.sh psql -tAc "..."` roda numa linha via ssh.
+- Provas: guard v8 (13 testes; 78 no arquivo), `mesa-v8.integration` 5/5 (rotas reais, equivalência R87 campo a campo — a única diferença
+  é o RASTRO: no caminho antigo o nome viaja no corpo do gesto, na pílula tem linha própria; o desfazer devolve os 2 mundos ao mesmo estado),
+  REGRA 11 12/12 vermelhos, suíte 14.817 verdes + 8 perenes.
