@@ -38,7 +38,9 @@ const vencimentoDaFatura = (mes: string, c: { dueDay?: number | null }): string 
 const diaCurto = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
 import { sugerirAporte } from '@/lib/investimentos/sugerir-aporte'
 import type { LinhaCrua } from './leitura-da-caixa'
-import { regrasDaCaixa, palpiteDaRegra } from './regras-na-caixa'
+import { regrasDaCaixa, palpiteDaRegra, palpiteDaPropriaEmpresa } from './regras-na-caixa'
+import { BOTAO_DA_PROPRIA_EMPRESA } from './propria-empresa'
+import { pagadorEhAPropriaEmpresa } from '@/lib/fluxo-caixa/fila'
 import { lerCarteira, type FaturaResumo } from '@/lib/credit-card-pj/carteira'
 import { linhaCitaOEmissor, INICIO_DO_MODULO } from '@/lib/credit-card-pj/ciclo'
 import { diaDoBrasil } from '@/lib/margem/dia'
@@ -152,6 +154,8 @@ export async function palpitesDaCaixa(
 
   /** ⭐ R80 — as regras aprendidas, lidas UMA vez (a mesma porta do import: `predictCategory`) */
   const regras = await regrasDaCaixa(db, empresaId).catch(() => null)
+  /** ⭐ R120 · TRAVA DE OURO — quem é a casa (o pagador que nunca é receita) */
+  const aCasa = await db.company.findUnique({ where: { id: empresaId }, select: { cnpj: true, name: true } }).catch(() => null)
 
   const datas = linhas.map((l) => l.date.getTime())
   const janela = 45 * 86_400_000
@@ -362,12 +366,23 @@ export async function palpitesDaCaixa(
      * na linha sem candidato — a ordem do palpite (lei: "o que fica do motor") não muda, e a
      * regra nunca vence um casamento por nome/valor. É PALPITE: o dono confirma.
      */
-    if (candidatos.length === 0 && regras) {
-      const c = palpiteDaRegra(regras, { description: descricao, type: l.type, bankAccountId: l.bankAccountId })
+    /**
+     * ⛔⛔ R120 · TRAVA DE OURO (03/12): a entrada cujo pagador é A PRÓPRIA EMPRESA é dinheiro dela
+     * mesma mudando de conta — o palpite é TRANSFERÊNCIA (aguardando o par), e a regra NUNCA a vê
+     * (nenhuma regra transforma a casa pagando a si mesma em receita). Vem ANTES da regra.
+     */
+    const daCasa = l.type === 'CREDIT' && !!aCasa && pagadorEhAPropriaEmpresa(`${descricao} ${l.counterpartyName ?? ''}`, aCasa)
+    if (candidatos.length === 0 && daCasa) {
+      // ⚠️ já marcada "aguardando o par" segue na caixa (R70): não re-oferece (o lote regravaria) — e a regra NUNCA a vê
+      if (!l.pendingTransfer) candidatos.push(palpiteDaPropriaEmpresa(aCasa!.name))
+    } else if (candidatos.length === 0 && regras) {
+      const c = palpiteDaRegra(regras, { description: descricao, type: l.type, bankAccountId: l.bankAccountId, counterpartyName: l.counterpartyName })
       if (c) candidatos.push(c)
     }
 
-    const p = escolherPalpite(candidatos, sentido, l.amount)
+    const p0 = escolherPalpite(candidatos, sentido, l.amount)
+    // o botão diz o EFEITO: marcar como minha (aguarda o par) — nunca "casa a transferência" que não existe
+    const p = p0 && p0.alvo.propriaEmpresa === true ? { ...p0, botao: BOTAO_DA_PROPRIA_EMPRESA } : p0
     if (p) fora.set(l.id, p)
   }
 

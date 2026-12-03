@@ -32,6 +32,7 @@ function makeCtx(): {
   const ruleIndex: RuleIndex = {
     companyId: 'CACULA',
     exactByPattern: new Map(),
+    contraparteRules: [],
     normalizedByPattern: new Map(),
     // CONTAINS 'RECEBIMENTO PIX' → categoria 'cat-receita' com confidence 1.0
     containsRules: [

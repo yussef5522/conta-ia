@@ -23,6 +23,7 @@ import type { PalpiteDaLinha } from './palpite-da-linha'
 import { lerCaixa, paraLei } from './leitura-da-caixa'
 import { palpitesDaCaixa } from './palpites-da-caixa'
 import { resolverLinha, ResolverError } from './resolver-linha'
+import { resolverDaFila } from '@/lib/fluxo-caixa/resolver-fila'
 import type { MotivoDaDiferenca } from './regua-da-diferenca'
 
 /** os gestos que o lote pode confirmar — todos sem pergunta extra no OK */
@@ -32,8 +33,12 @@ export const ACOES_DO_LOTE: readonly AcaoDoBalcao[] = [
 
 const CASAR: readonly string[] = ['CASAR_PAGAR', 'CASAR_RECEBER']
 
+/** ⭐ R120 — o palpite da TRAVA DE OURO (a casa pagando a si mesma): grava pela porta da fila, nunca o resolver */
+export const ehDaPropriaEmpresa = (p: PalpiteDaLinha | null | undefined): boolean => p?.alvo?.propriaEmpresa === true
+
 export function ehPronto(p: PalpiteDaLinha | null | undefined, ctx: { categoriaDaConta: string | null }): boolean {
   if (!p || p.confianca !== 'ALTA') return false
+  if (ehDaPropriaEmpresa(p)) return true
   if (!ACOES_DO_LOTE.includes(p.acao)) return false
   if (Math.abs(p.diferencaValor ?? 0) > 0.02) return false
   // ⛔ casar com conta SEM categoria pede categoria (PEDE_CATEGORIA) — pergunta, não pronto
@@ -85,6 +90,7 @@ export function corpoDoGesto(
   if (ids.length) alvo = { ...alvo, contaIds: ids, contaId: undefined }
   // ⚠️ o que só serve à tela não viaja (o zod recortaria de qualquer jeito)
   delete alvo.regraId
+  delete alvo.regraRotulo
   return JSON.parse(JSON.stringify({ empresaId, txId, acao, ...alvo }))
 }
 
@@ -125,6 +131,13 @@ export async function confirmarProntos(
     const primeira = p ? idsDoAlvo(p.alvo)[0] : undefined
     if (!p || !ehPronto(p, { categoriaDaConta: primeira ? catDaConta.get(primeira) ?? null : null })) { out.puladas++; continue }
     try {
+      if (ehDaPropriaEmpresa(p)) {
+        // ⛔ R120 — a MESMA porta do "é transferência minha" da linha (R70): a fila do fluxo marca "aguardando o par"
+        const f = await resolverDaFila(db, ctx, { acao: 'TRANSFERENCIA_MINHA', txIds: [r.id] })
+        if (f.resolvidas > 0) out.confirmadas++
+        else out.puladas++
+        continue
+      }
       await comAntesDoGesto(db, ctx, { companyId: empresaId, txId: r.id, acao: p.acao }, () => resolverLinha(entradaDoResolver(corpoDoGesto(empresaId, r.id, p.acao, p.alvo), ctx), db))
       out.confirmadas++
     } catch (e) {

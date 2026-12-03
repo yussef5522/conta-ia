@@ -2,7 +2,7 @@
 // Compartilhados entre normalize/learn/predict/similar/apply.
 
 // Sprint 5.0.2.m — CONTAINS adicionado pra Vendor Memory (anchor word).
-export type TipoMatch = 'EXACT' | 'NORMALIZED' | 'CONTAINS'
+export type TipoMatch = 'EXACT' | 'NORMALIZED' | 'CONTAINS' | 'CONTRAPARTE'
 
 // Fonte do trigger da regra: como o user criou
 export type RuleFonte = 'MANUAL' | 'CLAUDE'

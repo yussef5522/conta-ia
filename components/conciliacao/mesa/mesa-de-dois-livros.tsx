@@ -12,21 +12,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { fetchComTimeout } from '@/lib/http/fetch-com-timeout'
-import { PELE, ACABAMENTO, VIDA, CONCILIADAS } from '@/lib/conciliacao/pele-da-mesa'
+import { PELE, ACABAMENTO, VIDA, CONCILIADAS, PREVIA } from '@/lib/conciliacao/pele-da-mesa'
 import { VistaDasConciliadas } from './vista-das-conciliadas'
-import { fmt, fmtR, turboProximo, tempoRestante, acaoDaTecla, progressoDaCaixa, ofereceRegra, alvoDaBarra } from '@/lib/conciliacao/regua-da-mesa'
+import { fmt, fmtR, turboProximo, tempoRestante, acaoDaTecla, progressoDaCaixa, alvoDaBarra } from '@/lib/conciliacao/regua-da-mesa'
 import type { CategoriaDoMenu } from '@/lib/conciliacao/categorias-do-gesto'
 import type { ExtrasDaMesa } from '@/lib/conciliacao/mesa-extras'
 import type { FaturaPraQuitar } from '@/lib/credit-card-pj/faturas-pra-quitar'
 import { opcoesDeContrato, opcoesDeAporte, type EmprestimoDaLista, type InvestimentoDaLista } from '@/lib/conciliacao/sub-portas'
-import { LinhaDaMesa, LadoDoBanco, EtiquetaDeModo, alternativasDoSentido, type ApoioDaMesa, type Execucao, type LinhaDaCaixaDTO } from './linha-da-mesa'
+import { LinhaDaMesa, LadoDoBanco, EtiquetaDeModo, Selo, alternativasDoSentido, type ApoioDaMesa, type Execucao, type LinhaDaCaixaDTO } from './linha-da-mesa'
 import { SocioNaMesa } from './socio-na-mesa'
+import { PreviaDoLote } from './previa-do-lote'
+import { gruposDaPrevia, chaveDoGrupo, confirmarEmFatias, type PlacarDoLote } from '@/lib/conciliacao/previa-do-lote'
 import { LinhaDaContaGarantida } from './linha-da-conta-garantida'
 import { gruposDaContaGarantida } from '@/lib/conciliacao/conta-garantida-na-mesa'
 import { posicaoDoSocio } from '@/lib/conciliacao/socio-na-mesa'
 
 interface CaixaDTO { linhas: (LinhaDaCaixaDTO & { soPeloCaso?: boolean })[]; contadores: { saidas: number; entradas: number; arquivo: number; total: number } }
-interface Feito { linhaId: string; rotulo: string; quem: string; hora: string; desfazer: { tipo: 'GESTO'; txId: string; categoriaAnterior: string | null } | { tipo: 'PAR'; groupId: string } | null; oferta?: { txId: string; categoryId: string; categoria: string; vezes: number } | null; consequencia?: string | null }
+interface Feito { linhaId: string; rotulo: string; quem: string; hora: string; desfazer: { tipo: 'GESTO'; txId: string; categoriaAnterior: string | null } | { tipo: 'PAR'; groupId: string } | null; aprendeu?: { regraId: string; rotulo: string; categoria: string } | null; consequencia?: string | null }
 
 const hora = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 const ehCelular = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
@@ -76,7 +78,9 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
   // ⭐ v7 R118 · 3.5 — o desfazer da lista "já resolvidas" (confirma na linha, R102)
   const [desfazendoArq, setDesfazendoArq] = useState<string | null>(null)
   const buscaRef = useRef<HTMLInputElement>(null)
-  const historicoCategorias = useRef<string[]>([])
+  /** ⭐ R122 — a prévia do L aberta (`filtro` = só a regra recém-nascida, "revisar as N" da faixa) */
+  const [previa, setPrevia] = useState<{ filtro: string | null } | null>(null)
+  const [loteOcupado, setLoteOcupado] = useState(false)
   const [conciliadasN, setConciliadasN] = useState<number | null>(null)
 
   // ⭐ celular: o turbo é o modo PADRÃO (R83)
@@ -179,10 +183,6 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
           setPonte({ linha: l, titulo: r.consequencia.titulo, ondeReabrir: r.consequencia.ondeReabrir, tipo: r.consequencia.tipoDeRetirada ?? null, antesDe: i >= 0 ? filaRef.current[i + 1]?.id ?? null : null })
           consequencia = null
         } else consequencia = r.consequencia ? `${r.consequencia.titulo} → ${r.consequencia.ondeReabrir}` : null
-        const acao = String(e.corpo.acao)
-        if ((acao === 'CATEGORIA' || acao === 'RECEBIMENTO_VENDA') && typeof e.corpo.categoryId === 'string') {
-          historicoCategorias.current.push(`${l.conta}|${e.corpo.categoryId}`)
-        }
       } else if (e.tipo === 'PAR') {
         await postar(`/api/empresas/${empresaId}/conciliation/apply-active-transfers`, { pairs: [{ debitId: e.debitoId, creditId: e.creditoId, confidence: e.confianca }] })
         desfazer = { tipo: 'PAR', groupId: `tx_${e.debitoId}_${e.creditoId}` }
@@ -196,14 +196,14 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
         if (e.conta) await postar('/api/contas-bancarias', { empresaId, name: e.conta.nome.trim(), bankName: e.conta.banco.trim(), accountType: 'CHECKING', balance: 0 })
         await postar(`/api/empresas/${empresaId}/fluxo-caixa/fila`, { acao: 'TRANSFERENCIA_MINHA', txIds: [e.txId] })
       }
-      // ⭐ R80 — confirmou 2× igual? o servidor decide pelo DADO e oferece a regra
-      let oferta: Feito['oferta'] = null
+      // ⭐⭐ R120 — o gesto ENSINA: UMA resposta com categoria e a regra nasce (pagador declarado, ou a
+      // chave da descrição — nunca o valor). Falhar aqui não desfaz o gesto: a linha já foi gravada.
+      let aprendeu: Feito['aprendeu'] = null
       if (e.tipo === 'GESTO' && typeof e.corpo.categoryId === 'string' && ['CATEGORIA', 'RECEBIMENTO_VENDA', 'AVULSA_CONFIRMADA'].includes(String(e.corpo.acao))) {
-        const o = await fetchComTimeout<{ oferta: { categoryId: string; categoria: string; vezes: number } | null }>(`/api/conciliacao/regra-oferta?empresaId=${empresaId}&txId=${l.id}&categoryId=${e.corpo.categoryId}`)
-        if (o.ok && o.data?.oferta) oferta = { txId: l.id, ...o.data.oferta }
-        else if (ofereceRegra(historicoCategorias.current, `${l.conta}|${e.corpo.categoryId}`)) oferta = null
+        const a = await fetchComTimeout<{ regra: { regraId: string; rotulo: string; categoria: string } | null }>('/api/conciliacao/regra-oferta', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ empresaId, txId: l.id, categoryId: e.corpo.categoryId }), timeoutMs: 15_000 })
+        if (a.ok && a.data?.regra) aprendeu = { regraId: a.data.regra.regraId, rotulo: a.data.regra.rotulo, categoria: a.data.regra.categoria }
       }
-      setFeitos((f) => [{ linhaId: l.id, rotulo: e.rotulo, quem: nomeDoDono, hora: hora(), desfazer, oferta, consequencia }, ...f].slice(0, 20))
+      setFeitos((f) => [{ linhaId: l.id, rotulo: e.rotulo, quem: nomeDoDono, hora: hora(), desfazer, aprendeu, consequencia }, ...f].slice(0, 20))
       setFeitasNaSessao((n) => n + 1)
       setPedeCat((x) => ({ ...x, [l.id]: false }))
       await carregar()
@@ -247,25 +247,33 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
     } finally { setOcupado(null) }
   }, [empresaId, carregar])
 
-  const confirmarProntos = useCallback(async () => {
+  /** ⭐⭐ R122 — o L abre a PRÉVIA (nunca grava às cegas); `filtro` = a regra da faixa */
+  const abrirPrevia = useCallback((filtro: string | null = null) => {
     if (!prontos.length) return
+    setLote(null)
+    setPrevia({ filtro })
+  }, [prontos])
+
+  /** as linhas que a prévia mostra: os prontos de AGORA (nada fora deles viaja) */
+  const gruposDaVez = useMemo(() => previa
+    ? gruposDaPrevia(prontos.filter((l) => !!l.palpite).map((l) => ({ id: l.id, data: l.data, descricao: l.descricao, valor: l.valor, palpite: l.palpite! })), previa.filtro)
+    : [], [previa, prontos])
+
+  /** ⭐ R122 — grava as MARCADAS pelo lote de sempre, em fatias de 200 (idempotente no servidor) */
+  const gravarLote = useCallback(async (ids: string[]) => {
+    if (!ids.length) return
+    setLoteOcupado(true)
     setLote('confirmando…')
     try {
-      const r = await postar<{ confirmadas: number; puladas: number; erros: { txId: string; erro: string }[] }>('/api/conciliacao/bulk-confirmar', { empresaId, prontos: prontos.map((l) => l.id) })
+      const r = await confirmarEmFatias(ids, (fatia) => postar<PlacarDoLote>('/api/conciliacao/bulk-confirmar', { empresaId, prontos: fatia }))
       setLote(`✓ ${r.confirmadas} confirmada${r.confirmadas === 1 ? '' : 's'}${r.puladas ? ` · ${r.puladas} já tinham saído` : ''}${r.erros.length ? ` · ${r.erros.length} pediram tua mão` : ''}`)
       setFeitasNaSessao((n) => n + r.confirmadas)
       for (const x of r.erros) setErros((e) => ({ ...e, [x.txId]: x.erro }))
+      setPrevia(null)
+      setFeitos((xs) => xs.map((x, i) => (i === 0 ? { ...x, aprendeu: null } : x)))
       await carregar()
     } catch (err) { setLote(err instanceof Error ? err.message : 'O lote não gravou.') }
-  }, [prontos, empresaId, carregar])
-
-  const aceitarRegra = useCallback(async (f: Feito) => {
-    if (!f.oferta) return
-    try {
-      await postar('/api/conciliacao/regra-oferta', { empresaId, txId: f.oferta.txId, categoryId: f.oferta.categoryId })
-      setFeitos((xs) => xs.map((x) => (x === f ? { ...x, oferta: null, rotulo: `${x.rotulo} · virou regra ✓` } : x)))
-      await carregar()
-    } catch (err) { setErros((x) => ({ ...x, [f.linhaId]: err instanceof Error ? err.message : 'A regra não gravou.' })) }
+    finally { setLoteOcupado(false) }
   }, [empresaId, carregar])
 
   // ── R78 — o teclado ──
@@ -273,6 +281,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
       if (vista) return // ⭐ R114 — na vista, o teclado é dela (Esc volta pra mesa)
+      if (previa) return // ⭐ R122 — com a prévia aberta, o teclado é dela (Esc fecha sem gravar)
       const alvo = ev.target as HTMLElement | null
       const digitando = !!alvo && (alvo.tagName === 'INPUT' || alvo.tagName === 'TEXTAREA' || alvo.tagName === 'SELECT')
       // ⭐ R112 — no casamento, Esc e ← voltam às opções da linha
@@ -294,7 +303,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
           ? document.querySelector<HTMLElement>(`[data-linha-mesa="${linhaAtual.id}"] [data-busca-contas]`) : null
         if (contas) contas.click(); else buscaRef.current?.focus()
       }
-      else if (a === 'lote') void confirmarProntos()
+      else if (a === 'lote') abrirPrevia()
       else if (a === 'turbo') setModo((m) => (m === 'turbo' ? 'mesa' : 'turbo'))
       else if (a === 'trocar' && linhaAtual) {
         const n = Number(ev.key)
@@ -305,7 +314,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [vista, modo, fila, linhaAtual, desfazerUltimo, confirmarProntos, parDaLinha, desconhecidos])
+  }, [vista, modo, fila, linhaAtual, desfazerUltimo, abrirPrevia, previa, parDaLinha, desconhecidos])
 
   useEffect(() => { if (turboI >= fila.length) setTurboI(Math.max(0, fila.length - 1)) }, [fila.length, turboI])
   useEffect(() => {
@@ -345,8 +354,8 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
         <div className="flex items-baseline gap-3"><div className="min-w-0 font-extrabold tracking-[-.01em]" style={{ fontSize: VIDA.px.alvo }}>{ponte.titulo}</div>
           <div className="ml-auto whitespace-nowrap font-extrabold tabular-nums" style={{ fontSize: VIDA.px.dinheiro }}>R$ {fmt(Math.abs(ponte.linha.valor))}</div></div>
         <SocioNaMesa empresaId={empresaId} linhaId={ponte.linha.id} tipoInicial={ponte.tipo}
-          onConfirmado={(rotulo) => { setFeitos((f) => [{ linhaId: ponte.linha.id, rotulo, quem: nomeDoDono, hora: hora(), desfazer: null, oferta: null, consequencia: null }, ...f].slice(0, 20)); setPonte(null); void carregar() }}
-          onPular={() => { setFeitos((f) => [{ linhaId: ponte.linha.id, rotulo: 'retirada gravada · ponte pendente em Retiradas', quem: nomeDoDono, hora: hora(), desfazer: null, oferta: null, consequencia: ponte.ondeReabrir }, ...f].slice(0, 20)); setPonte(null) }} />
+          onConfirmado={(rotulo) => { setFeitos((f) => [{ linhaId: ponte.linha.id, rotulo, quem: nomeDoDono, hora: hora(), desfazer: null, aprendeu: null, consequencia: null }, ...f].slice(0, 20)); setPonte(null); void carregar() }}
+          onPular={() => { setFeitos((f) => [{ linhaId: ponte.linha.id, rotulo: 'retirada gravada · ponte pendente em Retiradas', quem: nomeDoDono, hora: hora(), desfazer: null, aprendeu: null, consequencia: ponte.ondeReabrir }, ...f].slice(0, 20)); setPonte(null) }} />
       </div>
     </div>
   )
@@ -361,10 +370,21 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
     <div className="mb-3 flex flex-wrap items-center gap-[10px] rounded-[10px] px-[14px] py-[8px] text-[12px] font-bold" style={{ background: ACABAMENTO.faixaFundo, border: ACABAMENTO.faixaBorda, color: ACABAMENTO.faixaTinta }} data-faixa>
       <EtiquetaDeModo modo="FEITA" /> {ultimo.rotulo} <span className="text-[10.5px] font-normal" style={{ color: PELE.tinta3 }}>· por {ultimo.quem} · {ultimo.hora} · rastro ✓</span>
       {ultimo.consequencia && <span className="text-[11px]" style={{ color: PELE.tinta }}>{ultimo.consequencia}</span>}
-      {ultimo.oferta && (
-        <span className="text-[11.5px]" style={{ color: PELE.tinta }} data-oferta-regra>confirmaste {ultimo.oferta.vezes}× «{ultimo.oferta.categoria}» nesta conta — virar regra?
-          <button type="button" onClick={() => void aceitarRegra(ultimo)} className="ml-1 underline" style={{ color: ACABAMENTO.btnTurboTinta }}>sim</button></span>
-      )}
+      {ultimo.aprendeu && (() => {
+        const n = prontos.filter((l) => l.palpite && chaveDoGrupo(l.palpite) === ultimo.aprendeu!.regraId).length
+        return (
+          <span className="flex flex-wrap items-center gap-[10px]" data-aprendi>
+            <Selo t="⚙ aprendi" tom="rox" />
+            {n > 0 && <>
+              <span className="tabular-nums font-extrabold" style={{ color: PREVIA.faixa.parecidas }} data-parecidas>{n} parecida{n === 1 ? '' : 's'} na caixa</span>
+              <button type="button" onClick={() => abrirPrevia(ultimo.aprendeu!.regraId)} className="rounded-[9px] px-2 py-[5px] text-[11px] font-extrabold"
+                style={{ border: `1px solid ${PREVIA.faixa.revisarBorda}`, color: PREVIA.faixa.parecidas }} data-revisar-parecidas>revisar as {n}</button>
+              <button type="button" onClick={() => setFeitos((xs) => xs.map((x, i) => (i === 0 ? { ...x, aprendeu: null } : x)))} className="text-[11.5px] font-extrabold"
+                style={{ color: PREVIA.faixa.parecidas }} data-agora-nao>agora não</button>
+            </>}
+          </span>
+        )
+      })()}
       {ultimo.desfazer && <button type="button" onClick={() => void desfazerUltimo()} className="ml-auto underline" data-desfazer>desfazer · U</button>}
     </div>
   )
@@ -386,7 +406,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
         className="min-w-[180px] rounded-[12px] border px-[14px] py-[9px] text-[13px]" style={{ background: ACABAMENTO.vidro, borderColor: PELE.linha, color: PELE.tinta }} />
       <button type="button" onClick={() => setModo(modo === 'turbo' ? 'mesa' : 'turbo')} className="rounded-[12px] border-0 px-[17px] py-[11px] text-[13px] font-extrabold" style={{ background: ACABAMENTO.btnTurboFundo, boxShadow: ACABAMENTO.btnTurboSombra, color: ACABAMENTO.branco }} data-btn-turbo>
         {modo === 'turbo' ? '▦ mesa' : '⚡ modo turbo'}</button>
-      <button type="button" disabled={!prontos.length} onClick={() => void confirmarProntos()} className="rounded-[12px] border-0 px-[18px] py-[11px] text-[13.5px] font-extrabold disabled:opacity-50" style={{ background: ACABAMENTO.btnLote, color: ACABAMENTO.okGoTinta, boxShadow: ACABAMENTO.btnLoteSombra }} data-btn-lote>
+      <button type="button" disabled={!prontos.length} onClick={() => abrirPrevia()} className="rounded-[12px] border-0 px-[18px] py-[11px] text-[13.5px] font-extrabold disabled:opacity-50" style={{ background: ACABAMENTO.btnLote, color: ACABAMENTO.okGoTinta, boxShadow: ACABAMENTO.btnLoteSombra }} data-btn-lote>
         ✓ confirmar {prontos.length} pronto{prontos.length === 1 ? '' : 's'} · L</button>
       <button type="button" onClick={() => onVista?.(true)} className="rounded-[12px] px-4 py-[10px] font-extrabold" style={{ fontSize: CONCILIADAS.px.porta, border: CONCILIADAS.porta.borda, background: CONCILIADAS.porta.fundo, color: CONCILIADAS.porta.tinta }} data-porta-conciliadas>
         ✓ conciliadas{conciliadasN != null ? ` · ${conciliadasN.toLocaleString('pt-BR')}` : ''}</button>
@@ -438,6 +458,11 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
         ) : (<>
         {topo}
         {faixa}
+        {/* ⭐⭐ R122 — a prévia do L: o lote se revisa ANTES de gravar (Esc / "não" fecham sem gravar nada) */}
+        {previa && gruposDaVez.length > 0 && (
+          <PreviaDoLote key={previa.filtro ?? 'todas'} grupos={gruposDaVez} ocupado={loteOcupado}
+            onConfirmar={(ids) => void gravarLote(ids)} onFechar={() => setPrevia(null)} />
+        )}
         {modo === 'turbo' ? turbo : (
           <>
             <div className="mx-[2px] mb-[10px] mt-[18px] hidden grid-cols-[1fr_92px_1fr] gap-[14px] min-[1100px]:grid">
@@ -486,7 +511,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
 
         {/* ⭐ R80 — as regras aprendidas, vivas: ver, pausar, editar */}
         <div className="mt-[14px] flex flex-wrap items-center gap-[10px] rounded-[14px] border px-4 py-[11px] text-[12.5px]" style={{ background: ACABAMENTO.vidro2, borderColor: PELE.linha, color: PELE.tinta2 }} data-regras>
-          <span>⚙︎</span><span><b style={{ color: ACABAMENTO.branco }}>{ativas.length} regras aprendidas</b> · {regras.reduce((s, r) => s + r.vezes, 0).toLocaleString('pt-BR')} decisões economizadas · confirmou 2× igual → o sistema oferece a regra</span>
+          <span>⚙︎</span><span><b style={{ color: ACABAMENTO.branco }}>{ativas.length} regras aprendidas</b> · {regras.reduce((s, r) => s + r.vezes, 0).toLocaleString('pt-BR')} decisões economizadas · respondeu uma vez → o sistema aprende (R120)</span>
           <button type="button" onClick={() => setRegrasAbertas(!regrasAbertas)} className="ml-auto font-extrabold" style={{ color: ACABAMENTO.btnTurboTinta }}>ver e editar {regrasAbertas ? '⌃' : '⌄'}</button>
           {regrasAbertas && <PainelDeRegras empresaId={empresaId} regras={regras} categorias={apoioBase.categorias} onMudou={() => void carregar()} />}
         </div>
@@ -533,7 +558,7 @@ function PainelDeRegras({ empresaId, regras, categorias, onMudou }: { empresaId:
             </span>
           </div>
         ))}
-        {regras.length === 0 && <span className="text-[12px]">nenhuma regra ainda — confirme 2× a mesma coisa e o sistema oferece</span>}
+        {regras.length === 0 && <span className="text-[12px]">nenhuma regra ainda — responda uma linha e o sistema aprende o pagador</span>}
       </div>
     </div>
   )

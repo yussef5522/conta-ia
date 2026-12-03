@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CONCILIAÇÃO (financeiro) — referência v8 APROVADA</title>
+<title>CONCILIAÇÃO (financeiro) — referência v9 APROVADA</title>
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
 CONCILIAÇÃO — ARQUIVO-LEI v2 · 29/11/2026
@@ -76,6 +76,61 @@ colocando a categoria do lado direito onde a gente tem bastante espaço:
 quando tem, aparece automático; quando não tem, a gente escolhe; quando
 tá errada, troca fácil").
 v8 APROVADA pelo dono em 02/12 23h08 ("vamos terminar pente de v8") — R119.
+
+v9 = CAMPANHA DO APRENDIZADO, do pente de 03/12 00h51 (print vivo da
+caixa da profit com 539 abertas: "tem que ter um jeito do sistema
+entender esses recebimentos... se eu coloco uma vez ele tem que
+aprender e depois só me avisa — me mostra todos eles, me dá opção de
+tirar umas da lista se eu ver uma errada e confirmar as certas — daí
+isso diminui MUITO tempo") + dossiê de 00h58.
+v9 APROVADA pelo dono em 03/12 01h03 ("ok vamos fazer") — R120 + R121 +
+R122.
+
+R120 — APRENDE COM UM GESTO. Respondi UMA entrada ("C.P.D. → Receita de
+      Mensalidades") e no MESMO gesto: ① a regra nasce de 1 confirmação
+      (hoje a régua pede 2 — e a profit só tem 2 recebimentos
+      conciliados na vida: a oferta NUNCA apareceu); ② a mesa oferece
+      as PARECIDAS na hora ("12 parecidas na caixa — revisar as 12 /
+      agora não" — a ficha de 02/12 ganhando endereço). A regra aprende
+      pelo PAGADOR quando o extrato o traz em campo próprio, e pela
+      chave da descrição quando não; NUNCA pelo valor (medido no
+      dossiê: em NENHUM dos top 10 o valor repete — mensalidade varia).
+      Trava de ouro: pagador = a própria empresa → o palpite é
+      TRANSFERÊNCIA, nunca receita (42 linhas vivas nesse caso).
+      Palpite de regra NUNCA confirma sozinho: ele entra no lote
+      revisável (R122) — quem carimba é o dono.
+
+R121 — AS 19 REGRAS ESQUECIDAS ACORDAM. A profit já ensinou 19
+      pagadores pela tela de Transações (regras CONTRAPARTE) e a mesa
+      NÃO LÊ esse tipo — o índice só conhece EXACT, NORMALIZED e
+      CONTAINS, e as outras caem fora em silêncio (por isso 0 palpites
+      em 399 entradas). A lei: o índice da mesa passa a ler regra por
+      pagador. Motor sem maçaneta ganha maçaneta — os 19 ensinamentos
+      passam a dar palpite no dia em que subir.
+
+R122 — O LOTE SE REVISA ANTES (a prévia do L). O "confirmar N prontos ·
+      L" deixa de ser cego: clicar abre A PRÉVIA, agrupada POR REGRA —
+      cada grupo com a regra, a categoria, a contagem e a soma, linhas
+      com ✓ pra desmarcar UMA a UMA, e o total recalculando vivo. O
+      item FORA DO PADRÃO (régua da ficha: forma da descrição, mínimo
+      de itens, forma dominante ≥60%) já vem DESMARCADO e destacado no
+      topo do grupo — a heurística SUGERE, nunca decide. Um OK confirma
+      as marcadas; Esc fecha sem gravar nada. Gravação linha a linha
+      pela porta única /resolver (R87), em lotes de até 200 (limite da
+      rota, transparente pro dono). QuickBooks manda revisar mas não
+      agrupa; o Xero cobra à parte pelo Cash Coding e nega o "Bulk OK"
+      que os usuários imploram há anos — aqui ele nasce DENTRO da mesa.
+
+      BASE REAL (dossiê 03/12 00h58, profit): 538 abertas = 139 saídas
+      + 399 entradas · 0 palpites hoje · 194 pagadores distintos (39
+      com ≥2 cobrem 244 linhas) · top: STONE CRED VISA 19× · R.C.A. 11×
+      (faixa 200–31.050 — o 31.050 é o outlier vivo da lei) · 42 linhas
+      da própria PRO FIT · GANHO MEDIDO: as 538 decisões viram ~310 com
+      um gesto por padrão. Linhas individuais dos grupos do mock são
+      ~amostra dentro das faixas reais (S22); contagens e medianas são
+      do dossiê. DEFEITOS FICHADOS pro sprint curar: irmas com take 500
+      sem orderBy; rota bulk recusa >200 ids em vez de fatiar; ramo
+      morto na oferta (mesa-de-dois-livros.tsx:204).
 
 R119 — A CATEGORIA MORA NA COLUNA DA RESPOSTA. Toda lista de contas do
       lado direito (busca manual, SOMA FECHA N:1, casamento R112, quadro
@@ -478,6 +533,30 @@ body{background:#F4F5F7;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
 .freqrow{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 8px 29px}
 .fchip{font-size:10.5px;font-weight:800;border-radius:999px;padding:5px 11px;border:1px solid #E3D9C4;background:#fff;color:#4B5565;cursor:pointer}
 .fchip.on{background:linear-gradient(135deg,#F59E0B,#B45309);color:#fff;border-color:transparent;box-shadow:0 2px 8px rgba(180,83,9,.3)}
+/* ═══ v9: o lote do aprendizado (R120/R121/R122) ═══ */
+.previa{background:var(--papel);border-radius:18px;padding:16px 18px;box-shadow:0 18px 50px rgba(4,10,24,.45)}
+.pvh{display:flex;gap:12px;align-items:baseline;padding:2px 4px 12px;border-bottom:1.5px solid #EDE4D0}
+.pvh b{font-size:13px;letter-spacing:.8px;color:var(--ink)}
+.pvh .num{font-size:12px;color:var(--ink2);font-weight:800}
+.pgrp{border:1.5px solid #EDE4D0;border-radius:14px;padding:10px 12px;margin-top:12px;background:#FFFDF8}
+.pgh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px dashed #EDE4D0}
+.pgh .pgn{font-size:11px;color:var(--ink2);font-weight:800;margin-left:auto}
+.pgh .pgs{font-size:14px;font-weight:900;font-variant-numeric:tabular-nums}
+.pline{display:flex;gap:10px;align-items:center;padding:7px 4px;border-bottom:1px solid #F5EFE2;font-size:12.5px}
+.pline:last-of-type{border-bottom:0}
+.pline .pld{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:var(--ink)}
+.pline b{font-variant-numeric:tabular-nums;font-weight:800}
+.pline.out{background:rgba(245,158,11,.07);border:1px dashed rgba(180,83,9,.45);border-radius:9px;margin:6px 0}
+.pmais{font-size:11.5px;font-weight:800;color:#6D28D9;padding:7px 4px 2px;cursor:pointer}
+.pfoot{display:flex;gap:14px;align-items:center;margin-top:14px;padding-top:12px;border-top:1.5px solid #EDE4D0}
+.pfoot .num{font-size:13px;color:var(--ink2);font-weight:700}
+.pfoot .num b{font-size:16px;color:var(--ink)}
+.pok{margin-left:auto;background:linear-gradient(135deg,#34D399,#0F766E);color:#fff;border-radius:11px;padding:10px 20px;font-size:13.5px;font-weight:900;cursor:pointer;box-shadow:0 6px 18px rgba(15,118,110,.4)}
+.previa .pline b,.previa .pgs{color:var(--ink)}
+.previa .pline.out b{color:#92400E}
+.previa .cb{width:18px;height:18px;border:2px solid #D8CDB4;border-radius:6px;flex:0 0 auto;position:relative;background:#fff}
+.previa .cb.on{background:#10B981;border-color:#10B981}
+.previa .cb.on::after{content:'✓';color:#fff;font-size:11px;font-weight:900;position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
 .fm .soma{display:flex;gap:8px;align-items:baseline;border-top:1px solid var(--papelb);margin-top:6px;padding-top:8px;font-size:12.5px;font-weight:800}
 .fm .soma .ok2{color:#047857} .fm .soma b{margin-left:auto;font-variant-numeric:tabular-nums}
 /* resolvida */
@@ -697,6 +776,50 @@ dialog p{font-size:13.5px;color:#5A6475;margin-bottom:6px}
 </div>
 </div>
 
+<section class="secao" id="t1e"><div class="rot">TELA 1E — O LOTE DO APRENDIZADO (R120 · R121 · R122)</div></section>
+<div class="secao" style="padding-bottom:8px">
+<div class="mesa" id="w1e">
+
+  <div class="faixa" style="margin-bottom:14px">
+    <span class="ev" style="background:rgba(16,185,129,.25);color:#6EE7B7">FEITA ✓</span>
+    <b style="color:#fff">C.P.D. · Pix</b><span style="opacity:.8">→ Receita de Mensalidades · 119,90</span>
+    <span class="ev rox">⚙ aprendi</span>
+    <span class="num" style="margin-left:auto;font-weight:800;color:#C4B5FD">12 parecidas na caixa</span>
+    <span class="cdesf" style="border-color:rgba(139,92,246,.5);color:#C4B5FD">revisar as 12</span>
+    <span class="voltar" style="margin-left:0">agora não</span>
+  </div>
+
+  <div class="previa">
+    <div class="pvh"><b>REVISAR O LOTE</b><span class="num">35 prontas · 3 regras</span></div>
+
+    <div class="pgrp">
+      <div class="pgh"><span class="ev rox">⚙ STONE CRED VISA</span><span class="lcat">Receita de Cartão</span><span class="pgn num">19 linhas</span><span class="pgs num">R$ 21.005,26</span></div>
+      <div class="pline"><span class="cb on"></span><span class="pld">30/11 · STONE CRED VISA</span><b class="num">1.105,54</b></div>
+      <div class="pline"><span class="cb on"></span><span class="pld">29/11 · STONE CRED VISA</span><b class="num">254,10</b></div>
+      <div class="pline"><span class="cb on"></span><span class="pld">28/11 · STONE CRED VISA</span><b class="num">3.899,70</b></div>
+      <div class="pmais">▸ mais 16</div>
+    </div>
+
+    <div class="pgrp">
+      <div class="pgh"><span class="ev rox">⚙ R.C.A. · Pix</span><span class="lcat">Receita de Mensalidades</span><span class="pgn num">11 linhas</span><span class="pgs num">R$ 28.500,00</span></div>
+      <div class="pline out"><span class="cb"></span><span class="pld">27/11 · PIX R.C.A.</span><span class="ev amb">fora do padrão — desmarcada</span><b class="num">31.050,00</b></div>
+      <div class="pline"><span class="cb on"></span><span class="pld">25/11 · PIX R.C.A.</span><b class="num">2.850,00</b></div>
+      <div class="pline"><span class="cb on"></span><span class="pld">18/11 · PIX R.C.A.</span><b class="num">2.850,00</b></div>
+      <div class="pmais">▸ mais 8</div>
+    </div>
+
+    <div class="pgrp">
+      <div class="pgh"><span class="ev rox">⚙ PRO FIT ITAQUI</span><span class="lcat" style="background:rgba(139,92,246,.16);color:#6D28D9">TRANSFERÊNCIA ⇄</span><span class="ev">pagador é a própria empresa</span><span class="pgn num">5 linhas</span><span class="pgs num">R$ 9.420,00</span></div>
+      <div class="pline"><span class="cb on"></span><span class="pld">30/11 · PIX PRO FIT ITAQUI LTDA</span><b class="num">4.000,00</b></div>
+      <div class="pmais">▸ mais 4</div>
+    </div>
+
+    <div class="pfoot"><span class="num"><b>34 marcadas</b> · R$ 58.925,26</span><span class="pok">✓ confirmar 34</span><span class="voltar" style="margin-left:0">não</span></div>
+  </div>
+
+</div>
+</div>
+
 <section class="secao" id="t2"><div class="rot">TELA 2 — MODO TURBO (um por vez, ⏎ avança — a arma que nenhum concorrente tem)</div></section>
 <div class="secao" style="padding-bottom:8px">
 <div class="turbo">
@@ -871,6 +994,20 @@ const R119={pillSempre:true,
  estados:['tem → pílula aparece sozinha','falta → dar nome ⌄ com frequentes do credor','errada → clicar troca pela R85'],
  cobre:['busca manual','soma fecha N:1','casamento R112','quadro R88'],
  loteSoFechaComNome:true,portaR85:true,becoPedeCategoriaCurado:true,categoriasVemDoBanco:true};
+
+/* ── v9: o lote do aprendizado (R120/R121/R122) ── */
+const R120={aprendeCom1:true,reguaAntiga:2,regraNuncaPorValor:true,porPagadorQuandoTem:true,
+ pelaChaveQuandoNao:true,parecidasNaHora:true,propriaEmpresaNuncaReceita:true,autoConfirmaNunca:true};
+const R121={contraparteNoIndice:true,regrasAcordadas:19,tiposHoje:['EXACT','NORMALIZED','CONTAINS'],
+ motorSemMacaneta:'counterparty-suggestions'};
+const R122={previaAntesDoL:true,agrupadaPorRegra:true,desmarcarPorLinha:true,totalRecalcula:true,
+ outlierDesmarcadoDestacado:true,heuristicaSugereNuncaDecide:true,
+ gravaPelaPortaUnica:true,lotesDe:200,escFechaSemGravar:true};
+const LOTE_V9={prontas:35,confirmar:34,total:58925.26,grupos:[
+ {regra:'STONE CRED VISA',cat:'Receita de Cartão',n:19,marcadas:19,soma:21005.26},
+ {regra:'R.C.A.',cat:'Receita de Mensalidades',n:11,marcadas:10,soma:28500.00,
+  outlier:{v:31050.00,desmarcada:true,destacada:true}},
+ {regra:'PRO FIT ITAQUI',cat:'TRANSFERENCIA',n:5,marcadas:5,soma:9420.00,propriaEmpresa:true}]};
 const DESFAZER_DEVOLVE={contaAberta:true,dataOriginal:true,notaLimpa:true,filhoMorre:true,
  linhaVoltaPraMesa:true,statusVolta:true,rastroComUsuario:true,
  categoriaFica:true,categoriaAnteriorNoRastro:true,
@@ -1041,6 +1178,22 @@ const PINOS=[
     && m.some(x=>x.cat) && m.some(x=>x.semCat&&x.freq&&/frequente do credor/.test(x.freq[0]))
     && c.porValor.every(x=>x.cat||x.semCat)
     && hdi.porValor.every(x=>x.cat||x.semCat);}],
+ ['P36 R120 aprende com UM gesto: régua 2→1, regra nunca por valor, pagador quando tem / chave quando não, parecidas oferecidas na hora, própria empresa nunca vira receita, palpite de regra nunca confirma sozinho',()=>{
+   return R120.aprendeCom1 && R120.reguaAntiga===2 && R120.regraNuncaPorValor
+    && R120.porPagadorQuandoTem && R120.pelaChaveQuandoNao && R120.parecidasNaHora
+    && R120.propriaEmpresaNuncaReceita && R120.autoConfirmaNunca;}],
+ ['P37 R121 as 19 regras esquecidas acordam: o índice da mesa passa a ler CONTRAPARTE (hoje só EXACT/NORMALIZED/CONTAINS) e o motor sem maçaneta ganha maçaneta',()=>{
+   return R121.contraparteNoIndice && R121.regrasAcordadas===19 && R121.tiposHoje.length===3
+    && !R121.tiposHoje.includes('CONTRAPARTE');}],
+ ['P38 R122 a prévia do L: agrupada por regra, desmarcar por linha, total recalcula, outlier vem DESMARCADO e destacado (sugere, nunca decide), grava pela porta única em lotes de 200, Esc não grava — e o mock soma ao centavo',()=>{
+   const L=LOTE_V9, sN=L.grupos.reduce((a,g)=>a+g.n,0), sM=L.grupos.reduce((a,g)=>a+g.marcadas,0),
+    sV=L.grupos.reduce((a,g)=>a+g.soma,0), out=L.grupos.find(g=>g.outlier), pr=L.grupos.find(g=>g.propriaEmpresa);
+   return R122.previaAntesDoL && R122.agrupadaPorRegra && R122.desmarcarPorLinha && R122.totalRecalcula
+    && R122.outlierDesmarcadoDestacado && R122.heuristicaSugereNuncaDecide
+    && R122.gravaPelaPortaUnica && R122.lotesDe===200 && R122.escFechaSemGravar
+    && sN===L.prontas && sM===L.confirmar && Math.abs(sV-L.total)<0.005
+    && out.outlier.desmarcada && out.outlier.destacada && out.n-out.marcadas===1
+    && pr.cat==='TRANSFERENCIA';}],
 ];
 function rodaPinos(){const f=[];for(const[n,fn]of PINOS){let ok=false;try{ok=!!fn()}catch(e){ok=false}if(!ok)f.push(n)}
  if(f.length)throw new Error('PINOS FALHARAM: '+f.join(' | '));return 'PINOS OK'}

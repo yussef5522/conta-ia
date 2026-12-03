@@ -12,6 +12,7 @@
 
 import { normalizeDescription, normalizeExact } from './normalize'
 import { canonizarHistorico } from '@/lib/bank-profiles/historico-canonico'
+import { matchCounterpartyRule, CONTRAPARTE_TIPO_MATCH } from '@/lib/counterparty/rules'
 import { sinalCompativel, frasePorConflitoDeSinal, type SinalDaLinha } from './sinal-da-regra'
 import type {
   Prediction,
@@ -41,6 +42,13 @@ export interface RuleIndex {
   exactByPattern: Map<string, RuleSnapshot>
   normalizedByPattern: Map<string, RuleSnapshot>
   containsRules: RuleSnapshot[]
+  /**
+   * ⭐⭐ R121 (03/12) — as regras POR PAGADOR (tipoMatch 'CONTRAPARTE', nascidas em /transacoes).
+   * ⛔ Antes o índice só conhecia EXACT/NORMALIZED/CONTAINS e elas caíam fora EM SILÊNCIO: a profit
+   * tinha 19 e a mesa não lia nenhuma. ⚠️ Elas NÃO entram no `predictCategory` (o import passa só a
+   * descrição): quem casa por pagador é `casarContraparte`, e só com o campo declarado do banco.
+   */
+  contraparteRules: RuleSnapshot[]
 }
 
 export function buildRuleIndex(
@@ -54,6 +62,7 @@ export function buildRuleIndex(
   const exactByPattern = new Map<string, RuleSnapshot>()
   const normalizedByPattern = new Map<string, RuleSnapshot>()
   const containsRules: RuleSnapshot[] = []
+  const contraparteRules: RuleSnapshot[] = []
 
   for (const rule of rules) {
     // Defesa em profundidade: NUNCA indexar regra de outra empresa.
@@ -69,6 +78,8 @@ export function buildRuleIndex(
       normalizedByPattern.set(rule.padrao, rule)
     } else if ((rule.tipoMatch as string) === 'CONTAINS') {
       containsRules.push(rule)
+    } else if ((rule.tipoMatch as string) === CONTRAPARTE_TIPO_MATCH) {
+      contraparteRules.push(rule)
     }
     // CNPJ ignorado nesta etapa
   }
@@ -83,7 +94,26 @@ export function buildRuleIndex(
     return b.padrao.length - a.padrao.length
   })
 
-  return { companyId, exactByPattern, normalizedByPattern, containsRules }
+  return { companyId, exactByPattern, normalizedByPattern, containsRules, contraparteRules }
+}
+
+/**
+ * ⭐⭐ R121 — o palpite POR PAGADOR: o nome declarado pelo banco (`counterpartyName`) casa com a
+ * regra pela MESMA régua da tela de Transações (`matchCounterpartyRule`: igual normalizado, ou
+ * truncamento ≥ 8). ⛔ Texto livre não classifica: sem o campo, não casa. E o sinal manda igual
+ * ao `predictCategory` (entrada nunca vira despesa por regra).
+ */
+export function casarContraparte(
+  tx: { counterpartyName: string | null | undefined; type?: string },
+  index: RuleIndex,
+): Prediction | null {
+  if (!tx.counterpartyName || !index.contraparteRules?.length) return null
+  const cp = matchCounterpartyRule(tx.counterpartyName, index.contraparteRules)
+  const rule = cp ? index.contraparteRules.find((r) => r.id === cp.id) : undefined
+  if (!rule) return null
+  const sinal = tx.type === 'CREDIT' || tx.type === 'DEBIT' ? (tx.type as SinalDaLinha) : undefined
+  if (sinal && !sinalCompativel(rule.dreGroupDaCategoria, sinal)) return null
+  return predictionFromRule(rule, CONTRAPARTE_TIPO_MATCH, rule.confianca)
 }
 
 // Predição: retorna a melhor regra que casa com a transação OU null.

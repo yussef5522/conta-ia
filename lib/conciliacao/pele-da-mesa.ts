@@ -194,3 +194,22 @@ export const PILULA = {
   chipOn: { fundo: 'linear-gradient(135deg,#F59E0B,#B45309)', tinta: '#fff', sombra: '0 2px 8px rgba(180,83,9,.3)' },
   px: { fonte: 9.5, padY: 3, padX: 9, max: 170, chip: 10.5, chipY: 5, chipX: 11, gap: 6, recuo: 29, abaixo: 8, acima: 2 },
 } as const
+
+/**
+ * ⭐⭐ v9 R120/R122 (03/12) — a FAIXA "⚙ aprendi" e a PRÉVIA DO L, por VALOR da lei (TELA 1E:
+ * `.previa .pvh .pgrp .pgh .pline .pline.out .pmais .pfoot .pok .cb`). O guard abre a lei e compara.
+ */
+export const PREVIA = {
+  caixa: { fundo: '#FBF6EC', raio: 18, padY: 16, padX: 18, sombra: '0 18px 50px rgba(4,10,24,.45)' },
+  cabeca: { borda: '1.5px solid #EDE4D0', tinta: '#101728', tinta2: '#5A6578', px: 13, pxNum: 12 },
+  grupo: { borda: '1.5px solid #EDE4D0', raio: 14, padY: 10, padX: 12, fundo: '#FFFDF8', divisor: '1px dashed #EDE4D0', pxN: 11, pxSoma: 14 },
+  linha: { divisor: '1px solid #F5EFE2', px: 12.5, padY: 7, padX: 4 },
+  fora: { fundo: 'rgba(245,158,11,.07)', borda: '1px dashed rgba(180,83,9,.45)', raio: 9, tinta: '#92400E' },
+  mais: { px: 11.5, tinta: '#6D28D9' },
+  rodape: { borda: '1.5px solid #EDE4D0', px: 13, pxB: 16 },
+  ok: { fundo: 'linear-gradient(135deg,#34D399,#0F766E)', tinta: '#fff', raio: 11, padY: 10, padX: 20, px: 13.5, sombra: '0 6px 18px rgba(15,118,110,.4)' },
+  cb: { lado: 18, borda: '2px solid #D8CDB4', raio: 6, fundo: '#fff', on: '#10B981' },
+  categoria: { fundo: 'rgba(139,92,246,.12)', tinta: '#6D28D9', fundoTransf: 'rgba(139,92,246,.16)' },
+  /** a faixa: "⚙ aprendi" + "N parecidas na caixa" + "revisar as N" / "agora não" */
+  faixa: { parecidas: '#C4B5FD', revisarBorda: 'rgba(139,92,246,.5)', agoraNao: '#6D28D9' },
+} as const

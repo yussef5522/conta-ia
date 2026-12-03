@@ -54,15 +54,35 @@ const RE_APLICACAO = /CAPITALIZACAO|CONSORCIO/i
 const RE_FINANCEIRA = /\bCRED(ITO)?\b.*\bS\s*\.?\s*A\b|FINANCIAM|FINANCEIRA/i
 const RE_CARA_DE_TRANSFERENCIA = /TRANSF/i
 
+/** o nome sem espaço, acento nem pontuação — e sem o sufixo societário no fim */
+const compacto = (s: string) => s.toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z0-9]+/g, '')
+const SUFIXO_SOCIETARIO = /(LTDA|EIRELI|EPP|ME|SA)$/
+
+/**
+ * ⭐⭐ R120 · TRAVA DE OURO (03/12) — o texto do banco cita A PRÓPRIA EMPRESA? (porta única: a cara
+ * de destino da R70 e o palpite de transferência da mesa leem ESTA função).
+ *
+ * ⛔ O defeito que a curou: a régua velha comparava o nome COM espaços — "PROFIT ITAQUI LTDA" nunca
+ * achava "PIX RECEBIDO - PRO FIT ITAQUI LTDA" (o banco escreve "PRO FIT"). As 42 entradas vivas da
+ * profit que eram ela mesma pagando ficavam com cara de receita. Agora: CNPJ nos dígitos, OU o nome
+ * compacto (sem espaço e sem LTDA/ME/…, ≥ 8 letras) dentro do texto compacto.
+ */
+export function pagadorEhAPropriaEmpresa(texto: string, empresa: { cnpj: string | null; name: string }): boolean {
+  const cnpj = digitos(empresa.cnpj ?? '')
+  if (cnpj.length === 14 && digitos(texto).includes(cnpj)) return true
+  const nomeSo = so(empresa.name)
+  if (nomeSo.length >= 5 && so(texto).includes(nomeSo)) return true
+  const nome = compacto(empresa.name).replace(SUFIXO_SOCIETARIO, '')
+  return nome.length >= 8 && compacto(texto).includes(nome)
+}
+
 /**
  * ⭐ R70 — a CARA de destino desconhecido (a parte que só olha a linha). Exportada em 29/11 pra
  * a mesa da conciliação usar a MESMA régua da fila do fluxo (porta única). A outra metade — "e
  * não tem contraparte" — cada leitor responde com o par que ele enxerga.
  */
 export function caraDeDestino(descricao: string, type: string, empresa: { cnpj: string | null; name: string }): boolean {
-  const cnpj = digitos(empresa.cnpj ?? '')
-  const nome = so(empresa.name)
-  const daCasa = (cnpj.length === 14 && digitos(descricao).includes(cnpj)) || (nome.length >= 5 && so(descricao).includes(nome))
+  const daCasa = pagadorEhAPropriaEmpresa(descricao, empresa)
   if (type === 'DEBIT') return daCasa
   if (type === 'CREDIT') return RE_CARA_DE_TRANSFERENCIA.test(descricao) || daCasa
   return false

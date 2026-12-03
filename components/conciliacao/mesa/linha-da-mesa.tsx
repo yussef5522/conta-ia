@@ -309,6 +309,8 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
       const outro = apoio.linhasPorId.get(par.debitoId === l.id ? par.creditoId : par.debitoId)
       return { tipo: 'PAR', debitoId: par.debitoId, creditoId: par.creditoId, confianca: par.confianca, rotulo: `transferência casada com ${outro?.conta ?? 'a outra conta'}` }
     }
+    // ⛔⛔ R120 · TRAVA DE OURO — a casa pagando a si mesma: a MESMA porta do "é transferência minha" (R70), nunca o resolver
+    if (p && p.alvo.propriaEmpresa === true) return { tipo: 'DESTINO', txId: l.id, rotulo: 'transferência minha — aguardando o par' }
     if (p) {
       const temCategoria = !!categoria || typeof p.alvo.categoryId === 'string' || ((p.acao === 'CASAR_PAGAR' || p.acao === 'CASAR_RECEBER') && !!categoriaDoPalpite && !pedeCategoria)
       if (!podeDisparar(p.acao, temCategoria) || !quadroRespondido) return null

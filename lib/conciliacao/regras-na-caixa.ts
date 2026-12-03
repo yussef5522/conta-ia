@@ -9,16 +9,21 @@
  * que já recusa sinal contraditório), mais a regra banco+descrição (`CONTA_DESCRICAO`, nascida
  * na fila do fluxo). ⛔ REGRA SUGERE, NUNCA GRAVA SOZINHA: daqui sai só CANDIDATO de palpite.
  *
- * ⭐ "Confirmou 2× igual → vira regra?": a OFERTA nasce do DADO (duas linhas da mesma conta, com
- * a mesma descrição canônica, gravadas na mesma categoria) — e só vira regra no clique do dono.
+ * ⭐⭐ R120 (03/12, lei v9) — APRENDE COM UM GESTO. A régua velha ("confirmou 2× igual → vira
+ * regra?") nunca disparou na profit: ela só tinha 2 recebimentos conciliados na vida. Agora a regra
+ * nasce do gesto do dono (`aprenderDoGesto`), pelo PAGADOR quando o banco o declara em campo próprio
+ * e pela chave da descrição quando não — ⛔ NUNCA pelo valor (mensalidade varia: nenhum dos top 10
+ * repete valor). ⛔ Pagador = a própria empresa nunca ensina receita (TRAVA DE OURO).
  */
 import type { PrismaClient } from '@prisma/client'
 import { loadActiveRules } from '@/lib/ai-categorizer/apply'
-import { buildRuleIndex, predictCategory, type RuleIndex } from '@/lib/ai-categorizer/predict'
+import { buildRuleIndex, predictCategory, casarContraparte, type RuleIndex } from '@/lib/ai-categorizer/predict'
+import { counterpartyRulePattern, CONTRAPARTE_TIPO_MATCH } from '@/lib/counterparty/rules'
 import { isCategoryLearnable } from '@/lib/ai-categorizer/is-learnable'
-import { TIPO_CONTA_DESCRICAO, padraoContaDescricao } from '@/lib/fluxo-caixa/fila'
+import { TIPO_CONTA_DESCRICAO, padraoContaDescricao, chaveDaDescricao, pagadorEhAPropriaEmpresa } from '@/lib/fluxo-caixa/fila'
 import { categoriaResolveSozinha } from './categoria-nao-quita'
 import type { CandidatoBruto } from './palpite-da-linha'
+import { GRUPO_DA_PROPRIA_EMPRESA, SELO_DA_PROPRIA_EMPRESA } from './propria-empresa'
 
 export interface RegrasDaCaixa {
   index: RuleIndex
@@ -44,26 +49,43 @@ export async function regrasDaCaixa(db: PrismaClient, companyId: string): Promis
   }
 }
 
+/** ⭐ o nome que o dono reconhece no grupo da prévia (R122): a chave da regra, sem o id da conta */
+function rotuloDoPadrao(padrao: string): string {
+  const semConta = padrao.includes('|') ? padrao.slice(padrao.indexOf('|') + 1) : padrao
+  return semConta.toUpperCase()
+}
+
 /** ⭐ o candidato que a regra oferece (ou nada) — sempre PALPITE, o dono confirma */
 export function palpiteDaRegra(
   r: RegrasDaCaixa,
-  l: { description: string | null; type: string; bankAccountId: string | null },
+  l: { description: string | null; type: string; bankAccountId: string | null; counterpartyName?: string | null },
 ): CandidatoBruto | null {
   const desc = l.description ?? ''
-  if (!desc.trim()) return null
+  if (!desc.trim() && !l.counterpartyName?.trim()) return null
   let categoryId: string | null = null
   let regraId = ''
   let frase = ''
+  let rotulo = ''
   let confianca = 0
-  const cd = l.bankAccountId ? r.contaDescricao.get(padraoContaDescricao(l.bankAccountId, desc)) : undefined
-  if (cd) {
+  // ⭐ R121 — o pagador declarado vem PRIMEIRO: é o campo mais específico que o banco entrega
+  const cp = casarContraparte({ counterpartyName: l.counterpartyName, type: l.type }, r.index)
+  const cd = !cp && l.bankAccountId && desc.trim() ? r.contaDescricao.get(padraoContaDescricao(l.bankAccountId, desc)) : undefined
+  if (cp?.categoryId) {
+    const v = r.vezesPorRegra.get(cp.ruleId)
+    categoryId = cp.categoryId; regraId = cp.ruleId; confianca = cp.confidence
+    rotulo = (v?.padrao ?? l.counterpartyName ?? '').toUpperCase()
+    frase = `tua regra do pagador · aplicada ${v?.vezes ?? 0}×`
+  } else if (cd) {
     categoryId = cd.categoryId; regraId = cd.id; confianca = 1
+    rotulo = rotuloDoPadrao(padraoContaDescricao(l.bankAccountId!, desc))
     frase = `tua regra desta conta · aplicada ${cd.vezes}×`
   } else {
+    if (!desc.trim()) return null
     const p = predictCategory({ description: desc, type: l.type }, r.index)
     if (!p?.categoryId) return null
     categoryId = p.categoryId; regraId = p.ruleId; confianca = p.confidence
     const v = r.vezesPorRegra.get(p.ruleId)
+    rotulo = (v?.padrao ?? '?').toUpperCase()
     frase = `regra aprendida «${v?.padrao ?? '?'}» · aplicada ${v?.vezes ?? 0}×`
   }
   const cat = categoryId ? r.categorias.get(categoryId) : undefined
@@ -81,51 +103,78 @@ export function palpiteDaRegra(
     // ⚠️ ALTA só quando a regra é firme E a categoria encerra a linha sozinha — senão a linha
     // continuaria na caixa depois do OK (mercadoria pede a nota), e o lote a "confirmaria" de novo
     confianca: confianca >= 0.9 && categoriaResolveSozinha(cat.dreGroup) ? 'ALTA' : 'MEDIA',
-    alvo: { categoryId, regraId },
+    // ⚠️ `regraId`/`regraRotulo` só servem à tela (o grupo da prévia); o `corpoDoGesto` não os manda
+    alvo: { categoryId, regraId, regraRotulo: rotulo },
   }
 }
 
-export interface OfertaDeRegra { padrao: string; categoryId: string; categoria: string; vezes: number }
 
 /**
- * ⭐ "2× igual" — a mesma conta, a mesma descrição canônica, a mesma categoria em ≥2 linhas
- * resolvidas, e nenhuma regra ativa pra esse padrão ainda.
+ * ⛔⛔ R120 · TRAVA DE OURO — o palpite da entrada em que a casa paga a si mesma: TRANSFERÊNCIA,
+ * gravada pela MESMA porta do "é transferência minha" da linha (`/fluxo-caixa/fila`
+ * TRANSFERENCIA_MINHA → aguardando o par). Nunca receita.
  */
-export async function ofertaDeRegra(
-  db: PrismaClient, companyId: string, txId: string, categoryId: string,
-): Promise<OfertaDeRegra | null> {
-  const tx = await db.transaction.findFirst({
-    where: { id: txId, bankAccount: { companyId } },
-    select: { bankAccountId: true, description: true },
-  })
-  if (!tx?.bankAccountId || !tx.description?.trim()) return null
-  if (!(await isCategoryLearnable(db as never, categoryId))) return null
-  const padrao = padraoContaDescricao(tx.bankAccountId, tx.description)
-  const ja = await db.aiLearningRule.findFirst({
-    where: { companyId, tipoMatch: TIPO_CONTA_DESCRICAO, padrao, isActive: true }, select: { id: true },
-  })
-  if (ja) return null
-  const irmas = await db.transaction.findMany({
-    where: { bankAccountId: tx.bankAccountId, categoryId, lifecycle: 'EFFECTED', status: 'RECONCILED' },
-    select: { description: true },
-    take: 500,
-  })
-  const vezes = irmas.filter((t) => padraoContaDescricao(tx.bankAccountId!, t.description ?? '') === padrao).length
-  if (vezes < 2) return null
-  const cat = await db.category.findFirst({ where: { id: categoryId, companyId }, select: { name: true } })
-  return cat ? { padrao, categoryId, categoria: cat.name, vezes } : null
+export function palpiteDaPropriaEmpresa(nomeDaEmpresa: string): CandidatoBruto {
+  return {
+    acao: 'TRANSFERENCIA_RECEBIDA',
+    familia: '⇄ TRANSFERÊNCIA MINHA',
+    titulo: 'Transferência minha — aguardando o par',
+    detalhe: SELO_DA_PROPRIA_EMPRESA,
+    diferenca: 0,
+    confianca: 'ALTA',
+    alvo: { propriaEmpresa: true, regraId: GRUPO_DA_PROPRIA_EMPRESA, regraRotulo: nomeDaEmpresa.toUpperCase() },
+  }
 }
 
-/** ⭐ o "sim, vira regra" — só no clique; a mesma régua da oferta é re-checada no servidor */
-export async function aceitarOfertaDeRegra(
+export interface RegraAprendida {
+  regraId: string
+  tipo: typeof CONTRAPARTE_TIPO_MATCH | typeof TIPO_CONTA_DESCRICAO
+  padrao: string
+  /** o nome do grupo na faixa e na prévia */
+  rotulo: string
+  categoryId: string
+  categoria: string
+  /** false = a regra já existia igual (o gesto confirmou o que ela já dizia) */
+  nasceu: boolean
+}
+
+/**
+ * ⭐⭐ R120 — o gesto do dono ENSINA (uma confirmação basta). Pagador declarado → regra CONTRAPARTE;
+ * sem ele → regra conta+descrição (R80). ⛔ Nunca pelo valor. ⛔ Linha cujo pagador é a própria
+ * empresa NÃO ensina (ela é transferência, nunca receita). ⚠️ A regra só SUGERE: o palpite que ela
+ * gera entra no lote revisável (R122) e nunca confirma sozinho.
+ */
+export async function aprenderDoGesto(
   db: PrismaClient, companyId: string, txId: string, categoryId: string,
-): Promise<OfertaDeRegra | null> {
-  const o = await ofertaDeRegra(db, companyId, txId, categoryId)
-  if (!o) return null
-  await db.aiLearningRule.upsert({
-    where: { companyId_tipoMatch_padrao: { companyId, tipoMatch: TIPO_CONTA_DESCRICAO, padrao: o.padrao } },
-    create: { companyId, tipoMatch: TIPO_CONTA_DESCRICAO, padrao: o.padrao, categoryId, fonte: 'CONCILIACAO', confianca: 1.0 },
-    update: { categoryId, isActive: true },
+): Promise<RegraAprendida | null> {
+  const tx = await db.transaction.findFirst({
+    where: { id: txId, bankAccount: { companyId } },
+    select: { bankAccountId: true, description: true, counterpartyName: true },
   })
-  return o
+  if (!tx) return null
+  const empresa = await db.company.findUnique({ where: { id: companyId }, select: { cnpj: true, name: true } })
+  if (empresa && pagadorEhAPropriaEmpresa(`${tx.description ?? ''} ${tx.counterpartyName ?? ''}`, empresa)) return null
+  if (!(await isCategoryLearnable(db as never, categoryId))) return null
+  const cat = await db.category.findFirst({ where: { id: categoryId, companyId }, select: { name: true } })
+  if (!cat) return null
+
+  const pagador = tx.counterpartyName?.trim() ? counterpartyRulePattern(tx.counterpartyName) : ''
+  const tipo = pagador ? CONTRAPARTE_TIPO_MATCH : TIPO_CONTA_DESCRICAO
+  if (!pagador && (!tx.bankAccountId || !chaveDaDescricao(tx.description ?? ''))) return null
+  const padrao = pagador || padraoContaDescricao(tx.bankAccountId!, tx.description ?? '')
+
+  const antes = await db.aiLearningRule.findUnique({
+    where: { companyId_tipoMatch_padrao: { companyId, tipoMatch: tipo, padrao } },
+    select: { categoryId: true, isActive: true },
+  })
+  const regra = await db.aiLearningRule.upsert({
+    where: { companyId_tipoMatch_padrao: { companyId, tipoMatch: tipo, padrao } },
+    create: { companyId, tipoMatch: tipo, padrao, categoryId, fonte: 'CONCILIACAO', confianca: 1.0 },
+    update: { categoryId, isActive: true },
+    select: { id: true },
+  })
+  return {
+    regraId: regra.id, tipo, padrao, rotulo: rotuloDoPadrao(padrao), categoryId, categoria: cat.name,
+    nasceu: !antes || antes.categoryId !== categoryId || !antes.isActive,
+  }
 }
