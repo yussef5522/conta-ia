@@ -1,5 +1,43 @@
+/**
+ * ⭐ CABEÇALHOS DE SEGURANÇA DO HOST ADMIN (Sprint Admin 2, 02/12/2026 — sobra do sprint 1; lei
+ * docs/admin-referencia.html, "CURAS DE FERRO": "headers de segurança entram no host admin").
+ * Só no host `admin.*` (o app comum segue como está). O guard `__tests__/admin/cabecalhos-admin.test.ts`
+ * importa ESTE arquivo e confere os 4 + o escopo por host.
+ * ⚠️ 'unsafe-inline' em script/style: o App Router injeta script inline de hidratação e o tema; sem
+ * nonce no pipeline, tirar isto quebra a tela. 'unsafe-eval' só fora de produção (o dev do Next usa).
+ */
+export const CSP_DO_ADMIN = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'production' ? '' : " 'unsafe-eval'"}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ')
+
+export const CABECALHOS_DO_ADMIN = [
+  { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
+  { key: 'Content-Security-Policy', value: CSP_DO_ADMIN },
+  { key: 'X-Frame-Options', value: 'DENY' },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy', value: 'no-referrer' },
+]
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: 'admin\\..*' }],
+        headers: CABECALHOS_DO_ADMIN,
+      },
+    ]
+  },
   // ⚠️ `NEXT_DIST_DIR` fica como escape hatch, mas o deploy NÃO o usa (26/08).
   // Tentei buildar com distDir customizado pra não tocar no `.next` vivo e não
   // funciona: o `tsconfig.json` inclui `.next/types/**/*.ts`, então o TypeScript lê o

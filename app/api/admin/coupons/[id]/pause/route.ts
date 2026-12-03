@@ -36,7 +36,7 @@ export async function POST(
     data: { status: 'PAUSED' },
   })
 
-  logAdminAudit({
+  await logAdminAudit({
     gerenciadorId: guard.gerenciador.id,
     action: 'COUPON_PAUSED',
     entityType: 'Coupon',

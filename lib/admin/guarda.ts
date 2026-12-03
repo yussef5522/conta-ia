@@ -1,0 +1,113 @@
+// ⭐ A GUARDA DAS SALAS (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia.html).
+//
+// "Tudo em admin.caixaos.com.br exige admin OWNER; usuário comum → 403 + rastro." UMA função decide,
+// e toda rota das salas 1–3 começa por ela (antes não havia nome: era um `role !== 'OWNER'` inline em
+// cada rota — REGRA 4, porta única).
+//
+//   - fora do host admin → 404 (o mundo comum nem sabe que a rota existe);
+//   - sem sessão de admin → 401 (não há QUEM atribuir — o proxy já barra antes);
+//   - gerenciador inativo → 401;
+//   - gerenciador que NÃO é OWNER → **403 + rastro ADMIN_ACESSO_NEGADO gravado ANTES da resposta**.
+
+import { NextResponse, type NextRequest } from 'next/server'
+import { prisma as defaultPrisma } from '@/lib/db'
+import { isAdminHost } from '@/lib/middleware/subdomain'
+import { ADMIN_COOKIE_NAME, verifyAdminToken } from '@/lib/admin-auth/jwt'
+import { ACAO, gravarRastro, origemDoPedido, type Db, type OrigemDoPedido } from './rastro'
+
+export interface DonoProvado {
+  id: string
+  name: string
+  email: string
+  origem: OrigemDoPedido
+}
+
+export type ResultadoDaGuarda = { ok: true; dono: DonoProvado } | { ok: false; response: NextResponse }
+
+export async function exigirOwner(req: NextRequest, db: Db = defaultPrisma): Promise<ResultadoDaGuarda> {
+  if (!isAdminHost(req.headers.get('host'))) {
+    return { ok: false, response: new NextResponse('Not Found', { status: 404 }) }
+  }
+  const token = req.cookies.get(ADMIN_COOKIE_NAME)?.value
+  let sub: string | null = null
+  if (token) {
+    try {
+      sub = (await verifyAdminToken(token)).sub
+    } catch {
+      sub = null
+    }
+  }
+  if (!sub) return { ok: false, response: NextResponse.json({ erro: 'Não autenticado' }, { status: 401 }) }
+
+  const g = await db.gerenciador.findUnique({
+    where: { id: sub },
+    select: { id: true, name: true, email: true, role: true, active: true },
+  })
+  if (!g || !g.active) return { ok: false, response: NextResponse.json({ erro: 'Sessão inválida' }, { status: 401 }) }
+
+  const origem = origemDoPedido(req)
+  if (g.role !== 'OWNER') {
+    await gravarRastro(db, {
+      gerenciadorId: g.id,
+      acao: ACAO.ACESSO_NEGADO,
+      metadata: { rota: req.nextUrl.pathname, metodo: req.method, papel: g.role },
+      origem,
+    })
+    return { ok: false, response: NextResponse.json({ erro: 'Só o OWNER do painel pode fazer isto.' }, { status: 403 }) }
+  }
+  return { ok: true, dono: { id: g.id, name: g.name, email: g.email, origem } }
+}
+
+// ─────────────────────────────────────────────────────────── o mesmo contrato pras rotas das salas
+
+import { ERRO_MUDOU_NO_MEIO, type Autor } from './acoes'
+
+export function autorDe(dono: DonoProvado): Autor {
+  return { gerenciadorId: dono.id, nome: dono.name, origem: dono.origem }
+}
+
+export async function lerCorpo(req: NextRequest): Promise<unknown> {
+  try {
+    return await req.json()
+  } catch {
+    return null
+  }
+}
+
+/** traduz o resultado das ações pra resposta; erro inesperado vira 500 SEM a mensagem (pode carregar a URI) */
+export async function responder(fn: () => Promise<{ ok: true } | { ok: false; status: number; erro: string }>): Promise<NextResponse> {
+  try {
+    const r = await fn()
+    if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status })
+    return NextResponse.json(r)
+  } catch (e) {
+    if (e instanceof Error && e.message === ERRO_MUDOU_NO_MEIO) {
+      return NextResponse.json({ erro: 'O registro mudou enquanto você agia — nada foi gravado. Recarregue a ficha.' }, { status: 409 })
+    }
+    console.error('[admin/salas] falha inesperada (detalhe omitido)')
+    return NextResponse.json({ erro: 'Falha inesperada — nada foi gravado.' }, { status: 500 })
+  }
+}
+
+/** a mesma guarda pras PÁGINAS das salas (server component): OWNER, senão 403 + rastro */
+export async function exigirOwnerNaPagina(db: Db = defaultPrisma): Promise<DonoProvado | null> {
+  const { cookies, headers } = await import('next/headers')
+  const jar = await cookies()
+  const h = await headers()
+  const token = jar.get(ADMIN_COOKIE_NAME)?.value
+  if (!token) return null
+  let sub: string
+  try {
+    sub = (await verifyAdminToken(token)).sub
+  } catch {
+    return null
+  }
+  const g = await db.gerenciador.findUnique({ where: { id: sub }, select: { id: true, name: true, email: true, role: true, active: true } })
+  if (!g || !g.active) return null
+  const origem = origemDoPedido({ headers: h })
+  if (g.role !== 'OWNER') {
+    await gravarRastro(db, { gerenciadorId: g.id, acao: ACAO.ACESSO_NEGADO, metadata: { rota: 'página das salas', papel: g.role }, origem })
+    return null
+  }
+  return { id: g.id, name: g.name, email: g.email, origem }
+}

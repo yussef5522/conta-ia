@@ -147,9 +147,9 @@ lista só por LEITURA (`de-outras-telas.ts`, nunca cria conta). Prova de equival
 **v5 (R96–R98, 30/11 15h16):** a lista é os 4 grupos-placar (vencidas→hoje→a vencer→pagas) por rolagem contínua, sem
 página; grupo e "todas do filtro" pedem pela MESMA porta (`paramsDoGrupo` em `lista-da-lei.ts`); toda linha é `linhaDaLei`.
 
-**ADMIN 1 (02/12)** — lei `docs/admin-referencia.html`. Preço é DADO (`plano_catalogo`; escada só no seed); assinatura GUARDA
-o contratado e nada a re-precifica (`lib/planos/contrato.ts`). Cookie de empresa só com `VinculoProvado`. Bloqueio de trial é
-AO VIVO no proxy (`relogio.ts`), nunca só no JWT. Senha de seed só por env. Detalhe: `sprints-historico.md`.
+**ADMIN 1–2 (02/12)** — lei `docs/admin-referencia.html`. Preço é DADO (`plano_catalogo`); assinatura GUARDA o contratado
+(`lib/planos/contrato.ts`). Cookie de empresa só com `VinculoProvado`. Trial/suspensão/sessão AO VIVO no proxy, nunca só no JWT.
+Salas: guarda `exigirOwner`; rastro SÓ por `gravarRastro` (await, na tx; recusa chave de segredo). Detalhe: `sprints-historico.md`.
 
 **REGRA 1** teste que falha antes e passa depois · **REGRA 2** feature só está pronta se o
 dono VÊ na tela (o clique é dele) · **REGRA 3** teste EXECUTA o comportamento, nunca grep de

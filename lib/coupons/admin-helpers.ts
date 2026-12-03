@@ -7,6 +7,7 @@ import {
   loadGerenciador,
 } from '@/lib/admin-auth/session'
 import { isAdminHost } from '@/lib/middleware/subdomain'
+import { gravarRastro } from '@/lib/admin/rastro'
 
 export interface AdminGuardOk {
   ok: true
@@ -78,8 +79,10 @@ export async function adminGuard(
   }
 }
 
-// Audit log helper (fire-and-forget — não bloqueia retorno).
-export function logAdminAudit(args: {
+// ⭐ R109 (Sprint Admin 2, 02/12/2026): era fire-and-forget (`void prisma…create().catch`) — o cupom
+// respondia "ok" com o rastro talvez nunca gravado. Agora passa pela PORTA (`lib/admin/rastro.ts`) e o
+// chamador AWAITA: rastro que não grava derruba a resposta de sucesso.
+export async function logAdminAudit(args: {
   gerenciadorId: string
   action: string
   entityType?: string
@@ -87,20 +90,12 @@ export function logAdminAudit(args: {
   metadata?: Record<string, unknown>
   ipAddress?: string | null
   userAgent?: string | null
-}): void {
-  void prisma.gerenciadorAuditLog
-    .create({
-      data: {
-        gerenciadorId: args.gerenciadorId,
-        action: args.action,
-        entityType: args.entityType ?? null,
-        entityId: args.entityId ?? null,
-        metadata: args.metadata ? JSON.stringify(args.metadata) : null,
-        ipAddress: args.ipAddress ?? null,
-        userAgent: args.userAgent ?? null,
-      },
-    })
-    .catch((e) =>
-      console.error('[admin audit]', e instanceof Error ? e.message : 'erro'),
-    )
+}): Promise<void> {
+  await gravarRastro(prisma, {
+    gerenciadorId: args.gerenciadorId,
+    acao: args.action,
+    entidade: args.entityType && args.entityId ? { tipo: args.entityType, id: args.entityId } : undefined,
+    metadata: args.metadata,
+    origem: { ipAddress: args.ipAddress ?? null, userAgent: args.userAgent ?? null },
+  })
 }

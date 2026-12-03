@@ -6606,3 +6606,20 @@ categoria e o `PEDE_CATEGORIA` morria sem porta (beco desde a v5).
 - Provas: guard v8 (13 testes; 78 no arquivo), `mesa-v8.integration` 5/5 (rotas reais, equivalência R87 campo a campo — a única diferença
   é o RASTRO: no caminho antigo o nome viaja no corpo do gesto, na pílula tem linha própria; o desfazer devolve os 2 mundos ao mesmo estado),
   REGRA 11 12/12 vermelhos, suíte 14.817 verdes + 8 perenes.
+
+## Sprint Admin 2 — AS SALAS 1–3: VISÃO, EMPRESAS E A FICHA (02-03/12/2026) · lei `docs/admin-referencia.html` (md5 fd993520…, PINOS 15/15)
+- **Telas:** `app/admin/visao` (SALA 1), `app/admin/empresas` (SALA 2 + faixa "sem dona"), `app/admin/empresas/[id]` (SALA 3). Pele em
+  `app/admin/_salas/salas.module.css` (tokens POR VALOR da lei; guard `__tests__/admin/salas-lei.test.tsx` abre a lei). `/admin` → Visão.
+- **Motores:** `lib/admin/salas.ts` (números + régua de cada um; MRR = Σ contratado ACTIVE, sem preço ≠ zero), `acoes.ts` (desconto · meses
+  grátis · trocar plano · encerrar trial · suspender/reativar · excluir órfã · sem dona), `socorro.ts` (entrar-como · reset uso único ·
+  trocar email · encerrar sessões), `ficha.ts` (timeline do rastro REAL), `rastro.ts` (a porta; mata o fire-and-forget dos cupons),
+  `guarda.ts` (`exigirOwner`: OPERADOR → 403 + rastro), `suspensao.ts` (só-leitura no proxy), `lib/auth/sessao-viva.ts` (revogação).
+- **Schema (aditiva, migration 20261202180000):** `users.sessoesValidasDesde/senhaUsoUnico`, `companies.suspensa*`, `subscriptions.desconto*/
+  mesesGratisAte`, tabela `sessoes_entrar_como`. CHECKs provados contra Postgres: `scripts/prova-check-admin-2.ts` (rollback, zero escrita).
+- ⛔ **Cicatriz medida na prova:** revogar por `iat` (segundos) deixava viver o token nascido no MESMO segundo do "encerrar sessões". Fix:
+  `iatMs` no token, régua em milissegundo; token antigo sem `iatMs` conta como início do segundo (empate morre).
+- ⛔ **Cicatriz 2:** re-auth (3/15min) contava a tentativa CERTA e a de nome errado — o dono tomava 429 na exclusão legítima. Fix: conferências
+  baratas (nome, trava do dado) ANTES da re-auth.
+- **Fora (declarado):** cobrança/fatura (sprint 3) — desconto e meses grátis ficam GUARDADOS e a ficha diz isso; salas Cobrança/Catálogo/
+  Rastro (nav mostra "sprint N"); suspensão vê empresa por caminho+cookie+"todas do usuário" (rota com companyId só no corpo + cookie em
+  outra empresa viva não é vista); Gerenciador antigo vivo 7 dias (R87) — remover depois de 09/12.

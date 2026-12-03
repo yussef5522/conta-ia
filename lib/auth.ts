@@ -17,6 +17,15 @@ export interface TokenPayload {
   // status efetivo da Subscription. Stale até próximo login (aceitável
   // pro MVP — Fatia 3 webhook do gateway vai forçar refresh).
   subscriptionExpired?: boolean
+  // ⭐ R108 — ENTRAR COMO (Sprint Admin 2, 02/12/2026). Presente SÓ na sessão de socorro: o token é
+  // do USUÁRIO (o poder é o dele, nunca o do admin), com `sid` = sessoes_entrar_como.id, `por` = nome do
+  // admin (pra faixa roxa) e `ate` = fim em ms. O exp do JWT é o mesmo `ate` (teto de 30 min).
+  imp?: { sid: string; por: string; ate: number }
+  // emitido em (segundos) — o jose grava sozinho; o proxy compara com users.sessoesValidasDesde
+  iat?: number
+  // ⭐ emitido em MILISSEGUNDOS (Sprint Admin 2): o `iat` do JWT é em segundos, e um token nascido no
+  // MESMO segundo do "encerrar sessões" sobrevivia (medido na prova). A régua de revogação usa este.
+  iatMs?: number
 }
 
 function getSecret(): Uint8Array {
@@ -26,10 +35,19 @@ function getSecret(): Uint8Array {
 }
 
 export async function signToken(payload: TokenPayload): Promise<string> {
-  return new SignJWT({ ...payload })
+  return new SignJWT({ ...payload, iatMs: Date.now() })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime('1d')
+    .sign(getSecret())
+}
+
+/** token com fim EXATO (entrar-como: 30 min). Mesmo segredo e mesmo cookie do login comum. */
+export async function signTokenAte(payload: TokenPayload, ate: Date): Promise<string> {
+  return new SignJWT({ ...payload, iatMs: Date.now() })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuedAt()
+    .setExpirationTime(Math.floor(ate.getTime() / 1000))
     .sign(getSecret())
 }
 

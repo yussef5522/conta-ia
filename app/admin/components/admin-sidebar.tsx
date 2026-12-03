@@ -23,6 +23,8 @@ interface SidebarItem {
 }
 
 const ITEMS: SidebarItem[] = [
+  // Sprint Admin 2 (02/12): o painel novo (salas) é a porta; este Gerenciador fica 7 dias (R87)
+  { href: '/admin/visao', label: 'Painel novo (salas)', icon: LayoutDashboard },
   { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/admin/clientes', label: 'Clientes', icon: UsersIcon },
   { href: '/admin/cupons', label: 'Cupons', icon: Ticket },

@@ -134,7 +134,7 @@ export async function POST(request: NextRequest) {
       },
     })
 
-    logAdminAudit({
+    await logAdminAudit({
       gerenciadorId: guard.gerenciador.id,
       action: 'COUPON_CREATED',
       entityType: 'Coupon',

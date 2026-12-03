@@ -110,7 +110,7 @@ export async function PATCH(
     },
   })
 
-  logAdminAudit({
+  await logAdminAudit({
     gerenciadorId: guard.gerenciador.id,
     action: 'COUPON_UPDATED',
     entityType: 'Coupon',
@@ -159,7 +159,7 @@ export async function DELETE(
     },
   })
 
-  logAdminAudit({
+  await logAdminAudit({
     gerenciadorId: guard.gerenciador.id,
     action: 'COUPON_DEACTIVATED',
     entityType: 'Coupon',

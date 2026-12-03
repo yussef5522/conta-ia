@@ -51,7 +51,7 @@ export function AdminLoginForm() {
         return
       }
 
-      router.push('/admin/dashboard')
+      router.push('/admin/visao')
       router.refresh()
     } catch {
       setError('Falha de conexão')

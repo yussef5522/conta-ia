@@ -12,6 +12,12 @@ import { isDevToolsEnabled } from '@/lib/dev/guard'
 import { lerTema } from '@/lib/tema/servidor'
 import { classeDoTema } from '@/lib/tema/preferencia'
 import { TemaDoDashboard } from '@/components/layout/tema-do-dashboard'
+// Sprint Admin 2 (02/12/2026): faixa roxa do ENTRAR COMO (R108) + aviso de SÓ-LEITURA (R110)
+import { FaixaEntrarComo } from '@/components/layout/faixa-entrar-como'
+import { faixaDaSessao } from '@/lib/admin/faixa'
+import { AvisoSomenteLeitura } from '@/components/layout/aviso-somente-leitura'
+import { avisoDeSuspensao } from '@/lib/admin/suspensao'
+import { CURRENT_EMPRESA_COOKIE } from '@/lib/auth/current-empresa-cookie'
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const cookieStore = await cookies()
@@ -49,6 +55,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
    * tela é campo que alguém religa por descuido (a cicatriz da conferência de saldo, 10/09).
    */
   const tema = await lerTema(user.sub)
+  const faixa = faixaDaSessao(user)
+  const suspensa = await avisoDeSuspensao(user.sub, cookieStore.get(CURRENT_EMPRESA_COOKIE)?.value ?? null)
 
   return (
     <DashboardShell
@@ -65,6 +73,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
         }}
       />
       <TemaDoDashboard tema={tema} />
+      {faixa && <FaixaEntrarComo {...faixa} />}
+      {suspensa && <AvisoSomenteLeitura />}
       <TrialBanner />
       {children}
       <Toaster />

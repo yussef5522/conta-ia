@@ -30,3 +30,13 @@ export function formatarDuracao(minutos: number): string {
   if (m < 60) return `${m}min`
   return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`
 }
+
+/**
+ * ⭐ Contagem regressiva `"MM:SS"` (Sprint Admin 2, 02/12/2026 — a faixa roxa do ENTRAR COMO e o crachá
+ * da ficha). Segundos INTEIROS e ≥ 0 (o piso vem primeiro, como o arredondamento acima). Minutos podem
+ * passar de 59 ("75:00"): é um cronômetro, não um relógio.
+ */
+export function formatarContagem(segundos: number): string {
+  const s = Math.max(0, Math.floor(segundos))
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
+}

@@ -20,7 +20,7 @@ export type ReAuthResult =
 export async function reAuthGerenciador(
   gerenciadorId: string,
   password: string,
-  action: 'reset-password' | 'change-email' | 'delete-user',
+  action: 'reset-password' | 'change-email' | 'delete-user' | 'excluir-empresa' | 'excluir-assinatura',
 ): Promise<ReAuthResult> {
   // Rate-limit ANTES de hashing pra mitigar timing attacks
   const key = `admin-reauth:${gerenciadorId}:${action}`

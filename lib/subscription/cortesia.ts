@@ -11,6 +11,8 @@
 
 import type { PrismaClient } from '@prisma/client'
 import { prisma as defaultPrisma } from '@/lib/db'
+import { gravarRastro, type OrigemDoPedido } from '@/lib/admin/rastro'
+import { esquecerCacheDoRelogio } from './relogio'
 
 export const ACAO_CORTESIA_GRANTED = 'CORTESIA_GRANTED'
 
@@ -21,7 +23,7 @@ export type ResultadoCortesia =
   | { tipo: 'JA_GRANTED'; subscriptionId: string }
   | { tipo: 'SIMULADO' | 'FEITO'; subscriptionId: string; de: string; para: 'GRANTED'; ganhaEmpresa: boolean }
 
-async function assinaturaDaEmpresa(db: PrismaClient, companyId: string) {
+export async function assinaturaDaEmpresa(db: PrismaClient, companyId: string) {
   const direta = await db.subscription.findFirst({ where: { companyId } })
   if (direta) return direta
   const donos = await db.userCompanyRole.findMany({
@@ -36,7 +38,9 @@ async function assinaturaDaEmpresa(db: PrismaClient, companyId: string) {
 }
 
 export async function darCortesiaGranted(
-  entrada: { companyId: string; motivo: string; quem: string },
+  // ⭐ Sprint Admin 2: o BOTÃO da ficha chama este MESMO motor (porta única) passando o gerenciador;
+  // o script segue passando só `quem` (gerenciadorId null = feito fora do painel, declarado).
+  entrada: { companyId: string; motivo: string; quem: string; gerenciadorId?: string | null; origem?: OrigemDoPedido; via?: string },
   opcoes: { confirmar: boolean },
   db: PrismaClient = defaultPrisma,
 ): Promise<ResultadoCortesia> {
@@ -58,18 +62,18 @@ export async function darCortesiaGranted(
       data: { status: 'GRANTED', trialEndsAt: null, ...(ganhaEmpresa ? { companyId: empresa.id } : {}) },
     })
     if (r.count !== 1) throw new Error('a assinatura mudou durante a cortesia — nada gravado, rode de novo')
-    await tx.gerenciadorAuditLog.create({
-      data: {
-        gerenciadorId: null,
-        action: ACAO_CORTESIA_GRANTED,
-        entityType: 'Subscription',
-        entityId: sub.id,
-        metadata: JSON.stringify({
-          de: sub.status, para: 'GRANTED', companyId: empresa.id, ganhaEmpresa,
-          motivo, quem: entrada.quem, origem: 'scripts/dar-cortesia.ts',
-        }),
+    await gravarRastro(tx, {
+      gerenciadorId: entrada.gerenciadorId ?? null,
+      acao: ACAO_CORTESIA_GRANTED,
+      entidade: { tipo: 'Subscription', id: sub.id },
+      metadata: {
+        de: sub.status, para: 'GRANTED', companyId: empresa.id, ganhaEmpresa,
+        motivo, quem: entrada.quem, origem: entrada.via ?? 'scripts/dar-cortesia.ts',
       },
+      origem: entrada.origem,
     })
   })
+  // o acesso volta SEM re-login: o proxy deste processo esquece o "bloqueado" guardado (R111)
+  esquecerCacheDoRelogio()
   return { tipo: 'FEITO', ...base }
 }

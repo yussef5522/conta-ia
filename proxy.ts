@@ -22,6 +22,17 @@ import {
   verifyAdminToken,
 } from '@/lib/admin-auth/jwt'
 import { assinaturaBloqueadaAgora } from '@/lib/subscription/relogio'
+import { sessaoMorta } from '@/lib/auth/sessao-viva'
+import { escritaEmEmpresaSuspensa } from '@/lib/admin/suspensao'
+import { CURRENT_EMPRESA_COOKIE } from '@/lib/auth/current-empresa-cookie'
+import { gravarRastro, ACAO, origemDoPedido } from '@/lib/admin/rastro'
+import { prisma } from '@/lib/db'
+
+/**
+ * ⭐ R108 — o que a sessão de ENTRAR COMO NUNCA faz (Sprint Admin 2, 02/12/2026). O admin vê e usa o
+ * sistema como o usuário, mas não troca a senha/perfil dele, não paga e não resgata cupom em nome dele.
+ */
+const PROIBIDO_NO_ENTRAR_COMO = ['/api/auth/me/change-password', '/api/auth/me/perfil', '/api/subscription/checkout', '/api/coupons', '/trocar-senha']
 
 /**
  * ⭐⭐ R111 — BLOQUEIO SEM ESPERAR RE-LOGIN (Sprint Admin 1, 02/12/2026; lei docs/admin-referencia.html).
@@ -90,6 +101,9 @@ const PUBLIC_API = [
   // ⚠️ A rota valida o token na 1ª linha e devolve 401 seco; e o escopo dela é mínimo de
   // propósito (pega ZPL da fila e diz se imprimiu — não lê estoque, nota nem dinheiro).
   '/api/estoque/agente-impressao',
+  // ⭐ Sprint Admin 2 (R108): o link de passagem do ENTRAR COMO chega SEM sessão (é ele que cria a
+  // sessão). A rota valida o token de uso único (hash, 2 min) na 1ª linha e devolve 410 seco.
+  '/api/entrar-como/resgatar',
 ]
 
 // Rotas /admin/* que NÃO exigem admin_session:
@@ -140,6 +154,24 @@ export async function proxy(request: NextRequest) {
     // Endpoints protegidos (/api/admin/me, futuros): exigem admin_session
     const adminToken = request.cookies.get(ADMIN_COOKIE_NAME)?.value
     if (!adminToken) {
+      // ⭐ Sprint Admin 2: usuário COMUM (sessão do app válida) batendo na API do admin → 403 + rastro
+      // gravado ANTES da resposta. Sem credencial nenhuma → 401 seco (não há quem atribuir).
+      const tokenDoApp = request.cookies.get(COOKIE_NAME)?.value
+      if (tokenDoApp) {
+        try {
+          const comum = await verifyToken(tokenDoApp)
+          await gravarRastro(prisma, {
+            gerenciadorId: null,
+            acao: ACAO.ACESSO_NEGADO,
+            entidade: { tipo: 'User', id: comum.sub },
+            metadata: { rota: pathname, metodo: request.method, quem: 'usuário comum do app' },
+            origem: origemDoPedido(request),
+          })
+          return NextResponse.json({ erro: 'Acesso negado.' }, { status: 403 })
+        } catch {
+          // token do app inválido: segue como sem credencial
+        }
+      }
       return NextResponse.json({ erro: 'Não autenticado' }, { status: 401 })
     }
     try {
@@ -161,7 +193,7 @@ export async function proxy(request: NextRequest) {
       if (adminToken) {
         try {
           await verifyAdminToken(adminToken)
-          return NextResponse.redirect(new URL('/admin/dashboard', request.url))
+          return NextResponse.redirect(new URL('/admin/visao', request.url))
         } catch {
           // Token inválido — deixa acessar o login
         }
@@ -238,9 +270,28 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL('/login', request.url))
   }
 
+  let payload: Awaited<ReturnType<typeof verifyToken>>
   try {
-    const payload = await verifyToken(token)
+    payload = await verifyToken(token)
+  } catch {
+    return sessaoInvalida(request, isApiPath)
+  }
 
+  // ⭐ R108 (Sprint Admin 2): sessão encerrada pelo admin (ou entrar-como encerrado) morre AGORA,
+  // não quando o JWT de 24h vencer. `null` (banco fora) → segue: nunca derruba no escuro.
+  if ((await sessaoMorta({ userId: payload.sub, iat: payload.iat, iatMs: payload.iatMs, impSid: payload.imp?.sid ?? null })) === true) {
+    return sessaoInvalida(request, isApiPath)
+  }
+
+  // ⭐ R108: a sessão de socorro não troca senha/perfil, não paga, não resgata cupom.
+  if (payload.imp && PROIBIDO_NO_ENTRAR_COMO.some((p) => pathname === p || pathname.startsWith(p + '/'))) {
+    if (isApiPath && !(pathname.startsWith('/api/auth/me/perfil') && !ehEscritaHttp(request.method))) {
+      return NextResponse.json({ erro: 'Proibido durante o "entrar como" (sessão de suporte).', code: 'PROIBIDO_NO_ENTRAR_COMO' }, { status: 403 })
+    }
+    if (!isApiPath) return NextResponse.redirect(new URL('/dashboard', request.url))
+  }
+
+  {
     // Sprint Gestão de Conta: força troca de senha no 1º login após reset.
     // Permite SÓ: /trocar-senha (página) + change-password endpoint + logout.
     // Tudo o resto redireciona (página) ou 403 (API).
@@ -290,20 +341,41 @@ export async function proxy(request: NextRequest) {
       return NextResponse.redirect(new URL('/assinar', request.url))
     }
 
-    return NextResponse.next()
-  } catch {
-    if (isApiPath) {
-      const response = NextResponse.json(
-        { erro: 'Sessão inválida — faça login de novo', code: 'AUTH_INVALID' },
-        { status: 401 },
+    // ⭐ R110 (Sprint Admin 2): empresa SUSPENSA pelo admin = SÓ-LEITURA. Escrita na API → 403;
+    // leitura passa (o aviso mora na tela). `undefined` (banco fora) → segue.
+    const suspensa = await escritaEmEmpresaSuspensa({
+      userId: payload.sub,
+      pathname,
+      metodo: request.method,
+      empresaDoCookie: request.cookies.get(CURRENT_EMPRESA_COOKIE)?.value ?? null,
+    })
+    if (suspensa) {
+      return NextResponse.json(
+        { erro: 'Esta empresa está suspensa — modo só-leitura. Nada foi gravado. Fale com o suporte.', code: 'EMPRESA_SUSPENSA' },
+        { status: 403 },
       )
-      response.cookies.delete(COOKIE_NAME)
-      return response
     }
-    const response = NextResponse.redirect(new URL('/login', request.url))
+
+    return NextResponse.next()
+  }
+}
+
+function ehEscritaHttp(metodo: string): boolean {
+  return !['GET', 'HEAD', 'OPTIONS'].includes(metodo.toUpperCase())
+}
+
+function sessaoInvalida(request: NextRequest, isApiPath: boolean): NextResponse {
+  if (isApiPath) {
+    const response = NextResponse.json(
+      { erro: 'Sessão inválida — faça login de novo', code: 'AUTH_INVALID' },
+      { status: 401 },
+    )
     response.cookies.delete(COOKIE_NAME)
     return response
   }
+  const response = NextResponse.redirect(new URL('/login', request.url))
+  response.cookies.delete(COOKIE_NAME)
+  return response
 }
 
 export const config = {

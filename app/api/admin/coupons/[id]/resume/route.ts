@@ -49,7 +49,7 @@ export async function POST(
     data: { status: nextStatus },
   })
 
-  logAdminAudit({
+  await logAdminAudit({
     gerenciadorId: guard.gerenciador.id,
     action: 'COUPON_RESUMED',
     entityType: 'Coupon',

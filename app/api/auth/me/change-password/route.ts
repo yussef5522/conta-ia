@@ -92,7 +92,7 @@ export async function POST(request: NextRequest) {
   await prisma.$transaction([
     prisma.user.update({
       where: { id: user.id },
-      data: { password: newHash, mustChangePassword: false },
+      data: { password: newHash, mustChangePassword: false, senhaUsoUnico: null },
     }),
     // Invalida códigos de reset pendentes (não dá pra reusar)
     prisma.passwordResetCode.updateMany({

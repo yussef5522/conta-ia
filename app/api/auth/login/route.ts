@@ -15,6 +15,7 @@ import bcrypt from 'bcryptjs'
 import { ZodError } from 'zod'
 import { prisma } from '@/lib/db'
 import { signToken, COOKIE_NAME, COOKIE_OPTIONS } from '@/lib/auth'
+import { consumirSenhaDeUsoUnico } from '@/lib/admin/socorro'
 import { loginSchema } from '@/lib/validations/auth'
 import { empresaDoUsuarioParaAuditoria } from '@/lib/auth/empresa-do-usuario'
 import {
@@ -88,6 +89,17 @@ export async function POST(request: NextRequest) {
       // Mensagem genérica intencional (não vaza se email existe ou não)
       return NextResponse.json(
         { erro: 'E-mail ou senha incorretos' },
+        { status: 401 },
+      )
+    }
+
+    // ⭐ R108 (Sprint Admin 2, 02/12/2026) — SENHA DE USO ÚNICO do reset pela ficha: a 1ª entrada com
+    // a temporária a CONSOME (e a troca segue obrigatória); a 2ª é recusada até o usuário trocar.
+    const usoUnico = await consumirSenhaDeUsoUnico(prisma, user.id, user.senhaUsoUnico)
+    if (usoUnico === 'RECUSADA') {
+      recordFailure(composedKey, BACKOFF_WINDOW_MS)
+      return NextResponse.json(
+        { erro: 'Esta senha temporária já foi usada. Peça um novo reset ao suporte.', code: 'SENHA_USO_UNICO_USADA' },
         { status: 401 },
       )
     }

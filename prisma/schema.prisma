@@ -26,6 +26,14 @@ model User {
   // antes do dashboard. Zera após user definir nova senha.
   mustChangePassword Boolean @default(false)
 
+  // ⭐ R108 — SOCORRO COM CRACHÁ (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia.html).
+  // `sessoesValidasDesde`: todo auth_token emitido ANTES deste instante morre no proxy (encerrar
+  // sessões, reset de senha). NULL = nenhuma sessão revogada (ausência ≠ "revoga tudo").
+  sessoesValidasDesde DateTime?
+  // `senhaUsoUnico`: NULL (senha normal) | PENDENTE (temporária do admin, ainda não usada) |
+  // CONSUMIDA (já entrou 1 vez — 2º login com ela é recusado até trocar). CHECK de lista.
+  senhaUsoUnico String?
+
   // Sprint Asaas 3B (31/05/2026) — CPF (11 dígitos) ou CNPJ (14).
   // SÓ dígitos. Coletado no checkout 1ª vez. Não-unique pois cônjuges
   // ou MEI+PF do mesmo CPF podem ter contas separadas.
@@ -141,6 +149,13 @@ model Company {
   // partir desta data. null = sem corte (o padrão). Ver lib/conciliacao/corte-de-epoca.ts —
   // o corte é do que a tela OFERECE, nunca do que existe.
   conciliarAPartirDe DateTime?
+
+  // ⭐ R110 — SUSPENSÃO MANUAL PELO ADMIN (Sprint Admin 2, 02/12/2026): a empresa vira SÓ-LEITURA
+  // (o proxy recusa escrita), nada se apaga, reativar devolve. NULL = não suspensa.
+  // Os três andam juntos (CHECK chk_companies_suspensao_coerente).
+  suspensaEm     DateTime?
+  suspensaMotivo String?
+  suspensaPor    String? // gerenciadorId (não-FK: o rastro guarda o resto)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2269,6 +2284,15 @@ model Subscription {
   planoCatalogoId   String?
   precoContratadoEm DateTime?
 
+  // ⭐ R107 — CORTESIA É BOTÃO COM RASTRO (Sprint Admin 2, 02/12/2026). O benefício MORA no registro;
+  // quem aplica na fatura é a régua (sprint 3) — até lá a ficha diz isso na cara.
+  // Desconto: PERCENT (0 < v ≤ 100) | FIXO (v > 0, em R$/mês). `descontoAte` NULL = pra sempre.
+  descontoTipo  String?
+  descontoValor Decimal?
+  descontoAte   DateTime?
+  // Meses grátis: a cobrança não corre até esta data. NULL = nenhum.
+  mesesGratisAte DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -2308,6 +2332,27 @@ model PlanoCatalogo {
 // Idempotência rígida: asaasEventId UNIQUE garante que mesmo evento
 // não é processado 2x (Asaas envia at-least-once).
 // Auditoria: payload completo guardado pra debug + além dos 14d Asaas.
+/// ⭐⭐ R108 — ENTRAR COMO (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia.html, pino P11).
+/// Uma linha por sessão de socorro: o admin vê o sistema COMO o usuário por no máximo 30 min.
+/// O token de passagem (admin → app) é de USO ÚNICO e só o hash mora aqui. A sessão no app é um
+/// auth_token COMUM do usuário (nunca herda poder de admin) com `imp` = id desta linha e exp = expiraEm.
+model SessaoEntrarComo {
+  id            String    @id @default(cuid())
+  gerenciadorId String
+  userId        String
+  companyId     String
+  tokenHash     String    @unique
+  criadaEm      DateTime  @default(now())
+  expiraEm      DateTime
+  resgatadaEm   DateTime?
+  encerradaEm   DateTime?
+  motivoFim     String? // SAIU | EXPIROU | ADMIN_ENCERROU
+
+  @@index([userId, criadaEm(sort: Desc)])
+  @@index([companyId, criadaEm(sort: Desc)])
+  @@map("sessoes_entrar_como")
+}
+
 model WebhookEvent {
   id String @id @default(cuid())
 
