@@ -50,6 +50,8 @@ interface Conta {
   lastSuccessfulImportAt: string | null
   // ⭐ Série B (29/08/2026) — o saldo bate com o que o banco declarou?
   conferencia: { conferido: boolean; em: string | null; diferenca: number | null; rotulo: string } | null
+  /** ⭐⭐ v11 R127 — o bolso do CDB: saldo DERIVADO (posição do dono + Σ pernas); `saldo: null` = a apurar */
+  bolso?: { saldo: number | null; inicial: number | null; inicialEm: string | null; aplicado: number; resgatado: number; pernas: number } | null
   /** ⭐ 05/09: que número vai GRANDE neste card (ver lib/balance/destaque-do-card.ts) */
   destaque?: { valor: number; rotulo: 'DEVEDOR' | 'CONTABIL'; em: string | null; apoio: string } | null
 }
@@ -272,10 +274,13 @@ export default function ContasPage() {
                         lançamento nenhum. */}
                     <div className="shrink-0 text-right">
                       <div className={`flex items-center justify-end gap-1 font-bold text-lg ${styles.text}`}>
+                        {/* ⭐ v11 R127 — o bolso sem posição informada é "a apurar", nunca R$ 0,00 (ausência ≠ zero) */}
+                        {conta.bolso ? (conta.bolso.saldo != null ? formatBRL(conta.bolso.saldo) : <span data-bolso-a-apurar>a apurar</span>) : <>
                         {(conta.destaque?.valor ?? conta.balance) >= 0
                           ? <ArrowUpRight className="h-4 w-4" />
                           : <ArrowDownRight className="h-4 w-4" />}
                         {formatBRL(conta.destaque?.valor ?? conta.balance)}
+                        </>}
                       </div>
                       {conta.destaque?.rotulo === 'DEVEDOR' && (
                         // ⚠️ DATADO: o devedor é do último documento importado, não de hoje.
@@ -287,6 +292,14 @@ export default function ContasPage() {
                     </div>
                   </div>
 
+                  {/* ⭐⭐ v11 R127 — o BOLSO DO CDB: de onde vem o número (posição do dono + pernas da conciliação) */}
+                  {conta.bolso && (
+                    <p className="mt-1 text-[11px] text-muted-foreground tabular-nums" data-bolso-cdb>
+                      {conta.bolso.inicial != null
+                        ? <>posição {formatBRL(conta.bolso.inicial)} em {conta.bolso.inicialEm?.split('-').reverse().join('/')} · + aplicado {formatBRL(conta.bolso.aplicado)} · − resgatado {formatBRL(conta.bolso.resgatado)} ({conta.bolso.pernas} perna{conta.bolso.pernas === 1 ? '' : 's'} depois dela)</>
+                        : <>sem extrato · informe a posição do CDB (app do banco) numa linha de CDB da <Link href="/conciliacao" className="underline">Conciliação</Link> — {conta.bolso.pernas} perna{conta.bolso.pernas === 1 ? '' : 's'} já ligada{conta.bolso.pernas === 1 ? '' : 's'}</>}
+                    </p>
+                  )}
                   {/* o bloqueio explicado · o contábil visível · o selo junto */}
                   {conta.destaque?.apoio && (
                     <p className="mt-1 text-[11px] text-muted-foreground tabular-nums">{conta.destaque.apoio}</p>

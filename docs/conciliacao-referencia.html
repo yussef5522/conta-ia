@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CONCILIAÇÃO (financeiro) — referência v10 APROVADA</title>
+<title>CONCILIAÇÃO (financeiro) — referência v11 APROVADA</title>
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
 CONCILIAÇÃO — ARQUIVO-LEI v2 · 29/11/2026
@@ -91,6 +91,56 @@ aprendeu nada — precisa que ele aprenda de verdade"; a caixa seguia
 perguntando aluno por aluno: IRONILDA 99,90 · ANGELICA 99,90 · L.A.
 PROJETOS 99,90 · ETIELEN 199,80 · KELLY 27,98).
 v10 APROVADA pelo dono em 03/12 01h49 ("vamos fazer") — R123 + R124.
+
+v11 = CAMPANHA DO CDB AUTOMÁTICO, do pente de 03/12 17h21 (print vivo da
+profit: "conta coloca dinheiro pra CDB automático e depois volta, várias
+vezes — isso vai bagunçar nossa entrada total de quanto foi vendido") +
+dossiê de 17h32.
+v11 APROVADA pelo dono em 03/12 17h36 ("ok vamos fazer") — R125 + R126 +
+R127.
+
+R125 — O SWEEP NUNCA É VENDA (regra de ferro, como a D18). O detector de
+      CDB que JÁ EXISTE (detectCdbNature — determinístico, por texto
+      declarado: APLICACAO AUTOMATICA CDB · RESGATE CDB AUTOMATICO ·
+      RESGATE AUTOMATICO CDB) passa a falar NA MESA: a linha chega com
+      etiqueta própria CDB ⇄ BOLSO e o palpite CERTO — resgate →
+      "Resgate de Aplicação (entrada)", aplicação → "Aplicação
+      Financeira (saída)" (as categorias de TRANSFERÊNCIA que já
+      existem e já saem do DRE e do fluxo por categoria, sem precisar
+      de par). Entram no lote num GRUPO PRÓPRIO da prévia. E as duas
+      travas que desarmam a bomba em cadeia do dossiê:
+      ① categoria de RECEITA numa linha que o detector marca como sweep
+        exige DUPLA CONFIRMAÇÃO explícita ("o texto diz CDB — é venda
+        mesmo?") — o dono manda, mas nunca por engano;
+      ② regra/família NUNCA nasce de linha-sweep com categoria de
+        venda — o aprendizado de um gesto não aprende o erro.
+
+R126 — A PORTA QUE FALTAVA NO MENU. O seletor de categoria da mesa só
+      mostrava receita na entrada e despesa na saída — por isso o
+      primeiro botão do resgate era "Receita Cartão". O menu ganha a
+      seção TRANSFERÊNCIAS E APLICAÇÕES nas DUAS direções, com o selo
+      NÃO AFETA DRE — sempre acessível, pra qualquer linha (dinheiro
+      que muda de bolso nunca mais fica sem porta).
+
+R127 — O BOLSO VISÍVEL. Conta-bolso "CDB · Banrisul" (o accountType
+      INVESTMENT que já existe, SEM extrato, fora do caixa): cada
+      aplicação/resgate confirmado alimenta o saldo do bolso — saldo =
+      posição inicial (INFORMADA PELO DONO, porta na tela: o dossiê
+      provou que o bolso tinha saldo antes de julho) + Σ das pernas.
+      Rendimento/IOF, quando aparecerem no extrato, vão pra Receita
+      Financeira / despesa (o detector já separa). O /cdb-reclass
+      continua existindo mas passa a gravar PELA PORTA ÚNICA (/resolver,
+      com rastro) — hoje ele escreve direto no banco sem rastro e sem
+      ensinar nada.
+
+      BASE REAL (dossiê 03/12): profit · Banrisul — novembro: 11
+      resgates +77.595,09 · 6 aplicações −36.995,76 · 17 abertas na
+      caixa · receita do mês 115.903,56 (confirmar errado = novembro
+      67% maior) · estrago até hoje R$ 0,00 (julho foi classificado
+      certo) · bolso implícito −40.599,33 no mês (tinha saldo antes de
+      julho — posição inicial é do dono) · máximo de 1 linha por dia no
+      dado medido · caçula: zero linhas de CDB. A lei vale pro sistema
+      inteiro: banco novo = texto novo no detector declarado.
 
 R123 — APRENDE A FAMÍLIA, NÃO SÓ A PESSOA. A v9 aprende por pagador —
       e a academia tem 194 pagadores pagando A MESMA COISA: aprender
@@ -647,6 +697,7 @@ body{background:#F4F5F7;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
 .m-parc{background:linear-gradient(135deg,#3B82F6,#1D4ED8)}
 .m-apo{background:linear-gradient(135deg,#14B8A6,#0F766E)}
 .m-c61{background:linear-gradient(135deg,#6366F1,#4338CA)}
+.m-cdb{background:linear-gradient(135deg,#14B8A6,#4338CA)}
 .ctp{font-size:9px;font-weight:900;border-radius:999px;padding:3px 8px;letter-spacing:.4px;white-space:nowrap}
 .tt-par{background:rgba(59,130,246,.2);color:#93C5FD}
 .tt-fat{background:rgba(6,182,212,.2);color:#67E8F9}
@@ -896,6 +947,45 @@ dialog p{font-size:13.5px;color:#5A6475;margin-bottom:6px}
 </div>
 </div>
 
+<section class="secao" id="t1g"><div class="rot">TELA 1G — O BOLSO DO CDB (R125 · R126 · R127)</div></section>
+<div class="secao" style="padding-bottom:8px">
+<div class="mesa" id="w1g">
+
+  <div class="mrow">
+    <div class="lado banco"><div class="topo1"><span class="bq b-ban">BANRISUL</span><span>25/11 · ENTRADA</span></div>
+      <div class="ds">RESGATE CDB AUTOMATICO</div><div class="vl" style="color:#047857">+ R$ 2.295,09</div></div>
+    <div class="meio"><button class="okc">OK<br>⏎</button><span class="mk">confirmar</span></div>
+    <div class="lado sist"><span class="modo m-cdb">CDB ⇄ BOLSO <i style="font-style:normal;opacity:.75">⌄</i></span>
+      <div class="linha-alvo"><div class="alvo">Resgate de Aplicação (entrada)</div><div class="dinheiro num">R$ 2.295,09</div></div>
+      <div class="sub2">bolso CDB Banrisul → conta corrente</div>
+      <div class="evid"><span class="selo2 ng">NÃO AFETA DRE</span><span class="selo2 ros">NUNCA É VENDA</span><span class="ev rox">⚙ família CDB</span></div>
+      <div class="sub2" style="margin-top:7px">bolso CDB: <b style="cursor:pointer;color:#6D28D9">informar posição inicial →</b></div></div>
+  </div>
+
+  <div class="cconf" style="max-width:880px"><span>o texto diz CDB — é venda mesmo?</span><b class="sim" style="background:linear-gradient(135deg,#34D399,#0F766E)">voltar</b><b class="nao">sim, é venda</b></div>
+
+  <div class="previa" style="margin:14px 0;max-width:880px">
+    <div class="pvh"><b>CATEGORIA ⌄</b></div>
+    <div class="cnc-chips" style="margin-top:10px"><span class="fchip">Receita Cartão</span><span class="fchip">Receita de Mensalidades</span><span class="fchip">buscar categoria…</span></div>
+    <div class="pvh" style="border-bottom:0;padding-top:10px"><b style="font-size:11px;color:#6D28D9">TRANSFERÊNCIAS E APLICAÇÕES</b><span class="selo2 ng">NÃO AFETA DRE</span></div>
+    <div class="cnc-chips"><span class="fchip on">✓ Resgate de Aplicação (entrada)</span><span class="fchip">Aplicação Financeira (saída)</span><span class="fchip">é transferência minha</span></div>
+  </div>
+
+  <div class="previa">
+    <div class="pvh"><b>REVISAR O LOTE</b><span class="num">17 prontas · 1 família</span></div>
+    <div class="pgrp">
+      <div class="pgh"><span class="ev rox">⚙ CDB AUTOMÁTICO · bolso Banrisul</span><span class="lcat">Transferências e Aplicações</span><span class="pgn num">17 linhas</span><span class="pgs num">+77.595,09 · −36.995,76</span></div>
+      <div class="pline"><span class="cb on"></span><span class="pld">25/11 · RESGATE CDB AUTOMATICO</span><span class="lcat">Resgate de Aplicação</span><b class="num">+ 2.295,09</b></div>
+      <div class="pline"><span class="cb on"></span><span class="pld">26/11 · APLICACAO AUTOMATICA CDB</span><span class="lcat">Aplicação Financeira</span><b class="num">− 102,01</b></div>
+      <div class="pline"><span class="cb on"></span><span class="pld">24/11 · RESGATE CDB AUTOMATICO</span><span class="lcat">Resgate de Aplicação</span><b class="num">+ 12.410,00</b></div>
+      <div class="pmais">▸ mais 14</div>
+    </div>
+    <div class="pfoot"><span class="num"><b>17 marcadas</b> · entra 77.595,09 · sai 36.995,76</span><span class="pok">✓ confirmar 17</span><span class="voltar" style="margin-left:0">não</span></div>
+  </div>
+
+</div>
+</div>
+
 <section class="secao" id="t2"><div class="rot">TELA 2 — MODO TURBO (um por vez, ⏎ avança — a arma que nenhum concorrente tem)</div></section>
 <div class="secao" style="padding-bottom:8px">
 <div class="turbo">
@@ -1093,6 +1183,20 @@ const R124={minItens:5,multiploDaMediana:3,desmarcadaDestacada:true,conviveComFo
  sugereNuncaDecide:true};
 const farolValor=(v,med,n)=>n>=5&&v>med*3;
 const LOTE_V10={n:38,marcadas:37,mediana:99.90,fora:5000.00,planoMaior:199.80};
+
+/* ── v11: o bolso do CDB (R125/R126/R127) ── */
+const R125={detectorDeclarado:true,detectorJaExiste:'detectCdbNature',
+ palpiteCerto:{resgate:'Resgate de Aplicação (entrada)',aplicacao:'Aplicação Financeira (saída)'},
+ grupoDasCategorias:'TRANSFERENCIA',saiDoDrePorCategoria:true,semPrecisarDePar:true,
+ loteGrupoProprio:true,nuncaVendaSemDupla:true,regraNuncaNasceDeSweepComVenda:true,
+ variantes:['APLICACAO AUTOMATICA CDB','RESGATE CDB AUTOMATICO','RESGATE AUTOMATICO CDB']};
+const R126={menuGanhaTransferencias:true,nasDuasDirecoes:true,seloNaoAfetaDre:true,
+ incomeOnlyMorre:true,sempreAcessivel:true};
+const R127={bolsoTipo:'INVESTMENT',semExtrato:true,foraDoCaixa:true,
+ saldo:'posição inicial informada pelo dono + soma das pernas',inicialDoDono:true,
+ cdbReclassPelaPortaUnica:true,rendimento:'RECEITAS_FINANCEIRAS',iof:'despesa'};
+const CDB_NOV={resgates:11,vResg:77595.09,aplicacoes:6,vAplic:36995.76,abertas:17,
+ receitaNov:115903.56,bolsoMes:-40599.33,estragoAteHoje:0};
 const DESFAZER_DEVOLVE={contaAberta:true,dataOriginal:true,notaLimpa:true,filhoMorre:true,
  linhaVoltaPraMesa:true,statusVolta:true,rastroComUsuario:true,
  categoriaFica:true,categoriaAnteriorNoRastro:true,
@@ -1291,6 +1395,21 @@ const PINOS=[
     && farolValor(L.planoMaior,L.mediana,L.n)===false
     && farolValor(L.fora,L.mediana,4)===false
     && L.n-L.marcadas===1;}],
+ ['P41 R125 o sweep nunca é venda: detector declarado (o que já existe), palpite certo pras categorias de TRANSFERÊNCIA (saem do DRE sem par), lote em grupo próprio, venda em sweep só com dupla confirmação, regra NUNCA nasce de sweep+venda, 3 variantes cobertas',()=>{
+   return R125.detectorDeclarado && R125.detectorJaExiste==='detectCdbNature'
+    && /Resgate de Aplicação/.test(R125.palpiteCerto.resgate) && /Aplicação Financeira/.test(R125.palpiteCerto.aplicacao)
+    && R125.grupoDasCategorias==='TRANSFERENCIA' && R125.saiDoDrePorCategoria && R125.semPrecisarDePar
+    && R125.loteGrupoProprio && R125.nuncaVendaSemDupla && R125.regraNuncaNasceDeSweepComVenda
+    && R125.variantes.length===3;}],
+ ['P42 R126 a porta que faltava: o menu de categoria ganha TRANSFERÊNCIAS E APLICAÇÕES nas duas direções, com selo NÃO AFETA DRE, sempre acessível — entrada só-receita morre',()=>{
+   return R126.menuGanhaTransferencias && R126.nasDuasDirecoes && R126.seloNaoAfetaDre
+    && R126.incomeOnlyMorre && R126.sempreAcessivel;}],
+ ['P43 R127 o bolso visível: conta INVESTMENT sem extrato fora do caixa, saldo = inicial do dono + Σ pernas, cdb-reclass passa pela porta única, rendimento → receita financeira — e os números reais fecham (77.595,09 − 36.995,76 = 40.599,33; errar = +67% na receita de novembro)',()=>{
+   return R127.bolsoTipo==='INVESTMENT' && R127.semExtrato && R127.foraDoCaixa && R127.inicialDoDono
+    && R127.cdbReclassPelaPortaUnica && R127.rendimento==='RECEITAS_FINANCEIRAS'
+    && Math.abs((CDB_NOV.vResg-CDB_NOV.vAplic)-(-CDB_NOV.bolsoMes))<0.005
+    && Math.abs(CDB_NOV.vResg/CDB_NOV.receitaNov-0.6695)<0.005
+    && CDB_NOV.abertas===CDB_NOV.resgates+CDB_NOV.aplicacoes && CDB_NOV.estragoAteHoje===0;}],
 ];
 function rodaPinos(){const f=[];for(const[n,fn]of PINOS){let ok=false;try{ok=!!fn()}catch(e){ok=false}if(!ok)f.push(n)}
  if(f.length)throw new Error('PINOS FALHARAM: '+f.join(' | '));return 'PINOS OK'}

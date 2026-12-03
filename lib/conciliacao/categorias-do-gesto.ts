@@ -26,6 +26,8 @@
 export const GRUPO_RETIRADA = 'DISTRIBUICAO_LUCROS'
 
 /** a fila de triagem nunca é DESTINO — escolher "a classificar" não classifica nada */
+import { SECAO_DE_TRANSFERENCIAS, SELO_NAO_AFETA_DRE } from '@/lib/cdb/detect'
+
 export const GRUPO_A_CLASSIFICAR = 'A_CLASSIFICAR'
 
 export interface CategoriaDoMenu {
@@ -42,6 +44,8 @@ export interface SecaoDoMenu {
   titulo: string
   /** ⭐ a frase que diz o que aquela classe É — sem ela a seção vira enfeite */
   ajuda?: string
+  /** ⭐ R126 — o selo curto da seção ("NÃO AFETA DRE") */
+  selo?: string
   itens: CategoriaDoMenu[]
 }
 
@@ -94,6 +98,29 @@ export function secoesDoMenu(
     { titulo: '🏷 receita', itens: receita },
     { titulo: '🏦 aporte / liberação de empréstimo', ajuda: 'entra no caixa e não é venda — fica fora da receita', itens: aporte },
   ].filter((s) => s.itens.length > 0)
+}
+
+/**
+ * ⭐⭐ R126 — A PORTA QUE FALTAVA (v11, 03/12/2026). O menu da MESA só mostrava receita na entrada e
+ * despesa na saída — por isso o 1º botão do RESGATE CDB era "Receita Cartão", e as categorias certas
+ * ("Resgate de Aplicação (entrada)", "Aplicação Financeira (saída)") não tinham porta nenhuma.
+ * A seção TRANSFERÊNCIAS E APLICAÇÕES vem DEPOIS das de sempre, nas DUAS direções, pra QUALQUER linha:
+ * tudo do grupo TRANSFERENCIA (sai do DRE e do fluxo pela categoria — `CATEGORIA_DE_TRANSFERENCIA_PROPRIA`).
+ *
+ * ⚠️ Porta própria da mesa (`secoesDaMesa`), não dentro de `secoesDoMenu`: a tela antiga (intocada até
+ * a faxina) e o seletor de DESPESAS também leem `secoesDoMenu`, e lá transferência não é destino.
+ */
+export function secaoDeTransferencias(categorias: readonly CategoriaDoMenu[]): SecaoDoMenu | null {
+  const itens = categorias.filter((c) => c.isActive !== false && c.dreGroup === GRUPO_TRANSFERENCIA).sort(porNome)
+  return itens.length ? { titulo: SECAO_DE_TRANSFERENCIAS, ajuda: 'dinheiro que muda de bolso — não é venda nem despesa', selo: SELO_NAO_AFETA_DRE, itens } : null
+}
+
+export const GRUPO_TRANSFERENCIA = 'TRANSFERENCIA'
+
+/** ⭐ R126 — o menu da MESA: as seções de sempre + transferências e aplicações (sempre, nas duas direções) */
+export function secoesDaMesa(categorias: readonly CategoriaDoMenu[], sentido: 'SAIDA' | 'ENTRADA'): SecaoDoMenu[] {
+  const t = secaoDeTransferencias(categorias)
+  return t ? [...secoesDoMenu(categorias, sentido), t] : secoesDoMenu(categorias, sentido)
 }
 
 /** ⭐ quantas opções o menu oferece de fato — o número que o guard cobra */

@@ -110,6 +110,10 @@ export function corpoDoGesto(
   delete alvo.regraRotulo
   delete alvo.familia
   delete alvo.familiaNoLote
+  // ⭐ R125 — a etiqueta e o bolso do CDB são da tela (a trava e o vínculo o servidor decide sozinho)
+  delete alvo.cdb
+  delete alvo.bolso
+  delete alvo.bolsoSaldo
   return JSON.parse(JSON.stringify({ empresaId, txId, acao, ...alvo }))
 }
 

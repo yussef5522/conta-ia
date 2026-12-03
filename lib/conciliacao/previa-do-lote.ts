@@ -23,7 +23,11 @@ export const LOTE_MAXIMO = 200
 export const LINHAS_VISIVEIS = 3
 export const FORA_DO_PADRAO = { minimo: 5, dominante: 0.6, fatiaDoPadrao: 0.1 } as const
 
-export interface LinhaDaPrevia { id: string; data: string; descricao: string; valor: number; palpite: PalpiteDaLinha }
+export interface LinhaDaPrevia {
+  id: string; data: string; descricao: string; valor: number; palpite: PalpiteDaLinha
+  /** ⭐ v11 — o sentido da linha (o grupo do CDB soma entrada e saída SEPARADAS) */
+  sentido?: 'ENTRADA' | 'SAIDA'
+}
 export interface GrupoDaPrevia {
   chave: string
   /** o nome da regra ("STONE CRED VISA", "R C A") — o que o dono reconhece */
@@ -39,6 +43,8 @@ export interface GrupoDaPrevia {
   motivoDoFora: ReadonlyMap<string, 'FORMA' | 'VALOR'>
   /** ⭐ R123 — o grupo é uma família (operação + conta + direção), não um pagador */
   familia: boolean
+  /** ⭐⭐ v11 R125 — o grupo do CDB automático (o bolso): pílula de categoria POR LINHA, entrada e saída separadas */
+  cdb: boolean
 }
 
 /** a forma da descrição: maiúsculas, cada número vira `#`, espaços colapsados */
@@ -103,6 +109,7 @@ export function gruposDaPrevia(linhas: readonly LinhaDaPrevia[], filtro?: string
   const grupos = [...por.entries()].map(([chave, ls]): GrupoDaPrevia => {
     const p = ls[0]!.palpite
     const propria = chave === GRUPO_DA_PROPRIA_EMPRESA
+    const cdb = p.alvo.cdb === 'RESGATE' || p.alvo.cdb === 'APLICACAO'
     const porForma = foraDoPadrao(ls)
     const porValor = foraPeloValor(ls)
     const motivo = new Map<string, 'FORMA' | 'VALOR'>()
@@ -113,13 +120,14 @@ export function gruposDaPrevia(linhas: readonly LinhaDaPrevia[], filtro?: string
     return {
       chave,
       rotulo: typeof p.alvo.regraRotulo === 'string' && p.alvo.regraRotulo ? p.alvo.regraRotulo : semIcone(p.familia),
-      categoria: propria ? 'TRANSFERÊNCIA ⇄' : chave.startsWith('acao:') ? 'cada linha com o seu alvo' : p.titulo,
+      categoria: propria ? 'TRANSFERÊNCIA ⇄' : cdb ? CATEGORIA_DO_GRUPO_CDB : chave.startsWith('acao:') ? 'cada linha com o seu alvo' : p.titulo,
       propriaEmpresa: propria,
       selo: propria ? SELO_DA_PROPRIA_EMPRESA : null,
       linhas: [...porData.filter((l) => fora.has(l.id)), ...porData.filter((l) => !fora.has(l.id))],
       foraDoPadrao: fora,
       motivoDoFora: motivo,
       familia: p.alvo.familia === true,
+      cdb,
     }
   })
   // os grupos maiores primeiro; a trava de ouro fecha a lista (é a única que não é receita/despesa)
@@ -129,7 +137,8 @@ export function gruposDaPrevia(linhas: readonly LinhaDaPrevia[], filtro?: string
 /** o cabeçalho da prévia: "35 prontas · 3 regras" · "38 prontas · 1 família" · "40 prontas · 2 regras · 1 família" */
 export function cabecalhoDaPrevia(grupos: readonly GrupoDaPrevia[]): string {
   const n = grupos.reduce((s, g) => s + g.linhas.length, 0)
-  const f = grupos.filter((g) => g.familia).length
+  // ⭐ v11 — o grupo do CDB conta como família (lei TELA 1G: "17 prontas · 1 família")
+  const f = grupos.filter((g) => g.familia || g.cdb).length
   const r = grupos.length - f
   const partes = [`${n} pronta${n === 1 ? '' : 's'}`]
   if (r || !f) partes.push(`${r} regra${r === 1 ? '' : 's'}`)
@@ -147,6 +156,20 @@ const r2 = (n: number) => Math.round(n * 100) / 100
 /** a soma de UM grupo — só as marcadas (o número do cabeçalho recalcula vivo) */
 export function somaDoGrupo(g: GrupoDaPrevia, marcadas: ReadonlySet<string>): number {
   return r2(g.linhas.reduce((s, l) => s + (marcadas.has(l.id) ? Math.abs(l.valor) : 0), 0))
+}
+
+/** ⭐ v11 R125 — o grupo do CDB: a categoria do grupo e a de cada linha (sem o "(entrada)/(saída)") */
+export const CATEGORIA_DO_GRUPO_CDB = 'Transferências e Aplicações'
+export const categoriaCurta = (titulo: string) => titulo.replace(/\s*\((entrada|saída)\)\s*$/i, '').trim()
+
+/** ⭐ v11 R125 — entrada e saída SEPARADAS (só as marcadas): "+77.595,09 · −36.995,76" — nunca somadas juntas */
+export function somaPorSentido(linhas: readonly LinhaDaPrevia[], marcadas: ReadonlySet<string>): { entra: number; sai: number } {
+  let entra = 0, sai = 0
+  for (const l of linhas) {
+    if (!marcadas.has(l.id)) continue
+    if ((l.sentido ?? (l.valor < 0 ? 'SAIDA' : 'ENTRADA')) === 'SAIDA') sai += Math.abs(l.valor); else entra += Math.abs(l.valor)
+  }
+  return { entra: r2(entra), sai: r2(sai) }
 }
 
 /** o rodapé: quantas marcadas e quanto somam (o botão "✓ confirmar N" lê daqui) */

@@ -26,6 +26,8 @@ export const schemaDoResolver = z.object({
   categoryId: z.string().optional(),
   /** ⭐ R65 (25/11) — o dono confirmou o palpite "juros de cheque especial": vira regra da conta */
   aprenderCheque: z.boolean().optional(),
+  /** ⭐⭐ R125 ① — a dupla confirmação da venda em linha de sweep do CDB (sem ela o resolver recusa) */
+  vendaEmSweep: z.literal(true).optional(),
   estornoDeTxId: z.string().optional(),
   parTxId: z.string().optional(),
   /** ⭐ o(s) alvo(s) do CASAR quando o palpite já os traz POR ID (20/09) */

@@ -6,6 +6,7 @@
  */
 import { parDeLei as parDeLeiDoDinheiro, type LinhaDoPar } from '@/lib/transfers/pareador-de-lei'
 import { numeroDeNota } from '@/lib/contas-pagar/busca'
+import { ETIQUETA_DO_CDB } from '@/lib/cdb/detect'
 
 export const fmt = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 export const r2 = (n: number) => Math.round(n * 100) / 100
@@ -121,8 +122,8 @@ export function porqueZero(q: string, total: number): string {
  * ⭐⭐ v3 CLAREZA — a ETIQUETA DE MODO abre toda resposta (o rótulo repetido "O SISTEMA RESPONDE"
  * morreu dos cartões). A cor diz o TIPO num golpe; as cores moram em `VIDA.modo` (pele-da-mesa).
  */
-export type ModoDaResposta = 'CASAR_CONTA' | 'CATEGORIA' | 'PAR' | 'REGRA_TUA' | 'SOMA_FECHA' | 'LIGA_2_LINHAS' | 'RESPONDER' | 'FEITA' | 'SOCIO' | 'FATURA' | 'PARCELA' | 'APORTE' | 'CONTA_GARANTIDA'
-export type TomDoModo = 'ver' | 'amb' | 'rox' | 'ind' | 'ros' | 'fat' | 'parc' | 'apo' | 'c61'
+export type ModoDaResposta = 'CASAR_CONTA' | 'CATEGORIA' | 'PAR' | 'REGRA_TUA' | 'SOMA_FECHA' | 'LIGA_2_LINHAS' | 'RESPONDER' | 'FEITA' | 'SOCIO' | 'FATURA' | 'PARCELA' | 'APORTE' | 'CONTA_GARANTIDA' | 'CDB'
+export type TomDoModo = 'ver' | 'amb' | 'rox' | 'ind' | 'ros' | 'fat' | 'parc' | 'apo' | 'c61' | 'cdb'
 export const ETIQUETAS: Readonly<Record<ModoDaResposta, { texto: string; tom: TomDoModo }>> = {
   CASAR_CONTA: { texto: 'CASAR CONTA', tom: 'ver' },
   CATEGORIA: { texto: 'CATEGORIA', tom: 'amb' },
@@ -139,6 +140,8 @@ export const ETIQUETAS: Readonly<Record<ModoDaResposta, { texto: string; tom: To
   PARCELA: { texto: 'PARCELA', tom: 'parc' },
   APORTE: { texto: 'APORTE', tom: 'apo' },
   CONTA_GARANTIDA: { texto: 'CONTA GARANTIDA', tom: 'c61' },
+  /** ⭐⭐ v11 R125 — o sweep do CDB tem etiqueta própria (lei `.m-cdb`: teal → índigo) */
+  CDB: { texto: 'CDB ⇄ BOLSO', tom: 'cdb' },
 }
 /** o gesto (palpite ou alternativa escolhida) → o MODO da resposta */
 export function modoDaResposta(x: {
@@ -159,6 +162,8 @@ export function modoDaResposta(x: {
   }
   const a = x.acao ?? null
   if (!a) return 'RESPONDER'
+  // ⭐ v11 R125 — o palpite do detector do CDB (antes da regra: o sweep nunca é regra tua nem venda)
+  if (x.familia === ETIQUETA_DO_CDB) return 'CDB'
   if (/REGRA APRENDIDA/.test(x.familia ?? '')) return 'REGRA_TUA'
   if (a === 'CASAR_PAGAR' || a === 'CASAR_RECEBER') return (x.contas ?? 1) > 1 ? 'SOMA_FECHA' : 'CASAR_CONTA'
   if (a === 'ESTORNO') return x.ligaLinha ? 'LIGA_2_LINHAS' : 'CATEGORIA'

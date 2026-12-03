@@ -54,13 +54,14 @@ const pFam = (valor: number) => escolherPalpite([palpiteDaFamilia(regrasCom(), {
 
 describe('a lei v10 é a aprovada e roda', () => {
   it('título v10 + TELA 1F + 40 pinos OK; o farol da lib = o da lei', () => {
-    expect(LEI).toContain('<title>CONCILIAÇÃO (financeiro) — referência v10 APROVADA</title>')
+    // a lei é UMA (o arquivo versionado): a v11 (03/12 17h36) segue trazendo a tela e os pinos desta campanha
+    expect(LEI).toContain('<title>CONCILIAÇÃO (financeiro) — referência v11 APROVADA</title>')
     expect(LEI).toContain('id="w1f"')
     const ctx: Record<string, unknown> = { console: { log: () => {} } }
     vm.createContext(ctx)
     vm.runInContext(`${SCRIPT}\n;globalThis.__r=rodaPinos();globalThis.__n=PINOS.length;globalThis.__f=farolValor;globalThis.__R=R124;globalThis.__L=LOTE_V10`, ctx)
     expect(ctx.__r).toBe('PINOS OK')
-    expect(ctx.__n).toBe(40)
+    expect(ctx.__n).toBe(43)
     const leiFarol = ctx.__f as (v: number, m: number, n: number) => boolean
     for (const [v, m, n] of [[5000, 99.9, 38], [199.8, 99.9, 38], [5000, 99.9, 4], [299.7, 99.9, 5], [299.71, 99.9, 5], [0, 0, 9]]) expect(farolValor(v!, m!, n!)).toBe(leiFarol(v!, m!, n!))
     const R = ctx.__R as { minItens: number; multiploDaMediana: number }

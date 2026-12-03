@@ -9,7 +9,7 @@
  * ⛔ R87: os gestos saem pelas MESMAS portas do botão velho (`/api/conciliacao/resolver`,
  * `/conciliation/apply-active-transfers`, `/transferencias/[g]/unpair`, `/fluxo-caixa/fila`).
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { fetchComTimeout } from '@/lib/http/fetch-com-timeout'
 import { PELE, ACABAMENTO, VIDA, CONCILIADAS, PREVIA } from '@/lib/conciliacao/pele-da-mesa'
@@ -22,6 +22,8 @@ import { opcoesDeContrato, opcoesDeAporte, type EmprestimoDaLista, type Investim
 import { LinhaDaMesa, LadoDoBanco, EtiquetaDeModo, Selo, SeloCurto, Opcao, alternativasDoSentido, type ApoioDaMesa, type Execucao, type LinhaDaCaixaDTO } from './linha-da-mesa'
 import { SocioNaMesa } from './socio-na-mesa'
 import { PreviaDoLote } from './previa-do-lote'
+import { TravaDaVenda } from './trava-da-venda'
+import { CODIGO_DA_VENDA_EM_SWEEP } from '@/lib/cdb/detect'
 import { gruposDaPrevia, chaveDoGrupo, confirmarEmFatias, type PlacarDoLote } from '@/lib/conciliacao/previa-do-lote'
 import { familiaDaDescricao, contagemDaFamilia, nomeDaFamilia, TIPO_FAMILIA, ETIQUETA_DA_FAMILIA } from '@/lib/conciliacao/familia'
 import { daFamiliaNoLote } from '@/lib/conciliacao/prontos'
@@ -61,6 +63,8 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
   const [ocupado, setOcupado] = useState<string | null>(null)
   const [erros, setErros] = useState<Record<string, string>>({})
   const [pedeCat, setPedeCat] = useState<Record<string, boolean>>({})
+  /** ⭐ v11 R125 ① — a venda em linha de sweep que o servidor recusou: a pergunta fica embaixo da linha */
+  const [travaVenda, setTravaVenda] = useState<Record<string, { e: Execucao; categoriaAnterior: string | null }>>({})
   // ⭐ v7 R117 — os grupos da conta garantida que o dono mandou tratar um a um
   const [separados, setSeparados] = useState<ReadonlySet<string>>(new Set())
   const [feitos, setFeitos] = useState<Feito[]>([])
@@ -223,6 +227,8 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
        * pílula da que perdeu o nome vira âmbar) e a coluna abre o "dar nome" ali mesmo.
        */
       if (code === 'PEDE_CATEGORIA') { setPedeCat((x) => ({ ...x, [l.id]: true })); void carregar() }
+      // ⭐ R125 ① — a recusa da venda em sweep vira a PERGUNTA (voltar é o caminho fácil); nada gravou
+      if (code === CODIGO_DA_VENDA_EM_SWEEP) { setTravaVenda((x) => ({ ...x, [l.id]: { e, categoriaAnterior } })); return }
       setErros((x) => ({ ...x, [l.id]: err instanceof Error ? err.message : 'Não gravou.' }))
     } finally { setOcupado(null) }
   }, [empresaId, nomeDoDono, carregar])
@@ -265,7 +271,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
 
   /** as linhas que a prévia mostra: os prontos de AGORA (nada fora deles viaja) */
   const gruposDaVez = useMemo(() => previa
-    ? gruposDaPrevia(prontos.filter((l) => !!l.palpite).map((l) => ({ id: l.id, data: l.data, descricao: l.descricao, valor: l.valor, palpite: l.palpite! })), previa.filtro)
+    ? gruposDaPrevia(prontos.filter((l) => !!l.palpite).map((l) => ({ id: l.id, data: l.data, descricao: l.descricao, valor: l.valor, sentido: l.sentido, palpite: l.palpite! })), previa.filtro)
     : [], [previa, prontos])
 
   /** ⭐ R122 — grava as MARCADAS pelo lote de sempre, em fatias de 200 (idempotente no servidor) */
@@ -358,10 +364,22 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
     <LinhaDaContaGarantida key={l.id} g={grupoDaCabeca.get(l.id)!} apoio={apoio} ativa={!palco && modo === 'mesa' && i === ativa} ocupado={ocupado === l.id} erro={erros[l.id] || null}
       onExecutar={(e) => void executar(e, l, null)} onFocar={() => setAtiva(i)} onSeparar={() => setSeparados((x) => new Set([...x, grupoDaCabeca.get(l.id)!.chave]))} />
   ) : (
-    <LinhaDaMesa key={l.id} l={l} apoio={apoio} par={parDaLinha.get(l.id) ?? null} desconhecido={desconhecidos.has(l.id)}
+    <Fragment key={l.id}>
+    <LinhaDaMesa l={l} apoio={apoio} par={parDaLinha.get(l.id) ?? null} desconhecido={desconhecidos.has(l.id)}
       ativa={!palco && modo === 'mesa' && i === ativa} palco={palco} ocupado={ocupado === l.id} erro={erros[l.id] || null} pedeCategoria={!!pedeCat[l.id]}
       onExecutar={(e, ln, cat) => void executar(e, ln, cat)} onFocar={() => setAtiva(i)} trocaPedida={troca?.id === l.id ? troca.n + troca.seq * 0 : null}
       quasePedido={quasePedido?.id === l.id ? { n: quasePedido.n, seq: quasePedido.seq } : null} onDarNome={darNome} />
+    {travaVenda[l.id] && (
+      <TravaDaVenda ocupado={ocupado === l.id}
+        onVoltar={() => setTravaVenda(({ [l.id]: _fora, ...resto }) => resto)}
+        onVenda={() => {
+          const t = travaVenda[l.id]!
+          setTravaVenda(({ [l.id]: _fora, ...resto }) => resto)
+          // ⭐ a dupla confirmação viaja no corpo: o resolver grava (o dono manda) e o aprender a recusa
+          if (t.e.tipo === 'GESTO') void executar({ ...t.e, corpo: { ...t.e.corpo, vendaEmSweep: true } }, l, t.categoriaAnterior)
+        }} />
+    )}
+    </Fragment>
   )
 
   /** ⭐⭐ v4 R101 — o painel do sócio abre NA LINHA (o banco à esquerda, a retirada à direita), nunca no topo */

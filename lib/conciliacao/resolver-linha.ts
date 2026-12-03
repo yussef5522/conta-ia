@@ -35,6 +35,8 @@ import { recomputeVendasSeVenda } from '@/lib/vendas/recompute-hook'
 import { conviteDaPonte } from './convite-da-ponte'
 import { acaoValePraSentido, precisaCasarComOSentido, sentidoDaLinha, type AcaoDoBalcao } from './caixa-de-entrada'
 import { reconcileTransactions, ReconciliationError } from './reconcile'
+import { sweepDaLinha, detectCdbNature, TRAVA_DA_VENDA_EM_SWEEP, CODIGO_DA_VENDA_EM_SWEEP } from '@/lib/cdb/detect'
+import { dadosDaPernaDoBolso } from '@/lib/cdb/bolso'
 import type { MotivoDaDiferenca } from './regua-da-diferenca'
 import type { AuthContext } from '@/lib/auth/rbac'
 import { logAudit } from '@/lib/audit'
@@ -89,6 +91,8 @@ export interface ResolverInput {
   categoryId?: string
   /** ⭐ R65 (25/11) — veio do palpite de juros de cheque especial: confirmar vira regra (conta + descrição) */
   aprenderCheque?: boolean
+  /** ⭐⭐ R125 ① — a DUPLA confirmação: o dono disse "sim, é venda" numa linha que o detector marca como sweep */
+  vendaEmSweep?: boolean
   /** a saída original que este crédito estorna */
   estornoDeTxId?: string
   /** o par da transferência (a linha da outra conta) */
@@ -229,6 +233,8 @@ export async function resolverLinha(input: ResolverInput, db: PrismaClient = def
         saiuDaCaixa: r.saiuDaCaixa,
         ...(input.contaIds?.length ? { contaIds: input.contaIds } : {}),
         ...(input.categoryId ? { categoryId: input.categoryId } : {}),
+        // ⭐ R125 — a venda em sweep fica ESCRITA no rastro (o dono mandou, nunca por engano)
+        ...(input.vendaEmSweep === true ? { vendaEmSweep: true } : {}),
         ...(input.diferencaAceita !== undefined ? { diferencaAceita: input.diferencaAceita, motivoDaDiferenca: input.motivoDaDiferenca ?? null } : {}),
         ...(input.distanciaAceita !== undefined ? { distanciaAceita: input.distanciaAceita } : {}),
         // ⭐ o carimbo no rastro: "o gesto resolveu E marcou" vs "marcou antes" vs "falhou"
@@ -328,7 +334,28 @@ async function executarGesto(input: ResolverInput, db: PrismaClient): Promise<Re
     case 'CATEGORIA':
     case 'RECEBIMENTO_VENDA': {
       if (!input.categoryId) throw new ResolverError('Escolha a categoria.')
-      await db.transaction.update({ where: { id: tx.id }, data: { categoryId: input.categoryId, status: 'RECONCILED' } })
+      /**
+       * ⛔⛔ R125 · O SWEEP NUNCA É VENDA (v11, 03/12). Linha que o detector DECLARADO marca como aplicação/
+       * resgate automático do CDB + categoria de RECEITA = só com a DUPLA confirmação do dono. A trava mora
+       * AQUI (a porta única): a mesa, o lote e o /cdb-reclass passam por ela — tela nenhuma a contorna.
+       * ⭐ E a perna certa (Aplicação/Resgate) vincula ao BOLSO no MESMO update (R127).
+       */
+      const cdb = detectCdbNature(tx.description)
+      const sweep = sweepDaLinha(tx.description, tx.type)
+      const catDoGesto = cdb ? await db.category.findFirst({ where: { id: input.categoryId, companyId: input.companyId }, select: { name: true, type: true } }) : null
+      if (sweep && catDoGesto?.type === 'INCOME' && input.vendaEmSweep !== true) {
+        throw new ResolverError(TRAVA_DA_VENDA_EM_SWEEP, CODIGO_DA_VENDA_EM_SWEEP)
+      }
+      const doBolso = sweep ? await dadosDaPernaDoBolso(db, input.companyId, tx, catDoGesto) : {}
+      await db.transaction.update({
+        where: { id: tx.id },
+        data: {
+          categoryId: input.categoryId, status: 'RECONCILED',
+          // ⭐ R127 · 3.4 — a linha do CDB (aplicação/resgate/IOF/rendimento) grava o que o /cdb-reclass antigo gravava
+          ...(cdb ? { classificationSource: 'MANUAL' } : {}),
+          ...doBolso,
+        },
+      })
       // ⭐⭐ R65 (25/11/2026) — confirmado UMA vez, o juros de cheque vira regra aprendida da conta.
       // ⛔ A regra só faz PALPITE (palpites-da-caixa); ninguém marca linha sozinho por ela.
       if (input.aprenderCheque && input.acao === 'CATEGORIA' && tx.type === 'DEBIT' && tx.bankAccountId) {

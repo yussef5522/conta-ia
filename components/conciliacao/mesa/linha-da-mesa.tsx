@@ -9,7 +9,7 @@
  * ⛔ R87: TODO gesto sai por `corpoDoGesto` → `/api/conciliacao/resolver` (a porta do botão velho).
  */
 import { useMemo, useState, type ReactNode } from 'react'
-import { PELE, ACABAMENTO, VIDA, GRAMATICA, CASAMENTO, PONTES, seloDoBanco, brilhoDoBanco } from '@/lib/conciliacao/pele-da-mesa'
+import { PELE, ACABAMENTO, VIDA, GRAMATICA, CASAMENTO, PONTES, CDB, seloDoBanco, brilhoDoBanco } from '@/lib/conciliacao/pele-da-mesa'
 import { fmt, fmtR, somaFecha, buscarAbertas, porqueZero, opcoesDaCategoria, PESO_DA_CONFIANCA, tipoDoOk, ACAO_TRANSFERENCIA, ETIQUETAS, modoDaResposta, opcoesDoSemPalpite, opcoesDoDesconhecido, textoDoDelta, type ModoDaResposta } from '@/lib/conciliacao/regua-da-mesa'
 import type { QuasePalpite } from '@/lib/conciliacao/quase-palpite'
 import { corpoDoGesto, type EscolhasDoGesto } from '@/lib/conciliacao/prontos'
@@ -18,7 +18,9 @@ import { quadroDaDiferenca, type Quadro } from '@/lib/conciliacao/quadro-da-dife
 import { podeDisparar } from '@/lib/conciliacao/categoria-antes-do-gesto'
 import { motivoPalpitado, faltaNoCasamento, categoriasDoCasamento, corpoDoCasamento } from '@/lib/conciliacao/casamento'
 import { sinalConfere, destinoDaDiferenca } from '@/lib/conciliacao/diferenca-financeira'
-import { secoesDoMenu, type CategoriaDoMenu } from '@/lib/conciliacao/categorias-do-gesto'
+import { secoesDaMesa, secaoDeTransferencias, type CategoriaDoMenu } from '@/lib/conciliacao/categorias-do-gesto'
+import { SELO_NAO_AFETA_DRE, SELO_NUNCA_E_VENDA, SECAO_DE_TRANSFERENCIAS } from '@/lib/cdb/detect'
+import { fetchComTimeout } from '@/lib/http/fetch-com-timeout'
 import { perguntaAntesDeQuitar, type FaturaPraQuitar } from '@/lib/credit-card-pj/faturas-pra-quitar'
 import type { AcaoDoBalcao } from '@/lib/conciliacao/caixa-de-entrada'
 import type { PalpiteDaLinha } from '@/lib/conciliacao/palpite-da-linha'
@@ -70,6 +72,14 @@ const ALTERNATIVAS: Record<'SAIDA' | 'ENTRADA', { k: Alternativa; rotulo: string
 }
 export const alternativasDoSentido = (s: 'SAIDA' | 'ENTRADA') => ALTERNATIVAS[s]
 
+/** ⭐ v11 R127 — o valor que o dono digitou ("12.345,67" · "12345.67") → número, ou null */
+export function valorDigitado(t: string): number | null {
+  const x = t.trim().replace(/\s|R\$/g, '')
+  if (!x) return null
+  const n = Number(/,\d{1,2}$/.test(x) ? x.replace(/\./g, '').replace(',', '.') : x.replace(/,/g, ''))
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null
+}
+
 const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const diaBR = (iso: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '—')
 
@@ -91,7 +101,8 @@ export function SeloCurto({ t, tom }: { t: string; tom: 'ok' | 'ng' | 'ros' }) {
 export function EtiquetaDeModo({ modo, onTrocar, aberta }: { modo: ModoDaResposta; onTrocar?: () => void; aberta?: boolean }) {
   const e = ETIQUETAS[modo]
   // ⭐ v7 — as pontes têm a cor DELAS (PONTES.modo); o resto, a da v3
-  const c = e.tom === 'fat' || e.tom === 'parc' || e.tom === 'apo' || e.tom === 'c61' ? PONTES.modo[e.tom] : VIDA.modo[e.tom]
+  // ⭐ v11 — o CDB ⇄ BOLSO tem a cor dele (lei `.m-cdb`)
+  const c = e.tom === 'cdb' ? CDB.modo : e.tom === 'fat' || e.tom === 'parc' || e.tom === 'apo' || e.tom === 'c61' ? PONTES.modo[e.tom] : VIDA.modo[e.tom]
   const estilo = { fontSize: VIDA.px.etiqueta, background: c.fundo, boxShadow: c.sombra, color: ACABAMENTO.branco }
   const classe = 'mb-[6px] inline-flex items-center gap-[5px] rounded-[7px] px-[10px] py-[4px] font-extrabold tracking-[.09em]'
   if (!onTrocar) return <span className={classe} style={estilo} data-modo={modo}>{e.texto}</span>
@@ -201,6 +212,8 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
   const [alt, setAlt] = useState<Alternativa | null>(null)
   const [menu, setMenu] = useState(false)
   const [categoria, setCategoria] = useState<string | null>(null)
+  /** ⭐ v11 R127 — "informar posição inicial →" do bolso do CDB (a porta mora no sub da linha) */
+  const [posicao, setPosicao] = useState<{ aberta: boolean; valor: string; data: string; erro: string | null; saldo: number | null; ocupado: boolean }>({ aberta: false, valor: '', data: new Date().toISOString().slice(0, 10), erro: null, saldo: null, ocupado: false })
   const [buscaCat, setBuscaCat] = useState('')
   const [busca, setBusca] = useState('')
   const [marcadas, setMarcadas] = useState<string[]>([])
@@ -236,7 +249,9 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
 
   const valor = Math.abs(l.valor)
   const tipoCat = l.sentido === 'SAIDA' ? 'EXPENSE' : 'INCOME'
-  const validas = useMemo(() => secoesDoMenu(apoio.categorias, l.sentido).flatMap((s) => s.itens), [apoio.categorias, l.sentido])
+  // ⭐ v11 R126 — o menu da MESA: as seções de sempre + TRANSFERÊNCIAS E APLICAÇÕES (nas duas direções)
+  const validas = useMemo(() => secoesDaMesa(apoio.categorias, l.sentido).flatMap((s) => s.itens), [apoio.categorias, l.sentido])
+  const transferencias = useMemo(() => secaoDeTransferencias(apoio.categorias), [apoio.categorias])
   const freq = opcoesDaCategoria(validas, apoio.frequentes[tipoCat])
   const p = alt ? null : l.palpite
   // ── ⭐⭐ R119 — o NOME de cada conta vem do banco (as abertas da mesa); a pílula grava pela porta R85 ──
@@ -418,6 +433,23 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
             <button key={c.id} type="button" onClick={() => { setCategoria(c.id); setBuscaCat('') }} className="rounded-full px-[9px] py-[3px] text-[10.5px] font-bold"
               style={{ background: categoria === c.id ? PELE.ok : PELE.banco, color: categoria === c.id ? ACABAMENTO.okGoTinta : PELE.ink2, boxShadow: PELE.shc }}>{c.name}</button>
           ))}
+        </div>
+      )}
+      {/* ⭐⭐ v11 R126 — A PORTA QUE FALTAVA: transferências e aplicações, SEMPRE, nas duas direções */}
+      {transferencias && (
+        <div className="mt-[10px]" data-secao-transferencias>
+          <div className="flex flex-wrap items-center gap-2"><b className="font-extrabold" style={{ fontSize: CDB.secao.px, color: CDB.secao.tinta }}>{SECAO_DE_TRANSFERENCIAS}</b><SeloCurto t={SELO_NAO_AFETA_DRE} tom="ng" /></div>
+          <div className="mt-[6px] flex flex-wrap gap-[5px]">
+            {transferencias.itens.map((c) => (
+              <button key={c.id} type="button" onClick={() => setCategoria(c.id)} className="rounded-full px-[9px] py-[3px] text-[10.5px] font-extrabold" data-chip-categoria={c.id} data-chip-transferencia
+                style={categoria === c.id ? { background: PELE.ok, color: ACABAMENTO.okGoTinta } : { background: ACABAMENTO.evRox.bg, color: ACABAMENTO.evRox.cor }}>
+                {categoria === c.id ? '✓ ' : ''}{c.name}
+              </button>
+            ))}
+            {/* o "é transferência minha" segue sendo a MESMA porta de sempre (R70 — aguarda o par) */}
+            <button type="button" onClick={() => onExecutar({ tipo: 'DESTINO', txId: l.id, rotulo: 'transferência minha — aguardando o par' }, l, null)}
+              className="rounded-full px-[9px] py-[3px] text-[10.5px] font-extrabold" style={{ background: PELE.banco, color: PELE.ink2, boxShadow: PELE.shc }} data-chip-transferencia-minha>é transferência minha</button>
+          </div>
         </div>
       )}
       {categoria && <div className="mt-1 text-[11px]" style={{ color: ACABAMENTO.pos }}>✓ {validas.find((c) => c.id === categoria)?.name}</div>}
@@ -642,6 +674,42 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
       )
     }
     if (p && (p.acao === 'PGTO_CARTAO' || p.acao === 'PARCELA_EMPRESTIMO' || p.acao === 'APORTE_INVESTIMENTO')) return cartaoDaPonte(p)
+    if (p && (p.alvo.cdb === 'RESGATE' || p.alvo.cdb === 'APLICACAO')) {
+      // ⭐⭐⭐ v11 R125 + R127 — o SWEEP do CDB (lei TELA 1G): o palpite do bolso, os selos e o saldo do bolso
+      const banco = typeof p.alvo.bolso === 'string' ? p.alvo.bolso : 'banco'
+      const saldo = posicao.saldo ?? (typeof p.alvo.bolsoSaldo === 'number' ? p.alvo.bolsoSaldo : null)
+      return (
+        <div data-cdb={String(p.alvo.cdb)}>
+          {linhaAlvo(p.titulo, valor)}
+          {sub(p.detalhe)}
+          <div className="mt-2 flex flex-wrap items-center gap-[5px]">
+            <SeloCurto t={SELO_NAO_AFETA_DRE} tom="ng" /><SeloCurto t={SELO_NUNCA_E_VENDA} tom="ros" /><Selo t="⚙ família CDB" tom="rox" />
+          </div>
+          <div className="mt-[7px]" style={{ fontSize: VIDA.px.sub, color: PELE.ink2 }} data-bolso-cdb>
+            bolso CDB: {saldo != null
+              ? <b className="tabular-nums" style={{ color: PELE.ink }} data-bolso-saldo>{fmtR(saldo)}</b>
+              : <button type="button" onClick={(e) => { e.stopPropagation(); setPosicao({ ...posicao, aberta: !posicao.aberta, erro: null }) }} className="font-extrabold" style={{ color: CDB.bolso.link }} data-informar-posicao>informar posição inicial →</button>}
+          </div>
+          {posicao.aberta && saldo == null && (
+            <Porta id="posicao-do-bolso">
+              <div className="flex flex-wrap items-center gap-2" data-sub-porta="posicao-do-bolso" onClick={(e) => e.stopPropagation()}>
+                <span className="text-[11.5px]" style={{ color: PELE.ink2 }}>a posição do CDB no app do {banco}, em</span>
+                <input type="date" value={posicao.data} onChange={(e) => setPosicao({ ...posicao, data: e.target.value })} className="h-8 rounded-[10px] border px-2 text-[12.5px]" style={{ background: PELE.banco, borderColor: GRAMATICA.sel.borda, color: PELE.ink }} data-posicao-data />
+                <input inputMode="decimal" value={posicao.valor} onChange={(e) => setPosicao({ ...posicao, valor: e.target.value })} placeholder="0,00" className="h-8 w-[130px] rounded-[10px] border px-3 text-right text-[12.5px] tabular-nums" style={{ background: PELE.banco, borderColor: GRAMATICA.sel.borda, color: PELE.ink }} data-posicao-valor />
+                <button type="button" disabled={posicao.ocupado || !valorDigitado(posicao.valor)} data-posicao-gravar
+                  onClick={async () => {
+                    setPosicao({ ...posicao, ocupado: true, erro: null })
+                    const r = await fetchComTimeout<{ saldo: { saldo: number | null } | null; erro?: string }>('/api/conciliacao/bolso-cdb', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ empresaId: apoio.empresaId, txId: l.id, valor: valorDigitado(posicao.valor), data: posicao.data }), timeoutMs: 15_000 })
+                    setPosicao((x) => r.ok && r.data?.saldo ? { ...x, ocupado: false, aberta: false, saldo: r.data.saldo.saldo } : { ...x, ocupado: false, erro: r.erro ?? r.data?.erro ?? 'Não gravou a posição.' })
+                  }}
+                  className="rounded-[10px] px-3 py-[6px] text-[12.5px] font-extrabold disabled:opacity-50" style={{ background: GRAMATICA.confirmar.fundo, color: GRAMATICA.confirmar.tinta, boxShadow: GRAMATICA.confirmar.sombra }}>gravar posição</button>
+              </div>
+              {posicao.erro && <div className="mt-1 text-[12px] font-semibold" style={{ color: PELE.ros2 }}>{posicao.erro}</div>}
+            </Porta>
+          )}
+        </div>
+      )
+    }
     if (p) {
       // ⭐ v4 R100 — o palpite ENXUTO: etiqueta ⌄ + alvo + dinheiro · sub · selos. As alternativas moram no ⌄.
       const casar = p.acao === 'CASAR_PAGAR' || p.acao === 'CASAR_RECEBER'

@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PELE, ACABAMENTO, VIDA, GRAMATICA, CONCILIADAS as C } from '@/lib/conciliacao/pele-da-mesa'
 import { fmt, opcoesDaCategoria } from '@/lib/conciliacao/regua-da-mesa'
-import { secoesDoMenu, type CategoriaDoMenu } from '@/lib/conciliacao/categorias-do-gesto'
+import { secoesDaMesa, type CategoriaDoMenu } from '@/lib/conciliacao/categorias-do-gesto'
 import { alvosDaTrocaDeCategoria, ultimos30Dias, type ConciliadaDTO, type ContagensDasConciliadas, type FiltroDasConciliadas } from '@/lib/conciliacao/conciliadas'
 import { ChipDoBanco, EtiquetaDeModo, LadoDoBanco } from './linha-da-mesa'
 
@@ -333,14 +333,15 @@ export function LinhaConciliada({ c, aberta, confirmando, ocupado, erro, trocand
 
 /**
  * ⭐ R85 na vista — o seletor da categoria: as MAIS USADAS do tipo primeiro + busca completa
- * (`opcoesDaCategoria` + `secoesDoMenu`, as mesmas réguas da mesa). Grava pelo PUT de hoje.
+ * (`opcoesDaCategoria` + `secoesDaMesa`, as mesmas réguas da mesa). Grava pelo PUT de hoje.
  */
 function SeletorDaTroca({ chave, atual, sentido, aberto, categorias, frequentes, onAbrir, onEscolher, ocupado }: {
   chave: string; atual: string | null; sentido: 'SAIDA' | 'ENTRADA'; aberto: boolean; categorias: CategoriaDoMenu[]; frequentes: { EXPENSE: string[]; INCOME: string[] }
   onAbrir: (chave: string) => void; onEscolher: (categoria: string) => void; ocupado: boolean
 }) {
   const [q, setQ] = useState('')
-  const validas = useMemo(() => secoesDoMenu(categorias, sentido).flatMap((s) => s.itens), [categorias, sentido])
+  // ⭐ v11 R126 — a troca na vista lê o MESMO menu da mesa (transferências e aplicações incluídas)
+  const validas = useMemo(() => secoesDaMesa(categorias, sentido).flatMap((s) => s.itens), [categorias, sentido])
   const freq = opcoesDaCategoria(validas, frequentes[sentido === 'SAIDA' ? 'EXPENSE' : 'INCOME'])
   return (
     <span className="inline-flex flex-col" data-troca-categoria={chave}>

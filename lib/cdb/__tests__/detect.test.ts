@@ -2,13 +2,20 @@ import { describe, it, expect } from 'vitest'
 import { detectCdbNature, isCdbTransfer, CDB_TARGET_CATEGORY } from '../detect'
 
 describe('detectCdbNature — memos reais Banrisul', () => {
-  it('APLICACAO AUTOMATICA → APLICACAO (transferência, fora do DRE)', () => {
-    expect(detectCdbNature('APLICACAO AUTOMATICA')).toBe('APLICACAO')
+  // ⭐ v11 R125 (03/12): aplicação/resgate SÓ pelos 3 textos DECLARADOS (medidos em prod) — a palavra solta não decide
+  it('APLICACAO AUTOMATICA CDB → APLICACAO (transferência, fora do DRE)', () => {
+    expect(detectCdbNature('APLICACAO AUTOMATICA CDB')).toBe('APLICACAO')
     expect(isCdbTransfer('APLICACAO')).toBe(true)
   })
-  it('RESGATE AUTOMATICO → RESGATE (transferência)', () => {
-    expect(detectCdbNature('RESGATE AUTOMATICO')).toBe('RESGATE')
+  it('RESGATE CDB AUTOMATICO e RESGATE AUTOMATICO CDB → RESGATE (transferência)', () => {
+    expect(detectCdbNature('RESGATE CDB AUTOMATICO')).toBe('RESGATE')
+    expect(detectCdbNature('RESGATE AUTOMATICO CDB')).toBe('RESGATE')
     expect(isCdbTransfer('RESGATE')).toBe(true)
+  })
+  it('⛔ v11 — a palavra solta NÃO casa (texto não declarado): resgate de consórcio, aplicação sem CDB', () => {
+    expect(detectCdbNature('RESGATE AUTOMATICO')).toBeNull()
+    expect(detectCdbNature('APLICACAO AUTOMATICA')).toBeNull()
+    expect(detectCdbNature('RESGATE CONSORCIO GRUPO 1234')).toBeNull()
   })
   it('IOF → despesa financeira (NÃO é transferência)', () => {
     expect(detectCdbNature('IOF')).toBe('IOF')

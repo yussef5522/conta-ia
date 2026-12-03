@@ -9,6 +9,7 @@ import { classifyWithLearning } from '@/lib/ai-categorizer/apply'
 import { isCategoryLearnable } from '@/lib/ai-categorizer/is-learnable'
 import { marcarAguardandoPar } from '@/lib/transfers/aguardando-par'
 import { TIPO_CONTA_DESCRICAO, padraoContaDescricao } from './fila'
+import { sweepComVenda, TRAVA_DA_VENDA_EM_SWEEP, CODIGO_DA_VENDA_EM_SWEEP } from '@/lib/cdb/detect'
 
 export type RespostaDaFila =
   | { acao: 'CATEGORIA'; txIds: string[]; categoryId: string }
@@ -57,13 +58,22 @@ export async function resolverDaFila(
   }
 
   // CATEGORIA — a porta do "classificar com aprendizado", uma linha por vez
+  /**
+   * ⛔⛔ R125 (v11) — O SWEEP NUNCA É VENDA, em NENHUMA porta. A fila não tem a dupla confirmação da mesa,
+   * então aqui a venda em linha de CDB automático é RECUSADA (a mesa é onde o dono pode dizer "sim, é venda").
+   */
+  const tipoDoGesto = (await db.category.findFirst({ where: { id: r.categoryId, companyId }, select: { type: true } }))?.type ?? null
+  if (txs.some((t) => sweepComVenda(t.description, t.type, tipoDoGesto))) {
+    throw new FilaDoFluxoError(CODIGO_DA_VENDA_EM_SWEEP, `${TRAVA_DA_VENDA_EM_SWEEP} Esta linha é aplicação/resgate automático do CDB — confirme na Conciliação.`)
+  }
   for (const t of txs) {
     await classifyWithLearning({ transactionId: t.id, categoryId: r.categoryId, learnPattern: true, applyToSimilar: false }, ctx, request)
   }
   // ⭐ confirmada vira regra: banco + descrição (o palpite da próxima vez, nesta conta)
   let regras = 0
   if (await isCategoryLearnable(db, r.categoryId)) {
-    const padroes = new Set(txs.filter((t) => t.bankAccountId).map((t) => padraoContaDescricao(t.bankAccountId!, t.description)))
+    // ⛔⛔ R125 ② (v11) — o sweep do CDB confirmado como venda NUNCA vira regra (a mesma pergunta da mesa)
+    const padroes = new Set(txs.filter((t) => t.bankAccountId && !sweepComVenda(t.description, t.type, tipoDoGesto)).map((t) => padraoContaDescricao(t.bankAccountId!, t.description)))
     for (const padrao of padroes) {
       await db.aiLearningRule.upsert({
         where: { companyId_tipoMatch_padrao: { companyId, tipoMatch: TIPO_CONTA_DESCRICAO, padrao } },

@@ -1,14 +1,20 @@
 // Sprint CDB/Royalties (02/08/2026) — POST confirma a reclassificação de CDB.
-// Grava SÓ categoryId + status (escada) nas tx confirmadas, DENTRO de $transaction.
-// NUNCA toca amount/date/balance. Aceita só categorias-alvo de CDB da empresa.
+// Aceita só categorias-alvo de CDB da empresa. NUNCA toca amount/date/balance.
+//
+// ⭐⭐ v11 R127 · 3.4 (03/12/2026) — A PORTA ÚNICA. Antes este POST gravava DIRETO no banco
+// (`transaction.update` em loop, sem rastro e sem o bolso). Agora cada linha passa pela MESMA sequência
+// da rota `/api/conciliacao/resolver` (`comAntesDoGesto` → `resolverLinha`, gesto CATEGORIA): grava o que
+// o antigo gravava campo a campo (categoryId · status pela escada · classificationSource MANUAL) MAIS o
+// rastro do gesto e o vínculo da perna com o BOLSO do CDB. A trava da venda em sweep (R125) vale aqui também.
+// O preview (GET) segue igual.
 
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/db'
 import { getAuthContext } from '@/lib/auth/rbac'
 import { handleApiError } from '@/lib/api/handle-error'
-import { statusFromCategoryId } from '@/lib/transacoes/needs-review'
 import { CDB_TARGET_CATEGORY } from '@/lib/cdb/detect'
+import { reclassificarCdb } from '@/lib/cdb/reclassificar'
 
 export const runtime = 'nodejs'
 interface Params { params: Promise<{ id: string }> }
@@ -30,34 +36,8 @@ export async function POST(request: NextRequest, { params }: Params) {
       where: { companyId: empresaId, name: { in: Object.values(CDB_TARGET_CATEGORY) } },
       select: { id: true },
     })
-    const validCatIds = new Set(targetCats.map((c) => c.id))
-
-    let written = 0, skipped = 0
-    await prisma.$transaction(async (tx) => {
-      const ids = body.assignments.map((a) => a.txId)
-      // Só tx EFFECTED desta empresa (multi-tenant).
-      const existentes = await tx.transaction.findMany({
-        where: { id: { in: ids }, bankAccount: { companyId: empresaId }, lifecycle: 'EFFECTED' },
-        select: { id: true },
-      })
-      const okIds = new Set(existentes.map((e) => e.id))
-
-      for (const a of body.assignments) {
-        if (!okIds.has(a.txId) || !validCatIds.has(a.categoryId)) { skipped++; continue }
-        await tx.transaction.update({
-          where: { id: a.txId },
-          // SÓ categoria + status pela escada. Nada de amount/date/balance.
-          data: {
-            categoryId: a.categoryId,
-            status: statusFromCategoryId(a.categoryId),
-            classificationSource: 'MANUAL',
-          },
-        })
-        written++
-      }
-    })
-
-    return NextResponse.json({ written, skipped })
+    const r = await reclassificarCdb(prisma, ctx, empresaId, body.assignments, new Set(targetCats.map((c) => c.id)))
+    return NextResponse.json(r)
   } catch (error) {
     return handleApiError(error)
   }

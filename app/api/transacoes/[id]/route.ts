@@ -11,6 +11,7 @@ import { recordRuleOverride } from '@/lib/ai-categorizer/apply'
 import { autoMemorizeVendor } from '@/lib/categorization/auto-memorize-vendor'
 import { counterpartyRulePattern, CONTRAPARTE_TIPO_MATCH } from '@/lib/counterparty/rules'
 import { recomputeVendasSeVenda } from '@/lib/vendas/recompute-hook'
+import { sweepComVenda, TRAVA_DA_VENDA_EM_SWEEP, CODIGO_DA_VENDA_EM_SWEEP } from '@/lib/cdb/detect'
 import { reAncorarContas } from '@/lib/balance/recalcular'
 import { prepararMudancaDeConta, MoverDeContaError, podeExcluirLancamento } from '@/lib/transacoes/mover-de-conta'
 
@@ -66,6 +67,20 @@ export async function PUT(request: NextRequest, { params }: Params) {
 
     const body = await request.json()
     const data = transacaoUpdateSchema.parse(body)
+
+    /**
+     * ⛔⛔ R125 (v11, 03/12) — O SWEEP NUNCA É VENDA, nesta porta também (a troca de categoria das
+     * conciliadas e as telas de transação gravam por aqui — e aqui também se aprende regra). Categoria de
+     * RECEITA numa linha de aplicação/resgate automático do CDB só com a dupla confirmação (`vendaEmSweep`).
+     */
+    let vendaEmSweep = false
+    if (data.categoryId && data.categoryId !== antiga.categoryId) {
+      const nova = await prisma.category.findFirst({ where: { id: data.categoryId, companyId: antiga.bankAccount.companyId }, select: { type: true } })
+      vendaEmSweep = sweepComVenda(antiga.description, antiga.type, nova?.type)
+      if (vendaEmSweep && (body as { vendaEmSweep?: unknown })?.vendaEmSweep !== true) {
+        return NextResponse.json({ erro: TRAVA_DA_VENDA_EM_SWEEP, code: CODIGO_DA_VENDA_EM_SWEEP }, { status: 422 })
+      }
+    }
 
     /**
      * ⭐⭐⭐ TROCA DE CONTA (30/09/2026) — a porta que faltava, e ela é do lado do SERVIDOR.
@@ -234,7 +249,9 @@ export async function PUT(request: NextRequest, { params }: Params) {
     // pra criar a regra "contraparte → categoria" (por empresa, nunca global).
     // Upsert idempotente via @@unique([companyId, tipoMatch, padrao]). Fora da
     // $transaction; falha aqui é silenciosa (a categorização já foi salva).
+    // ⛔ R125 ② — sweep + venda (com a dupla) vale SÓ pra esta linha: nenhuma regra nasce dela
     if (
+      !vendaEmSweep &&
       data.createCounterpartyRule &&
       categoryIdFinal &&
       antiga.counterpartyName &&
@@ -293,7 +310,9 @@ export async function PUT(request: NextRequest, { params }: Params) {
       anchor: null,
       retroactiveCount: 0,
     }
+    // ⛔ R125 ② — a memória de fornecedor (CONTAINS + retroativo) nunca aprende sweep como venda
     if (
+      !vendaEmSweep &&
       data.categoryId !== undefined &&
       data.categoryId !== null &&
       data.categoryId !== antiga.categoryId

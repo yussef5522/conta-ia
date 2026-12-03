@@ -213,3 +213,25 @@ export const PREVIA = {
   /** a faixa: "⚙ aprendi" + "N parecidas na caixa" + "revisar as N" / "agora não" */
   faixa: { parecidas: '#C4B5FD', revisarBorda: 'rgba(139,92,246,.5)', agoraNao: '#6D28D9' },
 } as const
+
+/**
+ * ⭐⭐⭐ v11 — O BOLSO DO CDB (R125–R127), TELA 1G `#w1g` da lei v11. Valores do <style> da lei,
+ * copiados POR VALOR (o guard compara um por um): a etiqueta `.m-cdb`, os selos `.selo2.ng`
+ * (NÃO AFETA DRE) e `.selo2.ros` (NUNCA É VENDA), a trava rosa `.cconf` com o VOLTAR verde (o
+ * caminho fácil, `style` inline da lei) e o "sim, é venda" (`.cconf .nao`), e o título roxo da
+ * seção TRANSFERÊNCIAS E APLICAÇÕES do menu.
+ */
+export const CDB = {
+  modo: { fundo: 'linear-gradient(135deg,#14B8A6,#4338CA)', sombra: 'none' },
+  seloNg: { fundo: 'rgba(99,102,241,.1)', tinta: '#4338CA', borda: '1px solid rgba(99,102,241,.3)' },
+  seloRos: { fundo: 'rgba(244,63,94,.08)', tinta: '#BE123C', borda: '1px solid rgba(244,63,94,.3)' },
+  trava: {
+    fundo: 'linear-gradient(90deg,rgba(244,63,94,.18),rgba(244,63,94,.06))', borda: '1px solid rgba(244,63,94,.35)',
+    tinta: '#FDA4AF', raio: 11, padY: 9, padX: 14, px: 12,
+    voltar: { fundo: 'linear-gradient(135deg,#34D399,#0F766E)', tinta: '#fff', raio: 9 },
+    venda: { borda: '1px solid #1E2A47', tinta: '#93A0BC', raio: 9 },
+  },
+  secao: { tinta: '#6D28D9', px: 11 },
+  bolso: { link: '#6D28D9' },
+  px: { selo: 9 },
+} as const

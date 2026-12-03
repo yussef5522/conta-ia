@@ -144,6 +144,9 @@ o índice lê CONTRAPARTE (`casarContraparte`, só pelo campo); pagador = a pró
 a regra nunca a vê. O L abre a PRÉVIA (`previa-do-lote.ts`: grupos por regra, outlier desmarcado, fatias de 200) — nunca grava às cegas.
 **v10 (R123–R124, 03/12):** a FAMÍLIA (`lib/conciliacao/familia.ts`: prefixo DECLARADO + conta + direção, medido no Sicredi) é o 2º
 nível do APRENDER; palpite dela é SEMPRE MÉDIA e só entra pela prévia (`daFamiliaNoLote`; `ehPronto` a recusa). Farol por VALOR em todo grupo ≥5: >3× a mediana vem desmarcado.
+**v11 (R125–R127, 03/12):** sweep do CDB (`lib/cdb/detect.ts`: 3 textos DECLARADOS, `sweepDaLinha`) NUNCA é venda: palpite do bolso toma o lugar de
+qualquer outro; RECEITA em sweep só com a dupla (`vendaEmSweep`, recusa no resolver/fila/PUT); regra nunca nasce de sweep+venda. Menu da mesa = `secoesDaMesa`
+(+TRANSFERÊNCIAS E APLICAÇÕES). Bolso = conta INVESTMENT, vínculo `relatedPartyType='BOLSO_CDB'`, saldo = âncora do dono + Σ pernas (`lib/cdb/bolso.ts`).
 
 **CONTAS A PAGAR v3 (R88–R95, 30/11)** — lei `docs/contas-referencia.html`. PAGAR tem UMA porta (`lib/contas-pagar/pagar.ts`
 `pagarContas`: EFFECTED + conta de saída OBRIGATÓRIA; banco = "aguardando extrato" casável, cofre = RECONCILED; desfazer na

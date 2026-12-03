@@ -21,6 +21,7 @@ import { buildRuleIndex, predictCategory, casarContraparte, type RuleIndex } fro
 import { counterpartyRulePattern, CONTRAPARTE_TIPO_MATCH } from '@/lib/counterparty/rules'
 import { isCategoryLearnable } from '@/lib/ai-categorizer/is-learnable'
 import { TIPO_CONTA_DESCRICAO, padraoContaDescricao, chaveDaDescricao, pagadorEhAPropriaEmpresa } from '@/lib/fluxo-caixa/fila'
+import { sweepComVenda } from '@/lib/cdb/detect'
 import { categoriaResolveSozinha } from './categoria-nao-quita'
 import type { CandidatoBruto } from './palpite-da-linha'
 import { GRUPO_DA_PROPRIA_EMPRESA, SELO_DA_PROPRIA_EMPRESA } from './propria-empresa'
@@ -189,14 +190,16 @@ export async function aprenderDoGesto(
 ): Promise<RegraAprendida | null> {
   const tx = await db.transaction.findFirst({
     where: { id: txId, bankAccount: { companyId } },
-    select: { bankAccountId: true, description: true, counterpartyName: true },
+    select: { bankAccountId: true, description: true, counterpartyName: true, type: true },
   })
   if (!tx) return null
   const empresa = await db.company.findUnique({ where: { id: companyId }, select: { cnpj: true, name: true } })
   if (empresa && pagadorEhAPropriaEmpresa(`${tx.description ?? ''} ${tx.counterpartyName ?? ''}`, empresa)) return null
   if (!(await isCategoryLearnable(db as never, categoryId))) return null
-  const cat = await db.category.findFirst({ where: { id: categoryId, companyId }, select: { name: true } })
+  const cat = await db.category.findFirst({ where: { id: categoryId, companyId }, select: { name: true, type: true } })
   if (!cat) return null
+  // ⛔⛔ R125 ② — o sweep do CDB confirmado como venda NUNCA ensina (o gesto vale só pra ESTA linha)
+  if (sweepComVenda(tx.description, tx.type, cat.type)) return null
 
   const pagador = tx.counterpartyName?.trim() ? counterpartyRulePattern(tx.counterpartyName) : ''
   const tipo = pagador ? CONTRAPARTE_TIPO_MATCH : TIPO_CONTA_DESCRICAO
@@ -243,6 +246,8 @@ export async function aprenderAFamilia(
   const cat = await db.category.findFirst({ where: { id: categoryId, companyId }, select: { name: true, type: true } })
   if (!cat) return null
   if ((tx.type === 'CREDIT' && cat.type === 'EXPENSE') || (tx.type === 'DEBIT' && cat.type === 'INCOME')) return null
+  // ⛔⛔ R125 ② — família NUNCA nasce de sweep com venda (a mesma pergunta das três portas do aprender)
+  if (sweepComVenda(tx.description, tx.type, cat.type)) return null
   const padrao = padraoDaFamilia(tx.bankAccountId, sentido, f.prefixo)
   const antes = await db.aiLearningRule.findUnique({
     where: { companyId_tipoMatch_padrao: { companyId, tipoMatch: TIPO_FAMILIA, padrao } },

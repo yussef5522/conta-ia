@@ -39,6 +39,9 @@ const diaCurto = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
 import { sugerirAporte } from '@/lib/investimentos/sugerir-aporte'
 import type { LinhaCrua } from './leitura-da-caixa'
 import { regrasDaCaixa, palpiteDaRegra, palpiteDaPropriaEmpresa } from './regras-na-caixa'
+import { sweepDaLinha, CDB_TARGET_CATEGORY, bancoDaConta } from '@/lib/cdb/detect'
+import { bolsosDaEmpresa } from '@/lib/cdb/bolso'
+import { palpiteDoCdb } from './cdb-na-caixa'
 import { BOTAO_DA_PROPRIA_EMPRESA } from './propria-empresa'
 import { pagadorEhAPropriaEmpresa } from '@/lib/fluxo-caixa/fila'
 import { lerCarteira, type FaturaResumo } from '@/lib/credit-card-pj/carteira'
@@ -156,6 +159,19 @@ export async function palpitesDaCaixa(
   const regras = await regrasDaCaixa(db, empresaId).catch(() => null)
   /** ⭐ R120 · TRAVA DE OURO — quem é a casa (o pagador que nunca é receita) */
   const aCasa = await db.company.findUnique({ where: { id: empresaId }, select: { cnpj: true, name: true } }).catch(() => null)
+  /**
+   * ⭐⭐ R125 (v11) — o CDB automático: as categorias de TRANSFERÊNCIA que já existem (por nome, só
+   * ativas), o banco de cada conta e o saldo do bolso (o sub da linha). Lido UMA vez.
+   */
+  const temSweep = linhas.some((l) => !!sweepDaLinha(l.description, l.type))
+  const catsDoCdb = temSweep
+    ? new Map((await db.category.findMany({ where: { companyId: empresaId, isActive: true, name: { in: [CDB_TARGET_CATEGORY.APLICACAO, CDB_TARGET_CATEGORY.RESGATE] } }, select: { id: true, name: true } }))
+      .map((c) => [c.name === CDB_TARGET_CATEGORY.RESGATE ? 'RESGATE' : 'APLICACAO', c] as const))
+    : new Map<string, { id: string; name: string }>()
+  const bancoDe = temSweep
+    ? new Map((await db.bankAccount.findMany({ where: { companyId: empresaId }, select: { id: true, name: true, bankName: true } })).map((c) => [c.id, bancoDaConta(c)]))
+    : new Map<string, string>()
+  const bolsos = temSweep ? await bolsosDaEmpresa(db, empresaId).catch(() => new Map()) : new Map()
 
   const datas = linhas.map((l) => l.date.getTime())
   const janela = 45 * 86_400_000
@@ -371,8 +387,20 @@ export async function palpitesDaCaixa(
      * mesma mudando de conta — o palpite é TRANSFERÊNCIA (aguardando o par), e a regra NUNCA a vê
      * (nenhuma regra transforma a casa pagando a si mesma em receita). Vem ANTES da regra.
      */
-    const daCasa = l.type === 'CREDIT' && !!aCasa && pagadorEhAPropriaEmpresa(`${descricao} ${l.counterpartyName ?? ''}`, aCasa)
-    if (candidatos.length === 0 && daCasa) {
+    /**
+     * ⛔⛔ R125 · O SWEEP NUNCA É VENDA (v11): a linha que o detector DECLARADO marca como aplicação/resgate
+     * automático tem UM palpite — o do bolso. Ele toma o lugar de qualquer outro candidato (um casamento por
+     * valor com conta a receber seria venda de novo), e a regra NUNCA a vê. Categoria do bolso inativa/
+     * ausente = sem palpite (o dono responde pelo menu, que tem a seção de transferências — R126).
+     */
+    const sweep = sweepDaLinha(descricao, l.type)
+    const daCasa = !sweep && l.type === 'CREDIT' && !!aCasa && pagadorEhAPropriaEmpresa(`${descricao} ${l.counterpartyName ?? ''}`, aCasa)
+    if (sweep) {
+      candidatos.length = 0
+      const cat = catsDoCdb.get(sweep.natureza)
+      const banco = (l.bankAccountId && bancoDe.get(l.bankAccountId)) || 'banco'
+      if (cat) candidatos.push(palpiteDoCdb(sweep.natureza, cat, banco, bolsos.get(banco)?.saldo ?? null))
+    } else if (candidatos.length === 0 && daCasa) {
       // ⚠️ já marcada "aguardando o par" segue na caixa (R70): não re-oferece (o lote regravaria) — e a regra NUNCA a vê
       if (!l.pendingTransfer) candidatos.push(palpiteDaPropriaEmpresa(aCasa!.name))
     } else if (candidatos.length === 0 && regras) {

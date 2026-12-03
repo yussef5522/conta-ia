@@ -17,7 +17,7 @@ import { join } from 'node:path'
 import vm from 'node:vm'
 import { renderToStaticMarkup } from 'react-dom/server'
 import * as M from '@/lib/conciliacao/regua-da-mesa'
-import { PELE, ACABAMENTO, VIDA, GRAMATICA, CASAMENTO, CONCILIADAS, PONTES, PILULA } from '@/lib/conciliacao/pele-da-mesa'
+import { PELE, ACABAMENTO, VIDA, GRAMATICA, CASAMENTO, CONCILIADAS, PONTES, PILULA, CDB } from '@/lib/conciliacao/pele-da-mesa'
 import { reguaDoLote, buscaPodeGravar, chipsDaPilula, estadoDaPilula, TEXTO_DAR_NOME, TEXTO_BUSCAR_CATEGORIA } from '@/lib/conciliacao/pilula-da-categoria'
 import { ListaDeContasComPilula } from '@/components/conciliacao/mesa/pilula-da-categoria'
 import { LinhaConciliada } from '@/components/conciliacao/mesa/vista-das-conciliadas'
@@ -83,7 +83,7 @@ function pinosContraALib() {
 
 describe('a lei é a aprovada e roda', () => {
   it('título exato + o script da lei passa os pinos dela em node', () => {
-    expect(LEI).toContain('<title>CONCILIAÇÃO (financeiro) — referência v10 APROVADA</title>')
+    expect(LEI).toContain('<title>CONCILIAÇÃO (financeiro) — referência v11 APROVADA</title>')
     const ctx: Record<string, unknown> = { console: { log: () => {} } }
     vm.createContext(ctx)
     vm.runInContext(`${SCRIPT}\n;globalThis.__r=rodaPinos()`, ctx)
@@ -91,10 +91,10 @@ describe('a lei é a aprovada e roda', () => {
   })
 })
 
-describe('⭐ os 40 pinos da lei contra a LIB REAL', () => {
+describe('⭐ os 43 pinos da lei contra a LIB REAL', () => {
   const L = pinosContraALib()
-  it('são 40, e TODOS passam com as funções da lib no lugar das da lei (a P13 sincronizada na v10 roda contra a régua de 1 gesto)', () => {
-    expect(L.PINOS).toHaveLength(40)
+  it('são 43 (v11: P41–P43 do bolso do CDB, amarrados à lib em conciliacao-v11-cdb), e TODOS passam com as funções da lib no lugar das da lei (a P13 sincronizada na v10 roda contra a régua de 1 gesto)', () => {
+    expect(L.PINOS).toHaveLength(43)
     const falhos = L.PINOS.filter(([, fn]) => { try { return !fn() } catch { return true } }).map(([n]) => n)
     expect(falhos).toEqual([])
   })
@@ -164,8 +164,11 @@ describe('⭐ R99 — a tecla "/" e o modo da resposta (lib)', () => {
     const L = pinosContraALib() as unknown as { MESA: { modo: string; mcls: string }[] }
     const daLei = new Map(L.MESA.map((l) => [l.modo, l.mcls.replace('m-', '')]))
     const PONTE_TONS = ['fat', 'parc', 'apo', 'c61']
-    const daLib = new Map(Object.values(M.ETIQUETAS).filter((e) => !PONTE_TONS.includes(e.tom)).map((e) => [e.texto, e.tom]))
+    // ⭐ v11 — a etiqueta do CDB mora na TELA 1G (não na mesa da TELA 1): conferida logo abaixo, contra a lei
+    const daLib = new Map(Object.values(M.ETIQUETAS).filter((e) => !PONTE_TONS.includes(e.tom) && e.tom !== 'cdb').map((e) => [e.texto, e.tom]))
     expect(daLib).toEqual(daLei)
+    expect(regra('.m-cdb')).toBe(`background:${CDB.modo.fundo}`)
+    expect(LEI).toContain(`m-cdb">${M.ETIQUETAS.CDB.texto} <i`)
     // ⭐ v7 — as 4 das pontes: texto e classe da TELA 1C (a lei pinta sem sombra)
     expect(Object.values(M.ETIQUETAS).filter((e) => PONTE_TONS.includes(e.tom)).map((e) => `${e.texto}|${e.tom}`)).toEqual(['FATURA|fat', 'PARCELA|parc', 'APORTE|apo', 'CONTA GARANTIDA|c61'])
     for (const [tom, c] of Object.entries(PONTES.modo)) expect(regra(`.m-${tom}`), tom).toBe(`background:${c.fundo}`)
@@ -350,12 +353,13 @@ describe('R82 — a linha da mesa renderizada', () => {
     ]
     for (const h of estados) expect(visivel(h).match(/\p{Extended_Pictographic}/gu) ?? []).toEqual([])
   })
-  it('⭐ as 13 etiquetas renderizam com o texto e a cor da lei; com troca, o ⌄ vem junto', () => {
-    expect(Object.keys(M.ETIQUETAS)).toHaveLength(13)
+  it('⭐ as 14 etiquetas renderizam com o texto e a cor da lei; com troca, o ⌄ vem junto', () => {
+    // v11 (R125): a 14ª é CDB ⇄ BOLSO, com a cor `.m-cdb` da lei
+    expect(Object.keys(M.ETIQUETAS)).toHaveLength(14)
     for (const [modo, e] of Object.entries(M.ETIQUETAS)) {
       const h = renderToStaticMarkup(<EtiquetaDeModo modo={modo as M.ModoDaResposta} />)
       expect(h, modo).toContain(`>${e.texto}</span>`)
-      const cor = e.tom === 'fat' || e.tom === 'parc' || e.tom === 'apo' || e.tom === 'c61' ? PONTES.modo[e.tom] : VIDA.modo[e.tom]
+      const cor = e.tom === 'cdb' ? CDB.modo : e.tom === 'fat' || e.tom === 'parc' || e.tom === 'apo' || e.tom === 'c61' ? PONTES.modo[e.tom] : VIDA.modo[e.tom]
       expect(h, modo).toContain(`background:${cor.fundo}`)
     }
     expect(renderToStaticMarkup(<EtiquetaDeModo modo="CASAR_CONTA" onTrocar={() => {}} />)).toMatch(/<button[^>]*>CASAR CONTA<i[^>]*>⌄<\/i><\/button>/)

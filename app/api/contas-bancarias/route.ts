@@ -1,3 +1,5 @@
+import { saldoDoBolso, type SaldoDoBolso } from '@/lib/cdb/bolso'
+import { nomeDoBolso } from '@/lib/cdb/detect'
 import { destaqueDoCard } from '@/lib/balance/destaque-do-card'
 import { podeConferirPorLedgerbal, resolveBankProfile } from '@/lib/bank-profiles'
 import { NextRequest, NextResponse } from 'next/server'
@@ -75,11 +77,24 @@ export async function GET(request: NextRequest) {
       // contábil e o selo ao lado. ⛔ É a FICHA que decide, nunca um `if (Banrisul)`.
       // ⛔⛔ E é SÓ apresentação: `balance` (contábil) continua no payload e é ele que o
       // Saldo Total soma — ver `lib/balance/destaque-do-card.ts`.
+      // ⭐⭐ v11 R127 — O BOLSO VISÍVEL: a conta-bolso do CDB (INVESTMENT, sem extrato) mostra o saldo
+      // DERIVADO — posição informada pelo dono + Σ das pernas depois dela (`null` = a apurar, nunca 0).
+      const bolsoMap = new Map<string, SaldoDoBolso>()
+      try {
+        for (const c of contas) if (c.accountType === 'INVESTMENT' && c.name.startsWith(nomeDoBolso(''))) {
+          const b = await saldoDoBolso(prisma, c.id)
+          if (b) bolsoMap.set(c.id, b)
+        }
+      } catch (e) {
+        console.error('[contas] saldo do bolso falhou (a lista segue sem ele):', e instanceof Error ? e.name : 'erro')
+      }
+
       return NextResponse.json({
         contas: contas.map((c) => {
           const selo = seloMap.get(c.id) as { diasQueFecham?: number; diasConferidos?: number } | undefined
           return {
             ...c,
+            bolso: bolsoMap.get(c.id) ?? null,
             lastSuccessfulImportAt: lastMap.get(c.id) ?? null,
             conferencia: conferenciaMap.get(c.id) ?? null,
             seloDiario: seloMap.get(c.id) ?? null,

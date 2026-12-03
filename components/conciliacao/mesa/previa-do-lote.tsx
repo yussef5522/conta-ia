@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { PREVIA } from '@/lib/conciliacao/pele-da-mesa'
 import {
-  LINHAS_VISIVEIS, teclaDaPrevia, marcadasIniciais, cabecalhoDaPrevia, somaDoGrupo, totalDaPrevia, idsMarcados, type GrupoDaPrevia,
+  LINHAS_VISIVEIS, teclaDaPrevia, marcadasIniciais, cabecalhoDaPrevia, somaDoGrupo, totalDaPrevia, idsMarcados, somaPorSentido, categoriaCurta, type GrupoDaPrevia,
 } from '@/lib/conciliacao/previa-do-lote'
 import { Selo } from './linha-da-mesa'
 import { formatBRL } from '@/lib/format/money'
@@ -57,7 +57,10 @@ export function PreviaDoLote({ grupos, onConfirmar, onFechar, ocupado }: {
                 style={{ background: g.propriaEmpresa ? PREVIA.categoria.fundoTransf : PREVIA.categoria.fundo, color: PREVIA.categoria.tinta }}>{g.categoria}</span>
               {g.selo && <Selo t={g.selo} />}
               <span className="ml-auto tabular-nums font-extrabold" style={{ fontSize: PREVIA.grupo.pxN, color: PREVIA.cabeca.tinta2 }}>{g.linhas.length} linha{g.linhas.length === 1 ? '' : 's'}</span>
-              <span className="tabular-nums font-black" style={{ fontSize: PREVIA.grupo.pxSoma, color: PREVIA.cabeca.tinta }} data-previa-soma>{formatBRL(somaDoGrupo(g, marcadas))}</span>
+              {/* ⭐ v11 R125 — o bolso: entrada e saída SEPARADAS (o que entra e o que sai nunca viram uma soma só) */}
+              {g.cdb ? (() => { const x = somaPorSentido(g.linhas, marcadas); return (
+                <span className="tabular-nums font-black" style={{ fontSize: PREVIA.grupo.pxSoma, color: PREVIA.cabeca.tinta }} data-previa-soma data-previa-soma-cdb>+{brl(x.entra)} · −{brl(x.sai)}</span>) })()
+                : <span className="tabular-nums font-black" style={{ fontSize: PREVIA.grupo.pxSoma, color: PREVIA.cabeca.tinta }} data-previa-soma>{formatBRL(somaDoGrupo(g, marcadas))}</span>}
             </div>
             {visiveis.map((l, i) => {
               const fora = g.foraDoPadrao.has(l.id)
@@ -73,6 +76,7 @@ export function PreviaDoLote({ grupos, onConfirmar, onFechar, ocupado }: {
                   <span aria-hidden className="relative flex flex-none items-center justify-center text-[11px] font-black text-white"
                     style={{ width: PREVIA.cb.lado, height: PREVIA.cb.lado, border: on ? `2px solid ${PREVIA.cb.on}` : PREVIA.cb.borda, borderRadius: PREVIA.cb.raio, background: on ? PREVIA.cb.on : PREVIA.cb.fundo }}>{on ? '✓' : ''}</span>
                   <span className="min-w-0 flex-1 truncate font-bold" style={{ color: PREVIA.cabeca.tinta }}>{ddmm(l.data)} · {l.descricao}</span>
+                  {g.cdb && <span className="max-w-[170px] flex-none truncate rounded-full px-[9px] py-[3px] text-[9.5px] font-extrabold" style={{ background: PREVIA.categoria.fundo, color: PREVIA.categoria.tinta }} data-previa-pilula>{categoriaCurta(l.palpite.titulo)}</span>}
                   {fora && <Selo t={`${g.motivoDoFora.get(l.id) === 'VALOR' ? 'valor fora do padrão' : 'fora do padrão'} — ${on ? 'marcada por ti' : 'desmarcada'}`} tom="amb" />}
                   <b className="tabular-nums font-extrabold" style={{ color: fora ? PREVIA.fora.tinta : PREVIA.cabeca.tinta }}>{brl(Math.abs(l.valor))}</b>
                 </button>
@@ -88,7 +92,9 @@ export function PreviaDoLote({ grupos, onConfirmar, onFechar, ocupado }: {
 
       <div className="mt-[14px] flex flex-wrap items-center gap-[14px] pt-3" style={{ borderTop: PREVIA.rodape.borda }}>
         <span className="tabular-nums font-bold" style={{ fontSize: PREVIA.rodape.px, color: PREVIA.cabeca.tinta2 }} data-previa-total>
-          <b style={{ fontSize: PREVIA.rodape.pxB, color: PREVIA.cabeca.tinta }}>{total.n} marcada{total.n === 1 ? '' : 's'}</b> · {formatBRL(total.soma)}</span>
+          <b style={{ fontSize: PREVIA.rodape.pxB, color: PREVIA.cabeca.tinta }}>{total.n} marcada{total.n === 1 ? '' : 's'}</b> · {grupos.some((g) => g.cdb)
+            ? (() => { const x = somaPorSentido(grupos.flatMap((g) => g.linhas), marcadas); return <>entra {brl(x.entra)} · sai {brl(x.sai)}</> })()
+            : formatBRL(total.soma)}</span>
         <button type="button" disabled={ocupado || total.n === 0} onClick={() => onConfirmar(idsMarcados(grupos, marcadas))} data-previa-confirmar
           className="ml-auto font-black disabled:opacity-50"
           style={{ background: PREVIA.ok.fundo, color: PREVIA.ok.tinta, borderRadius: PREVIA.ok.raio, padding: `${PREVIA.ok.padY}px ${PREVIA.ok.padX}px`, fontSize: PREVIA.ok.px, boxShadow: PREVIA.ok.sombra }}>

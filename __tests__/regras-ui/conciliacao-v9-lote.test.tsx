@@ -66,13 +66,14 @@ const lin = (id: string, descricao: string, valor: number, p: PalpiteDaLinha, da
 
 describe('a lei v9 é a aprovada e o que ela pede existe', () => {
   it('título v9 + TELA 1E + PINOS OK em node', () => {
-    expect(LEI).toContain('<title>CONCILIAÇÃO (financeiro) — referência v10 APROVADA</title>')
+    // a lei é UMA (o arquivo versionado): a v11 (03/12 17h36) segue trazendo a tela e os pinos desta campanha
+    expect(LEI).toContain('<title>CONCILIAÇÃO (financeiro) — referência v11 APROVADA</title>')
     expect(LEI).toContain('id="w1e"')
     const ctx: Record<string, unknown> = { console: { log: () => {} } }
     vm.createContext(ctx)
     vm.runInContext(`${SCRIPT}\n;globalThis.__r=rodaPinos();globalThis.__n=PINOS.length;globalThis.__L=LOTE_V9;globalThis.__R=R122`, ctx)
     expect(ctx.__r).toBe('PINOS OK')
-    expect(ctx.__n).toBe(40)
+    expect(ctx.__n).toBe(43)
     expect((ctx.__R as { lotesDe: number }).lotesDe).toBe(LOTE_MAXIMO)
   })
 })
