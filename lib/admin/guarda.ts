@@ -10,6 +10,7 @@
 //   - gerenciador que NÃO é OWNER → **403 + rastro ADMIN_ACESSO_NEGADO gravado ANTES da resposta**.
 
 import { NextResponse, type NextRequest } from 'next/server'
+import { redirect } from 'next/navigation'
 import { prisma as defaultPrisma } from '@/lib/db'
 import { isAdminHost } from '@/lib/middleware/subdomain'
 import { ADMIN_COOKIE_NAME, verifyAdminToken } from '@/lib/admin-auth/jwt'
@@ -89,21 +90,27 @@ export async function responder(fn: () => Promise<{ ok: true } | { ok: false; st
   }
 }
 
-/** a mesma guarda pras PÁGINAS das salas (server component): OWNER, senão 403 + rastro */
+/**
+ * A mesma guarda pras PÁGINAS das salas (server component). Sem sessão (ou sessão inválida) → LOGIN.
+ * Gerenciador que não é OWNER → `null` (a página mostra 403) + rastro.
+ * ⚠️ Medido em prod (03/12): o rewrite do host admin (`/visao` → `/admin/visao`) acontece ANTES do gate
+ * de sessão do proxy, então a página é a ÚNICA trava — como já era no `/dashboard` do Gerenciador velho.
+ */
 export async function exigirOwnerNaPagina(db: Db = defaultPrisma): Promise<DonoProvado | null> {
   const { cookies, headers } = await import('next/headers')
   const jar = await cookies()
   const h = await headers()
   const token = jar.get(ADMIN_COOKIE_NAME)?.value
-  if (!token) return null
-  let sub: string
+  if (!token) redirect('/admin/login')
+  let sub: string | null = null
   try {
     sub = (await verifyAdminToken(token)).sub
   } catch {
-    return null
+    sub = null
   }
+  if (!sub) redirect('/admin/login')
   const g = await db.gerenciador.findUnique({ where: { id: sub }, select: { id: true, name: true, email: true, role: true, active: true } })
-  if (!g || !g.active) return null
+  if (!g || !g.active) redirect('/admin/login')
   const origem = origemDoPedido({ headers: h })
   if (g.role !== 'OWNER') {
     await gravarRastro(db, { gerenciadorId: g.id, acao: ACAO.ACESSO_NEGADO, metadata: { rota: 'página das salas', papel: g.role }, origem })

@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic'
 
 export default async function EmpresasPage() {
   const dono = await exigirOwnerNaPagina()
-  if (!dono) return <p style={{ padding: 40 }}>403 — só o OWNER do painel vê as salas. (Tentativa registrada no rastro.)</p>
+  if (!dono) return <p style={{ padding: 40 }}>403 — só o OWNER do painel vê as salas. (Esta tentativa ficou no rastro.)</p>
   const [empresas, semDona] = await Promise.all([lerEmpresas(prisma), lerSemDona(prisma)])
   const h = await headers()
   const appUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '') ?? `https://${(h.get('host') ?? '').replace(/^admin\./, '')}`

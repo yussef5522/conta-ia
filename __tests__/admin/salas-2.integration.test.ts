@@ -403,40 +403,32 @@ describe('ENCERRAR SESSÕES e TROCAR EMAIL', () => {
 // ─────────────────────────────────────────────────────────────────────────── SALA 1
 describe('SALA 1 — cada número bate com a consulta direta no banco de teste', () => {
   test('MRR · pagantes · cortesias · trials · inadimplência · empresas · sem dona · webhook', async () => {
-    // a suíte roda em PARALELO contra o mesmo banco: a prova só compara num instante ESTÁVEL (a contagem
-    // direta antes == depois da leitura da sala). Sem instante estável em 8 tentativas = vermelho.
-    const direto = async (agora: Date) => {
-      const subs = await prisma.subscription.findMany()
+    // a suíte roda em PARALELO contra o mesmo banco: a sala e a consulta direta leem DENTRO DA MESMA
+    // TRANSAÇÃO (o SQLite serializa — é um instantâneo só). Sem corrida, sem "tentar de novo".
+    const agora = new Date()
+    const { v, d } = await prisma.$transaction(async (tx) => {
+      const subs = await tx.subscription.findMany()
       const ef = (x: (typeof subs)[number]) => computeEffectiveStatus({ status: x.status, planId: x.planId, trialEndsAt: x.trialEndsAt }, agora)
-      return {
+      const d = {
         pagantes: subs.filter((x) => ef(x) === 'ACTIVE').length,
-        cortesias: await prisma.subscription.count({ where: { status: 'GRANTED' } }),
-        trialsVencidos: (await prisma.subscription.count({ where: { status: 'EXPIRED' } })) + (await prisma.subscription.count({ where: { status: 'TRIAL', trialEndsAt: { lte: agora } } })),
-        trialsVivos: await prisma.subscription.count({ where: { status: 'TRIAL', OR: [{ trialEndsAt: null }, { trialEndsAt: { gt: agora } }] } }),
-        inadimplentes: await prisma.subscription.count({ where: { status: 'PAST_DUE' } }),
+        cortesias: await tx.subscription.count({ where: { status: 'GRANTED' } }),
+        trialsVencidos: (await tx.subscription.count({ where: { status: 'EXPIRED' } })) + (await tx.subscription.count({ where: { status: 'TRIAL', trialEndsAt: { lte: agora } } })),
+        trialsVivos: await tx.subscription.count({ where: { status: 'TRIAL', OR: [{ trialEndsAt: null }, { trialEndsAt: { gt: agora } }] } }),
+        inadimplentes: await tx.subscription.count({ where: { status: 'PAST_DUE' } }),
         mrr: Math.round(subs.filter((x) => ef(x) === 'ACTIVE').reduce((a, x) => a + (mensalDoContrato(x) ?? 0), 0) * 100) / 100,
-        empresas: await prisma.company.count(),
-        semDona: await prisma.subscription.count({ where: { companyId: null } }),
-        webhook: await prisma.webhookEvent.count(),
+        empresas: await tx.company.count(),
+        semDona: await tx.subscription.count({ where: { companyId: null } }),
+        webhook: await tx.webhookEvent.count(),
       }
-    }
-    let provado = false
-    for (let i = 0; i < 8 && !provado; i++) {
-      const agora = new Date()
-      const antes = await direto(agora)
-      const v = await lerVisao(prisma, agora)
-      const depois = await direto(agora)
-      if (JSON.stringify(antes) !== JSON.stringify(depois)) continue
-      expect({
-        pagantes: v.pagantes.valor, cortesias: v.cortesias.valor, trialsVencidos: v.trialsVencidos.valor,
-        trialsVivos: v.trialsVivos.valor, inadimplentes: v.inadimplentes.valor, mrr: v.mrr.valor,
-        empresas: v.empresas.valor, semDona: v.semDona.valor, webhook: v.webhook.valor,
-      }).toEqual(antes)
-      // toda régua está declarada (zero número decorativo)
-      for (const n of Object.values(v)) expect((n as { regua: string }).regua.length).toBeGreaterThan(10)
-      provado = true
-    }
-    expect(provado, 'nenhum instante estável em 8 tentativas').toBe(true)
+      return { v: await lerVisao(tx, agora), d }
+    }, { timeout: 30_000, maxWait: 30_000 })
+    expect({
+      pagantes: v.pagantes.valor, cortesias: v.cortesias.valor, trialsVencidos: v.trialsVencidos.valor,
+      trialsVivos: v.trialsVivos.valor, inadimplentes: v.inadimplentes.valor, mrr: v.mrr.valor,
+      empresas: v.empresas.valor, semDona: v.semDona.valor, webhook: v.webhook.valor,
+    }).toEqual(d)
+    // toda régua está declarada (zero número decorativo)
+    for (const n of Object.values(v)) expect((n as { regua: string }).regua.length).toBeGreaterThan(10)
   })
 
   test('lista-mãe: órfã = 0 usuários; só órfã sem transação e sem assinatura pode ser excluída', async () => {

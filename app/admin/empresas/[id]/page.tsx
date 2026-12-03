@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic'
 
 export default async function FichaPage({ params }: { params: Promise<{ id: string }> }) {
   const dono = await exigirOwnerNaPagina()
-  if (!dono) return <p style={{ padding: 40 }}>403 — só o OWNER do painel vê as salas. (Tentativa registrada no rastro.)</p>
+  if (!dono) return <p style={{ padding: 40 }}>403 — só o OWNER do painel vê as salas. (Esta tentativa ficou no rastro.)</p>
   const { id } = await params
   const ficha = await lerFicha(prisma, id)
   if (!ficha) notFound()
