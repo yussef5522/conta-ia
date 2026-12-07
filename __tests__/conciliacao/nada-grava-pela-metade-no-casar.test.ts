@@ -29,6 +29,8 @@ import { ResolverError } from '@/lib/conciliacao/resolver-linha'
 /** o que o reconcile REALMENTE usa do ctx — se faltar, ele estoura em runtime */
 let ctxRecebido: unknown = null
 let reconcileVaiFalhar: 'NAO' | 'DOMINIO' | 'INESPERADO' = 'NAO'
+/** ⭐ R128 (v12) — o reconcile que GRAVOU deixa o vínculo que a estação relida enxerga */
+let casada = false
 
 vi.mock('@/lib/conciliacao/reconcile', () => ({
   ReconciliationError: class ReconciliationError extends Error {
@@ -44,6 +46,7 @@ vi.mock('@/lib/conciliacao/reconcile', () => ({
       throw new ReconciliationError('Transação OFX já conciliada')
     }
     if (reconcileVaiFalhar === 'INESPERADO') throw new TypeError('quebrou no meio')
+    casada = true
   }),
 }))
 vi.mock('@/lib/credit-card-pj/casar-pagamento', () => ({ CasarPagamentoError: class extends Error {}, casarPagamentoDeCartao: vi.fn() }))
@@ -55,7 +58,10 @@ let contas: Record<string, string | null>
 
 const db = {
   transaction: {
-    findFirst: async () => ({ id: 'linha', type: 'DEBIT', amount: 200, date: new Date('2026-09-17'), bankAccountId: 'b1', categoryId: null, ignoredAt: null }),
+    findFirst: async ({ select }: { select?: Record<string, unknown> } = {}) => select && 'reconciledFrom' in select
+      // ⭐ R128 — a releitura da estação: a linha como o gesto a deixou (casada → reconciledFrom)
+      ? { id: 'linha', type: 'DEBIT', amount: 200, date: new Date('2026-09-17'), description: '', counterpartyName: null, categoryId: null, category: null, reconciledWithId: null, reconciledFrom: casada ? [{ id: 'conta1' }] : [], isCardPayment: false, businessCreditCardId: null, transferGroupId: null, isInternalTransfer: false, pendingTransfer: false, ignoredAt: null, bankAccountId: 'b1', loanInstallmentPaid: null, loanInstallmentPayments: [], investmentContribution: null }
+      : { id: 'linha', type: 'DEBIT', amount: 200, date: new Date('2026-09-17'), bankAccountId: 'b1', categoryId: null, ignoredAt: null },
     findMany: async ({ where }: { where: { id: { in: string[] } } }) =>
       where.id.in.filter((id) => contas[id] === null).map((id) => ({ id, description: 'eliane ' })),
     updateMany: async ({ where, data }: { where: { id: { in: string[] } }; data: { categoryId: string | null } }) => {
@@ -64,6 +70,7 @@ const db = {
     },
     update: async () => ({}),
   },
+  conciliacaoAvulsaConfirmada: { count: async () => 0 },
 } as never
 
 /** ⭐ o AuthContext REAL — a forma que a rota entrega */
@@ -74,7 +81,7 @@ async function resolver(extra: Record<string, unknown>) {
   return resolverLinha({ companyId: 'emp', txId: 'linha', acao: 'CASAR_PAGAR', userId: 'u1', contaIds: ['conta1'], ...extra } as never, db)
 }
 
-beforeEach(() => { ctxRecebido = null; reconcileVaiFalhar = 'NAO'; contas = { conta1: 'cat_ja_tinha' } })
+beforeEach(() => { ctxRecebido = null; reconcileVaiFalhar = 'NAO'; casada = false; contas = { conta1: 'cat_ja_tinha' } })
 
 // ═══════════════════════════════════════════════════════════════════════════════
 describe('⛔⛔⛔ o CASAR entrega um AuthContext de verdade ao reconcile', () => {

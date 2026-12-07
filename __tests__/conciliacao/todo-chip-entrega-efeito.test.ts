@@ -266,7 +266,8 @@ describe('⛔⛔⛔ O SCHEMA DA ROTA COBRE TODO GESTO — senão o gesto novo na
     // ⛔ e o conjunto aceito é a UNIÃO derivada, nunca uma 3ª lista digitada
     const caixa = fonte('lib/conciliacao/caixa-de-entrada.ts')
     expect(caixa, 'ACOES_ACEITAS deixou de derivar das duas listas').toMatch(
-      /ACOES_ACEITAS\s*=\s*\[\.\.\.TODAS_AS_ACOES,\s*\.\.\.ACOES_DE_VOLTA\]/,
+      // ⭐ R129 (v12): a união ganhou as RECUSAS ("não são par") — segue derivada, nunca à mão
+      /ACOES_ACEITAS\s*=\s*\[\.\.\.TODAS_AS_ACOES,\s*\.\.\.ACOES_DE_VOLTA,\s*\.\.\.ACOES_DE_RECUSA\]/,
     )
     // ⭐ o gesto de volta entra pela rota — era ele que levava 400 "Gesto inválido"
     expect(ACOES_ACEITAS as readonly string[]).toContain('DESFAZER_AVULSA')

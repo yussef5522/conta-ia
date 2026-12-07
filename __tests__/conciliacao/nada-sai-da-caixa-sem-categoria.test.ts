@@ -55,12 +55,13 @@ vi.mock('@/lib/conciliacao/reconcile', () => ({
   reconcileTransactions: vi.fn(async ({ candidateId }: { candidateId: string }, ctx: { company?: { id?: string } }) => {
     if (!ctx?.company?.id) throw new Error('Contexto de autenticação não corresponde à empresa')
     estado.categoriaNome = contas[candidateId] ?? null
+    estado.casada = true // ⭐ R128 — o vínculo que a estação relida enxerga (reconciledFrom)
   }),
 }))
 vi.mock('@/lib/vendas/recompute-hook', () => ({ recomputeVendasSeVenda: vi.fn(async () => {}) }))
 
 /** o estado em que a LINHA DO BANCO ficou depois do gesto */
-let estado: { categoriaNome: string | null; isCardPayment: boolean; faturaVinculada: boolean; ehParcelaEmprestimo: boolean; temAporteVinculado: boolean; ignorada: boolean }
+let estado: { categoriaNome: string | null; categoryId?: string | null; casada?: boolean; isCardPayment: boolean; faturaVinculada: boolean; ehParcelaEmprestimo: boolean; temAporteVinculado: boolean; ignorada: boolean }
 /** as contas a pagar do cenário: id → nome da categoria (null = a conta não tem) */
 let contas: Record<string, string | null>
 
@@ -80,16 +81,32 @@ function linhaTemNome(): boolean {
 }
 
 const CATEGORIAS: Record<string, string> = { cat_mp: 'Matéria-Prima - Alimentos', cat_venda: 'Receita de Vendas' }
+const GRUPO: Record<string, string> = { cat_mp: 'CUSTO_PRODUTO_VENDIDO', cat_venda: 'RECEITA_BRUTA' }
+
+/**
+ * ⭐⭐ R128 (v12) — a releitura da ESTAÇÃO depois do gesto (`estacaoRelida` usa o select da caixa):
+ * o falso devolve a linha como o gesto a deixou, a partir do `estado` — o mesmo espelho que a
+ * pergunta do Fluxo usa. Antes o `saiuDaCaixa` vinha cravado `true` e o falso não precisava disto.
+ */
+const linhaRelida = (id: string) => ({
+  id, type: id === 'linha_saida' ? 'DEBIT' : 'CREDIT', amount: 200, date: new Date('2026-09-17'), description: '', counterpartyName: null,
+  categoryId: estado.categoryId ?? null, category: estado.categoryId ? { dreGroup: GRUPO[estado.categoryId] ?? null } : null,
+  reconciledWithId: null, reconciledFrom: estado.casada ? [{ id: 'conta' }] : [],
+  isCardPayment: estado.isCardPayment, businessCreditCardId: estado.faturaVinculada ? 'card1' : null,
+  transferGroupId: null, isInternalTransfer: false, pendingTransfer: false, ignoredAt: estado.ignorada ? new Date() : null, bankAccountId: 'b1',
+  loanInstallmentPaid: estado.ehParcelaEmprestimo ? { id: 'p3' } : null, loanInstallmentPayments: [], investmentContribution: null,
+})
 
 /** db duck-typed: só o que o resolver toca, com o efeito visível no `estado` */
 const db = {
   transaction: {
-    findFirst: async ({ where }: { where: { id: string } }) =>
-      where.id === 'linha_saida'
+    findFirst: async ({ where, select }: { where: { id: string }; select?: Record<string, unknown> }) =>
+      select && 'reconciledFrom' in select ? linhaRelida(where.id)
+      : where.id === 'linha_saida'
         ? { id: 'linha_saida', type: 'DEBIT', amount: 200, date: new Date('2026-09-17'), bankAccountId: 'b1', categoryId: null, ignoredAt: null }
         : { id: 'linha_entrada', type: 'CREDIT', amount: 200, date: new Date('2026-09-17'), bankAccountId: 'b1', categoryId: null, ignoredAt: null },
     update: async ({ data }: { data: { categoryId?: string; ignoredAt?: Date } }) => {
-      if (data.categoryId) estado.categoriaNome = CATEGORIAS[data.categoryId] ?? 'categoria'
+      if (data.categoryId) { estado.categoriaNome = CATEGORIAS[data.categoryId] ?? 'categoria'; estado.categoryId = data.categoryId }
       if (data.ignoredAt) estado.ignorada = true
       return {}
     },
@@ -100,6 +117,7 @@ const db = {
       return { count: where.id.in.length }
     },
   },
+  conciliacaoAvulsaConfirmada: { count: async () => 0 },
 } as never
 
 /** ⭐ o AuthContext REAL — a forma que a rota entrega (o reconcile exige os dois campos) */
@@ -112,10 +130,13 @@ async function resolver(acao: string, alvo: Record<string, unknown> = {}, txId =
 
 // ═══════════════════════════════════════════════════════════════════════════════
 describe('⛔⛔⛔ toda linha que SAI da caixa termina com nome', () => {
-  it('⭐ despesa avulsa: o chip de categoria grava e a linha tem nome', async () => {
+  it('⭐ o chip de categoria grava e a linha tem nome — e (R128) a resposta diz que ela FICA quando o grupo pede a nota', async () => {
     const r = await resolver('CATEGORIA', { categoryId: 'cat_mp' })
-    expect(r.saiuDaCaixa).toBe(true)
-    expect(linhaTemNome(), 'a linha saiu da caixa como A CLASSIFICAR').toBe(true)
+    // ⛔⛔ v12 R128: era `toBe(true)` — a mentira das "3 travadas". Matéria-prima (CPV) não resolve sozinha:
+    // a linha segue na caixa pedindo a nota ou a confirmação de avulsa, e a resposta diz POR QUÊ.
+    expect(r.saiuDaCaixa).toBe(false)
+    expect(r.porQueFica).toContain('casa com a nota ou confirma que não tem')
+    expect(linhaTemNome(), 'a categoria não gravou').toBe(true)
   })
 
   it('⭐ casar com conta a pagar: HERDA a categoria da conta', async () => {
