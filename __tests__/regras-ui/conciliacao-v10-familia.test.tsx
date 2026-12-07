@@ -170,7 +170,7 @@ describe('⛔ trava 4 — a oferta em DOIS níveis, com a contagem na cara', () 
   })
   it('a mesa: só oferece com cara de família, o 2º nível leva a contagem e o selo, e escolher abre a PRÉVIA (nunca grava linha)', () => {
     const ex = corpo(MESA, 'const executarAgora = useCallback(') // R128: o corpo do gesto mora no executarAgora (o executar só enfileira)
-    expect(ex).toContain('const fam = familiaDaDescricao(l.descricao, l.sentido)')
+    expect(ex).toContain('const fam = familiaDaLinha({ descricao: l.descricao, pagador: l.contraparte }, l.sentido)') // R131 ④ — a porta única da família (texto OU campo próprio)
     expect(ex).toContain("l.palpite?.alvo.propriaEmpresa !== true")
     expect(MESA).toContain('valor={`${c.naCaixa} na caixa · ${c.pagadores} pagador${c.pagadores === 1 ? \'\' : \'es\'}`}')
     expect(MESA).toContain('extra={<SeloCurto t="SEMPRE PELO LOTE" tom="ng" />}')

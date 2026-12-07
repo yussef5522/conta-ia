@@ -43,6 +43,38 @@ export function familiaDaDescricao(descricao: string | null | undefined, sentido
 }
 
 /** a chave da regra: conta + direção + operação (⛔ nada de valor, nada de nome) */
+/**
+ * ⭐⭐⭐ R131 ④ (v12, 07/12/2026) — A FAMÍLIA COM O PAGADOR EM CAMPO PRÓPRIO.
+ * ⛔ O caso real (profit · Banrisul): 61 entradas "PIX RECEBIDO" feitas UMA A UMA em 3h43 (17h07–20h50
+ * de 03/12) — o Banrisul manda a operação na descrição e o pagador no campo `counterpartyName`, e a
+ * família (R123) só lia o pagador DENTRO do texto (o jeito do Sicredi). A Sicredi, no mesmo dia: 175 de
+ * 180 em ~1 min, pela família.
+ * ⭐ A chave é a MESMA (conta + direção + operação); muda só de ONDE vem o pagador. Lista DECLARADA,
+ * medida — a descrição tem que ser a operação INTEIRA (nada de "começa com").
+ */
+export const OPERACOES_COM_PAGADOR_EM_CAMPO: ReadonlyArray<{ re: RegExp; prefixo: string; sentido: SentidoDaFamilia; banco: string }> = [
+  { re: /^PIX RECEBIDO$/, prefixo: 'PIX RECEBIDO', sentido: 'ENTRADA', banco: 'Banrisul' },
+]
+
+/**
+ * ⭐ A FAMÍLIA DA LINHA — a porta única: o pagador no texto (Sicredi) OU no campo próprio (Banrisul).
+ * ⛔ Sem o campo preenchido, a operação de campo NÃO forma família (pagador ausente ≠ pagador vazio).
+ */
+export function familiaDaLinha(
+  l: { descricao: string | null | undefined; pagador: string | null | undefined },
+  sentido: SentidoDaFamilia,
+): { prefixo: string; pagador: string } | null {
+  const doTexto = familiaDaDescricao(l.descricao, sentido)
+  if (doTexto) return doTexto
+  const d = normal(l.descricao ?? '')
+  const pagador = normal(l.pagador ?? '').replace(/^PIX RECEBIDO\s*[-–—:]\s*/, '').replace(/[^A-Z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim()
+  if (!pagador) return null
+  for (const f of OPERACOES_COM_PAGADOR_EM_CAMPO) {
+    if (f.sentido === sentido && f.re.test(d)) return { prefixo: f.prefixo, pagador }
+  }
+  return null
+}
+
 export function padraoDaFamilia(bankAccountId: string, sentido: SentidoDaFamilia, prefixo: string): string {
   return `${bankAccountId}|${sentido === 'ENTRADA' ? 'E' : 'S'}|${prefixo}`
 }
@@ -63,14 +95,14 @@ export function nomeDaFamilia(prefixo: string, sentido: SentidoDaFamilia, conta:
  * conta + direção + operação. ⛔ A linha da própria empresa não conta (ela é transferência, R120).
  */
 export function contagemDaFamilia(
-  linhas: ReadonlyArray<{ conta: string | null; sentido: SentidoDaFamilia; descricao: string; propriaEmpresa?: boolean }>,
+  linhas: ReadonlyArray<{ conta: string | null; sentido: SentidoDaFamilia; descricao: string; pagador?: string | null; propriaEmpresa?: boolean }>,
   alvo: { conta: string | null; sentido: SentidoDaFamilia; prefixo: string },
 ): { naCaixa: number; pagadores: number } {
   const pagadores = new Set<string>()
   let naCaixa = 0
   for (const l of linhas) {
     if (l.propriaEmpresa || l.conta !== alvo.conta || l.sentido !== alvo.sentido) continue
-    const f = familiaDaDescricao(l.descricao, l.sentido)
+    const f = familiaDaLinha({ descricao: l.descricao, pagador: l.pagador }, l.sentido)
     if (!f || f.prefixo !== alvo.prefixo) continue
     naCaixa++
     pagadores.add(f.pagador)

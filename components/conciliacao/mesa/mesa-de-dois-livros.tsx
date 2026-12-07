@@ -27,7 +27,7 @@ import { PreviaDoLote } from './previa-do-lote'
 import { TravaDaVenda } from './trava-da-venda'
 import { CODIGO_DA_VENDA_EM_SWEEP } from '@/lib/cdb/detect'
 import { gruposDaPrevia, chaveDoGrupo, confirmarEmFatias, type PlacarDoLote } from '@/lib/conciliacao/previa-do-lote'
-import { familiaDaDescricao, contagemDaFamilia, nomeDaFamilia, TIPO_FAMILIA, ETIQUETA_DA_FAMILIA } from '@/lib/conciliacao/familia'
+import { familiaDaLinha, contagemDaFamilia, nomeDaFamilia, TIPO_FAMILIA, ETIQUETA_DA_FAMILIA } from '@/lib/conciliacao/familia'
 import { daFamiliaNoLote } from '@/lib/conciliacao/prontos'
 import { LinhaDaContaGarantida } from './linha-da-conta-garantida'
 import { gruposDaContaGarantida } from '@/lib/conciliacao/conta-garantida-na-mesa'
@@ -265,7 +265,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
       // ⭐⭐ R123 — a linha tem cara de FAMÍLIA (operação + nome)? a oferta ganha o 2º nível (só no clique do dono)
       let familia: Feito['familia'] = null
       if (e.tipo === 'GESTO' && typeof e.corpo.categoryId === 'string' && ['CATEGORIA', 'RECEBIMENTO_VENDA', 'AVULSA_CONFIRMADA'].includes(String(e.corpo.acao)) && l.palpite?.alvo.propriaEmpresa !== true) {
-        const fam = familiaDaDescricao(l.descricao, l.sentido)
+        const fam = familiaDaLinha({ descricao: l.descricao, pagador: l.contraparte }, l.sentido)
         if (fam) familia = { txId: l.id, categoryId: e.corpo.categoryId, categoria: e.rotulo, prefixo: fam.prefixo, sentido: l.sentido, conta: l.conta, pagador: fam.pagador }
       }
       setFeitos((f) => [{ linhaId: l.id, rotulo: e.rotulo, quem: nomeDoDono, hora: hora(), desfazer, aprendeu, familia, consequencia }, ...f].slice(0, 20))
@@ -571,7 +571,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
         {/* ⭐⭐ R123 — APRENDER em DOIS NÍVEIS: só o pagador (a v9) · a família (sempre pelo lote) */}
         {ultimo?.familia && !previa && (() => {
           const f = ultimo.familia
-          const c = contagemDaFamilia(todas.map((l) => ({ conta: l.conta, sentido: l.sentido, descricao: l.descricao, propriaEmpresa: l.palpite?.alvo.propriaEmpresa === true })), f)
+          const c = contagemDaFamilia(todas.map((l) => ({ conta: l.conta, sentido: l.sentido, descricao: l.descricao, pagador: l.contraparte, propriaEmpresa: l.palpite?.alvo.propriaEmpresa === true })), f)
           const nPagador = ultimo.aprendeu ? prontos.filter((l) => l.palpite && chaveDoGrupo(l.palpite) === ultimo.aprendeu!.regraId).length : 0
           return (
             <div className="mb-[14px]" data-aprender style={{ background: PREVIA.caixa.fundo, borderRadius: PREVIA.caixa.raio, padding: `${PREVIA.caixa.padY}px ${PREVIA.caixa.padX}px`, boxShadow: PREVIA.caixa.sombra }}>

@@ -36,6 +36,8 @@ import { pontesDaLinha, alvosDaPonte, etiquetaDasPontes, somaDaFatura, mesDaFatu
 
 export interface LinhaDaCaixaDTO {
   id: string; tipo: string; valor: number; data: string; descricao: string; conta: string | null
+  /** ⭐ R131 ④ — o pagador declarado pelo banco (campo próprio; a família do Banrisul lê daqui) */
+  contraparte?: string | null
   sentido: 'SAIDA' | 'ENTRADA'; estacao: string; palpite: PalpiteDaLinha | null; categoriaDaConta: string | null
   caso: { tipo: string } | null; avisoCategoriaSemVinculo?: string | null; categoryId?: string | null
 }

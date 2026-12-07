@@ -26,7 +26,7 @@ import { sweepComVenda } from '@/lib/cdb/detect'
 import { categoriaResolveSozinha } from './categoria-nao-quita'
 import type { CandidatoBruto } from './palpite-da-linha'
 import { GRUPO_DA_PROPRIA_EMPRESA, SELO_DA_PROPRIA_EMPRESA } from './propria-empresa'
-import { TIPO_FAMILIA, ETIQUETA_DA_FAMILIA, familiaDaDescricao, padraoDaFamilia, nomeDaFamilia } from './familia'
+import { TIPO_FAMILIA, ETIQUETA_DA_FAMILIA, familiaDaLinha, padraoDaFamilia, nomeDaFamilia } from './familia'
 
 export interface RegrasDaCaixa {
   index: RuleIndex
@@ -142,11 +142,11 @@ export function palpiteDaPropriaEmpresa(nomeDaEmpresa: string): CandidatoBruto {
  */
 export function palpiteDaFamilia(
   r: RegrasDaCaixa,
-  l: { description: string | null; type: string; bankAccountId: string | null },
+  l: { description: string | null; type: string; bankAccountId: string | null; counterpartyName?: string | null },
 ): CandidatoBruto | null {
   if (!r.familias?.size || !l.bankAccountId) return null
   const sentido = l.type === 'CREDIT' ? 'ENTRADA' : 'SAIDA'
-  const f = familiaDaDescricao(l.description, sentido)
+  const f = familiaDaLinha({ descricao: l.description, pagador: l.counterpartyName }, sentido)
   if (!f) return null
   const fam = r.familias.get(padraoDaFamilia(l.bankAccountId, sentido, f.prefixo))
   const cat = fam ? r.categorias.get(fam.categoryId) : undefined
@@ -240,7 +240,7 @@ export async function aprenderAFamilia(
   })
   if (!tx?.bankAccountId) return null
   const sentido = tx.type === 'CREDIT' ? 'ENTRADA' : 'SAIDA'
-  const f = familiaDaDescricao(tx.description, sentido)
+  const f = familiaDaLinha({ descricao: tx.description, pagador: tx.counterpartyName }, sentido)
   if (!f) return null
   const empresa = await db.company.findUnique({ where: { id: companyId }, select: { cnpj: true, name: true } })
   // ⭐⭐⭐ R131 ① — a mesma pergunta do aprender (UM dono: `espelho-da-casa.ts`)
