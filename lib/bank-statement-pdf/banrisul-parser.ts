@@ -28,6 +28,7 @@ import type {
   StatementPeriod,
 } from './types'
 import { BankStatementParseError } from './types'
+import { nomeSemOperacao } from '@/lib/bank-profiles/historico-canonico'
 
 const VALOR_RE = /^\d[\d.]*,\d{2}-?$/
 const DOC_RE = /^[A-Za-z0-9]+$/
@@ -253,7 +254,7 @@ class BanrisulPdfParser implements BankStatementPdfParser {
       const nameM = raw.match(/^\s*NOME\s*:\s*(.+?)\s*$/i)
       if (nameM && !/^\s*NOME\.{2,}/.test(raw)) {
         const last = lines[lines.length - 1]
-        if (last && last.counterpartyName == null) last.counterpartyName = nameM[1].trim()
+        if (last && last.counterpartyName == null) last.counterpartyName = nomeSemOperacao(nameM[1].trim()) // ⭐ R131 ③ — irmão do OFX: o nome nunca leva a operação
         continue
       }
 

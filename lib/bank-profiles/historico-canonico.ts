@@ -87,6 +87,21 @@ export function ehHistoricoGenerico(texto: string | null | undefined): boolean {
   return c.length > 0 && GENERICOS.has(c)
 }
 
+/**
+ * ⭐⭐⭐ R131 ③ (v12, 07/12/2026) — O PREFIXO DA OPERAÇÃO SAI DO NOME DO PAGADOR.
+ * ⛔ O caso real (profit · Banrisul): o OFX traz `<NAME>PIX RECEBIDO - PRO FIT ITAQUI LTDA`, e o nome
+ * gravado era o texto INTEIRO — 23 regras por pagador nasceram sujas, e o MESMO pagador tinha duas
+ * grafias (OFX com prefixo, PDF sem), cada uma com regra própria e cega pra outra.
+ * ⭐ Só sai prefixo que é OPERAÇÃO DECLARADA (`HISTORICOS_GENERICOS`) seguida de separador — nunca
+ * um pedaço de nome próprio.
+ */
+export function nomeSemOperacao(nome: string | null | undefined): string {
+  const n = (nome ?? '').trim()
+  const m = n.match(/^(.{2,60}?)\s*[-–—:]\s*(.+)$/)
+  if (m && ehHistoricoGenerico(m[1]) && m[2].trim().length > 0) return m[2].trim()
+  return n
+}
+
 export interface CamposDaLinha {
   /** o `<MEMO>` do OFX */
   memo: string | null | undefined
@@ -126,10 +141,12 @@ export function corrigirInversao({ memo, name }: CamposDaLinha): CamposCorrigido
   const n = (name ?? '').trim()
 
   const invertido = !!m && !!n && ehHistoricoGenerico(n) && !ehHistoricoGenerico(m)
-  if (invertido) return { memo: n, contraparte: m, invertido: true }
+  if (invertido) return { memo: n, contraparte: nomeSemOperacao(m) || null, invertido: true }
 
   // caminho de sempre: MEMO é o histórico; NAME só vira contraparte quando DIFERE dele
   const descricao = m || n
-  const contraparte = n && m && n.toUpperCase() !== m.toUpperCase() ? n : null
+  // ⭐ R131 ③ — e o nome vem SEM o prefixo da operação ("PIX RECEBIDO - FULANO" → "FULANO")
+  const limpo = n && m && n.toUpperCase() !== m.toUpperCase() ? nomeSemOperacao(n) : ''
+  const contraparte = limpo && limpo.toUpperCase() !== m.toUpperCase() ? limpo : null
   return { memo: descricao, contraparte, invertido: false }
 }

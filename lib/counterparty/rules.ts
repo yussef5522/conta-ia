@@ -4,6 +4,14 @@
 // Aditivo: só entra em ação quando a tx TEM counterpartyName.
 
 import { normalizeCounterparty, counterpartyMatches } from './normalize'
+import { nomeSemOperacao } from '@/lib/bank-profiles/historico-canonico'
+
+/**
+ * ⭐ R131 ③ (v12) — o pagador da REGRA é o nome sem o prefixo da operação: nenhuma regra nova nasce
+ * suja, e a regra velha suja (ou a linha velha suja) ainda casa com a grafia limpa — as duas grafias
+ * do mesmo pagador viram UMA.
+ */
+const pagadorDaRegra = (nome: string | null | undefined): string => normalizeCounterparty(nomeSemOperacao(nome))
 
 export const CONTRAPARTE_TIPO_MATCH = 'CONTRAPARTE'
 
@@ -26,15 +34,15 @@ export function matchCounterpartyRule(
   rules: CpRule[],
 ): CpRule | null {
   if (!counterpartyName) return null
-  const norm = normalizeCounterparty(counterpartyName)
+  const norm = pagadorDaRegra(counterpartyName)
   if (!norm) return null
-  const exact = rules.find((r) => r.categoryId && normalizeCounterparty(r.padrao) === norm)
+  const exact = rules.find((r) => r.categoryId && pagadorDaRegra(r.padrao) === norm)
   if (exact) return exact
-  const trunc = rules.find((r) => r.categoryId && counterpartyMatches(counterpartyName, r.padrao))
+  const trunc = rules.find((r) => r.categoryId && counterpartyMatches(norm, pagadorDaRegra(r.padrao)))
   return trunc ?? null
 }
 
 /** Padrão normalizado pra criar/upsert a regra CONTRAPARTE (chave natural por empresa). */
 export function counterpartyRulePattern(counterpartyName: string): string {
-  return normalizeCounterparty(counterpartyName)
+  return pagadorDaRegra(counterpartyName)
 }
