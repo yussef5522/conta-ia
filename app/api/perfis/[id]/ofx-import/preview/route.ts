@@ -8,6 +8,7 @@ import {
   isProfileAccessError,
 } from '@/lib/ofx-card/queries'
 import { isCreditCardError } from '@/lib/credit-card/queries'
+import { textoDoArquivo, exigirTextoSemDefeito, AlfabetoError } from '@/lib/import/alfabeto'
 
 function errorResponse(err: unknown) {
   if (isProfileAccessError(err)) {
@@ -57,7 +58,11 @@ export async function POST(
     }
     fileName = file.name
     fileSize = file.size
-    rawContent = await file.text()
+    // ⭐⭐⭐ R132 — a PORTA do alfabeto
+    try { rawContent = textoDoArquivo(new Uint8Array(await file.arrayBuffer()), file.name).texto } catch (e) {
+      if (e instanceof AlfabetoError) return NextResponse.json({ erro: e.message, code: e.code }, { status: 422 })
+      throw e
+    }
   } else {
     // JSON fallback (testes)
     const body = await request.json().catch(() => null) as
@@ -67,7 +72,10 @@ export async function POST(
     creditCardId = body.creditCardId ?? ''
     fileName = body.fileName ?? 'import.ofx'
     fileSize = body.rawContent?.length ?? 0
-    rawContent = body.rawContent ?? ''
+    try { rawContent = exigirTextoSemDefeito(body.rawContent ?? '', fileName) } catch (e) {
+      if (e instanceof AlfabetoError) return NextResponse.json({ erro: e.message, code: e.code }, { status: 422 })
+      throw e
+    }
   }
 
   if (!creditCardId) {

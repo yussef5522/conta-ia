@@ -16,6 +16,7 @@ import {
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { readJsonResponse } from '@/lib/http/safe-json'
+import { textoDoArquivo, AlfabetoError } from '@/lib/import/alfabeto'
 
 interface CardItem {
   id: string
@@ -107,7 +108,12 @@ export default function ImportarPage({
       }
 
       // OFX: caminho existente
-      const rawContent = await file.text()
+      // ⭐⭐⭐ R132 — a MESMA porta do alfabeto no navegador (o conteúdo vai pro confirm pelo sessionStorage)
+      let rawContent: string
+      try { rawContent = textoDoArquivo(new Uint8Array(await file.arrayBuffer()), file.name).texto } catch (e) {
+        if (e instanceof AlfabetoError) { setError(e.message); return }
+        throw e
+      }
       const form = new FormData()
       form.append('file', file)
       form.append('creditCardId', selectedCard)

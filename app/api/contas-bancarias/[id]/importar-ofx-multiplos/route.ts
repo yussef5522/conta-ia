@@ -13,6 +13,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAuthUser } from '@/lib/auth'
 import { prisma } from '@/lib/db'
 import { runImportV2 } from '@/lib/reconciliation/import-orchestrator'
+import { textoDoArquivo, AlfabetoError } from '@/lib/import/alfabeto'
 
 interface Params {
   params: Promise<{ id: string }>
@@ -78,7 +79,8 @@ export async function POST(request: NextRequest, { params }: Params) {
   for (const file of files) {
     const fileName = file.name || 'extrato.ofx'
     try {
-      const rawContent = await file.text()
+      // ⭐⭐⭐ R132 — a PORTA do alfabeto (o mesmo dono do import de um arquivo)
+      const rawContent = textoDoArquivo(new Uint8Array(await file.arrayBuffer()), fileName).texto
       const result = await prisma.$transaction(
         (tx) =>
           runImportV2(tx, {
@@ -106,6 +108,7 @@ export async function POST(request: NextRequest, { params }: Params) {
       totalFuturas += result.discardedFuture.length
     } catch (err) {
       const raw = err instanceof Error ? err.message : String(err)
+      if (err instanceof AlfabetoError) { results.push({ fileName, status: 'FAILED', erro: err.message }); continue }
       // Sem transações → EMPTY. Sem LEDGERBAL/DTASOF → mensagem CLARA (condição #3).
       if (/sem transaç/i.test(raw)) {
         results.push({ fileName, status: 'EMPTY', erro: 'Arquivo vazio ou inválido' })

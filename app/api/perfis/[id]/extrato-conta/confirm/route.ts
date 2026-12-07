@@ -13,6 +13,7 @@ import { carregarContexto } from '@/lib/pf-extrato/contexto'
 import { gravarExtratoPF } from '@/lib/pf-extrato/gravar'
 import { parseOFX } from '@/lib/ofx/parser'
 import { classificarLinhas } from '@/lib/pf-extrato/classificar'
+import { textoDoArquivo, AlfabetoError } from '@/lib/import/alfabeto'
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id: profileId } = await params
@@ -30,7 +31,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const ctx = await carregarContexto(profileId, contaId, prisma)
   if (!ctx) return NextResponse.json({ erro: 'Conta não encontrada neste perfil.' }, { status: 404 })
 
-  const raw = await file.text()
+  // ⭐⭐⭐ R132 — a PORTA do alfabeto
+  let raw: string
+  try { raw = textoDoArquivo(new Uint8Array(await file.arrayBuffer()), file.name).texto } catch (e) {
+    if (e instanceof AlfabetoError) return NextResponse.json({ erro: e.message, code: e.code }, { status: 422 })
+    throw e
+  }
   const preview = previewDoExtratoPF({ raw, ...ctx })
   // ⛔ o que o preview BLOQUEIA, o confirm não grava — nem que o cliente insista
   if (preview.bloqueio) return NextResponse.json({ erro: preview.bloqueio.erro, code: preview.bloqueio.code }, { status: 422 })

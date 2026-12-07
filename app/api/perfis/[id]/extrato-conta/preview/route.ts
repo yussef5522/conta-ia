@@ -10,6 +10,7 @@ import { prisma } from '@/lib/db'
 import { checkProfileAccess } from '@/lib/personal-profile/queries'
 import { previewDoExtratoPF } from '@/lib/pf-extrato/orquestrador'
 import { carregarContexto } from '@/lib/pf-extrato/contexto'
+import { textoDoArquivo, AlfabetoError } from '@/lib/import/alfabeto'
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id: profileId } = await params
@@ -27,6 +28,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const ctx = await carregarContexto(profileId, contaId, prisma)
   if (!ctx) return NextResponse.json({ erro: 'Conta não encontrada neste perfil.' }, { status: 404 })
 
-  const preview = previewDoExtratoPF({ raw: await file.text(), ...ctx })
+  // ⭐⭐⭐ R132 — a PORTA do alfabeto
+  let raw: string
+  try { raw = textoDoArquivo(new Uint8Array(await file.arrayBuffer()), file.name).texto } catch (e) {
+    if (e instanceof AlfabetoError) return NextResponse.json({ erro: e.message, code: e.code }, { status: 422 })
+    throw e
+  }
+  const preview = previewDoExtratoPF({ raw, ...ctx })
   return NextResponse.json({ ...preview, fileName: file.name, contaId })
 }

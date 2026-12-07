@@ -58,6 +58,7 @@ import { fraseDoDeslocamento } from '@/lib/reconciliation/fronteira-de-dia'
 import { avisoExportMesmoDia } from '@/lib/ofx/export-mesmo-dia'
 import { verifyOfxMatchesAccount } from '@/lib/ofx/verify-account-match'
 import { conciliarDestinos } from '@/lib/ofx/conciliar-destinos'
+import { textoDoArquivo, AlfabetoError } from '@/lib/import/alfabeto'
 
 interface Params { params: Promise<{ id: string }> }
 
@@ -107,7 +108,8 @@ export async function POST(request: NextRequest, { params }: Params) {
       return NextResponse.json({ erro: 'Arquivo OFX não enviado' }, { status: 400 })
     }
     uploadedFileName = (file as File).name || 'extrato.ofx'
-    rawContent = await (file as File).text()
+    // ⭐⭐⭐ R132 — a PORTA do alfabeto: cp1252 vira texto certo; arquivo com � dentro PARA aqui
+    rawContent = textoDoArquivo(new Uint8Array(await (file as File).arrayBuffer()), uploadedFileName).texto
     const overridesRaw = formData.get('categoryOverrides')
     const marksRaw = formData.get('marks')
     if (typeof marksRaw === 'string' && marksRaw) {
@@ -137,7 +139,8 @@ export async function POST(request: NextRequest, { params }: Params) {
         if (validated.success) decisions = validated.data
       } catch {}
     }
-  } catch {
+  } catch (e) {
+    if (e instanceof AlfabetoError) return NextResponse.json({ erro: e.message, code: e.code }, { status: 422 })
     return NextResponse.json({ erro: 'Erro ao ler arquivo' }, { status: 400 })
   }
 

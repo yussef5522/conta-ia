@@ -27,6 +27,7 @@ import { parseCsv } from '@/lib/csv-import/parse-csv'
 import { parseCsvAsXlsx } from '@/lib/csv-import/parse-csv-as-xlsx'
 import { isCaculaHeader } from '@/lib/csv-import/detect-cacula'
 import { mapearCacula } from '@/lib/csv-import/map-cacula'
+import { AlfabetoError, type Alfabeto } from '@/lib/import/alfabeto'
 // Sprint CSV-Encoding: diagnóstico encoding-aware (UTF-8/ANSI/UTF-16) +
 // detecção de separador (TAB) + mensagem de erro rica pra UI.
 import {
@@ -259,6 +260,11 @@ export async function POST(request: NextRequest, { params }: Params) {
             },
             { status: 422 },
           )
+        }
+        // ⭐⭐⭐ R132 (REGRA 14 — o irmão CSV): texto com � NUNCA entra no banco; o import PARA e diz o arquivo
+        if (csvDiag.replacementCharsCount > 0) {
+          const e = new AlfabetoError(file.name || 'planilha.csv', csvDiag.encoding as Alfabeto, csvDiag.replacementCharsCount)
+          return NextResponse.json({ erro: e.message, code: e.code, diagnostico: serializeDiagnostico(csvDiag) }, { status: 422 })
         }
         const text = csvDiag.decodedText
         const rawCsv = parseCsv(text)

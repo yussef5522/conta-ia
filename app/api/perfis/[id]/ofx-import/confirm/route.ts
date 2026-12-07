@@ -3,6 +3,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getAuthUser } from '@/lib/auth'
+import { exigirTextoSemDefeito, AlfabetoError } from '@/lib/import/alfabeto'
 import {
   confirmImport,
   isOfxCardError,
@@ -62,6 +63,11 @@ export async function POST(
       { erro: parsed.error.issues[0]?.message ?? 'Dados inválidos' },
       { status: 400 },
     )
+  }
+  // ⭐⭐⭐ R132 — o conteúdo que volta do preview também passa pela trava: U+FFFD nunca entra no banco
+  try { exigirTextoSemDefeito(parsed.data.rawContent, 'extrato do preview') } catch (e) {
+    if (e instanceof AlfabetoError) return NextResponse.json({ erro: e.message, code: e.code }, { status: 422 })
+    throw e
   }
   try {
     const result = await confirmImport({
