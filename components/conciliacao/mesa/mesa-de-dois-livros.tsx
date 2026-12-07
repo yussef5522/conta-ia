@@ -14,6 +14,7 @@ import Link from 'next/link'
 import { fetchComTimeout } from '@/lib/http/fetch-com-timeout'
 import { PELE, ACABAMENTO, VIDA, CONCILIADAS, PREVIA } from '@/lib/conciliacao/pele-da-mesa'
 import { criarFilaSerial, podarSaidas, type FilaSerial } from '@/lib/conciliacao/fila-de-gestos'
+import { CHIPS_DE_DIRECAO, contarDirecoes, naDirecao, type Direcao } from '@/lib/conciliacao/filtro-de-direcao'
 import { VistaDasConciliadas } from './vista-das-conciliadas'
 import { fmt, fmtR, turboProximo, tempoRestante, acaoDaTecla, progressoDaCaixa, alvoDaBarra } from '@/lib/conciliacao/regua-da-mesa'
 import type { CategoriaDoMenu } from '@/lib/conciliacao/categorias-do-gesto'
@@ -95,6 +96,8 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
   const [feitasNaSessao, setFeitasNaSessao] = useState(0)
   const [totalInicial, setTotalInicial] = useState<number | null>(null)
   const [busca, setBusca] = useState('')
+  /** ⭐⭐ R130 — o filtro de direção (foco de sessão); combina com a busca */
+  const [direcao, setDirecao] = useState<Direcao>('TODAS')
   const [troca, setTroca] = useState<{ id: string; n: number; seq: number } | null>(null)
   // ⭐ R112 — na rádio-lista, 1/2 escolhem o quase-palpite (o MESMO caminho do clique)
   const [quasePedido, setQuasePedido] = useState<{ id: string; n: number; seq: number } | null>(null)
@@ -169,7 +172,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
     .filter((g) => !separados.has(g.chave)), [todas, separados])
   const grupoDaCabeca = useMemo(() => new Map(grupos.map((g) => [g.pedacos[0].id, g])), [grupos])
   const pedacosEscondidos = useMemo(() => new Set(grupos.flatMap((g) => g.pedacos.slice(1).map((p) => p.id))), [grupos])
-  const fila = useMemo(() => {
+  const filaDaBusca = useMemo(() => {
     const q = busca.trim().toLowerCase()
     const num = Number(q.replace(/\./g, '').replace(',', '.'))
     return todas
@@ -177,6 +180,9 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
       .filter((l) => { const p = parDaLinha.get(l.id); return !p || p.debitoId === l.id || !linhasPorId.has(p.debitoId) })
       .filter((l) => !q || l.descricao.toLowerCase().includes(q) || (l.conta ?? '').toLowerCase().includes(q) || (!Number.isNaN(num) && num > 0 && Math.abs(Math.abs(l.valor) - num) <= 0.01))
   }, [todas, parDaLinha, linhasPorId, busca, pedacosEscondidos])
+  // ⭐⭐ R130 — as contagens vivas são do que os OUTROS filtros deixaram; o chip só escolhe o sentido
+  const contagemDaDirecao = useMemo(() => contarDirecoes(filaDaBusca), [filaDaBusca])
+  const fila = useMemo(() => naDirecao(filaDaBusca, direcao), [filaDaBusca, direcao])
   filaRef.current = fila
   // ⭐ R122/R123 — o que o L leva pra PRÉVIA: os prontos (caso PALPITE) + a família (que só entra por aqui, nunca sozinha)
   const prontos = useMemo(() => todas.filter((l) => (l.caso?.tipo === 'PALPITE' || daFamiliaNoLote(l.palpite)) && !parDaLinha.has(l.id)), [todas, parDaLinha])
@@ -549,6 +555,18 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
             onVoltar={() => onVista?.(false)} onMudouAMesa={() => { void carregar(); void contarConciliadas() }} />
         ) : (<>
         {topo}
+        {/* ⭐⭐ R130 — [todas · entradas · saídas] com as contagens vivas (todas = entradas + saídas) */}
+        <div className="mx-[2px] mb-[14px] mt-[6px] flex flex-wrap gap-2" data-filtro-direcao>
+          {CHIPS_DE_DIRECAO.map((ch) => {
+            const on = direcao === ch.d
+            return (
+              <button key={ch.d} type="button" onClick={() => { setDirecao(ch.d); setAtiva(0); setTurboI(0) }} aria-pressed={on} data-chip-direcao={ch.d}
+                className="rounded-full border px-[13px] py-[6px] font-extrabold" style={{ fontSize: CONCILIADAS.px.chip, ...(on ? { background: CONCILIADAS.chip.on, color: ACABAMENTO.branco, borderColor: 'transparent', boxShadow: CONCILIADAS.chip.onSombra } : { background: CONCILIADAS.chip.fundo, borderColor: PELE.linha, color: PELE.tinta2 }) }}>
+                {ch.rotulo} · <span className="tabular-nums" data-contagem-direcao={ch.d}>{contagemDaDirecao[ch.d].toLocaleString('pt-BR')}</span>
+              </button>
+            )
+          })}
+        </div>
         {faixa}
         {/* ⭐⭐ R123 — APRENDER em DOIS NÍVEIS: só o pagador (a v9) · a família (sempre pelo lote) */}
         {ultimo?.familia && !previa && (() => {
@@ -581,7 +599,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
             </div>
             <div className="flex flex-col gap-3" data-linhas-da-mesa>
               {comSocio(fila, (l, i) => linha(l, i))}
-              {fila.length === 0 && <div className="py-8 text-center text-[14px] font-bold" style={{ color: ACABAMENTO.faixaTinta }}>{busca ? `nada na caixa bate com «${busca}»` : '✓ caixa zerada — nada esperando decisão'}</div>}
+              {fila.length === 0 && <div className="py-8 text-center text-[14px] font-bold" style={{ color: ACABAMENTO.faixaTinta }}>{fila.length === 0 && filaDaBusca.length > 0 ? `nenhuma ${direcao === 'ENTRADAS' ? 'entrada' : 'saída'} aqui — ${filaDaBusca.length} ${filaDaBusca.length === 1 ? 'linha espera' : 'linhas esperam'} em «todas»` : busca ? `nada na caixa bate com «${busca}»` : '✓ caixa zerada — nada esperando decisão'}</div>}
             </div>
           </>
         )}

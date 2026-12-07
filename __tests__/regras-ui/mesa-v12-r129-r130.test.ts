@@ -22,3 +22,14 @@ describe('R129 — a porta "⊘ não são par" mora no rádio do PAR e grava pel
     expect(blocoEntre(MESA, 'const executarAgora', 'const executar =')).toMatch(/e\.corpo\.acao === 'NAO_SAO_PAR'/)
   })
 })
+
+describe('R130 — o filtro de direção na régua da mesa', () => {
+  it('a fila renderizada passa pelo naDirecao e as contagens vêm de contarDirecoes sobre a fila da busca', () => {
+    expect(MESA).toMatch(/const fila = useMemo\(\(\) => naDirecao\(filaDaBusca, direcao\)/)
+    expect(MESA).toMatch(/contarDirecoes\(filaDaBusca\)/)
+    expect(usosDe(MESA, 'CHIPS_DE_DIRECAO')).toBe(1)
+  })
+  it('⛔ a direção vazia nunca diz "caixa zerada" quando há linha na outra', () => {
+    expect(MESA).toMatch(/fila\.length === 0 && filaDaBusca\.length > 0 \?/)
+  })
+})
