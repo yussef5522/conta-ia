@@ -110,6 +110,8 @@ export function rotuloDoBotao(acao: AcaoDoBalcao, alvoNome?: string): string {
     case 'IGNORAR': return '✓ Confirmar — tira das filas'
     // ⭐ o rótulo diz O EFEITO e o LIMITE: arquiva, e NÃO baixa conta nenhuma
     case 'AVULSA_CONFIRMADA': return '✓ Confirmar — arquiva como avulsa (sem nota)'
+    // ⭐ R129 — a recusa: o rótulo diz o efeito (separa, e a dupla nunca volta)
+    case 'NAO_SAO_PAR': return '⊘ não são par — separar'
   }
 }
 

@@ -85,6 +85,8 @@ export function origemDaCategoria(acao: AcaoDoBalcao): OrigemDaCategoria {
      * compila, e foi o `tsc` que achou os 3 lugares quando o aporte nasceu em 25/09.
      */
     case 'DESFAZER_AVULSA':
+    // ⭐ R129 — a recusa do par não mexe na categoria: ela só ensina o pareador
+    case 'NAO_SAO_PAR':
       return 'ESTRUTURAL'
   }
 }

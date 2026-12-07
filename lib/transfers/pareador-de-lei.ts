@@ -72,6 +72,32 @@ export interface ParSugerido {
 
 type Refs = Awaited<ReturnType<typeof loadOwnEntityRefs>>
 
+export const ALERTA_CNPJ_DE_TERCEIRO = 'CNPJ de terceiro no texto ⚠'
+export const ALERTA_BOLETO_X_PIX = 'BOLETO × PIX ⚠'
+/** quanto cada alerta derruba da confiança (R129) — o par segue sugerido, mas nunca com cara de certo */
+export const PESO_DO_ALERTA = 0.25
+
+const cnpjsDoTexto = (t: string): string[] =>
+  [...t.replace(/(\d)[.\/-](?=\d)/g, '$1').matchAll(/(?<!\d)(\d{14})(?!\d)/g)].map((m) => m[1])
+
+/**
+ * ⭐⭐ R129 (v12, 07/12/2026) — O TEXTO PESA CONTRA O PAR. ⛔ O caso real: −129,89 "PAGAMENTO BOLETO"
+ * (Banrisul) × +129,90 "RECEBIMENTO PIX-CX … <CNPJ de terceiro> …" (Sicredi) — o par de lei casava
+ * (valor ±1 centavo, D+1) e o texto, que gritava "não é você", só podia AUMENTAR a confiança.
+ * ⚠️ O `parDeLei` continua só dinheiro (R76): o texto não proíbe o par, ele ACENDE o alerta e derruba
+ * a confiança — a decisão é do dono, na porta "⊘ não são par".
+ */
+export function sinaisContraOPar(
+  debito: string, credito: string, refs: { cnpj: string | null },
+): string[] {
+  const alertas: string[] = []
+  const proprio = (refs.cnpj ?? '').replace(/\D/g, '')
+  if ([...cnpjsDoTexto(debito), ...cnpjsDoTexto(credito)].some((c) => c !== proprio)) alertas.push(ALERTA_CNPJ_DE_TERCEIRO)
+  const D = debito.toUpperCase(), C = credito.toUpperCase()
+  if ((/\bBOLETO\b/.test(D) && /\bPIX\b/.test(C)) || (/\bPIX\b/.test(D) && /\bBOLETO\b/.test(C))) alertas.push(ALERTA_BOLETO_X_PIX)
+  return alertas
+}
+
 /**
  * ⭐ ACHA OS PARES (puro) — guloso 1:1, melhor confiança primeiro, depois o dia mais colado.
  * ⛔ Par que o dono já disse "não é" (`ignorados`) nunca volta.
@@ -104,14 +130,19 @@ export function acharPares(linhas: readonly LinhaDoPar[], refs: Refs, ignorados:
         'duas contas tuas ✓',
       ]
       if (camada?.signals.ownEntity) evid.push('CNPJ da casa no texto ✓')
+      // ⭐⭐ R129 — e o texto agora também pesa CONTRA (cada alerta derruba PESO_DO_ALERTA)
+      const alertas = sinaisContraOPar(d.description, c.description, refs)
+      evid.push(...alertas)
       const atraso = Math.max(diasDeAtraso(d), diasDeAtraso(c))
+      const base = Math.max(0.7, Math.round(s.confidence * 100) / 100)
       cands.push({
         debitoId: d.id, creditoId: c.id,
-        // ⚠️ o texto só AUMENTA: sem nenhum sinal de texto o par de lei vale 0,70
-        confianca: Math.max(0.7, Math.round(s.confidence * 100) / 100),
+        // ⚠️ sem sinal de texto nenhum o par de lei vale 0,70; o alerta o derruba (nunca abaixo de 0,2)
+        confianca: alertas.length ? Math.max(0.2, Math.round((base - PESO_DO_ALERTA * alertas.length) * 100) / 100) : base,
         evidencias: evid,
         retroativo: atraso > 0 ? `chegou ${atraso} dia${atraso === 1 ? '' : 's'} depois — retroativo ✓` : null,
-        camada1: camada?.layer === 'DETERMINISTIC',
+        // ⛔ par com alerta NUNCA é automático, nem na camada 1
+        camada1: camada?.layer === 'DETERMINISTIC' && alertas.length === 0,
         delta,
       })
     }

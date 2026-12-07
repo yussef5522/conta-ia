@@ -154,7 +154,9 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
   }, [empresaId, carregar])
 
   // ── a fila da mesa: a caixa; o par mora na linha da SAÍDA (uma decisão, um lugar) ──
-  const pares = useMemo(() => extras?.pares ?? [], [extras])
+  /** ⭐⭐ R129 — a dupla recusada sai do par NA HORA (o servidor já gravou a memória; a recarga confirma) */
+  const [paresRecusados, setParesRecusados] = useState<ReadonlySet<string>>(new Set())
+  const pares = useMemo(() => (extras?.pares ?? []).filter((p) => !paresRecusados.has(`${p.debitoId}|${p.creditoId}`)), [extras, paresRecusados])
   const parDaLinha = useMemo(() => {
     const m = new Map<string, (typeof pares)[number]>()
     for (const p of pares) { m.set(p.debitoId, p); m.set(p.creditoId, p) }
@@ -222,8 +224,14 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
           setPonte({ linha: l, titulo: r.consequencia.titulo, ondeReabrir: r.consequencia.ondeReabrir, tipo: r.consequencia.tipoDeRetirada ?? null, antesDe: i >= 0 ? filaRef.current[i + 1]?.id ?? null : null })
           consequencia = null
         } else consequencia = r.consequencia ? `${r.consequencia.titulo} → ${r.consequencia.ondeReabrir}` : null
+        // ⭐⭐ R129 — "não são par": as duas linhas FICAM (cada uma pro seu caminho) — separar não é ficar preso
+        if (e.corpo.acao === 'NAO_SAO_PAR') {
+          const outro = String(e.corpo.parTxId)
+          setParesRecusados((x) => new Set([...x, l.sentido === 'SAIDA' ? `${l.id}|${outro}` : `${outro}|${l.id}`]))
+          desfazer = null
+        }
         // ⭐⭐ R128 ② — quem diz se saiu é a ESTAÇÃO relida no servidor; ficou → a linha diz por quê (nunca some calada)
-        if (r.saiuDaCaixa) sairDaTela([l.id])
+        else if (r.saiuDaCaixa) sairDaTela([l.id])
         else setErros((x) => ({ ...x, [l.id]: `gravou ✓ — mas a linha fica: ${r.porQueFica ?? 'ela ainda pede uma resposta'}` }))
       } else if (e.tipo === 'PAR') {
         await postar(`/api/empresas/${empresaId}/conciliation/apply-active-transfers`, { pairs: [{ debitId: e.debitoId, creditId: e.creditoId, confidence: e.confianca }] })

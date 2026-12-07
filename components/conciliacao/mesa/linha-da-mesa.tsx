@@ -26,6 +26,7 @@ import type { AcaoDoBalcao } from '@/lib/conciliacao/caixa-de-entrada'
 import type { PalpiteDaLinha } from '@/lib/conciliacao/palpite-da-linha'
 import type { ParSugerido } from '@/lib/transfers/pareador-de-lei'
 import { idsDoAlvo } from '@/lib/conciliacao/palpite-da-linha'
+import { ROTULO_NAO_SAO_PAR } from '@/lib/conciliacao/nao-sao-par'
 import { okQueResolve, ROTULO_AVULSA_QUE_ARQUIVA, SELO_ARQUIVA, ROTULO_CASAR_COM_A_NOTA, type RespostaQueResolve } from '@/lib/conciliacao/ok-que-resolve'
 import { reguaDoLote, buscaPodeGravar } from '@/lib/conciliacao/pilula-da-categoria'
 import { PilulaDaCategoria, ChipsDaPilula, ListaDeContasComPilula } from './pilula-da-categoria'
@@ -656,7 +657,15 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
         <>
           {linhaAlvo(`É o par — ${outro?.conta ?? 'outra conta tua'}`, outro ? outro.valor : valor)}
           {sub(<>{outro?.descricao ?? ''} · {outro ? fmtR(outro.sentido === 'SAIDA' ? -Math.abs(outro.valor) : Math.abs(outro.valor)) : ''} · {diaBR(outro?.data ?? null)}</>)}
-          <div className="mt-2 flex flex-wrap gap-[5px]">{par.evidencias.map((e) => <Selo key={e} t={e} />)}{par.retroativo && <Selo t={par.retroativo} tom="amb" />}</div>
+          <div className="mt-2 flex flex-wrap gap-[5px]">{par.evidencias.map((e) => <Selo key={e} t={e} tom={e.endsWith('⚠') ? 'amb' : undefined} />)}{par.retroativo && <Selo t={par.retroativo} tom="amb" />}</div>
+          {/* ⭐⭐⭐ R129 — o rádio do PAR: é o par · ⊘ não são par (UM clique separa e a dupla nunca volta) · outra resposta */}
+          <div data-radio-lista data-radio-do-par>
+            <Opcao texto={`é o par — ${outro?.conta ?? 'outra conta tua'} · ${diaBR(outro?.data ?? null)}`} valor={outro ? fmt(Math.abs(outro.valor)) : null} on onClick={() => {}} dados={{ 'data-e-o-par': 'true' }} />
+            <Opcao texto={`${ROTULO_NAO_SAO_PAR} →`} mais
+              onClick={() => onExecutar({ tipo: 'GESTO', corpo: corpoDoGesto(apoio.empresaId, l.id, 'NAO_SAO_PAR', { parTxId: outroId }), rotulo: 'não são par — separadas' }, l, null)}
+              dados={{ 'data-nao-sao-par': 'true' }} />
+            <Opcao texto="outra resposta… →" mais onClick={() => setMenu(true)} dados={{ 'data-outra-resposta': 'true' }} />
+          </div>
         </>
       )
     }

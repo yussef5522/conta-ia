@@ -70,6 +70,8 @@ export type AcaoDoBalcao =
    * na fileira da caixa seria oferecer o desfazer de algo que ainda não aconteceu.
    */
   | 'DESFAZER_AVULSA'
+  // ⭐⭐ R129 (v12) — a RECUSA do par sugerido: não é desfecho da linha (ela segue na caixa), é memória
+  | 'NAO_SAO_PAR'
 
 export interface AcaoOferecida {
   acao: AcaoDoBalcao
@@ -166,7 +168,13 @@ export const TODAS_AS_ACOES = [...new Set([...SAIDA, ...ENTRADA].map((a) => a.ac
 export const ACOES_DE_VOLTA = ['DESFAZER_AVULSA'] as const satisfies readonly AcaoDoBalcao[]
 
 /** O universo que a ROTA aceita: os chips + as voltas. Derivado, nunca digitado. */
-export const ACOES_ACEITAS = [...TODAS_AS_ACOES, ...ACOES_DE_VOLTA] as [AcaoDoBalcao, ...AcaoDoBalcao[]]
+/**
+ * ⭐⭐ R129 (v12, 07/12) — as RECUSAS: o dono diz "não são par" e a dupla nunca volta. Como a volta, ela
+ * não é chip de sentido (não fecha a linha — a linha segue pro caminho individual dela).
+ */
+export const ACOES_DE_RECUSA = ['NAO_SAO_PAR'] as const satisfies readonly AcaoDoBalcao[]
+
+export const ACOES_ACEITAS = [...TODAS_AS_ACOES, ...ACOES_DE_VOLTA, ...ACOES_DE_RECUSA] as [AcaoDoBalcao, ...AcaoDoBalcao[]]
 
 export function acaoValePraSentido(acao: AcaoDoBalcao, sentido: SentidoDaLinha): boolean {
   return acoesDoSentido(sentido).some((a) => a.acao === acao)
@@ -190,7 +198,7 @@ export function acaoValePraSentido(acao: AcaoDoBalcao, sentido: SentidoDaLinha):
  * alguém ter que lembrar de acrescentá-lo numa segunda lista.
  */
 export function precisaCasarComOSentido(acao: AcaoDoBalcao): boolean {
-  return !(ACOES_DE_VOLTA as readonly AcaoDoBalcao[]).includes(acao)
+  return !(ACOES_DE_VOLTA as readonly AcaoDoBalcao[]).includes(acao) && !(ACOES_DE_RECUSA as readonly AcaoDoBalcao[]).includes(acao)
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════

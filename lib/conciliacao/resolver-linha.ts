@@ -41,6 +41,7 @@ import type { MotivoDaDiferenca } from './regua-da-diferenca'
 import type { AuthContext } from '@/lib/auth/rbac'
 import { logAudit } from '@/lib/audit'
 import { estacaoRelida } from './leitura-da-caixa'
+import { recordIgnored } from '@/lib/transfers/suggestion-events'
 import { textoDoMotivo } from './regua-da-diferenca'
 
 /**
@@ -480,6 +481,25 @@ async function executarGesto(input: ResolverInput, db: PrismaClient): Promise<Ge
      * o dono disse o que a linha é; desfazer o *"não tem nota"* não desfaz o *"o que é"*.
      * Zerar a categoria aqui faria o gesto de volta apagar trabalho que ele já tinha feito.
      */
+    /**
+     * ⭐⭐⭐ R129 (v12, 07/12) — NÃO SÃO PAR: a recusa FICA GRAVADA na memória que já existe
+     * (TransferSuggestionEvent/IGNORED — antes só o unpair de um par JÁ casado gravava) e o pareador
+     * nunca mais sugere a dupla (`acharPares` pula a chave). As duas linhas seguem na caixa, cada uma
+     * pro seu caminho individual — a estação relida diz isso (R128).
+     */
+    case 'NAO_SAO_PAR': {
+      if (!input.parTxId || input.parTxId === tx.id) throw new ResolverError('Diga qual é a outra linha do par.')
+      const outro = await db.transaction.findFirst({
+        where: { id: input.parTxId, bankAccount: { companyId: input.companyId } },
+        select: { id: true, type: true },
+      })
+      if (!outro) throw new ResolverError('A outra linha do par não é desta empresa.')
+      if (outro.type === tx.type) throw new ResolverError('As duas linhas vão no mesmo sentido — não há par pra recusar.')
+      const [debitTxId, creditTxId] = tx.type === 'DEBIT' ? [tx.id, outro.id] : [outro.id, tx.id]
+      await recordIgnored(db as never, input.companyId, [{ debitTxId, creditTxId }])
+      return { efeito: 'não são par — a dupla nunca mais é sugerida; cada linha volta ao seu caminho' }
+    }
+
     case 'DESFAZER_AVULSA': {
       const apagou = await db.conciliacaoAvulsaConfirmada.deleteMany({ where: { transactionId: tx.id } })
       if (apagou.count === 0) {
