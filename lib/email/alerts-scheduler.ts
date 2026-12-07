@@ -7,6 +7,7 @@
 
 import cron from 'node-cron'
 import { runAlertsJob } from './alerts-job'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 const ALERTS_CRON = '0 8 * * *'
 const TIMEZONE = 'America/Sao_Paulo'
@@ -30,7 +31,7 @@ export function startAlertsScheduler() {
         const elapsedMs = Date.now() - startedAt.getTime()
         console.log('[EmailAlerts] Job concluído em', elapsedMs, 'ms:', JSON.stringify(result))
       } catch (error) {
-        console.error('[EmailAlerts] Job FALHOU:', error)
+        console.error('[EmailAlerts] Job FALHOU:', mensagemSegura(error))
       }
     },
     { timezone: TIMEZONE },

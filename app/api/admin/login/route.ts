@@ -20,6 +20,7 @@ import {
 } from '@/lib/admin-auth/jwt'
 import { checkAdminLoginRateLimit } from '@/lib/admin-auth/rate-limit'
 import { isAdminHost } from '@/lib/middleware/subdomain'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 const schema = z.object({
   email: z.string().email('Email inválido').toLowerCase(),
@@ -56,7 +57,7 @@ async function logAuditFailure(
       },
     })
     .catch((e) =>
-      console.error('[admin login audit fail]', e instanceof Error ? e.message : e),
+      console.error('[admin login audit fail]', mensagemSegura(e)),
     )
 }
 
@@ -149,7 +150,7 @@ export async function POST(request: NextRequest) {
       },
     })
     .catch((e) =>
-      console.error('[admin login audit ok]', e instanceof Error ? e.message : e),
+      console.error('[admin login audit ok]', mensagemSegura(e)),
     )
 
   // 7. Set cookie + retorna payload (sem senha)

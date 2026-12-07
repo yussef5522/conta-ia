@@ -14,6 +14,7 @@ import { recomputeVendasSeVenda } from '@/lib/vendas/recompute-hook'
 import { sweepComVenda, TRAVA_DA_VENDA_EM_SWEEP, CODIGO_DA_VENDA_EM_SWEEP } from '@/lib/cdb/detect'
 import { reAncorarContas } from '@/lib/balance/recalcular'
 import { prepararMudancaDeConta, MoverDeContaError, podeExcluirLancamento } from '@/lib/transacoes/mover-de-conta'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 interface Params { params: Promise<{ id: string }> }
 
@@ -278,7 +279,7 @@ export async function PUT(request: NextRequest, { params }: Params) {
             },
             update: { categoryId: categoryIdFinal, isActive: true },
           })
-          .catch((e) => console.error('[contraparte-rule] upsert falhou:', e?.message))
+          .catch((e) => console.error('[contraparte-rule] upsert falhou:', mensagemSegura(e)))
       }
     }
 
@@ -299,7 +300,7 @@ export async function PUT(request: NextRequest, { params }: Params) {
           id,
         )
       } catch (e) {
-        console.error('[RULE OVERRIDE] Falha registrar penalidade:', e)
+        console.error('[RULE OVERRIDE] Falha registrar penalidade:', mensagemSegura(e))
       }
     }
 
@@ -338,7 +339,7 @@ export async function PUT(request: NextRequest, { params }: Params) {
         }
       } catch (e) {
         // Silencioso — falha de memória não bloqueia categorização
-        console.error('[AUTO_MEMORIZE] erro:', e)
+        console.error('[AUTO_MEMORIZE] erro:', mensagemSegura(e))
       }
     }
 

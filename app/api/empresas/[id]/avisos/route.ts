@@ -3,6 +3,7 @@ import { getAuthContext, AuthenticationError } from '@/lib/auth/rbac'
 import { avisosAbertos, marcarTodosLidos } from '@/lib/avisos/central'
 import { setoresVisiveis } from '@/lib/avisos/visibilidade'
 import { ehSetor, ROTULO_DO_SETOR, type Setor } from '@/lib/avisos/tipos'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 /**
  * ⭐⭐ O QUE O SININHO E O BLOCO POR SETOR LEEM — a MESMA rota, a MESMA leitura.
@@ -62,7 +63,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (e instanceof AuthenticationError) {
       return NextResponse.json({ erro: 'Não autenticado' }, { status: 401 })
     }
-    console.error('[avisos] falha ao ler:', e)
+    console.error('[avisos] falha ao ler:', mensagemSegura(e))
     return NextResponse.json({ erro: 'Não consegui carregar os avisos.' }, { status: 500 })
   }
 }
@@ -89,7 +90,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (e instanceof AuthenticationError) {
       return NextResponse.json({ erro: 'Não autenticado' }, { status: 401 })
     }
-    console.error('[avisos] falha ao marcar lidos:', e)
+    console.error('[avisos] falha ao marcar lidos:', mensagemSegura(e))
     return NextResponse.json({ erro: 'Não consegui marcar como lido.' }, { status: 500 })
   }
 }

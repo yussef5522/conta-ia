@@ -17,6 +17,7 @@ import { checkInfra } from '../lib/infra/health'
 import { checkDeploy, migrationsPendentes, avaliarDeploy } from '../lib/infra/deploy-health'
 import { checkRotas } from '../lib/infra/rotas-lentas'
 import { checkChaveReserva } from '../lib/infra/chave-reserva'
+import { mensagemSegura } from '../lib/security/erro-seguro'
 
 const prisma = new PrismaClient()
 const BASE = process.env.APP_BASE_URL ?? 'https://app.caixaos.com.br'
@@ -155,7 +156,7 @@ async function main() {
     const purgados = await expurgarTextosAntigos(new Date())
     if (purgados > 0) console.log(`[juiz ${stamp}] quarentena de faturas: ${purgados} texto(s) expurgado(s) (12 meses, LGPD)`)
   } catch (e) {
-    console.error(`[juiz ${stamp}] expurgo da quarentena falhou (não derruba a rodada):`, (e as Error).message)
+    console.error(`[juiz ${stamp}] expurgo da quarentena falhou (não derruba a rodada):`, mensagemSegura(e))
   }
 
   /**
@@ -168,13 +169,13 @@ async function main() {
     const purgados = await expurgarTextosDeVendaAntigos()
     if (purgados > 0) console.log(`[juiz ${stamp}] quarentena de vendas: ${purgados} texto(s) expurgado(s) (12 meses)`)
   } catch (e) {
-    console.error(`[juiz ${stamp}] expurgo da quarentena de vendas falhou (não derruba a rodada):`, (e as Error).message)
+    console.error(`[juiz ${stamp}] expurgo da quarentena de vendas falhou (não derruba a rodada):`, mensagemSegura(e))
   }
 
   await prisma.$disconnect()
 }
 
 main().catch((e) => {
-  console.error('[juiz] erro fatal:', (e as Error).message)
+  console.error('[juiz] erro fatal:', mensagemSegura(e))
   process.exit(1)
 })

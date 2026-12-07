@@ -24,6 +24,7 @@
 
 import type { PrismaClient, Prisma } from '@prisma/client'
 import { recomputeVendas } from './recompute-vendas'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 type Db = PrismaClient | Prisma.TransactionClient
 
@@ -83,7 +84,7 @@ export async function recomputeVendasSafe(
     log(origem, companyId, `recomputado: ${r.vendasCriadas} VendaDiaria · ${r.origensLinkadas} origens · total ${r.valorTotal.toFixed(2)}`)
   } catch (e) {
     // NÃO propaga — o import/categorização já completou; o juiz noturno pega.
-    console.error(`[vendas-hook] ${origem} · ${companyId} · FALHOU (não bloqueia; juiz noturno pega): ${(e as Error).message}`)
+    console.error(`[vendas-hook] ${origem} · ${companyId} · FALHOU (não bloqueia; juiz noturno pega): ${mensagemSegura(e)}`)
   }
 }
 

@@ -17,6 +17,7 @@ import { fecharImport } from '@/lib/credit-card-pj/fechamento-do-import'
 import { casarPagamentoDeCartao, CasarPagamentoError } from '@/lib/credit-card-pj/casar-pagamento'
 import { registrarFatura, projetarParcelas } from '@/lib/credit-card-pj/materializar'
 import { chaveDaParcela } from '@/lib/credit-card-pj/ciclo'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 interface Params { params: Promise<{ id: string; cardId: string }> }
 
@@ -405,7 +406,7 @@ export async function POST(request: NextRequest, { params }: Params) {
         errorMessage: err instanceof Error ? err.message : String(err),
       },
     })
-    console.error('[credit-card-pj/confirm] erro persistência:', err)
+    console.error('[credit-card-pj/confirm] erro persistência:', mensagemSegura(err))
     return NextResponse.json(
       { erro: 'Erro ao salvar transações', importId: importRow.id },
       { status: 500 },

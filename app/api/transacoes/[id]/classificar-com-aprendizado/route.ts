@@ -22,6 +22,7 @@ import { handleApiError } from '@/lib/api/handle-error'
 import { classifyWithLearning } from '@/lib/ai-categorizer/apply'
 import { isCategoryLearnable } from '@/lib/ai-categorizer/is-learnable'
 import { counterpartyRulePattern, matchCounterpartyRule, CONTRAPARTE_TIPO_MATCH } from '@/lib/counterparty/rules'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 const schema = z.object({
   categoryId: z.string().cuid(),
@@ -99,7 +100,7 @@ export async function POST(request: NextRequest, { params }: Params) {
             update: { categoryId: input.categoryId, isActive: true },
           })
           .then(() => { counterpartyRuleCreated = true })
-          .catch((e) => console.error('[contraparte-rule] upsert falhou:', e?.message))
+          .catch((e) => console.error('[contraparte-rule] upsert falhou:', mensagemSegura(e)))
       } else if (padrao) {
         // 3.3: se já existia regra CONTRAPARTE que casa E o user seguiu a categoria
         // dela, conta vezesAplicada (a regra foi "usada"). Alimenta a tela de gestão.

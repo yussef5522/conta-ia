@@ -6,6 +6,7 @@ import {
   summarize,
   templateToFlat,
 } from '@/lib/categories/template-diff'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 interface Params {
   params: Promise<{ id: string }>
@@ -67,7 +68,7 @@ export async function GET(request: NextRequest, { params }: Params) {
 
     return NextResponse.json({ setor, regime, diff, summary })
   } catch (error) {
-    console.error('[TEMPLATE-DIFF GET] Erro:', error)
+    console.error('[TEMPLATE-DIFF GET] Erro:', mensagemSegura(error))
     return NextResponse.json({ erro: 'Erro ao calcular diff' }, { status: 500 })
   }
 }

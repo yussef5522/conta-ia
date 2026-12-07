@@ -19,6 +19,7 @@ import { prisma } from '@/lib/db'
 import { transacaoLoteStatusSchema } from '@/lib/validations/transacao-lote'
 import { enforceStatusLadder } from '@/lib/transacoes/needs-review'
 import { SELECT_VINCULO_MINIMO, temVinculoDeGesto } from '@/lib/conciliacao/carimbar-vinculo'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 export async function PATCH(request: NextRequest) {
   const user = await getAuthUser(request)
@@ -97,7 +98,7 @@ export async function PATCH(request: NextRequest) {
         { status: 400 },
       )
     }
-    console.error('[TRANSACOES PATCH lote/status] Erro:', error)
+    console.error('[TRANSACOES PATCH lote/status] Erro:', mensagemSegura(error))
     return NextResponse.json(
       { erro: 'Erro interno do servidor' },
       { status: 500 },

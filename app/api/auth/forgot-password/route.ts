@@ -20,6 +20,7 @@ import {
 } from '@/lib/security/forgot-password-rate-limit'
 import { sendEmail, maskEmail } from '@/lib/email/send'
 import { renderForgotPasswordHtml } from '@/lib/email/render'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 const schema = z.object({
   email: z.string().email('Email inválido').toLowerCase(),
@@ -128,7 +129,7 @@ export async function POST(request: NextRequest) {
           userAgent,
         },
       })
-      .catch((e) => console.error('[audit PASSWORD_RESET_REQUESTED]', e))
+      .catch((e) => console.error('[audit PASSWORD_RESET_REQUESTED]', mensagemSegura(e)))
   }
 
   // Envia email — best-effort (não bloqueia anti-enumeration mesmo se falhar)

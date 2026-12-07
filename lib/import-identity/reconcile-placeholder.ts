@@ -26,6 +26,7 @@
 import type { PrismaClient } from '@prisma/client'
 import type { OFXTransaction } from '@/lib/ofx/parser'
 import { computeIdentity } from './compute-identity'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 export interface ReconcilePlaceholderInput {
   bankAccountId: string
@@ -171,7 +172,7 @@ export async function reconcileTransferPlaceholders(
       })
     } catch (e) {
       // Falha aqui não trava o import — placeholder fica, OFX vai pro gate
-      console.error('[reconcileTransferPlaceholders] falhou:', e)
+      console.error('[reconcileTransferPlaceholders] falhou:', mensagemSegura(e))
       remaining.push(ofxTx)
     }
   }

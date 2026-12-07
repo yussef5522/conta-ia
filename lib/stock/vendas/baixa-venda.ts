@@ -40,6 +40,7 @@ const TIPO_BAIXA = 'BAIXA_VENDA'
 // custo que sai do estoque divergiriam no 1º caso de borda — a doença dos 7 detectores de
 // par. Nenhuma linha de lógica mudou aqui: só a visibilidade.
 import { semearSecoesDeNovos } from '@/lib/stock/cardapio/secoes-db'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 /**
  * ⚠️ ESTE CTX **É** O `GrafoDeFichas` da porta única (02/10/2026) — os dois primeiros campos
@@ -521,7 +522,7 @@ async function gravarVenda(companyId: string, data: string, linhas: LinhaVenda[]
   try {
     await semearSecoesDeNovos(companyId, linhas.map((l) => l.produto), db)
   } catch (e) {
-    console.warn('[vendas] semear seções falhou (import seguiu):', (e as Error).message)
+    console.warn('[vendas] semear seções falhou (import seguiu):', mensagemSegura(e))
   }
 
   return {

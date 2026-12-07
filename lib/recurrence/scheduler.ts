@@ -9,6 +9,7 @@
 
 import cron from 'node-cron'
 import { generateRecurringTransactions } from './generator'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 const RECURRENCE_CRON = '0 6 * * *' // 06:00 todo dia
 const TIMEZONE = 'America/Sao_Paulo'
@@ -32,7 +33,7 @@ export function startRecurrenceScheduler() {
         const elapsedMs = Date.now() - startedAt.getTime()
         console.log('[Recurrence] Job concluído em', elapsedMs, 'ms:', JSON.stringify(result))
       } catch (error) {
-        console.error('[Recurrence] Job FALHOU:', error)
+        console.error('[Recurrence] Job FALHOU:', mensagemSegura(error))
       }
     },
     { timezone: TIMEZONE },

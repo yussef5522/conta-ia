@@ -10,6 +10,7 @@
 //   3. Caller decide o que fazer com confidence baixo.
 
 import { prisma } from '@/lib/db'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages'
 const MODEL = 'claude-haiku-4-5-20251001'
@@ -322,7 +323,7 @@ export async function detectColumns(
       responseTimeMs: Date.now() - startTime,
     }
   } catch (err) {
-    console.error('[DETECT_COLUMNS] erro:', err)
+    console.error('[DETECT_COLUMNS] erro:', mensagemSegura(err))
     return {
       mapping: heuristicFallback(input.headers),
       fromCache: false,

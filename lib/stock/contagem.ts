@@ -24,6 +24,7 @@ import { partirNome } from './contagem/nome-produto'
 import { avisoUnidadeSuspeita } from './contagem/unidade-suspeita'
 import { ordenarFila } from './contagem/ordem-fila'
 import { acharTrocaDeEscala } from './escala'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 type Db = PrismaClient | Prisma.TransactionClient
 
@@ -541,7 +542,7 @@ export async function contarLinha(input: ContarLinhaInput, db: PrismaClient = de
       const { produzirAvisosDeEstoque } = await import('@/lib/avisos/produtores/estoque')
       await produzirAvisosDeEstoque(input.companyId, new Date(), db)
     } catch (e) {
-      console.error('[contagem] aviso de investigação falhou (o cron das 3h pega):', e)
+      console.error('[contagem] aviso de investigação falhou (o cron das 3h pega):', mensagemSegura(e))
     }
   }
 

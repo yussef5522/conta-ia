@@ -12,6 +12,7 @@
 // implícito pelo nginx + body limit 8KB pra prevenir abuse.
 
 import { NextRequest, NextResponse } from 'next/server'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 export const runtime = 'nodejs'
 
@@ -71,7 +72,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true })
   } catch (err) {
     /* eslint-disable-next-line no-console */
-    console.error('[__client-error endpoint failure]', err)
+    console.error('[__client-error endpoint failure]', mensagemSegura(err))
     return NextResponse.json({ ok: false }, { status: 500 })
   }
 }

@@ -12,6 +12,7 @@ import { logAudit } from '@/lib/audit'
 import { prisma } from '@/lib/db'
 import { casarPagamentoDeCartao, CasarPagamentoError, desfazerCasamentoDeCartao, DesfazerCasamentoError } from '@/lib/credit-card-pj/casar-pagamento'
 import { carimbarSeTemVinculo } from '@/lib/conciliacao/carimbar-vinculo'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 interface Params { params: Promise<{ id: string; cardId: string }> }
 
@@ -50,7 +51,7 @@ async function rastro(
     })
   } catch (e) {
     // ⚠️ nunca silencioso: o log do servidor é o último lugar onde a falha de rastro aparece.
-    console.warn(`[CASAR-PAGAMENTO] rastro NÃO gravado · tx=${txId} · ${e instanceof Error ? e.message : String(e)}`)
+    console.warn(`[CASAR-PAGAMENTO] rastro NÃO gravado · tx=${txId} · ${mensagemSegura(e)}`)
   }
 }
 

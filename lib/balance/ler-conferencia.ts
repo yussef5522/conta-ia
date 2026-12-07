@@ -20,6 +20,7 @@ const round2 = (n: number) => Math.round((n + 1e-9) * 100) / 100
  * mesa e a conferência discordarem sobre o mesmo dinheiro. É a pergunta que já teve 4 leitores.
  */
 import { sinalDoCaixa as sinal, WHERE_CAIXA } from './regua-do-caixa'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 export async function lerConta(bankAccountId: string, db: PrismaClient = defaultPrisma): Promise<LeituraConta | null> {
   const conta = await db.bankAccount.findUnique({
@@ -137,7 +138,7 @@ export async function lerConta(bankAccountId: string, db: PrismaClient = default
       }
     }
   } catch (e) {
-    console.error('[conferencia] selo diário falhou (segue no caminho antigo):', e)
+    console.error('[conferencia] selo diário falhou (segue no caminho antigo):', mensagemSegura(e))
   }
 
   return {

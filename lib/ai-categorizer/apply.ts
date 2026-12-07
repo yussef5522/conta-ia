@@ -38,6 +38,7 @@ import type {
   TipoMatch,
   TxSnapshot,
 } from './types'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 // ============================================================
 // 1. Fluxo do user: classificar + aprender + aplicar em similares
@@ -394,7 +395,7 @@ export async function classifyWithLearning(
       )
     }
   } catch (e) {
-    console.error('[AUTO_MEMORIZE] erro em classifyWithLearning:', e)
+    console.error('[AUTO_MEMORIZE] erro em classifyWithLearning:', mensagemSegura(e))
   }
 
   return {

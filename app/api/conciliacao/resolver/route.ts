@@ -9,6 +9,7 @@ import { getAuthContext } from '@/lib/auth/rbac'
 import { resolverLinha, destinoDaAcao, ResolverError } from '@/lib/conciliacao/resolver-linha'
 import { schemaDoResolver } from '@/lib/conciliacao/schema-do-resolver'
 import { comAntesDoGesto } from '@/lib/conciliacao/antes-do-gesto'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 const schema = schemaDoResolver
 
@@ -52,7 +53,7 @@ export async function POST(request: NextRequest) {
      * previu), mas com **corpo que DIZ o que falhou** e com `code` pra a tela oferecer o
      * "tentar de novo". O detalhe técnico vai pro log, não pra tela.
      */
-    console.error('[conciliacao/resolver] erro inesperado', { acao: p.data.acao, txId: p.data.txId, erro: e })
+    console.error('[conciliacao/resolver] erro inesperado', { acao: p.data.acao, txId: p.data.txId, erro: mensagemSegura(e) })
     return NextResponse.json({
       erro: 'A conciliação não gravou — o servidor falhou no meio do gesto. Nada foi alterado; dá pra tentar de novo.',
       code: 'FALHA_INESPERADA',

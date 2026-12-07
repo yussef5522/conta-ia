@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAuthUser } from '@/lib/auth'
 import { salvarTema } from '@/lib/tema/servidor'
 import { TEMAS } from '@/lib/tema/preferencia'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 /**
  * ⭐ A PORTA DO TEMA — PUT só (04/10/2026).
@@ -43,7 +44,7 @@ export async function PUT(request: NextRequest) {
     const tema = await salvarTema(user.sub, bruto)
     return NextResponse.json({ tema })
   } catch (e) {
-    console.error('[tema] falha ao gravar a preferência:', e)
+    console.error('[tema] falha ao gravar a preferência:', mensagemSegura(e))
     return NextResponse.json(
       { erro: 'Não consegui guardar a escolha de tema — tente de novo.' },
       { status: 500 },

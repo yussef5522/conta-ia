@@ -59,6 +59,7 @@ import { avisoExportMesmoDia } from '@/lib/ofx/export-mesmo-dia'
 import { verifyOfxMatchesAccount } from '@/lib/ofx/verify-account-match'
 import { conciliarDestinos } from '@/lib/ofx/conciliar-destinos'
 import { textoDoArquivo, AlfabetoError } from '@/lib/import/alfabeto'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 interface Params { params: Promise<{ id: string }> }
 
@@ -235,7 +236,7 @@ export async function POST(request: NextRequest, { params }: Params) {
               reguaDoPdf.reescritos.map((r) => `${r.data} ${r.de}→${r.para}`).join(' · '))
           }
         } catch (e) {
-          console.error('[importar-ofx confirm] não deu pra gravar a régua do PDF (import segue):', e)
+          console.error('[importar-ofx confirm] não deu pra gravar a régua do PDF (import segue):', mensagemSegura(e))
         }
       }
       // Contrato: mantém os campos essenciais do legado (`mensagem`,
@@ -295,8 +296,8 @@ export async function POST(request: NextRequest, { params }: Params) {
       const friendly = toFriendlyImportError(e)
       console.error('[importar-ofx RECONCILE_V2] falhou:', {
         code: friendly.code,
-        error: e instanceof Error ? e.message : String(e),
-        stack: e instanceof Error ? e.stack : undefined,
+        error: mensagemSegura(e),
+        stack: mensagemSegura(e),
       })
       // Devolve SÓ a mensagem amigável (sem nome de tabela/coluna/stack).
       return NextResponse.json(
@@ -364,7 +365,7 @@ export async function POST(request: NextRequest, { params }: Params) {
       effectiveTxs = r.remaining
     } catch (e) {
       // Falha aqui não trava import — segue com todas as tx originais
-      console.error('[importar-ofx] reconcileTransferPlaceholders falhou:', e)
+      console.error('[importar-ofx] reconcileTransferPlaceholders falhou:', mensagemSegura(e))
     }
   }
 
@@ -484,7 +485,7 @@ export async function POST(request: NextRequest, { params }: Params) {
       })
       previewImportId = rec.id
     } catch (e) {
-      console.error('[blob-no-preview] falhou (não bloqueia o preview):', (e as Error).message)
+      console.error('[blob-no-preview] falhou (não bloqueia o preview):', mensagemSegura(e))
     }
 
     // Sprint 3-Bugs Fase 2A (Yussef 12/06/2026) — flag IMPORT_PREVIEW_V2
@@ -526,7 +527,7 @@ export async function POST(request: NextRequest, { params }: Params) {
       })
       categoriesForUI = allCats
     } catch (e) {
-      console.error('[importar-ofx preview] categorySuggestions falhou:', e)
+      console.error('[importar-ofx preview] categorySuggestions falhou:', mensagemSegura(e))
     }
 
     // Sprint OFX V3 R7 (27/06/2026) — FIX 1: passa OwnEntityRefs pra UI
@@ -547,7 +548,7 @@ export async function POST(request: NextRequest, { params }: Params) {
       const { loadOwnEntityRefs } = await import('@/lib/transfers/load-own-entity-refs')
       ownEntityRefs = await loadOwnEntityRefs(prisma, conta.companyId)
     } catch (e) {
-      console.error('[importar-ofx preview] ownEntityRefs falhou:', e)
+      console.error('[importar-ofx preview] ownEntityRefs falhou:', mensagemSegura(e))
     }
 
     // Sprint Preview-Futuro (09/08/2026) — REGRESSÃO: o descarte de futuro só
@@ -681,7 +682,7 @@ export async function POST(request: NextRequest, { params }: Params) {
           `(${recon.previews.length} futuras) — arquivo com ${allStmtLines.length} linhas`,
       )
     } catch (e) {
-      console.error('[importar-ofx preview] reconcileImportLines falhou (não bloqueia):', (e as Error).message)
+      console.error('[importar-ofx preview] reconcileImportLines falhou (não bloqueia):', mensagemSegura(e))
     }
 
     // FILTRO DA VERDADE (bug Stone 17/08): remove das "novas" as linhas que o
@@ -767,7 +768,7 @@ export async function POST(request: NextRequest, { params }: Params) {
         seloDiario = await conferirComPdf(contaId, pdfBytes, prisma, linhasDoConfirmar)
       } catch (e) {
         // ⚠️ FAIL-SOFT: PDF ilegível não derruba o preview — as linhas do OFX seguem.
-        console.error('[importar-ofx preview] conferência pelo PDF falhou (preview segue):', e)
+        console.error('[importar-ofx preview] conferência pelo PDF falhou (preview segue):', mensagemSegura(e))
       }
     }
     const selo = decidirSelo(bankProfile, !!seloDiario)
@@ -986,7 +987,7 @@ export async function POST(request: NextRequest, { params }: Params) {
             }
           }
         } catch (e) {
-          console.error('[importar-ofx preview] diagnóstico guiado falhou (preview segue):', e)
+          console.error('[importar-ofx preview] diagnóstico guiado falhou (preview segue):', mensagemSegura(e))
         }
       }
 
@@ -1220,7 +1221,7 @@ export async function POST(request: NextRequest, { params }: Params) {
         )
       }
     } catch (e) {
-      console.error('[IMPORT-OFX] auto-conciliação empréstimo falhou:', e)
+      console.error('[IMPORT-OFX] auto-conciliação empréstimo falhou:', mensagemSegura(e))
     }
 
     // Recalcula balance ANCORADO no LEDGERBAL.
@@ -1232,7 +1233,7 @@ export async function POST(request: NextRequest, { params }: Params) {
     } catch (rcErr) {
       // Falha silenciosa: balance fica desatualizado mas tx foram criadas.
       // Cron de saúde futuro pode pegar isso.
-      console.error('[importar-ofx] recalcularSaldo falhou:', rcErr)
+      console.error('[importar-ofx] recalcularSaldo falhou:', mensagemSegura(rcErr))
     }
   } catch (err) {
     // Marca import como FAILED + propaga erro pra cliente
@@ -1269,7 +1270,7 @@ export async function POST(request: NextRequest, { params }: Params) {
       rulesCreated = r.created
       rulesUpdated = r.updated
     } catch (e) {
-      console.error('[importar-ofx] persistNewRules falhou:', e)
+      console.error('[importar-ofx] persistNewRules falhou:', mensagemSegura(e))
     }
   }
 
@@ -1300,7 +1301,7 @@ export async function POST(request: NextRequest, { params }: Params) {
       await prisma.importedIdentity.createMany({ data: identityRows })
     }
   } catch (e) {
-    console.error('[importar-ofx] seed identities falhou:', e)
+    console.error('[importar-ofx] seed identities falhou:', mensagemSegura(e))
   }
 
   /**

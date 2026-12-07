@@ -10,6 +10,7 @@ import {
   createCouponSchema,
   listCouponsQuerySchema,
 } from '@/lib/coupons/admin-schemas'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 export async function GET(request: NextRequest) {
   const guard = await adminGuard(request)
@@ -162,7 +163,7 @@ export async function POST(request: NextRequest) {
         { status: 409 },
       )
     }
-    console.error('[POST /api/admin/coupons]', err)
+    console.error('[POST /api/admin/coupons]', mensagemSegura(err))
     return NextResponse.json(
       { erro: 'Erro ao criar cupom', success: false },
       { status: 500 },

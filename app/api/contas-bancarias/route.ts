@@ -13,6 +13,7 @@ import { getAuthContext } from '@/lib/auth/rbac'
 import { logAudit } from '@/lib/audit'
 import { handleApiError } from '@/lib/api/handle-error'
 import type { EstadoConferencia } from '@/lib/balance/ledgerbal-invariants'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 export async function GET(request: NextRequest) {
   try {
@@ -58,7 +59,7 @@ export async function GET(request: NextRequest) {
         const estados = await conferenciaDasContas(empresaId, prisma)
         conferenciaMap = new Map(estados.map((e) => [e.bankAccountId, e]))
       } catch (e) {
-        console.error('[contas] conferência falhou (a lista segue sem selo):', e)
+        console.error('[contas] conferência falhou (a lista segue sem selo):', mensagemSegura(e))
       }
 
       // ⭐⭐ SELO POR DIA (01/09/2026) — o único que vale pro Banrisul, cujo LEDGERBAL é o
@@ -69,7 +70,7 @@ export async function GET(request: NextRequest) {
         const { seloPorDiaDaConta } = await import('@/lib/balance/selo-por-dia')
         for (const c of contas) seloMap.set(c.id, await seloPorDiaDaConta(c.id, prisma))
       } catch (e) {
-        console.error('[contas] selo por dia falhou (a lista segue sem ele):', e)
+        console.error('[contas] selo por dia falhou (a lista segue sem ele):', mensagemSegura(e))
       }
 
       // ⭐⭐⭐ O DESTAQUE DO CARD (05/09) — decisão do dono: onde o saldo declarado embute

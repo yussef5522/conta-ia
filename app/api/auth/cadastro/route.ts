@@ -12,6 +12,7 @@ import { redeemCoupon } from '@/lib/coupons/apply'
 import { validateCoupon } from '@/lib/coupons/validate'
 import { createTrialSubscription } from '@/lib/subscription/create-trial'
 import { couponToTrialBonusDays } from '@/lib/subscription/apply-coupon-bonus'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 export async function POST(request: NextRequest) {
   // 5 cadastros por hora por IP
@@ -68,7 +69,7 @@ export async function POST(request: NextRequest) {
         // Validação do cupom falhou — segue com trial padrão 14d
         console.warn(
           '[cadastro coupon validate]',
-          err instanceof Error ? err.message : 'erro',
+          mensagemSegura(err),
         )
       }
     }
@@ -150,7 +151,7 @@ export async function POST(request: NextRequest) {
       } catch (err) {
         console.error(
           '[welcome email] falha (não-fatal):',
-          err instanceof Error ? err.message : err,
+          mensagemSegura(err),
         )
       }
     })()
@@ -164,7 +165,7 @@ export async function POST(request: NextRequest) {
       })
       return NextResponse.json({ erro: 'Dados inválidos', campos }, { status: 400 })
     }
-    console.error('[CADASTRO] Erro interno:', error)
+    console.error('[CADASTRO] Erro interno:', mensagemSegura(error))
     return NextResponse.json({ erro: 'Erro interno do servidor' }, { status: 500 })
   }
 }

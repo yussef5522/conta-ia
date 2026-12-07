@@ -3,6 +3,7 @@ import { getAuthContext, AuthenticationError } from '@/lib/auth/rbac'
 import { marcarLido } from '@/lib/avisos/central'
 import { setoresVisiveis } from '@/lib/avisos/visibilidade'
 import { prisma } from '@/lib/db'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 /**
  * ⭐ MARCAR UM AVISO COMO LIDO.
@@ -38,7 +39,7 @@ export async function PATCH(
     if (e instanceof AuthenticationError) {
       return NextResponse.json({ erro: 'Não autenticado' }, { status: 401 })
     }
-    console.error('[avisos] falha ao marcar lido:', e)
+    console.error('[avisos] falha ao marcar lido:', mensagemSegura(e))
     return NextResponse.json({ erro: 'Não consegui marcar como lido.' }, { status: 500 })
   }
 }

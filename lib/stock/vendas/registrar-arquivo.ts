@@ -21,6 +21,7 @@
  */
 import type { PrismaClient } from '@prisma/client'
 import { prisma as defaultPrisma } from '@/lib/db'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 export type RelatorioDeVenda = 'PRODUTOS' | 'COMPLEMENTOS'
 
@@ -98,7 +99,7 @@ export async function registrarArquivoDoImport(
     console.error('[venda-arquivo] não consegui registrar o arquivo do import', {
       data: a.data,
       relatorio: a.relatorio,
-      erro: e instanceof Error ? e.message : String(e),
+      erro: mensagemSegura(e),
     })
   }
 }

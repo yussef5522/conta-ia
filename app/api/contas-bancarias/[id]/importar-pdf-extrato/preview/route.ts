@@ -15,6 +15,7 @@ import {
 import { computeDedupForPreview } from '@/lib/pdf-bank-statement/dedup-preview'
 import { checkTotals } from '@/lib/pdf-bank-statement/totals-check'
 import { partitionFutureStatementLines } from '@/lib/pdf-bank-statement/partition-future'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 // Claude Vision pode levar minutos em extratos densos. Fixa runtime Node e
 // maxDuration acima do timeout do extractor (240s) — hierarquia app<nginx.
@@ -96,7 +97,7 @@ export async function POST(request: NextRequest, { params }: Params) {
         { status },
       )
     }
-    console.error('[pdf-bank-statement/preview] erro inesperado:', err)
+    console.error('[pdf-bank-statement/preview] erro inesperado:', mensagemSegura(err))
     return NextResponse.json(
       { erro: 'Erro inesperado ao extrair PDF' },
       { status: 500 },

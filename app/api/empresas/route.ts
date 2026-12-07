@@ -4,6 +4,7 @@ import { getAuthUser } from '@/lib/auth'
 import { prisma } from '@/lib/db'
 import { empresaSchema } from '@/lib/validations/empresa'
 import { aplicarTemplate } from '@/lib/categories/defaults'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 export async function GET(request: NextRequest) {
   const user = await getAuthUser(request)
@@ -129,7 +130,7 @@ export async function POST(request: NextRequest) {
       })
       return NextResponse.json({ erro: 'Dados inválidos', campos }, { status: 400 })
     }
-    console.error('[EMPRESAS POST] Erro interno:', error)
+    console.error('[EMPRESAS POST] Erro interno:', mensagemSegura(error))
     return NextResponse.json({ erro: 'Erro interno do servidor' }, { status: 500 })
   }
 }

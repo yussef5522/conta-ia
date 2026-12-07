@@ -12,6 +12,7 @@ import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/db'
 import { validateCoupon } from './validate'
 import { normalizeCouponCode, type CouponInvalidReason } from './types'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 export type CouponRedeemResult =
   | {
@@ -102,7 +103,7 @@ export async function redeemCoupon(
       .catch((e) =>
         console.error(
           '[coupon audit]',
-          e instanceof Error ? e.message : 'erro',
+          mensagemSegura(e),
         ),
       )
 
@@ -126,7 +127,7 @@ export async function redeemCoupon(
     }
     console.error(
       '[redeemCoupon] erro',
-      err instanceof Error ? err.message : err,
+      mensagemSegura(err),
     )
     return { success: false, reason: 'NOT_FOUND' } // fail-safe genérico
   }

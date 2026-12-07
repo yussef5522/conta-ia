@@ -9,6 +9,7 @@
 // Limites configuráveis via env: AI_CLAUDE_MAX_PER_MIN, AI_CLAUDE_MAX_PER_DAY.
 
 import { prisma } from '@/lib/db'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 export interface RateLimitResult {
   allowed: boolean
@@ -129,6 +130,6 @@ export async function logUsage(params: {
     })
   } catch (err) {
     // Sanitize: nunca loga API key. Loga só mensagem genérica.
-    console.error('[AI_USAGE_LOG] falha persist:', err instanceof Error ? err.message : 'erro')
+    console.error('[AI_USAGE_LOG] falha persist:', mensagemSegura(err))
   }
 }

@@ -5,6 +5,7 @@ import { prisma } from '@/lib/db'
 import { transacaoLoteClassificacaoSchema } from '@/lib/validations/transacao-lote'
 import { montarUpdateClassificacaoManual } from '@/lib/transacoes/classificar'
 import { recomputeVendasSeVenda } from '@/lib/vendas/recompute-hook'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 // PATCH /api/transacoes/lote
 // Atualiza a categoria de várias transações em uma única chamada.
@@ -68,7 +69,7 @@ export async function PATCH(request: NextRequest) {
       error.errors.forEach((e) => { if (e.path[0]) campos[e.path[0] as string] = e.message })
       return NextResponse.json({ erro: 'Dados inválidos', campos }, { status: 400 })
     }
-    console.error('[TRANSACOES PATCH lote] Erro:', error)
+    console.error('[TRANSACOES PATCH lote] Erro:', mensagemSegura(error))
     return NextResponse.json({ erro: 'Erro interno do servidor' }, { status: 500 })
   }
 }

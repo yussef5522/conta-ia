@@ -27,6 +27,7 @@ import {
   loginBackoffKey,
   loginIpGuardKey,
 } from '@/lib/rate-limit'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 // Guarda do IP: hard limit pra impedir scraping massivo. Generoso o bastante
 // pra família/NAT corporativo (20 falhas distintas em 15 min é muito).
@@ -84,7 +85,7 @@ export async function POST(request: NextRequest) {
       recordFailure(composedKey, BACKOFF_WINDOW_MS)
       rateLimit(ipKey, IP_GUARD_MAX, IP_GUARD_WINDOW_MS)
       void recordFailedLoginAudit(emailFromBody, ip, request).catch((err) =>
-        console.error('[LOGIN audit-fail] erro best-effort:', err),
+        console.error('[LOGIN audit-fail] erro best-effort:', mensagemSegura(err)),
       )
       // Mensagem genérica intencional (não vaza se email existe ou não)
       return NextResponse.json(
@@ -146,7 +147,7 @@ export async function POST(request: NextRequest) {
     // Sprint 1.2 — Audit USER_LOGIN escopado à primeira empresa do user.
     // Best-effort: failure aqui não impede login.
     void recordLoginAudit(user.id, user.name, user.email, request).catch(
-      (err) => console.error('[LOGIN audit] erro best-effort:', err),
+      (err) => console.error('[LOGIN audit] erro best-effort:', mensagemSegura(err)),
     )
 
     const response = NextResponse.json({
@@ -173,7 +174,7 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       )
     }
-    console.error('[LOGIN] Erro interno:', error)
+    console.error('[LOGIN] Erro interno:', mensagemSegura(error))
     return NextResponse.json(
       { erro: 'Erro interno do servidor' },
       { status: 500 },

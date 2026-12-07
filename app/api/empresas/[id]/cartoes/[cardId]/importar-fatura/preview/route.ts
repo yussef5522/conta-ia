@@ -16,6 +16,7 @@ import { identidadeDaLinha } from '@/lib/credit-card-pj/identidade-da-linha'
 import { findCardPaymentCandidatesInBank } from '@/lib/credit-card-pj/queries'
 import { competenciaDaFatura } from '@/lib/credit-card-pj/faturas-pra-quitar'
 import { guardarNaQuarentena, numerosDaQuarentena } from '@/lib/credit-card/quarentena-fatura'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 interface Params { params: Promise<{ id: string; cardId: string }> }
 
@@ -116,7 +117,7 @@ export async function POST(request: NextRequest, { params }: Params) {
         bancosSuportados: BANCOS_SUPORTADOS,
       }, { status })
     }
-    console.error('[credit-card-pj/preview] erro inesperado:', err)
+    console.error('[credit-card-pj/preview] erro inesperado:', mensagemSegura(err))
     return NextResponse.json({ erro: 'Erro ao processar fatura' }, { status: 500 })
   }
 

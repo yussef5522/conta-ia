@@ -55,3 +55,33 @@ describe('recompute-hook — fail-soft + gating por venda', () => {
     expect(calls.recomputeRodou).toBe(true)
   })
 })
+
+// ⛔ SEGURANÇA (07/12) — o erro do banco pode carregar a connection string inteira.
+// URI FALSA (domínio .invalid, senha fictícia) — nunca um segredo de verdade em fixture.
+describe('recompute-hook — o log de falha sai MASCARADO', () => {
+  it('erro com URI de banco + senha → o log não carrega nem a senha, nem o usuário, nem o host', async () => {
+    const URI = 'postgresql://usuario_falso:SENHA_FALSA_123@db-falso.invalid:5432/conta?schema=public'
+    const db: any = {
+      regraRecebimento: {
+        findFirst: async () => {
+          throw new Error(`Can't reach database server at \`db-falso.invalid:5432\` · url=${URI}`)
+        },
+      },
+    }
+    const linhas: string[] = []
+    const orig = console.error
+    console.error = (...a: unknown[]) => { linhas.push(a.map(String).join(' ')) }
+    try {
+      await recomputeVendasSafe(db, 'co', 'desconhecida')
+    } finally {
+      console.error = orig
+    }
+    expect(linhas).toHaveLength(1)
+    const log = linhas[0]
+    expect(log).toContain('FALHOU')
+    expect(log).toContain('***')
+    for (const vaz of ['SENHA_FALSA_123', 'usuario_falso', 'db-falso.invalid', 'postgresql://']) {
+      expect(log).not.toContain(vaz)
+    }
+  })
+})

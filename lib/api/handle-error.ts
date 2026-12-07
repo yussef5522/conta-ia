@@ -10,6 +10,7 @@ import { NextResponse } from 'next/server'
 import { ZodError } from 'zod'
 import { AuthenticationError, ForbiddenError } from '@/lib/auth/rbac'
 import { CashValidationError } from '@/lib/contas-bancarias/cash-validate'
+import { mensagemSegura, mascararSegredos } from '@/lib/security/erro-seguro'
 
 export function handleApiError(error: unknown): NextResponse {
   if (error instanceof AuthenticationError) {
@@ -45,16 +46,17 @@ export function handleApiError(error: unknown): NextResponse {
   if (error instanceof Error) {
     // Hotfix Export CSV+PDF (29/05/2026): adicionar stack completo
     // pra debugar erros minificados (ex.: React error #31 do react-pdf).
-    console.error('[API ERROR]', error.name, error.message)
+    console.error('[API ERROR]', mensagemSegura(error))
     if (error.stack) {
-      console.error('[API ERROR STACK]', error.stack)
+      console.error('[API ERROR STACK]', mascararSegredos(error.stack))
     }
     return NextResponse.json(
-      { erro: error.message || 'Erro interno' },
+      // ⛔ a mensagem vai pro NAVEGADOR: passa pelo mascarador (URI/senha de banco nunca sai)
+      { erro: mascararSegredos(error.message) || 'Erro interno' },
       { status: 500 },
     )
   }
 
-  console.error('[API ERROR] Unknown:', error)
+  console.error('[API ERROR] Unknown:', mensagemSegura(error))
   return NextResponse.json({ erro: 'Erro interno' }, { status: 500 })
 }

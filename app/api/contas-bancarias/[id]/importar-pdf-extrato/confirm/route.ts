@@ -21,6 +21,7 @@ import { checkPdfBankStatementFlag } from '@/lib/pdf-bank-statement/feature-flag
 import { computeIdentity } from '@/lib/import-identity/compute-identity'
 import { statusFromCategoryId } from '@/lib/transacoes/needs-review'
 import { partitionFutureLines } from '@/lib/ofx/future-line'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 interface Params { params: Promise<{ id: string }> }
 
@@ -235,7 +236,7 @@ export async function POST(request: NextRequest, { params }: Params) {
         errorMessage: err instanceof Error ? err.message : String(err),
       },
     })
-    console.error('[pdf-bank-statement/confirm] erro persistência:', err)
+    console.error('[pdf-bank-statement/confirm] erro persistência:', mensagemSegura(err))
     return NextResponse.json(
       {
         erro: 'Erro ao salvar transações',
@@ -250,7 +251,7 @@ export async function POST(request: NextRequest, { params }: Params) {
     const { recalcularSaldoConta } = await import('@/lib/balance/recalcular')
     await recalcularSaldoConta(prisma, contaId)
   } catch (err) {
-    console.error('[pdf-bank-statement/confirm] recalcularSaldo falhou:', err)
+    console.error('[pdf-bank-statement/confirm] recalcularSaldo falhou:', mensagemSegura(err))
   }
 
   /**

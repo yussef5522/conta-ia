@@ -17,6 +17,7 @@ import { recordAcceptance } from '@/lib/vendor-discovery/cache-global'
 import { ensureAllSystemCategories } from '@/lib/categorias/ensure-system-categories'
 import { resolveSetorCategoryId } from '@/lib/categorization/match-setor-pattern'
 import { autoMemorizeVendor } from '@/lib/categorization/auto-memorize-vendor'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 const schema = z.object({
   transactionId: z.string().cuid(),
@@ -106,7 +107,7 @@ export async function POST(request: NextRequest, { params }: Params) {
         retroactiveCount: mem.retroactiveCount,
       }
     } catch (e) {
-      console.error('[VENDOR_DISCOVERY accept] memorize erro:', e)
+      console.error('[VENDOR_DISCOVERY accept] memorize erro:', mensagemSegura(e))
     }
 
     return NextResponse.json({

@@ -40,6 +40,7 @@ import {
   checkBatchAlive,
   type BatchAliveStats,
 } from '@/lib/excel-import/check-batch-alive'
+import { mensagemSegura } from '@/lib/security/erro-seguro'
 
 // Sprint 5.0.2.3 — runtime explícito + maxDuration generoso pra batches grandes.
 // Node runtime é OBRIGATÓRIO (exceljs usa Buffer/fs internamente).
@@ -280,7 +281,7 @@ export async function POST(request: NextRequest, { params }: Params) {
         parsed = await parseXlsx(ab)
       }
     } catch (parseErr) {
-      console.error('[IMPORT-UPLOAD] parse failed:', parseErr)
+      console.error('[IMPORT-UPLOAD] parse failed:', mensagemSegura(parseErr))
       return NextResponse.json(
         {
           erro:

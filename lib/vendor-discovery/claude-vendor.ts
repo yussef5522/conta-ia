@@ -1,4 +1,5 @@
-// Sprint 5.0.2.n — Consulta ao Claude Haiku pra identificar vendor BR.
+
+import { mensagemSegura } from '@/lib/security/erro-seguro'// Sprint 5.0.2.n — Consulta ao Claude Haiku pra identificar vendor BR.
 //
 // Usado APENAS quando:
 //   1. Cache global não tem o vendor
@@ -241,7 +242,7 @@ export async function askClaudeAboutVendor(
       rawJson: parsed,
     }
   } catch (err) {
-    console.error('[CLAUDE_VENDOR] erro:', err)
+    console.error('[CLAUDE_VENDOR] erro:', mensagemSegura(err))
     return fallbackResult(input.vendorName)
   } finally {
     clearTimeout(timeout)
