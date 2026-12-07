@@ -22,6 +22,8 @@ import { whereFluxoCaixa } from '../lib/fluxo-caixa/motor'
 import { lerCaixa } from '../lib/conciliacao/leitura-da-caixa'
 import { palpitesDaCaixa } from '../lib/conciliacao/palpites-da-caixa'
 import { computeDreResult } from '../app/api/empresas/[id]/dre/route'
+import { montarDias } from '../lib/vendas/dia-a-dia'
+import { whereCruzaOMes } from '../lib/vendas/janela-mes'
 
 /** ⭐ a DRE de novembro pela MESMA função da tela de relatórios (a do teste-ouro da v11) — todos os totais */
 async function totaisDaDre(companyId: string): Promise<Record<string, number>> {
@@ -127,8 +129,11 @@ async function medir() {
   console.log(`[dre nov profit · computeDreResult] receitaBruta ${brl(tot.receitaBruta ?? 0)} · receitaLiquida ${brl(tot.receitaLiquida ?? 0)}`)
   const f = await fluxoNov(PROFIT)
   console.log(`[fluxo nov profit] ${f.linhas} linhas · entradas ${brl(f.entradas)} · saídas ${brl(f.saidas)}`)
-  const vs = await db.vendaDiaria.findMany({ where: { companyId: PROFIT, dataCompetencia: { gte: NOV.de, lte: NOV.ate } }, select: { valorBruto: true } })
-  console.log(`[vendas nov profit] ${vs.length} registros · R$ ${brl(r2(vs.reduce((a, x) => a + Number(x.valorBruto ?? 0), 0)))}`)
+  // ⭐ a tela de Vendas: VendaDiaria que CRUZA o mês, distribuída pela MESMA montarDias da rota /vendas (sem PDV na Profit)
+  const vs = await db.vendaDiaria.findMany({ where: { companyId: PROFIT, ...whereCruzaOMes(new Date('2026-11-01T00:00:00Z'), new Date('2026-12-01T00:00:00Z')) }, select: { dataCompetencia: true, dataCompetenciaFim: true, meio: true, valorLiquido: true } })
+  const prim = await db.regraRecebimento.findFirst({ where: { companyId: PROFIT }, orderBy: { vigenteDe: 'asc' }, select: { vigenteDe: true } })
+  const dias = montarDias({ de: '2026-11-01', ate: '2026-11-30', pdv: new Map(), extrato: vs.map((v) => ({ dia: v.dataCompetencia.toISOString().slice(0, 10), fim: v.dataCompetenciaFim.toISOString().slice(0, 10), total: v.valorLiquido, meio: v.meio })), hoje: '2026-12-07', moduleInicio: prim ? prim.vigenteDe.toISOString().slice(0, 10) : null })
+  console.log(`[vendas nov profit · montarDias da tela] ${vs.length} registros · R$ ${brl(r2(dias.reduce((a, d) => a + (d.total ?? 0), 0)))}`)
   const t = await textosComDefeito()
   console.log(`[b] com �: descrição ${t.desc.length} · contraparte ${t.cp.length} · conta ${t.contas.length} · regra ${t.regras.length}`)
   const rs = await regrasSujas()
