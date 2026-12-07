@@ -13,7 +13,8 @@
 
 import type { PrismaClient } from '@prisma/client'
 import { prisma as defaultPrisma } from '@/lib/db'
-import { contarEstacoes, type ContadoresDoBalcao, type LinhaParaEstacao } from './caixa-de-entrada'
+import { contarEstacoes, estacaoDaLinha, type ContadoresDoBalcao, type Estacao, type LinhaParaEstacao } from './caixa-de-entrada'
+import { avisoDaLinhaNaCaixa } from './categoria-nao-quita'
 import { WHERE_ORIGEM_DO_EXTRATO } from './origem-do-extrato'
 
 /** ⚠️ o que basta ler pra a lei das estações decidir — nada além disso */
@@ -114,6 +115,32 @@ export function paraLei(r: LinhaCrua): LinhaParaEstacao {
     ignoredAt: r.ignoredAt,
     tipo: r.type,
   }
+}
+
+/** a frase quando a linha FICA e o motivo não é a categoria (nenhuma resposta a fechou ainda) */
+export const FICA_SEM_RESPOSTA = 'a linha continua pedindo uma resposta'
+
+/**
+ * ⭐⭐⭐ R128 (v12, 07/12) — O OK NUNCA MENTE: a estação RELIDA depois do gesto.
+ *
+ * ⛔ As "3 travadas" da Profit: o gesto CATEGORIA respondia `saiuDaCaixa: true` cravado no
+ * código, e a estação (que só arquiva categoria de grupo que resolve sozinho) devolvia a linha
+ * pra caixa a cada recarga — 5 OKs gravados, 5 "saiu", a linha sempre lá. Agora quem diz se
+ * saiu é a MESMA régua que desenha a caixa (`estacaoDaLinha`), lida do banco DEPOIS do update,
+ * com o MESMO select (`SELECT_DA_CAIXA`) e a MESMA avulsa. Ficou? A resposta diz por quê.
+ */
+export async function estacaoRelida(
+  db: PrismaClient, txId: string, companyId: string,
+): Promise<{ estacao: Estacao; porQueFica: string | null }> {
+  const r = (await db.transaction.findFirst({
+    where: { id: txId, bankAccount: { companyId } }, select: SELECT_DA_CAIXA,
+  })) as unknown as LinhaCrua | null
+  if (!r) return { estacao: 'CAIXA', porQueFica: 'não achei a linha depois do gesto' }
+  r.avulsaConfirmada = (await db.conciliacaoAvulsaConfirmada.count({ where: { companyId, transactionId: txId } })) > 0
+  const lei = paraLei(r)
+  const estacao = estacaoDaLinha(lei)
+  if (estacao === 'ARQUIVO') return { estacao, porQueFica: null }
+  return { estacao, porQueFica: avisoDaLinhaNaCaixa(lei) ?? FICA_SEM_RESPOSTA }
 }
 
 export interface CoberturaDaCaixa {

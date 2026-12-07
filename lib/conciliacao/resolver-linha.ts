@@ -40,6 +40,7 @@ import { dadosDaPernaDoBolso } from '@/lib/cdb/bolso'
 import type { MotivoDaDiferenca } from './regua-da-diferenca'
 import type { AuthContext } from '@/lib/auth/rbac'
 import { logAudit } from '@/lib/audit'
+import { estacaoRelida } from './leitura-da-caixa'
 import { textoDoMotivo } from './regua-da-diferenca'
 
 /**
@@ -115,8 +116,13 @@ export interface ResolverInput {
 export interface ResolverResultado {
   /** ⭐ o que MUDOU NO DESTINO — é isto que o guard confere, nunca a etiqueta */
   efeito: string
-  /** a linha saiu da caixa de entrada? (sempre `true` num gesto que efetivou) */
+  /**
+   * ⭐⭐⭐ R128 — a linha saiu da caixa de entrada? **LIDO DA ESTAÇÃO relida depois do gesto**
+   * (`estacaoRelida`), nunca declarado pelo ramo — `executarGesto` nem tem o campo no tipo.
+   */
   saiuDaCaixa: boolean
+  /** ⭐ R128 — quando a linha FICA: a frase de por quê (a tela mostra; nunca "saiu" calado) */
+  porQueFica?: string | null
   /**
    * ⭐⭐⭐ A CONSEQUÊNCIA DA CATEGORIA, DECIDIDA NO SERVIDOR (30/09).
    *
@@ -142,7 +148,9 @@ export interface ResolverResultado {
  * `CASAR_PAGAR` é recusado com a frase que ensina.
  */
 export async function resolverLinha(input: ResolverInput, db: PrismaClient = defaultPrisma): Promise<ResolverResultado> {
-  let r = await executarGesto(input, db)
+  const executado = await executarGesto(input, db)
+  // o campo nasce falso e SÓ a estação relida (lá embaixo, depois do carimbo) o acende
+  let r: ResolverResultado = { ...executado, saiuDaCaixa: false }
   /**
    * ⭐⭐⭐ 25/09 — **A AUDITORIA DA CAIXA, NUM CHOKE-POINT SÓ.**
    *
@@ -221,6 +229,18 @@ export async function resolverLinha(input: ResolverInput, db: PrismaClient = def
     r = { ...r, efeito: `${r.efeito} · ⚠️ a linha segue marcada como pendente (o carimbo falhou) — o retroativo conserta` }
   }
 
+  /**
+   * ⭐⭐⭐ R128 (v12) — O OK NUNCA MENTE. Depois do gesto E do carimbo (que também muda a
+   * estação), relê a linha pela MESMA régua que desenha a caixa. ⛔ Falhar a releitura NUNCA
+   * vira "saiu": a resposta diz que não conferiu.
+   */
+  try {
+    const e = await estacaoRelida(db, input.txId, input.companyId)
+    r = { ...r, saiuDaCaixa: e.estacao === 'ARQUIVO', porQueFica: e.porQueFica }
+  } catch {
+    r = { ...r, saiuDaCaixa: false, porQueFica: 'gravou, mas não consegui reler a linha — recarregue a mesa' }
+  }
+
   if (input.authCtx?.company) {
     await logAudit(input.authCtx, {
       action: 'UPDATE',
@@ -247,7 +267,10 @@ export async function resolverLinha(input: ResolverInput, db: PrismaClient = def
   return r
 }
 
-async function executarGesto(input: ResolverInput, db: PrismaClient): Promise<ResolverResultado> {
+/** ⭐ R128 — o que um ramo do gesto PODE dizer: o efeito. Se a linha saiu, quem diz é a estação. */
+type GestoExecutado = Omit<ResolverResultado, 'saiuDaCaixa' | 'porQueFica'>
+
+async function executarGesto(input: ResolverInput, db: PrismaClient): Promise<GestoExecutado> {
   const tx = await db.transaction.findFirst({
     where: { id: input.txId, bankAccount: { companyId: input.companyId } },
     select: { id: true, type: true, amount: true, date: true, bankAccountId: true, categoryId: true, ignoredAt: true, description: true },
@@ -274,7 +297,7 @@ async function executarGesto(input: ResolverInput, db: PrismaClient): Promise<Re
           : null
         const r = await casarPagamentoDeCartao({ companyId: input.companyId, cardId: input.cardId, txId: tx.id, invoiceMonth: input.invoiceMonth, diferencaAMaior: dam }, db)
         // ⭐ o efeito NOMEIA a fatura que baixou — "marquei como pagamento" não seria efeito
-        return { efeito: `fatura ${r.paidInvoiceMonth ?? '(sem competência)'} do cartão quitada por esta linha`, saiuDaCaixa: true }
+        return { efeito: `fatura ${r.paidInvoiceMonth ?? '(sem competência)'} do cartão quitada por esta linha` }
       } catch (e) {
         if (e instanceof CasarPagamentoError) throw new ResolverError(e.message)
         throw e
@@ -295,7 +318,7 @@ async function executarGesto(input: ResolverInput, db: PrismaClient): Promise<Re
           db, companyId: input.companyId, loanId: input.loanId,
           installmentNumber: input.installmentNumber, transactionIds: [tx.id],
         })
-        return { efeito: `parcela ${input.installmentNumber} ${r.status === 'PAID' ? 'PAGA' : 'parcialmente paga'} · split ${r.splitInjected ? 'aplicado' : 'não aplicável'}`, saiuDaCaixa: true }
+        return { efeito: `parcela ${input.installmentNumber} ${r.status === 'PAID' ? 'PAGA' : 'parcialmente paga'} · split ${r.splitInjected ? 'aplicado' : 'não aplicável'}` }
       } catch (e) {
         if (e instanceof VinculoDeParcelaError) throw new ResolverError(e.message)
         throw e
@@ -323,7 +346,6 @@ async function executarGesto(input: ResolverInput, db: PrismaClient): Promise<Re
         // ⭐ o efeito NOMEIA o contrato e a competência — "registrei o aporte" não seria efeito
         return {
           efeito: `aporte de ${r.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} no ${r.contratoNome} (${r.competencia}) — já aportado: ${r.totalAportado.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`,
-          saiuDaCaixa: true,
         }
       } catch (e) {
         if (e instanceof AporteError) throw new ResolverError(e.message)
@@ -367,7 +389,7 @@ async function executarGesto(input: ResolverInput, db: PrismaClient): Promise<Re
        * não é de venda — o juiz noturno pega o que escapar.
        */
       await recomputeVendasSeVenda(db, input.companyId, [input.categoryId], 'balcao').catch(() => {})
-      return { efeito: input.acao === 'RECEBIMENTO_VENDA' ? 'receita do dia registrada' : 'categoria gravada', saiuDaCaixa: true }
+      return { efeito: input.acao === 'RECEBIMENTO_VENDA' ? 'receita do dia registrada' : 'categoria gravada' }
     }
 
     case 'ESTORNO': {
@@ -388,14 +410,14 @@ async function executarGesto(input: ResolverInput, db: PrismaClient): Promise<Re
         if (orig.type !== 'DEBIT') throw new ResolverError('O estorno aponta pra uma SAÍDA — a linha escolhida é uma entrada.')
         const marca = `estornada pela entrada de ${tx.date.toISOString().slice(0, 10)} (R$ ${tx.amount.toFixed(2)})`
         await db.transaction.update({ where: { id: orig.id }, data: { notes: orig.notes ? `${orig.notes} · ${marca}` : marca } })
-        return { efeito: `estorno amarrado à saída original · rastro gravado nela`, saiuDaCaixa: true }
+        return { efeito: `estorno amarrado à saída original · rastro gravado nela` }
       }
-      return { efeito: 'estorno categorizado (sem par no extrato)', saiuDaCaixa: true }
+      return { efeito: 'estorno categorizado (sem par no extrato)' }
     }
 
     case 'IGNORAR': {
       await db.transaction.update({ where: { id: tx.id }, data: { ignoredAt: new Date() } })
-      return { efeito: 'linha fora das filas, reversível', saiuDaCaixa: true }
+      return { efeito: 'linha fora das filas, reversível' }
     }
 
     /**
@@ -444,7 +466,7 @@ async function executarGesto(input: ResolverInput, db: PrismaClient): Promise<Re
       // ⚠️ o gatilho de vendas também roda aqui: a avulsa pode ser uma RECEITA avulsa, e o
       // calendário não pode depender de por qual chip a categoria entrou (fail-soft).
       await recomputeVendasSeVenda(db, input.companyId, [input.categoryId], 'balcao').catch(() => {})
-      return { efeito: 'arquivada como despesa avulsa — sem nota a casar', saiuDaCaixa: true }
+      return { efeito: 'arquivada como despesa avulsa — sem nota a casar' }
     }
 
     /**
@@ -463,7 +485,7 @@ async function executarGesto(input: ResolverInput, db: PrismaClient): Promise<Re
       if (apagou.count === 0) {
         throw new ResolverError('Esta linha não está marcada como despesa avulsa.')
       }
-      return { efeito: 'de volta na caixa de entrada — a categoria ficou', saiuDaCaixa: false }
+      return { efeito: 'de volta na caixa de entrada — a categoria ficou' }
     }
 
     /**
@@ -574,7 +596,7 @@ async function executarGesto(input: ResolverInput, db: PrismaClient): Promise<Re
         }
         throw e
       }
-      return { efeito: `linha conciliada com ${contas.length} conta(s)`, saiuDaCaixa: true }
+      return { efeito: `linha conciliada com ${contas.length} conta(s)` }
     }
 
     case 'TRANSFERENCIA_ENVIADA':

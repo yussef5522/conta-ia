@@ -13,6 +13,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type React
 import Link from 'next/link'
 import { fetchComTimeout } from '@/lib/http/fetch-com-timeout'
 import { PELE, ACABAMENTO, VIDA, CONCILIADAS, PREVIA } from '@/lib/conciliacao/pele-da-mesa'
+import { criarFilaSerial, podarSaidas, type FilaSerial } from '@/lib/conciliacao/fila-de-gestos'
 import { VistaDasConciliadas } from './vista-das-conciliadas'
 import { fmt, fmtR, turboProximo, tempoRestante, acaoDaTecla, progressoDaCaixa, alvoDaBarra } from '@/lib/conciliacao/regua-da-mesa'
 import type { CategoriaDoMenu } from '@/lib/conciliacao/categorias-do-gesto'
@@ -60,7 +61,26 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
   const [modo, setModo] = useState<'mesa' | 'turbo'>('mesa')
   const [ativa, setAtiva] = useState(0)
   const [turboI, setTurboI] = useState(0)
-  const [ocupado, setOcupado] = useState<string | null>(null)
+  /**
+   * ⭐⭐⭐ R128 ③ — o "ocupado" é POR LINHA (era UM espaço pra mesa inteira: clicar na B devolvia o botão
+   * da A ainda em voo, e o `finally` da 1ª apagava o "…" das outras). Cliques em série entram na FILA.
+   */
+  const [emVooDaFila, setEmVooDaFila] = useState<ReadonlySet<string>>(new Set())
+  /** os desfazeres (fora da fila de gestos) também marcam a linha deles */
+  const [desfazendo, setDesfazendo] = useState<ReadonlySet<string>>(new Set())
+  const ocupados = useMemo(() => new Set([...emVooDaFila, ...desfazendo]), [emVooDaFila, desfazendo])
+  const ocupar = useCallback((id: string) => setDesfazendo((s) => new Set([...s, id])), [])
+  const soltar = useCallback((id: string) => setDesfazendo((s) => { const n = new Set(s); n.delete(id); return n }), [])
+  /** a fila serial dos gestos (`lib/conciliacao/fila-de-gestos.ts`): um atrás do outro, nenhum se perde, nenhum trava os outros */
+  const filaDeGestos = useRef<FilaSerial | null>(null)
+  if (!filaDeGestos.current) filaDeGestos.current = criarFilaSerial(setEmVooDaFila)
+  /**
+   * ⭐⭐ R128 ④ — a linha confirmada SAI DA TELA NA HORA: o id e o instante em que o gesto terminou. A
+   * recarga pesada (/caixa + /mesa, 1,5–2,5 s medidos) roda em FUNDO e, ao chegar, é a verdade — só
+   * esquece as saídas registradas ANTES de ela começar (a que terminou durante a viagem continua fora).
+   */
+  const [saidas, setSaidas] = useState<ReadonlyMap<string, number>>(new Map())
+  const timerDaRecarga = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [erros, setErros] = useState<Record<string, string>>({})
   const [pedeCat, setPedeCat] = useState<Record<string, boolean>>({})
   /** ⭐ v11 R125 ① — a venda em linha de sweep que o servidor recusou: a pergunta fica embaixo da linha */
@@ -101,6 +121,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
   useEffect(() => { void contarConciliadas() }, [contarConciliadas, vista])
 
   const carregar = useCallback(async () => {
+    const inicio = Date.now()
     const [c, x] = await Promise.all([
       fetchComTimeout<CaixaDTO>(`/api/conciliacao/caixa?empresaId=${empresaId}`, { timeoutMs: 45_000 }),
       fetchComTimeout<ExtrasDaMesa>(`/api/conciliacao/mesa?empresaId=${empresaId}`, { timeoutMs: 45_000 }),
@@ -108,6 +129,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
     if (!c.ok || !c.data) { setErroDeCarga(c.erro ?? 'Não consegui carregar a caixa.'); return }
     setErroDeCarga(null)
     setCaixa(c.data)
+    setSaidas((m) => podarSaidas(m, inicio))
     if (x.ok && x.data) setExtras(x.data)
     setTotalInicial((t) => t ?? c.data!.linhas.length)
   }, [empresaId])
@@ -138,7 +160,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
     for (const p of pares) { m.set(p.debitoId, p); m.set(p.creditoId, p) }
     return m
   }, [pares])
-  const todas = useMemo(() => caixa?.linhas ?? [], [caixa])
+  const todas = useMemo(() => (caixa?.linhas ?? []).filter((l) => !saidas.has(l.id)), [caixa, saidas])
   const linhasPorId = useMemo(() => new Map(todas.map((l) => [l.id, l])), [todas])
   // ── ⭐⭐ v7 R117 — os pedaços do dia (conta garantida) viram UM cartão: a cabeça fica na fila, os outros saem dela ──
   const grupos = useMemo(() => gruposDaContaGarantida(todas.map((l) => ({ id: l.id, descricao: l.descricao, data: l.data, conta: l.conta, valor: l.valor, sentido: l.sentido })))
@@ -174,14 +196,24 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
     }
   }, [empresaId])
 
+  /** ⭐ R128 ④ — a recarga pesada em FUNDO, uma só depois de uma rajada de gestos (nunca na frente do dedo) */
+  const recarregarEmFundo = useCallback(() => {
+    if (timerDaRecarga.current) clearTimeout(timerDaRecarga.current)
+    timerDaRecarga.current = setTimeout(() => { timerDaRecarga.current = null; void carregar() }, 600)
+  }, [carregar])
+  const sairDaTela = useCallback((ids: string[]) => {
+    const t = Date.now()
+    setSaidas((m) => new Map([...m, ...ids.map((id) => [id, t] as [string, number])]))
+  }, [])
+
   // ── O GESTO ──
-  const executar = useCallback(async (e: Execucao, l: LinhaDaCaixaDTO, categoriaAnterior: string | null) => {
-    setOcupado(l.id); setErros((x) => ({ ...x, [l.id]: '' }))
+  const executarAgora = useCallback(async (e: Execucao, l: LinhaDaCaixaDTO, categoriaAnterior: string | null) => {
+    setErros((x) => ({ ...x, [l.id]: '' }))
     try {
       let desfazer: Feito['desfazer'] = null
       let consequencia: string | null = null
       if (e.tipo === 'GESTO') {
-        const r = await postar<{ efeito?: string; deepLink?: string; consequencia?: { tipo?: string; titulo: string; ondeReabrir: string; tipoDeRetirada?: 'PRO_LABORE' | 'DISTRIBUICAO' | null } | null }>('/api/conciliacao/resolver', e.corpo)
+        const r = await postar<{ efeito?: string; deepLink?: string; saiuDaCaixa?: boolean; porQueFica?: string | null; consequencia?: { tipo?: string; titulo: string; ondeReabrir: string; tipoDeRetirada?: 'PRO_LABORE' | 'DISTRIBUICAO' | null } | null }>('/api/conciliacao/resolver', e.corpo)
         desfazer = { tipo: 'GESTO', txId: l.id, categoriaAnterior }
         // ⭐⭐ R88 — distribuição de lucros: o servidor devolve a ponte e o PAINEL DO SÓCIO abre aqui
         // (sócio · retirou ou já gastou · confirmar). ⛔ Antes era só texto na faixa e a retirada ficava pela metade.
@@ -190,18 +222,24 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
           setPonte({ linha: l, titulo: r.consequencia.titulo, ondeReabrir: r.consequencia.ondeReabrir, tipo: r.consequencia.tipoDeRetirada ?? null, antesDe: i >= 0 ? filaRef.current[i + 1]?.id ?? null : null })
           consequencia = null
         } else consequencia = r.consequencia ? `${r.consequencia.titulo} → ${r.consequencia.ondeReabrir}` : null
+        // ⭐⭐ R128 ② — quem diz se saiu é a ESTAÇÃO relida no servidor; ficou → a linha diz por quê (nunca some calada)
+        if (r.saiuDaCaixa) sairDaTela([l.id])
+        else setErros((x) => ({ ...x, [l.id]: `gravou ✓ — mas a linha fica: ${r.porQueFica ?? 'ela ainda pede uma resposta'}` }))
       } else if (e.tipo === 'PAR') {
         await postar(`/api/empresas/${empresaId}/conciliation/apply-active-transfers`, { pairs: [{ debitId: e.debitoId, creditId: e.creditoId, confidence: e.confianca }] })
         desfazer = { tipo: 'PAR', groupId: `tx_${e.debitoId}_${e.creditoId}` }
+        sairDaTela([e.debitoId, e.creditoId])
       } else if (e.tipo === 'PEDACOS') {
         // ⭐⭐ v7 R117 — os pedaços do dia num gesto só: a MESMA rota do detalhe do contrato (registro idêntico, R87).
         // O "U" desfaz pela porta da mesa, que devolve os pedaços do mesmo dia JUNTOS (o gesto inteiro).
         await postar(`/api/empresas/${empresaId}/emprestimos/${e.loanId}/parcelas/${e.installmentNumber}`, { transactionIds: e.transactionIds })
         desfazer = { tipo: 'GESTO', txId: e.transactionIds[0], categoriaAnterior: null }
+        sairDaTela(e.transactionIds)
       } else {
         // ⭐ R70 — as MESMAS portas da fila do fluxo (cadastrar a conta + "é transferência minha")
         if (e.conta) await postar('/api/contas-bancarias', { empresaId, name: e.conta.nome.trim(), bankName: e.conta.banco.trim(), accountType: 'CHECKING', balance: 0 })
         await postar(`/api/empresas/${empresaId}/fluxo-caixa/fila`, { acao: 'TRANSFERENCIA_MINHA', txIds: [e.txId] })
+        sairDaTela([e.txId])
       }
       // ⭐⭐ R120 — o gesto ENSINA: UMA resposta com categoria e a regra nasce (pagador declarado, ou a
       // chave da descrição — nunca o valor). Falhar aqui não desfaz o gesto: a linha já foi gravada.
@@ -219,7 +257,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
       setFeitos((f) => [{ linhaId: l.id, rotulo: e.rotulo, quem: nomeDoDono, hora: hora(), desfazer, aprendeu, familia, consequencia }, ...f].slice(0, 20))
       setFeitasNaSessao((n) => n + 1)
       setPedeCat((x) => ({ ...x, [l.id]: false }))
-      await carregar()
+      recarregarEmFundo()
     } catch (err) {
       const code = (err as { code?: string }).code
       /**
@@ -230,28 +268,36 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
       // ⭐ R125 ① — a recusa da venda em sweep vira a PERGUNTA (voltar é o caminho fácil); nada gravou
       if (code === CODIGO_DA_VENDA_EM_SWEEP) { setTravaVenda((x) => ({ ...x, [l.id]: { e, categoriaAnterior } })); return }
       setErros((x) => ({ ...x, [l.id]: err instanceof Error ? err.message : 'Não gravou.' }))
-    } finally { setOcupado(null) }
-  }, [empresaId, nomeDoDono, carregar])
+    }
+  }, [empresaId, nomeDoDono, carregar, recarregarEmFundo, sairDaTela])
+
+  /** ⭐⭐ R128 ③ — o clique ENTRA NA FILA: marca a linha na hora e grava na vez dela (serial) */
+  const executar = useCallback((e: Execucao, l: LinhaDaCaixaDTO, categoriaAnterior: string | null) => {
+    filaDeGestos.current!.enfileirar(l.id, () => executarAgora(e, l, categoriaAnterior))
+    return filaDeGestos.current!.ate()
+  }, [executarAgora])
 
   const desfazerUltimo = useCallback(async () => {
     const f = feitos.find((x) => x.desfazer)
     if (!f?.desfazer) return
-    setOcupado(f.linhaId)
+    ocupar(f.linhaId)
     try {
       if (f.desfazer.tipo === 'PAR') await postar(`/api/transferencias/${f.desfazer.groupId}/unpair`, { naoEPar: true })
       else await postar('/api/conciliacao/desfazer-na-mesa', { empresaId, txId: f.desfazer.txId, categoriaAnterior: f.desfazer.categoriaAnterior })
       setFeitos((xs) => xs.map((x) => (x === f ? { ...x, desfazer: null, rotulo: `↩ desfeito: ${x.rotulo}` } : x)))
       setFeitasNaSessao((n) => Math.max(0, n - 1))
+      // ⭐ R128 ④ — a linha desfeita VOLTA: sai do registro de saídas antes da recarga
+      setSaidas((m) => { const n = new Map(m); n.delete(f.linhaId); if (f.desfazer?.tipo === 'PAR') for (const id of f.desfazer.groupId.replace(/^tx_/, '').split('_')) n.delete(id); return n })
       await carregar()
     } catch (err) {
       setErros((x) => ({ ...x, [f.linhaId]: err instanceof Error ? err.message : 'Não consegui desfazer.' }))
-    } finally { setOcupado(null) }
-  }, [feitos, empresaId, carregar])
+    } finally { soltar(f.linhaId) }
+  }, [feitos, empresaId, carregar, ocupar, soltar])
 
   /** ⭐ 3.5 — cada tipo pela SUA porta: transferência pelo unpair, o resto pela mesa com o `esperado` */
   const desfazerArquivada = useCallback(async (a: NonNullable<ExtrasDaMesa['arquivadas'][number]>) => {
     if (!a.desfazer) return
-    setOcupado(a.id)
+    ocupar(a.id)
     try {
       if (a.desfazer.modo === 'unpair') await postar(`/api/transferencias/${a.desfazer.groupId}/unpair`, { naoEPar: true })
       else await postar('/api/conciliacao/desfazer-na-mesa', { empresaId, txId: a.id, categoriaAnterior: null, esperado: a.desfazer.esperado })
@@ -259,8 +305,8 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
       await carregar()
     } catch (err) {
       setErros((x) => ({ ...x, [a.id]: err instanceof Error ? err.message : 'Não consegui desfazer.' }))
-    } finally { setOcupado(null) }
-  }, [empresaId, carregar])
+    } finally { soltar(a.id) }
+  }, [empresaId, carregar, ocupar, soltar])
 
   /** ⭐⭐ R122 — o L abre a PRÉVIA (nunca grava às cegas); `filtro` = a regra da faixa */
   const abrirPrevia = useCallback((filtro: string | null = null) => {
@@ -361,16 +407,16 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
   const ultimo = feitos[0]
 
   const linha = (l: LinhaDaCaixaDTO, i: number, palco = false) => grupoDaCabeca.get(l.id) ? (
-    <LinhaDaContaGarantida key={l.id} g={grupoDaCabeca.get(l.id)!} apoio={apoio} ativa={!palco && modo === 'mesa' && i === ativa} ocupado={ocupado === l.id} erro={erros[l.id] || null}
+    <LinhaDaContaGarantida key={l.id} g={grupoDaCabeca.get(l.id)!} apoio={apoio} ativa={!palco && modo === 'mesa' && i === ativa} ocupado={ocupados.has(l.id)} erro={erros[l.id] || null}
       onExecutar={(e) => void executar(e, l, null)} onFocar={() => setAtiva(i)} onSeparar={() => setSeparados((x) => new Set([...x, grupoDaCabeca.get(l.id)!.chave]))} />
   ) : (
     <Fragment key={l.id}>
     <LinhaDaMesa l={l} apoio={apoio} par={parDaLinha.get(l.id) ?? null} desconhecido={desconhecidos.has(l.id)}
-      ativa={!palco && modo === 'mesa' && i === ativa} palco={palco} ocupado={ocupado === l.id} erro={erros[l.id] || null} pedeCategoria={!!pedeCat[l.id]}
+      ativa={!palco && modo === 'mesa' && i === ativa} palco={palco} ocupado={ocupados.has(l.id)} erro={erros[l.id] || null} pedeCategoria={!!pedeCat[l.id]}
       onExecutar={(e, ln, cat) => void executar(e, ln, cat)} onFocar={() => setAtiva(i)} trocaPedida={troca?.id === l.id ? troca.n + troca.seq * 0 : null}
       quasePedido={quasePedido?.id === l.id ? { n: quasePedido.n, seq: quasePedido.seq } : null} onDarNome={darNome} />
     {travaVenda[l.id] && (
-      <TravaDaVenda ocupado={ocupado === l.id}
+      <TravaDaVenda ocupado={ocupados.has(l.id)}
         onVoltar={() => setTravaVenda(({ [l.id]: _fora, ...resto }) => resto)}
         onVenda={() => {
           const t = travaVenda[l.id]!
@@ -550,7 +596,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
                       {a.desfazer && (desfazendoArq === a.id ? (
                         <span className="flex items-center gap-2 font-extrabold" data-confirma-arquivada={a.id}>
                           <span style={{ color: CONCILIADAS.confirma.tinta }}>desfazer? volta pra mesa</span>
-                          <button type="button" disabled={ocupado === a.id} onClick={() => void desfazerArquivada(a)} className="rounded-[8px] px-[10px] py-[3px]" style={{ background: CONCILIADAS.confirma.sim, color: ACABAMENTO.branco }} data-sim>{ocupado === a.id ? '…' : 'desfazer'}</button>
+                          <button type="button" disabled={ocupados.has(a.id)} onClick={() => void desfazerArquivada(a)} className="rounded-[8px] px-[10px] py-[3px]" style={{ background: CONCILIADAS.confirma.sim, color: ACABAMENTO.branco }} data-sim>{ocupados.has(a.id) ? '…' : 'desfazer'}</button>
                           <button type="button" onClick={() => setDesfazendoArq(null)} className="rounded-[8px] border px-[10px] py-[3px]" style={{ borderColor: PELE.linha, color: PELE.tinta2 }} data-nao>não</button>
                         </span>
                       ) : (

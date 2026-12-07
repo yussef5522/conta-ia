@@ -109,7 +109,7 @@ describe('⛔ trava 1 — a PRÉVIA vem antes do L (o lote nunca grava às cegas
 
 describe('R120 — o gesto ENSINA (uma vez basta) e a oferta 2× morreu', () => {
   it('depois de UM gesto com categoria a mesa chama o aprender; o ramo da oferta velha não existe mais', () => {
-    const ex = corpo(MESA, 'const executar = useCallback(')
+    const ex = corpo(MESA, 'const executarAgora = useCallback(') // R128: o corpo do gesto mora no executarAgora (o executar só enfileira)
     expect(ex).toMatch(/\['CATEGORIA', 'RECEBIMENTO_VENDA', 'AVULSA_CONFIRMADA'\]\.includes\(String\(e\.corpo\.acao\)\)\) \{\s*const a = await fetchComTimeout<[^>]+>\('\/api\/conciliacao\/regra-oferta', \{ method: 'POST'/)
     for (const morto of ['historicoCategorias', 'aceitarRegra', 'virar regra', 'oferta:', '2× a mesma']) expect(MESA).not.toContain(morto)
     expect(ler('app/api/conciliacao/regra-oferta/route.ts')).toContain('aprenderDoGesto(prisma, p.data.empresaId, p.data.txId, p.data.categoryId)')

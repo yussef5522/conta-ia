@@ -168,7 +168,7 @@ describe('⛔ trava 4 — a oferta em DOIS níveis, com a contagem na cara', () 
     expect(nomeDaFamilia('RECEBIMENTO PIX', 'ENTRADA', 'Sicredi')).toBe('a família · RECEBIMENTO PIX · entrada · sicredi')
   })
   it('a mesa: só oferece com cara de família, o 2º nível leva a contagem e o selo, e escolher abre a PRÉVIA (nunca grava linha)', () => {
-    const ex = corpo(MESA, 'const executar = useCallback(')
+    const ex = corpo(MESA, 'const executarAgora = useCallback(') // R128: o corpo do gesto mora no executarAgora (o executar só enfileira)
     expect(ex).toContain('const fam = familiaDaDescricao(l.descricao, l.sentido)')
     expect(ex).toContain("l.palpite?.alvo.propriaEmpresa !== true")
     expect(MESA).toContain('valor={`${c.naCaixa} na caixa · ${c.pagadores} pagador${c.pagadores === 1 ? \'\' : \'es\'}`}')

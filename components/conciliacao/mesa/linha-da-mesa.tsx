@@ -26,6 +26,7 @@ import type { AcaoDoBalcao } from '@/lib/conciliacao/caixa-de-entrada'
 import type { PalpiteDaLinha } from '@/lib/conciliacao/palpite-da-linha'
 import type { ParSugerido } from '@/lib/transfers/pareador-de-lei'
 import { idsDoAlvo } from '@/lib/conciliacao/palpite-da-linha'
+import { okQueResolve, ROTULO_AVULSA_QUE_ARQUIVA, SELO_ARQUIVA, ROTULO_CASAR_COM_A_NOTA, type RespostaQueResolve } from '@/lib/conciliacao/ok-que-resolve'
 import { reguaDoLote, buscaPodeGravar } from '@/lib/conciliacao/pilula-da-categoria'
 import { PilulaDaCategoria, ChipsDaPilula, ListaDeContasComPilula } from './pilula-da-categoria'
 import type { ContaAberta } from '@/lib/conciliacao/mesa-extras'
@@ -210,6 +211,8 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
   onDarNome?: (contaIds: string[], categoryId: string) => Promise<string | null>
 }) {
   const [alt, setAlt] = useState<Alternativa | null>(null)
+  /** ⭐ R128 — a resposta que RESOLVE escolhida no rádio do palpite (undefined = a marcada pela régua) */
+  const [respostaQueResolve, setRespostaQueResolve] = useState<RespostaQueResolve | null | undefined>(undefined)
   const [menu, setMenu] = useState(false)
   const [categoria, setCategoria] = useState<string | null>(null)
   /** ⭐ v11 R127 — "informar posição inicial →" do bolso do CDB (a porta mora no sub da linha) */
@@ -270,6 +273,14 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
   const categoriaDoPalpite = contaDoPalpite ? contaDoPalpite.categoria : l.categoriaDaConta
   // ── ⭐ R99 — as contas do MESMO sentido e os quase-palpites por nome ──
   const quase = (apoio.quase[l.id] ?? []).map((q) => ({ q, c: apoio.abertas.find((a) => a.id === q.contaId) })).filter((x): x is { q: QuasePalpite; c: ContaAberta } => !!x.c)
+  /**
+   * ⭐⭐⭐ R128 — palpite de CATEGORIA que não resolve a linha sozinha: o OK nunca regrava a categoria
+   * (o laço das "3 travadas"); ele vira o gesto que RESOLVE — avulsa (arquiva) ou casar com a nota.
+   */
+  const r128 = p && typeof p.alvo.categoryId === 'string'
+    ? okQueResolve({ acao: p.acao, dreGroupDaCategoria: apoio.categorias.find((c) => c.id === p.alvo.categoryId)?.dreGroup, sentido: l.sentido, temContaCandidata: quase.length > 0 })
+    : null
+  const resposta128 = r128 ? (respostaQueResolve === undefined ? r128.marcada : respostaQueResolve) : null
   /** ⭐⭐ R112 — ESCOLHEU, ESCOLHIDO: o clique (e a tecla 1/2) abre o CASAMENTO desta conta */
   const entrarNoCasamento = (contaId: string) => {
     const c = apoio.abertas.find((a) => a.id === contaId)
@@ -326,6 +337,11 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
     }
     // ⛔⛔ R120 · TRAVA DE OURO — a casa pagando a si mesma: a MESMA porta do "é transferência minha" (R70), nunca o resolver
     if (p && p.alvo.propriaEmpresa === true) return { tipo: 'DESTINO', txId: l.id, rotulo: 'transferência minha — aguardando o par' }
+    if (p && r128) {
+      // ⭐ R128 — só a AVULSA grava daqui; "casar com a nota" abre a busca (vira alt=CASAR, a porta de sempre)
+      if (resposta128 !== 'AVULSA' || typeof p.alvo.categoryId !== 'string') return null
+      return { tipo: 'GESTO', corpo: corpoDoGesto(apoio.empresaId, l.id, 'AVULSA_CONFIRMADA', {}, escolhas({ categoryId: p.alvo.categoryId, diferenca: null, distanciaAceita: null })), rotulo: `avulsa · ${p.titulo}` }
+    }
     if (p) {
       const temCategoria = !!categoria || typeof p.alvo.categoryId === 'string' || ((p.acao === 'CASAR_PAGAR' || p.acao === 'CASAR_RECEBER') && !!categoriaDoPalpite && !pedeCategoria)
       if (!podeDisparar(p.acao, temCategoria) || !quadroRespondido) return null
@@ -731,6 +747,15 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
               onEscolher={(cat) => void escolherNome(contaDoPalpite.id, cat)} />
           )}
           {qp && quadroUI(qp)}
+          {r128 && (
+            <div data-radio-lista data-ok-que-resolve>
+              {r128.opcoes.includes('AVULSA') && (
+                <Opcao texto={ROTULO_AVULSA_QUE_ARQUIVA} on={resposta128 === 'AVULSA'} extra={<span className="ml-2"><Selo t={SELO_ARQUIVA} /></span>}
+                  onClick={() => setRespostaQueResolve(resposta128 === 'AVULSA' ? null : 'AVULSA')} dados={{ 'data-resolve': 'AVULSA' }} />
+              )}
+              <Opcao texto={`${ROTULO_CASAR_COM_A_NOTA} →`} mais onClick={() => abrirBusca()} dados={{ 'data-resolve': 'CASAR' }} />
+            </div>
+          )}
           {(pedeCategoria || (casar && !categoriaDoPalpite) || (!casar && !podeDisparar(p.acao, !!categoria || typeof p.alvo.categoryId === 'string'))) && (
             <div className="mt-2 text-[12px]" style={{ color: ACABAMENTO.evAmb.cor }}>a conta não tem categoria — diga qual é (ela fica gravada na conta):{seletorDeCategoria}</div>
           )}
@@ -950,7 +975,7 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
               : { background: PELE.linha, color: PELE.tinta3 }}>
           {ocupado ? '…' : okTxt}{!ocupado && okFinal !== 'rox' && <><br /><span className="text-[11px]">⏎</span></>}
         </button>
-        <span className="relative z-[1] font-extrabold tracking-[.04em]" style={{ fontSize: VIDA.px.legenda, color: VIDA.mk }}>{okFinal === 'rox' ? 'casar par' : !p && !alt && !par && !ponte ? 'responder' : alt === 'CASAR' && !emCasamento ? 'soma fecha' : p?.acao === 'PGTO_CARTAO' || (!alt && ponte?.tipo === 'FATURA') || alt === 'FATURA' ? 'pagar fatura' : 'confirmar'}</span>
+        <span className="relative z-[1] font-extrabold tracking-[.04em]" style={{ fontSize: VIDA.px.legenda, color: VIDA.mk }}>{okFinal === 'rox' ? 'casar par' : !p && !alt && !par && !ponte ? 'responder' : !alt && resposta128 === 'AVULSA' ? 'arquivar' : alt === 'CASAR' && !emCasamento ? 'soma fecha' : p?.acao === 'PGTO_CARTAO' || (!alt && ponte?.tipo === 'FATURA') || alt === 'FATURA' ? 'pagar fatura' : 'confirmar'}</span>
       </div>
       {/* A RESPOSTA — a etiqueta de MODO abre o cartão (o rótulo repetido morreu, R-clareza) */}
       <div className="min-w-0 rounded-[16px] border px-4 py-[13px]" style={{ background: VIDA.papelFundo, borderColor: PELE.papelb, boxShadow: VIDA.cartaoSombra, color: PELE.ink, padding: palco ? '20px 22px' : undefined }} data-lado="sistema">
