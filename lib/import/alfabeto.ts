@@ -84,3 +84,33 @@ export function textoDoArquivo(entrada: ArrayBuffer | Uint8Array, arquivo: strin
   if (n > 0) throw new AlfabetoError(arquivo, r.alfabeto, n)
   return r
 }
+
+/**
+ * ⭐⭐ R132 ② — A CURA DO PASSADO pelo DICIONÁRIO DO PORTUGUÊS BANCÁRIO (quando o byte original se
+ * perdeu — medido: o `rawOfxBlob` guardou o texto JÁ com �). ⛔ Só palavra INTEIRA conhecida; o que o
+ * dicionário não resolve volta com o � e fica LISTADO, nunca chutado. Só texto: nada de valor/data/vínculo.
+ */
+export const DICIONARIO_BANCARIO: Readonly<Record<string, string>> = {
+  'Cr�dito': 'Crédito', 'cr�dito': 'crédito', 'CR�DITO': 'CRÉDITO',
+  'D�bito': 'Débito', 'd�bito': 'débito', 'D�BITO': 'DÉBITO',
+  'Servi�os': 'Serviços', 'servi�os': 'serviços', 'SERVI�OS': 'SERVIÇOS',
+  'Servi�o': 'Serviço', 'servi�o': 'serviço',
+  'Cart�o': 'Cartão', 'cart�o': 'cartão', 'CART�O': 'CARTÃO',
+  'Opera��o': 'Operação', 'opera��o': 'operação', 'OPERA��O': 'OPERAÇÃO',
+  'Opera��es': 'Operações', 'opera��es': 'operações',
+  'Antecipa��o': 'Antecipação', 'antecipa��o': 'antecipação',
+  'Aplica��o': 'Aplicação', 'aplica��o': 'aplicação',
+  'Presta��o': 'Prestação', 'presta��o': 'prestação',
+  'Transfer�ncia': 'Transferência', 'transfer�ncia': 'transferência',
+  'Cobran�a': 'Cobrança', 'cobran�a': 'cobrança',
+  'Dep�sito': 'Depósito', 'dep�sito': 'depósito',
+  'Tarif�rio': 'Tarifário', 'Cr�ditos': 'Créditos', 'D�bitos': 'Débitos',
+}
+
+/** devolve o texto curado e se SOBROU � (aí não se grava: lista) */
+export function curaDoAlfabeto(texto: string): { curado: string; resolvido: boolean } {
+  let o = texto
+  // as chaves mais longas primeiro ("Opera��es" antes de "Opera��o")
+  for (const k of Object.keys(DICIONARIO_BANCARIO).sort((a, b) => b.length - a.length)) o = o.split(k).join(DICIONARIO_BANCARIO[k])
+  return { curado: o, resolvido: !o.includes(CARACTERE_DE_DEFEITO) }
+}

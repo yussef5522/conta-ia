@@ -41,3 +41,23 @@ describe('⭐⭐⭐ R132 — acento nunca vira �', () => {
     expect(alfabetoDeclarado(utf8('<OFX>'))).toBeNull()
   })
 })
+
+import { curaDoAlfabeto } from '../alfabeto'
+import { canonizarHistorico } from '@/lib/bank-profiles/historico-canonico'
+
+describe('⭐⭐ R132 ② — a cura do passado pelo dicionário (P48 da lei)', () => {
+  it('os dois casos reais do print', () => {
+    expect(curaDoAlfabeto('OP.Cr�dito C/garantia')).toEqual({ curado: 'OP.Crédito C/garantia', resolvido: true })
+    expect(curaDoAlfabeto('Pacote de Servi�os')).toEqual({ curado: 'Pacote de Serviços', resolvido: true })
+    expect(canonizarHistorico(curaDoAlfabeto('OP.Cr�dito C/garantia').curado)).toBe('OP CREDITO C GARANTIA')
+  })
+  it('os da lista da lei: Cartão · Operação · Débito', () => {
+    expect(curaDoAlfabeto('Cart�o D�bito Opera��o').curado).toBe('Cartão Débito Operação')
+  })
+  it('⛔ o que o dicionário não conhece NUNCA é chutado: volta com o � e resolvido=false', () => {
+    expect(curaDoAlfabeto('Jo�o da Silva')).toEqual({ curado: 'Jo�o da Silva', resolvido: false })
+  })
+  it('texto sem defeito não muda', () => {
+    expect(curaDoAlfabeto('PIX RECEBIDO')).toEqual({ curado: 'PIX RECEBIDO', resolvido: true })
+  })
+})
