@@ -144,3 +144,26 @@ Multi-tenant via `bank_accounts.companyId`. `transactions` NÃO tem `companyId` 
 - **Empréstimos Fase 2 (15/08) — FEITO e validado no browser:** card por contrato (previsão POS `~` pela última CASADA + badge `pós-fixado` + taxa `+ SELIC/CDI` + data TZ-UTC), 2 cards do topo ("Vence este mês" previsto em 4 baldes incl. **"vencida aguardando débito/import"** pro caso venc-passou-mas-tx-não-entrou; "Próxima de cada contrato" com previsão). Status "Atrasada" só DEPOIS do dia do venc (comparação por DIA, não instante); venc-hoje = "Vence hoje". Helpers dono-único `lib/loans/forecast.ts` + `vence-mes.ts` (testados). **FALTA:** lista real-vs-planejado com destaque de divergência + "real debitado por mês" (sem chamar de média).
 - **FORA do fechamento (débito próprio):** parsers Banrisul(4 colunas)/Caixa(coluna enganosa) — import-time, não runtime; DRE por competência de VENCIMENTO (vs débito) — mudança de regime contábil, decisão do contador.
 
+---
+
+# (movido do CLAUDE.md em 07/12/2026 — teto de 30k) 
+
+### Cartão PF — regras (Sprint Fatia 2)
+
+- **`closingDayRule`** ATUAL (default) vs PROXIMA — compra no dia do fechamento vai pra qual fatura.
+- **Parcelamento clamp** 31/jan → 28/fev via `addMonths` genérico (`lib/dates/add-months.ts` — extraído do webhook Asaas). Máx **24 parcelas**.
+- **Estorno em fatura paga** → crédito automático na próxima fatura (não devolve dinheiro).
+- **Pagamento parcial** → `carryoverFromInvoiceId` na próxima + tx rotativa + juros manual (user informa).
+- **Anuidade manual** (não calculada automaticamente).
+- **USD/cashback/pontos FORA de escopo** — só R$ real, transações de crédito no extrato do banco.
+- **Limite real-time**: OPEN + CLOSED + PARTIAL contam; PAID não.
+
+
+### Pegadinhas Asaas (Sprint 3A/3B/3C — em uso ativo)
+
+1. **`$` na `ASAAS_API_KEY`** precisa escape `\$` no `.env` (dotenv-expand faz expansão shell — chave vira string vazia sem escape). Aspas simples/duplas NÃO bastam. Validação: `node -e "loadEnvConfig('.'); console.log(process.env.ASAAS_API_KEY.length)"`.
+2. **Conta Asaas precisa CHAVE PIX cadastrada** — `POST /v3/payments` retorna 200 mas `pixTransaction` null; `pixQrCode` depois 400 `invalid_action`.
+3. **`POST /v3/checkouts` RECURRENT + customerData** exige TODOS os 9 campos (name/email/cpfCnpj/phone/address/addressNumber/postalCode/city IBGE/province) OU NENHUM. MVP usa "nenhum" — hosted Asaas coleta.
+4. **Webhook token hex** NÃO precisa escape `$` (é hex puro do `openssl rand -hex 32`).
+5. **Webhook auth header**: `asaas-access-token` (não `x-webhook-secret` nem `Authorization`).
+

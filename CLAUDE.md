@@ -148,6 +148,8 @@ nível do APRENDER; palpite dela é SEMPRE MÉDIA e só entra pela prévia (`daF
 qualquer outro; RECEITA em sweep só com a dupla (`vendaEmSweep`, recusa no resolver/fila/PUT); regra nunca nasce de sweep+venda. Menu da mesa = `secoesDaMesa`
 (+TRANSFERÊNCIAS E APLICAÇÕES). Bolso = conta INVESTMENT, vínculo `relatedPartyType='BOLSO_CDB'`, saldo = âncora do dono + Σ pernas (`lib/cdb/bolso.ts`).
 
+**v12 (R128–R133, 07/12):** lei `docs/conciliacao-referencia-v12.html` (49 pinos). `saiuDaCaixa` é LIDO da estação relida (`estacaoRelida`; `executarGesto` nem tem o campo); categoria que não resolve → o OK é avulsa/casar (`okQueResolve`); fila serial por linha (`fila-de-gestos.ts`), saída otimista, recarga em fundo. "⊘ não são par" = gesto `NAO_SAO_PAR` na porta única (grava IGNORED); texto pesa CONTRA o par (CNPJ de terceiro, BOLETO×PIX). Filtro de direção (`filtro-de-direcao.ts`). Pagador = a casa só é transferência COM perna espelho (`espelho-da-casa.ts`); venda limpa `pendingTransfer`. Nome do pagador sem a operação (`nomeSemOperacao`); família com pagador em campo próprio (`familiaDaLinha`). Alfabeto na porta do import (`lib/import/alfabeto.ts`: cp1252, � PARA). Espelho da resposta no card do banco (R133).
+
 **CONTAS A PAGAR v3 (R88–R95, 30/11)** — lei `docs/contas-referencia.html`. PAGAR tem UMA porta (`lib/contas-pagar/pagar.ts`
 `pagarContas`: EFFECTED + conta de saída OBRIGATÓRIA; banco = "aguardando extrato" casável, cofre = RECONCILED; desfazer na
 cara). Juros/multa declarados viram DESPESA FINANCEIRA (filho `dif-<conta>` da linha: DRE conta, saldo não). Parcela/fatura na
@@ -249,15 +251,9 @@ Sprint Fatia 4 03/06 — quando 2+ sócios usam a MESMA empresa:
 
 ⚠️ **Categoria PJ nominada vaza nome sócio** (`docs/decisoes/categoria-pj-nominada-vs-generica.md`) — refatorar para categoria genérica ANTES do 2º sócio entrar em qualquer empresa.
 
-## Cartão PF — regras (Sprint Fatia 2)
+## Cartão PF e Asaas
 
-- **`closingDayRule`** ATUAL (default) vs PROXIMA — compra no dia do fechamento vai pra qual fatura.
-- **Parcelamento clamp** 31/jan → 28/fev via `addMonths` genérico (`lib/dates/add-months.ts` — extraído do webhook Asaas). Máx **24 parcelas**.
-- **Estorno em fatura paga** → crédito automático na próxima fatura (não devolve dinheiro).
-- **Pagamento parcial** → `carryoverFromInvoiceId` na próxima + tx rotativa + juros manual (user informa).
-- **Anuidade manual** (não calculada automaticamente).
-- **USD/cashback/pontos FORA de escopo** — só R$ real, transações de crédito no extrato do banco.
-- **Limite real-time**: OPEN + CLOSED + PARTIAL contam; PAID não.
+Regras do cartão PF (closingDayRule, parcelamento, estorno, parcial) e as 5 pegadinhas do Asaas → `docs/memoria/arquitetura-modulos.md` (seção "movido do CLAUDE.md em 07/12/2026").
 
 ## Conciliação — invariantes (Sprint Xero B.1/B.2/B.3)
 
@@ -284,14 +280,6 @@ Sprint Fatia 4 03/06 — quando 2+ sócios usam a MESMA empresa:
 - **NUNCA** confundir CAIXAOS vs AcadOS — confirmar IP + hostname antes de SSH/deploy.
 - **NUNCA** mexer em senha do admin em prod.
 - **Contraparte é dado pessoal de terceiro** (Sprint Contraparte PIX 31/07): `Transaction.counterpartyName` e `counterpartyDocument` (nome/CPF/CNPJ de favorecido/pagador do PIX) são DADO PESSOAL sob LGPD. Mesmo gate de permissão das transações; **NUNCA logar em log de aplicação** (nem em diagnóstico — mascarar sempre). Não alimentam `stableKey`/`computeCacheKey` (que usam `description`) — vivem só nessas colunas. Precedência de origem `MANUAL > OPEN_FINANCE > OFX > PDF_STATEMENT` centralizada em `lib/counterparty/precedence.ts`. Parser determinístico do PDF: `lib/bank-statement-pdf/banrisul-parser.ts` (texto, sem Vision). Join read-only: `lib/counterparty/join-pdf-statement.ts`. **⚠️ Validação de conta (11/08):** o Banrisul emite a conta no cabeçalho em DOIS formatos — `CONTA..: 0605534106` (jul) e `CONTA..: 06.055341.0-6` (ago, formatado). O regex parava no 1º ponto e pegava só "06" → recusava o PDF certo. Fix: char class `[\dXx.\-]+` (inclui ponto) + `headerMatchesAccount` normaliza os dois lados (só dígitos, sem zeros à esquerda). Guard: `banrisul-parser.test.ts` + `build-preview.test.ts`.
-
-## Pegadinhas Asaas (Sprint 3A/3B/3C — em uso ativo)
-
-1. **`$` na `ASAAS_API_KEY`** precisa escape `\$` no `.env` (dotenv-expand faz expansão shell — chave vira string vazia sem escape). Aspas simples/duplas NÃO bastam. Validação: `node -e "loadEnvConfig('.'); console.log(process.env.ASAAS_API_KEY.length)"`.
-2. **Conta Asaas precisa CHAVE PIX cadastrada** — `POST /v3/payments` retorna 200 mas `pixTransaction` null; `pixQrCode` depois 400 `invalid_action`.
-3. **`POST /v3/checkouts` RECURRENT + customerData** exige TODOS os 9 campos (name/email/cpfCnpj/phone/address/addressNumber/postalCode/city IBGE/province) OU NENHUM. MVP usa "nenhum" — hosted Asaas coleta.
-4. **Webhook token hex** NÃO precisa escape `$` (é hex puro do `openssl rand -hex 32`).
-5. **Webhook auth header**: `asaas-access-token` (não `x-webhook-secret` nem `Authorization`).
 
 ## Anti-padrão: validação visual obrigatória (Sprint 5.0.4.0a)
 
