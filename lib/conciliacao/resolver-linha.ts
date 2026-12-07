@@ -42,6 +42,7 @@ import type { AuthContext } from '@/lib/auth/rbac'
 import { logAudit } from '@/lib/audit'
 import { estacaoRelida } from './leitura-da-caixa'
 import { recordIgnored } from '@/lib/transfers/suggestion-events'
+import { dadosDeSairDoAguardandoPar } from '@/lib/transfers/aguardando-par'
 import { textoDoMotivo } from './regua-da-diferenca'
 
 /**
@@ -274,7 +275,7 @@ type GestoExecutado = Omit<ResolverResultado, 'saiuDaCaixa' | 'porQueFica'>
 async function executarGesto(input: ResolverInput, db: PrismaClient): Promise<GestoExecutado> {
   const tx = await db.transaction.findFirst({
     where: { id: input.txId, bankAccount: { companyId: input.companyId } },
-    select: { id: true, type: true, amount: true, date: true, bankAccountId: true, categoryId: true, ignoredAt: true, description: true },
+    select: { id: true, type: true, amount: true, date: true, bankAccountId: true, categoryId: true, ignoredAt: true, description: true, pendingTransfer: true, notes: true },
   })
   if (!tx) throw new ResolverError('Linha do extrato não encontrada.')
 
@@ -370,9 +371,18 @@ async function executarGesto(input: ResolverInput, db: PrismaClient): Promise<Ge
         throw new ResolverError(TRAVA_DA_VENDA_EM_SWEEP, CODIGO_DA_VENDA_EM_SWEEP)
       }
       const doBolso = sweep ? await dadosDaPernaDoBolso(db, input.companyId, tx, catDoGesto) : {}
+      /**
+       * ⭐⭐⭐ R131 ② — o gesto de venda/categoria LIMPA o "aguardando o par": o dono disse o que a linha é,
+       * e não é transferência. ⛔ Só quando a categoria NÃO é de transferência (aí a marca é a verdade).
+       */
+      const grupoDoGesto = tx.pendingTransfer
+        ? (await db.category.findFirst({ where: { id: input.categoryId, companyId: input.companyId }, select: { dreGroup: true } }))?.dreGroup ?? null
+        : null
+      const saiDoAguardando = tx.pendingTransfer && grupoDoGesto !== 'TRANSFERENCIA' ? dadosDeSairDoAguardandoPar(tx.notes) : {}
       await db.transaction.update({
         where: { id: tx.id },
         data: {
+          ...saiDoAguardando,
           categoryId: input.categoryId, status: 'RECONCILED',
           // ⭐ R127 · 3.4 — a linha do CDB (aplicação/resgate/IOF/rendimento) grava o que o /cdb-reclass antigo gravava
           ...(cdb ? { classificationSource: 'MANUAL' } : {}),

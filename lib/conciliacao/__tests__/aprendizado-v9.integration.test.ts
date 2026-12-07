@@ -46,17 +46,19 @@ async function criarMundo(cnpj: string, name: string) {
     permissions: ['*'], requirePermission: () => {},
   } as never
   const conta = (await prisma.bankAccount.create({ data: { companyId, name: 'banrisul', bankCode: '041', balance: 0 }, select: { id: true } })).id
+  // ⭐ R131 ① (v12) — a OUTRA conta da casa: é nela que mora a perna espelho da transferência de verdade
+  const conta2 = (await prisma.bankAccount.create({ data: { companyId, name: 'sicredi', bankCode: '748', balance: 0 }, select: { id: true } })).id
   const cat = async (n: string, type: string, dreGroup: string) => (await prisma.category.create({ data: { companyId, name: n, type, dreGroup }, select: { id: true } })).id
   let seq = 0
-  const linha = async (type: 'DEBIT' | 'CREDIT', amount: number, description: string, counterpartyName: string | null = null) =>
+  const linha = async (type: 'DEBIT' | 'CREDIT', amount: number, description: string, counterpartyName: string | null = null, naConta: string = conta) =>
     (await prisma.transaction.create({
       data: {
-        bankAccountId: conta, type, amount, description, counterpartyName,
+        bankAccountId: naConta, type, amount, description, counterpartyName,
         date: new Date(Date.UTC(2026, 10, 1 + (seq++ % 28), 12)), lifecycle: 'EFFECTED', status: 'PENDING', origin: 'OFX',
       },
       select: { id: true },
     })).id
-  return { companyId, ctx, conta, cat, linha }
+  return { companyId, ctx, conta, conta2, cat, linha }
 }
 type Mundo = Awaited<ReturnType<typeof criarMundo>>
 
@@ -100,7 +102,11 @@ beforeAll(async () => {
   L.stone = []
   for (let i = 0; i < 6; i++) L.stone.push(await A.linha('CREDIT', 1000 + i * 111.11, `STONE CRED VISA ${2000 + i}`))
   L.casa = []
-  for (let i = 0; i < 3; i++) L.casa.push(await A.linha('CREDIT', 4000 + i, 'PIX RECEBIDO - PRO FIT ACADEMIA TESTE LTDA'))
+  for (let i = 0; i < 3; i++) {
+    L.casa.push(await A.linha('CREDIT', 4000 + i, 'PIX RECEBIDO - PRO FIT ACADEMIA TESTE LTDA'))
+    // ⭐ R131 ① — a casa pagando a si mesma DE VERDADE: a saída espelho na outra conta (D+1, mesmo valor)
+    await A.linha('DEBIT', 4000 + i, 'PIX ENVIADO - PRO FIT ACADEMIA TESTE LTDA', null, A.conta2)
+  }
   L.joao = [await A.linha('DEBIT', 1800, 'PIX ENVIADO', 'JOAO DA SILVA TESTE')]
   L.joaoB = [await B.linha('DEBIT', 1800, 'PIX ENVIADO', 'JOAO DA SILVA TESTE')]
   // R121: a regra POR PAGADOR que a tela de Transações ensinou (só na A)

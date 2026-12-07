@@ -157,7 +157,8 @@ describe('⛔ trava 3 — a PRÓPRIA EMPRESA fica fora da família', () => {
       { conta: 'banrisul', sentido: 'ENTRADA' as const, descricao: ALUNO(3) },
     ]
     expect(contagemDaFamilia(ls, { conta: 'sicredi', sentido: 'ENTRADA', prefixo: 'RECEBIMENTO PIX' })).toEqual({ naCaixa: 3, pagadores: 2 })
-    expect(corpo(REGRAS, 'export async function aprenderAFamilia(')).toMatch(/if \(empresa && pagadorEhAPropriaEmpresa\(`[^`]*`, empresa\)\) return null/)
+    // ⭐ R131 ① (v12) emenda a R120: a casa só fica fora quando é TRANSFERÊNCIA de verdade (nome + perna espelho)
+    expect(corpo(REGRAS, 'export async function aprenderAFamilia(')).toMatch(/if \(await ehTransferenciaDaCasaPorId\(db, companyId, txId, empresa\)\) return null/)
   })
 })
 

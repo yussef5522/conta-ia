@@ -20,7 +20,8 @@ import { loadActiveRules } from '@/lib/ai-categorizer/apply'
 import { buildRuleIndex, predictCategory, casarContraparte, type RuleIndex } from '@/lib/ai-categorizer/predict'
 import { counterpartyRulePattern, CONTRAPARTE_TIPO_MATCH } from '@/lib/counterparty/rules'
 import { isCategoryLearnable } from '@/lib/ai-categorizer/is-learnable'
-import { TIPO_CONTA_DESCRICAO, padraoContaDescricao, chaveDaDescricao, pagadorEhAPropriaEmpresa } from '@/lib/fluxo-caixa/fila'
+import { TIPO_CONTA_DESCRICAO, padraoContaDescricao, chaveDaDescricao } from '@/lib/fluxo-caixa/fila'
+import { ehTransferenciaDaCasaPorId } from './espelho-da-casa'
 import { sweepComVenda } from '@/lib/cdb/detect'
 import { categoriaResolveSozinha } from './categoria-nao-quita'
 import type { CandidatoBruto } from './palpite-da-linha'
@@ -194,7 +195,8 @@ export async function aprenderDoGesto(
   })
   if (!tx) return null
   const empresa = await db.company.findUnique({ where: { id: companyId }, select: { cnpj: true, name: true } })
-  if (empresa && pagadorEhAPropriaEmpresa(`${tx.description ?? ''} ${tx.counterpartyName ?? ''}`, empresa)) return null
+  // ⭐⭐⭐ R131 ① — só a casa COM perna espelho não ensina; venda no nome da casa ensina como qualquer venda
+  if (await ehTransferenciaDaCasaPorId(db, companyId, txId, empresa)) return null
   if (!(await isCategoryLearnable(db as never, categoryId))) return null
   const cat = await db.category.findFirst({ where: { id: categoryId, companyId }, select: { name: true, type: true } })
   if (!cat) return null
@@ -241,7 +243,8 @@ export async function aprenderAFamilia(
   const f = familiaDaDescricao(tx.description, sentido)
   if (!f) return null
   const empresa = await db.company.findUnique({ where: { id: companyId }, select: { cnpj: true, name: true } })
-  if (empresa && pagadorEhAPropriaEmpresa(`${tx.description ?? ''} ${tx.counterpartyName ?? ''}`, empresa)) return null
+  // ⭐⭐⭐ R131 ① — a mesma pergunta do aprender (UM dono: `espelho-da-casa.ts`)
+  if (await ehTransferenciaDaCasaPorId(db, companyId, txId, empresa)) return null
   if (!(await isCategoryLearnable(db as never, categoryId))) return null
   const cat = await db.category.findFirst({ where: { id: categoryId, companyId }, select: { name: true, type: true } })
   if (!cat) return null

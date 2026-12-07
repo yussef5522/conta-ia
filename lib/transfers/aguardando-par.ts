@@ -34,3 +34,18 @@ export async function marcarAguardandoPar(
   await db.transaction.update({ where: { id: tx.id }, data: dadosDeAguardandoPar(tx.type, agora) })
   return 'applied'
 }
+
+/**
+ * ⭐⭐⭐ R131 ② (v12, 07/12/2026) — SAIR do "aguardando o par": o dono respondeu que a linha NÃO é
+ * transferência (venda, despesa…). ⛔ O caso real: 37 entradas "PRO FIT" marcadas pelo lote de 03/12
+ * 20h34 e depois respondidas uma a uma como venda — a marca ficou e tirou R$ 2.692,20 de receita da
+ * DRE e do fluxo. A nota só sai se for a NOSSA marca (nunca apaga nota do dono).
+ */
+export function dadosDeSairDoAguardandoPar(notes: string | null): Prisma.TransactionUncheckedUpdateInput {
+  return {
+    pendingTransfer: false,
+    pendingTransferDirection: null,
+    pendingTransferSince: null,
+    ...(notes === NOTA_AGUARDANDO_PAR ? { notes: null } : {}),
+  }
+}

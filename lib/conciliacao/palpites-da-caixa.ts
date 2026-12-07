@@ -43,7 +43,7 @@ import { sweepDaLinha, CDB_TARGET_CATEGORY, bancoDaConta } from '@/lib/cdb/detec
 import { bolsosDaEmpresa } from '@/lib/cdb/bolso'
 import { palpiteDoCdb } from './cdb-na-caixa'
 import { BOTAO_DA_PROPRIA_EMPRESA } from './propria-empresa'
-import { pagadorEhAPropriaEmpresa } from '@/lib/fluxo-caixa/fila'
+import { transferenciasDaCasa } from './espelho-da-casa'
 import { lerCarteira, type FaturaResumo } from '@/lib/credit-card-pj/carteira'
 import { linhaCitaOEmissor, INICIO_DO_MODULO } from '@/lib/credit-card-pj/ciclo'
 import { diaDoBrasil } from '@/lib/margem/dia'
@@ -159,6 +159,10 @@ export async function palpitesDaCaixa(
   const regras = await regrasDaCaixa(db, empresaId).catch(() => null)
   /** ⭐ R120 · TRAVA DE OURO — quem é a casa (o pagador que nunca é receita) */
   const aCasa = await db.company.findUnique({ where: { id: empresaId }, select: { cnpj: true, name: true } }).catch(() => null)
+  // ⭐⭐⭐ R131 ① — as entradas com nome da casa E perna espelho (uma consulta pra caixa inteira)
+  const casaComEspelho = await transferenciasDaCasa(db, empresaId,
+    linhas.filter((l) => l.type === 'CREDIT').map((l) => ({ id: l.id, type: l.type, bankAccountId: l.bankAccountId, amount: l.amount, date: l.date, description: l.description, counterpartyName: l.counterpartyName })),
+    aCasa).catch(() => new Set<string>())
   /**
    * ⭐⭐ R125 (v11) — o CDB automático: as categorias de TRANSFERÊNCIA que já existem (por nome, só
    * ativas), o banco de cada conta e o saldo do bolso (o sub da linha). Lido UMA vez.
@@ -394,7 +398,8 @@ export async function palpitesDaCaixa(
      * ausente = sem palpite (o dono responde pelo menu, que tem a seção de transferências — R126).
      */
     const sweep = sweepDaLinha(descricao, l.type)
-    const daCasa = !sweep && l.type === 'CREDIT' && !!aCasa && pagadorEhAPropriaEmpresa(`${descricao} ${l.counterpartyName ?? ''}`, aCasa)
+    // ⭐⭐⭐ R131 ① — o NOME sugere, o DINHEIRO decide: só é a casa pagando a si mesma com a perna espelho
+    const daCasa = !sweep && l.type === 'CREDIT' && casaComEspelho.has(l.id)
     if (sweep) {
       candidatos.length = 0
       const cat = catsDoCdb.get(sweep.natureza)

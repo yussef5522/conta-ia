@@ -76,6 +76,9 @@ beforeAll(async () => {
   L.cinco = [await linha(5000, ALUNO(41))]
   L.semFamilia = [await linha(1200, 'STONE CRED VISA 1')]
   L.casa = [await linha(4000, 'RECEBIMENTO PIX-PIX_CRED 29120310000155 ACADEMIA FAMILIA TESTE LTDA')]
+  // ⭐ R131 ① (v12) — a casa pagando a si mesma DE VERDADE: a saída espelho na OUTRA conta (mesmo valor, D+1)
+  const conta2 = (await prisma.bankAccount.create({ data: { companyId, name: 'banrisul', bankCode: '041', balance: 0 }, select: { id: true } })).id
+  await prisma.transaction.create({ data: { bankAccountId: conta2, type: 'DEBIT', amount: 4000, description: 'PIX ENVIADO', date: new Date(Date.UTC(2026, 10, 1 + (seq++ % 28), 12)), lifecycle: 'EFFECTED', status: 'PENDING', origin: 'OFX' } })
 }, 60_000)
 afterAll(limpar)
 
