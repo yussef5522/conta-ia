@@ -21,6 +21,13 @@ import { nomeSemOperacao } from '../lib/bank-profiles/historico-canonico'
 import { whereFluxoCaixa } from '../lib/fluxo-caixa/motor'
 import { lerCaixa } from '../lib/conciliacao/leitura-da-caixa'
 import { palpitesDaCaixa } from '../lib/conciliacao/palpites-da-caixa'
+import { computeDreResult } from '../app/api/empresas/[id]/dre/route'
+
+/** ⭐ a DRE de novembro pela MESMA função da tela de relatórios (a do teste-ouro da v11) — todos os totais */
+async function totaisDaDre(companyId: string): Promise<Record<string, number>> {
+  const r = await computeDreResult(companyId, { startDate: NOV.de, endDate: NOV.ate, regime: 'cash', view: 'realizado', searchRange: { start: NOV.de, end: NOV.ate }, comparison: { type: 'none' } as never })
+  return Object.fromEntries(Object.entries(r.totals as unknown as Record<string, unknown>).filter(([, v]) => typeof v === 'number').map(([k, v]) => [k, r2(v as number)]))
+}
 
 const PROFIT = 'cms9letnk00yatao082iw7lrb'
 const CACULA = 'cmq17yapb00gnrndlh33sctbo'
@@ -115,7 +122,9 @@ async function medir() {
   const p = await presasDoA()
   console.log(`[a] presas: ${p.length} linhas · R$ ${brl(r2(p.reduce((a, t) => a + Math.abs(t.amount), 0)))}`)
   const d = await dreNov(PROFIT)
-  console.log(`[dre nov profit] ${[...d].sort().map(([g, x]) => `${g}=${brl(x.v)}(${x.n})`).join(' · ')}`)
+  console.log(`[dre nov profit · grupos] ${[...d].sort().map(([g, x]) => `${g}=${brl(x.v)}(${x.n})`).join(' · ')}`)
+  const tot = await totaisDaDre(PROFIT)
+  console.log(`[dre nov profit · computeDreResult] receitaBruta ${brl(tot.receitaBruta ?? 0)} · receitaLiquida ${brl(tot.receitaLiquida ?? 0)}`)
   const f = await fluxoNov(PROFIT)
   console.log(`[fluxo nov profit] ${f.linhas} linhas · entradas ${brl(f.entradas)} · saídas ${brl(f.saidas)}`)
   const vs = await db.vendaDiaria.findMany({ where: { companyId: PROFIT, dataCompetencia: { gte: NOV.de, lte: NOV.ate } }, select: { valorBruto: true } })
@@ -137,7 +146,8 @@ async function atoA() {
   const soma = r2(p.reduce((a, t) => a + Math.abs(t.amount), 0))
   console.log(`[a] universo: ${p.length} linhas · R$ ${brl(soma)} (autorizado: ${ESPERADO_A.linhas} · R$ ${brl(ESPERADO_A.valor)})`)
   if (p.length !== ESPERADO_A.linhas || Math.abs(soma - ESPERADO_A.valor) > 0.005) throw new Error('UNIVERSO_DIFERENTE_DO_AUTORIZADO')
-  const antesDre = await dreNov(PROFIT); const antesFluxo = await fluxoNov(PROFIT)
+  const antesDre = await dreNov(PROFIT); const antesFluxo = await fluxoNov(PROFIT); const antesTot = await totaisDaDre(PROFIT)
+  console.log(`[a] DRE nov (computeDreResult): receitaBruta ${brl(antesTot.receitaBruta ?? 0)} · receitaLiquida ${brl(antesTot.receitaLiquida ?? 0)}`)
   if (!gravar) { console.log('[a] PREVIEW — nada gravado (use --gravar)'); return }
   await db.$transaction(async (tx) => {
     for (const t of p) {
@@ -145,13 +155,18 @@ async function atoA() {
       await tx.auditLog.create({ data: { companyId: PROFIT, ...quem, action: 'UPDATE', entityType: 'Transaction', entityId: t.id, metadata: JSON.stringify({ ato: 'v12-a', lei: 'R131 ②', de: { pendingTransfer: true, notes: t.notes }, para: { pendingTransfer: false } }) } })
     }
   })
-  const depoisDre = await dreNov(PROFIT); const depoisFluxo = await fluxoNov(PROFIT)
+  const depoisDre = await dreNov(PROFIT); const depoisFluxo = await fluxoNov(PROFIT); const depoisTot = await totaisDaDre(PROFIT)
+  const deltas = Object.keys({ ...antesTot, ...depoisTot }).map((k) => [k, r2((depoisTot[k] ?? 0) - (antesTot[k] ?? 0))] as const).filter(([, d]) => d !== 0)
+  console.log(`[a] DRE nov (computeDreResult) — totais que mudaram: ${deltas.map(([k, d]) => `${k} ${d > 0 ? '+' : ''}${brl(d)}`).join(' · ') || 'nenhum'}`)
+  console.log(`[a] receitaBruta nov: ${brl(antesTot.receitaBruta ?? 0)} → ${brl(depoisTot.receitaBruta ?? 0)}`)
   const grupos = new Set([...antesDre.keys(), ...depoisDre.keys()])
   const mudou = [...grupos].map((g) => [g, r2((depoisDre.get(g)?.v ?? 0) - (antesDre.get(g)?.v ?? 0))] as const).filter(([, d]) => d !== 0)
   console.log(`[a] DRE nov — o que mudou: ${mudou.map(([g, d]) => `${g} ${d > 0 ? '+' : ''}${brl(d)}`).join(' · ') || 'nada'}`)
   console.log(`[a] RECEITA_BRUTA nov: ${brl(antesDre.get('RECEITA_BRUTA')?.v ?? 0)} → ${brl(depoisDre.get('RECEITA_BRUTA')?.v ?? 0)}`)
   console.log(`[a] fluxo nov entradas: ${brl(antesFluxo.entradas)} → ${brl(depoisFluxo.entradas)} (Δ ${brl(r2(depoisFluxo.entradas - antesFluxo.entradas))}) · saídas ${brl(antesFluxo.saidas)} → ${brl(depoisFluxo.saidas)}`)
   const ok = mudou.length === 1 && mudou[0][0] === 'RECEITA_BRUTA' && Math.abs(mudou[0][1] - ESPERADO_A.valor) < 0.005
+    && Math.abs(r2((depoisTot.receitaBruta ?? 0) - (antesTot.receitaBruta ?? 0)) - ESPERADO_A.valor) < 0.005
+    && deltas.every(([, d]) => Math.abs(d - ESPERADO_A.valor) < 0.005)
   console.log(`[a] TESTE-OURO: ${ok ? 'OK — a DRE de novembro subiu EXATOS R$ 2.692,20 e nada mais' : 'FALHOU'}`)
 }
 
