@@ -16,7 +16,7 @@ import { PELE, ACABAMENTO, VIDA, CONCILIADAS, PREVIA } from '@/lib/conciliacao/p
 import { criarFilaSerial, podarSaidas, type FilaSerial } from '@/lib/conciliacao/fila-de-gestos'
 import { CHIPS_DE_DIRECAO, contarDirecoes, naDirecao, type Direcao } from '@/lib/conciliacao/filtro-de-direcao'
 import { VistaDasConciliadas } from './vista-das-conciliadas'
-import { fmt, fmtR, turboProximo, tempoRestante, acaoDaTecla, progressoDaCaixa, alvoDaBarra } from '@/lib/conciliacao/regua-da-mesa'
+import { textoDeBusca, fmt, fmtR, turboProximo, tempoRestante, acaoDaTecla, progressoDaCaixa, alvoDaBarra } from '@/lib/conciliacao/regua-da-mesa'
 import type { CategoriaDoMenu } from '@/lib/conciliacao/categorias-do-gesto'
 import type { ExtrasDaMesa } from '@/lib/conciliacao/mesa-extras'
 import type { FaturaPraQuitar } from '@/lib/credit-card-pj/faturas-pra-quitar'
@@ -173,12 +173,12 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
   const grupoDaCabeca = useMemo(() => new Map(grupos.map((g) => [g.pedacos[0].id, g])), [grupos])
   const pedacosEscondidos = useMemo(() => new Set(grupos.flatMap((g) => g.pedacos.slice(1).map((p) => p.id))), [grupos])
   const filaDaBusca = useMemo(() => {
-    const q = busca.trim().toLowerCase()
+    const q = textoDeBusca(busca.trim())
     const num = Number(q.replace(/\./g, '').replace(',', '.'))
     return todas
       .filter((l) => !pedacosEscondidos.has(l.id))
       .filter((l) => { const p = parDaLinha.get(l.id); return !p || p.debitoId === l.id || !linhasPorId.has(p.debitoId) })
-      .filter((l) => !q || l.descricao.toLowerCase().includes(q) || (l.conta ?? '').toLowerCase().includes(q) || (!Number.isNaN(num) && num > 0 && Math.abs(Math.abs(l.valor) - num) <= 0.01))
+      .filter((l) => !q || textoDeBusca(l.descricao).includes(q) || textoDeBusca(l.conta).includes(q) || textoDeBusca(l.contraparte).includes(q) || (!Number.isNaN(num) && num > 0 && Math.abs(Math.abs(l.valor) - num) <= 0.01))
   }, [todas, parDaLinha, linhasPorId, busca, pedacosEscondidos])
   // ⭐⭐ R130 — as contagens vivas são do que os OUTROS filtros deixaram; o chip só escolhe o sentido
   const contagemDaDirecao = useMemo(() => contarDirecoes(filaDaBusca), [filaDaBusca])

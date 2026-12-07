@@ -101,13 +101,19 @@ export function opcoesDaCategoria<T extends { id: string }>(validas: readonly T[
  * O nº da nota usa a MESMA leitura da busca de contas a pagar (`numeroDeNota`, R93): "51.340",
  * "51340" e "nf 51340" acham a conta cuja chave tem o nNF 51340.
  */
+/**
+ * ⭐⭐ R132 ③ (v12) — a régua da BUSCA: sem acento e sem caixa ("credito" acha "OP.Crédito C/garantia",
+ * "servicos" acha "Pacote de Serviços"). UM lugar: a busca da mesa e a das contas abertas leem daqui.
+ */
+export const textoDeBusca = (s: string | null | undefined): string => (s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
 export function buscarAbertas<T extends { descricao: string; fornecedor: string | null; valor: number; vencimento: string | null; nota?: string | null }>(todas: readonly T[], q: string): T[] {
-  const t = q.trim().toLowerCase()
+  const t = textoDeBusca(q.trim())
   if (!t) return [...todas]
   const num = Number(t.replace(/\./g, '').replace(',', '.'))
   const nota = numeroDeNota(t)
   return todas.filter((c) =>
-    c.descricao.toLowerCase().includes(t) || (c.fornecedor ?? '').toLowerCase().includes(t)
+    textoDeBusca(c.descricao).includes(t) || textoDeBusca(c.fornecedor).includes(t)
     || (!Number.isNaN(num) && num > 0 && Math.abs(c.valor - num) <= 0.01)
     || (!!nota && !!c.nota && c.nota === nota)
     || (c.vencimento ?? '').includes(t) || (c.vencimento ? `${c.vencimento.slice(8, 10)}/${c.vencimento.slice(5, 7)}` : '').includes(t))
