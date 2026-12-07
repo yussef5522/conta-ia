@@ -235,3 +235,15 @@ export const CDB = {
   bolso: { link: '#6D28D9' },
   px: { selo: 9 },
 } as const
+
+/**
+ * ⭐⭐ R133 (v12) — o ESPELHO DA RESPOSTA no card do banco: tokens POR VALOR da lei
+ * (`docs/conciliacao-referencia-v12.html`, `.esp/.esph/.espl/.espx/.espsoma`).
+ */
+export const ESPELHO = {
+  caixa: { borda: '1.5px solid #D9E2F2', raio: 13, fundo: 'linear-gradient(135deg,#F7FAFF,#EFF4FD)', padY: 10, padX: 12, mt: 12 },
+  titulo: { tinta: '#64748B', px: 10, peso: 900, tracking: '.09em' },
+  linha: { px: 12.5, padY: 5, gap: 9 },
+  tirar: { lado: 20, raio: 7, borda: '1px solid #E2E8F0', tinta: '#94A3B8', px: 11 },
+  soma: { borda: '1px dashed #C9D6EC', mt: 7, pt: 8, px: 12.5, falta: '#92400E' },
+} as const

@@ -99,7 +99,8 @@ describe('⛔⛔ 2. ARQUIVO INENCONTRÁVEL = VERMELHO', () => {
     const ROTA = semComentario(ler('lib/conciliacao/schema-do-resolver.ts') + ler('app/api/conciliacao/resolver/route.ts'))
     expect(ROTA).toContain('ACOES_ACEITAS')
     const CAIXA_LIB = semComentario(ler('lib/conciliacao/caixa-de-entrada.ts'))
-    expect(CAIXA_LIB).toMatch(/ACOES_ACEITAS\s*=\s*\[\.\.\.TODAS_AS_ACOES,\s*\.\.\.ACOES_DE_VOLTA\]/)
+    // ⭐ R129 (v12): a derivação ganhou as RECUSAS ("não são par") — segue derivada, nunca à mão
+    expect(CAIXA_LIB).toMatch(/ACOES_ACEITAS\s*=\s*\[\.\.\.TODAS_AS_ACOES,\s*\.\.\.ACOES_DE_VOLTA,\s*\.\.\.ACOES_DE_RECUSA\]/)
     // ⛔ e a volta NÃO pode virar chip da fileira (não há o que desfazer na caixa)
     expect(CAIXA_LIB, 'o desfazer vazou pros chips do balcão').not.toMatch(
       /(SAIDA|ENTRADA)[\s\S]{0,2000}acao:\s*'DESFAZER_AVULSA'/,

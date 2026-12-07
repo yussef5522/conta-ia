@@ -77,12 +77,14 @@ export function ChipsDaPilula({ conta, validas, frequentesDoTipo, onEscolher, oc
 }
 
 /** ⭐ a lista da busca manual / SOMA FECHA: caixa · texto (reticências) · PÍLULA · valor; e os chips sob a linha aberta */
-export function ListaDeContasComPilula({ contas, marcadas, pilulaAberta, texto, validas, frequentesDoTipo, ocupado, erros, onMarcar, onPilula, onEscolher }: {
+export function ListaDeContasComPilula({ contas, marcadas, pilulaAberta, texto, validas, frequentesDoTipo, ocupado, erros, onMarcar, onPilula, onEscolher, chipsNoEspelho }: {
   contas: ContaAberta[]; marcadas: readonly string[]; pilulaAberta: string | null
   texto: (c: ContaAberta) => ReactNode
   validas: CategoriaDoMenu[]; frequentesDoTipo: string[]
   ocupado?: string | null; erros?: Record<string, string>
   onMarcar: (contaId: string) => void; onPilula: (contaId: string) => void; onEscolher: (contaId: string, categoryId: string) => void
+  /** ⭐⭐ R133 ② — a conta que já está NA RESPOSTA escolhe a categoria no espelho (à esquerda), nunca espremida aqui */
+  chipsNoEspelho?: (contaId: string) => boolean
 }) {
   return (
     <>
@@ -97,7 +99,7 @@ export function ListaDeContasComPilula({ contas, marcadas, pilulaAberta, texto, 
               <PilulaDaCategoria conta={a} aberta={pilulaAberta === a.id} onAbrir={() => onPilula(a.id)} />
               <b className="flex-none tabular-nums">{fmt(a.valor)}</b>
             </div>
-            {pilulaAberta === a.id && (
+            {pilulaAberta === a.id && !chipsNoEspelho?.(a.id) && (
               <ChipsDaPilula conta={a} validas={validas} frequentesDoTipo={frequentesDoTipo} ocupado={ocupado === a.id} erro={erros?.[a.id] ?? null}
                 onEscolher={(cat) => onEscolher(a.id, cat)} />
             )}

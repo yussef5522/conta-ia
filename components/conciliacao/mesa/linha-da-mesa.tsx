@@ -30,6 +30,8 @@ import { ROTULO_NAO_SAO_PAR } from '@/lib/conciliacao/nao-sao-par'
 import { okQueResolve, ROTULO_AVULSA_QUE_ARQUIVA, SELO_ARQUIVA, ROTULO_CASAR_COM_A_NOTA, type RespostaQueResolve } from '@/lib/conciliacao/ok-que-resolve'
 import { reguaDoLote, buscaPodeGravar } from '@/lib/conciliacao/pilula-da-categoria'
 import { PilulaDaCategoria, ChipsDaPilula, ListaDeContasComPilula } from './pilula-da-categoria'
+import { EspelhoDaResposta } from './espelho-da-resposta'
+import { espelhoDaResposta } from '@/lib/conciliacao/espelho-da-resposta'
 import type { ContaAberta } from '@/lib/conciliacao/mesa-extras'
 import type { OpcaoDeContrato, OpcaoDeAporte } from '@/lib/conciliacao/sub-portas'
 import { pontesDaLinha, alvosDaPonte, etiquetaDasPontes, somaDaFatura, mesDaFatura, ACRESCIMO_DA_FATURA, type Ponte } from '@/lib/conciliacao/pontes-da-mesa'
@@ -181,7 +183,7 @@ function Porta({ titulo, tom, id, children }: { titulo?: ReactNode; tom?: 'ver' 
 }
 
 /** ⭐ o livro do BANCO (a mesma cara na linha e no painel do sócio inline, R101) */
-export function LadoDoBanco({ l, palco }: { l: Pick<LinhaDaCaixaDTO, 'conta' | 'data' | 'sentido' | 'descricao' | 'valor'>; palco?: boolean }) {
+export function LadoDoBanco({ l, palco, children }: { l: Pick<LinhaDaCaixaDTO, 'conta' | 'data' | 'sentido' | 'descricao' | 'valor'>; palco?: boolean; children?: ReactNode }) {
   return (
       <div className="flex min-w-0 flex-col justify-center rounded-[16px] px-4 py-[13px]" style={{ background: VIDA.bancoFundo, boxShadow: VIDA.cartaoSombra, color: PELE.ink, padding: palco ? '20px 22px' : undefined }} data-lado="banco">
         <div className="flex items-center gap-2 text-[11px] font-extrabold tracking-[.07em]" style={{ color: PELE.ink2 }}>
@@ -190,6 +192,8 @@ export function LadoDoBanco({ l, palco }: { l: Pick<LinhaDaCaixaDTO, 'conta' | '
         </div>
         <div className="mt-[5px] break-words font-extrabold" style={{ fontSize: VIDA.px.descricaoDoBanco }}>{l.descricao || '(sem descrição)'}</div>
         <div className={`mt-[3px] font-extrabold tabular-nums tracking-[-.02em] ${palco ? 'text-[24px] md:text-[30px]' : 'text-[24px] min-[1100px]:text-[26px]'}`} style={{ color: l.sentido === 'SAIDA' ? PELE.ros2 : ACABAMENTO.pos }} data-valor-banco>{fmtR(l.sentido === 'SAIDA' ? -Math.abs(l.valor) : Math.abs(l.valor))}</div>
+        {/* ⭐⭐⭐ R133 — o espelho da resposta mora AQUI (o lado esquerdo trabalha) */}
+        {children}
       </div>
   )
 }
@@ -432,6 +436,9 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
   // ⭐ R119 — a pílula aberta da lista: a escolhida pelo dono, ou (régua) a 1ª MARCADA sem nome
   const semNomeMarcadas = reguaDoLote({ fecha: somaMarcadas.fecha, marcadas, nomeDe }).semNome
   const pilulaDaLista = pilulaAberta !== undefined ? pilulaAberta : (semNomeMarcadas[0] ?? null)
+  /** ⭐⭐⭐ R133 — a resposta MONTADA (casar · soma N:1 · escolha manual) se espelha no card do banco */
+  // ⚠️ o casamento R112 (cartão único com o DAR NOME dele) segue intocado — o espelho é da resposta MONTADA na busca
+  const espelho = alt === 'CASAR' && !emCasamento ? espelhoDaResposta(marcadas, apoio.abertas, valor) : null
 
   /** ⭐ R85 — a porta da categoria (UMA): chips primeiro + busca; R113 só troca QUAIS chips vêm primeiro */
   const seletor = (chips: { c: CategoriaDoMenu; sufixo: string }[]) => (
@@ -880,6 +887,7 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
             <div className="overflow-y-auto" style={{ maxHeight: GRAMATICA.px.listaMax }} data-lista-contas>
               {/* ⭐⭐⭐ R119 — toda conta da lista com a sua PÍLULA (tem → aparece; falta → dar nome ⌄; clicar → troca pela R85) */}
               <ListaDeContasComPilula contas={achadas} marcadas={marcadas} pilulaAberta={pilulaDaLista} validas={validas} frequentesDoTipo={apoio.frequentes[tipoCat]}
+                chipsNoEspelho={(id) => !!espelho && marcadas.includes(id)}
                 ocupado={nomeOcupado} erros={nomeErros}
                 texto={(a) => <>{a.fornecedor ?? a.descricao} <span style={{ color: PELE.ink3 }}>· {comoVence(a.vencimento)} · {a.origem === 'NF' ? `nascida da NF${a.nota ? ` ${Number(a.nota).toLocaleString('pt-BR')}` : ''} ✓` : 'manual'}</span></>}
                 onMarcar={(id) => setMarcadas(marcadas.includes(id) ? marcadas.filter((x) => x !== id) : [...marcadas, id])}
@@ -974,7 +982,15 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
     <div className={`grid ${grade} items-stretch gap-[14px]`} data-linha-mesa={l.id} data-ok={okFinal} data-modo-da-linha={modo} onClick={onFocar}
       style={ativa ? { outline: `2px solid ${PELE.rox}`, outlineOffset: 4, borderRadius: 18 } : undefined}>
       {/* O BANCO DIZ — o cartão flutua e CENTRA o conteúdo quando sobra altura */}
-      <LadoDoBanco l={l} palco={palco} />
+      <LadoDoBanco l={l} palco={palco}>
+        {espelho && (
+          <EspelhoDaResposta e={espelho} contas={apoio.abertas.filter((a) => marcadas.includes(a.id))} pilulaAberta={pilulaDaLista}
+            validas={validas} frequentesDoTipo={apoio.frequentes[tipoCat]} ocupado={nomeOcupado} erros={nomeErros}
+            onPilula={(id) => setPilulaAberta(pilulaDaLista === id ? null : id)}
+            onTirar={(id) => { setMarcadas(marcadas.filter((x) => x !== id)); if (casamento === id) setCasamento(null) }}
+            onEscolher={(id, cat) => void escolherNome(id, cat)} />
+        )}
+      </LadoDoBanco>
       {/* O OK NO MEIO — o FAROL, com o FEIXE que liga os dois livros */}
       <div className={`relative flex flex-row items-center justify-center gap-[7px] ${largo}:flex-col`}>
         <span aria-hidden className={`pointer-events-none absolute -left-[14px] -right-[14px] top-1/2 hidden h-[3px] -translate-y-[14px] rounded-full ${largo}:block`} style={{ background: VIDA.feixe }} data-feixe />
