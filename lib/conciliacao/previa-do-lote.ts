@@ -91,6 +91,14 @@ export function foraPeloValor(itens: ReadonlyArray<{ id: string; valor: number }
   return new Set(itens.filter((i) => farolValor(Math.abs(i.valor), med, itens.length)).map((i) => i.id))
 }
 
+/**
+ * ⭐⭐ R124 EMENDADA (07/12/2026, OK do dono) — o farol por VALOR NÃO se aplica a grupo de TRANSFERÊNCIA/sweep:
+ * o valor ali não tem padrão por natureza (o banco move o que sobrou/faltou — na profit, 7 das 17 pernas do CDB
+ * passavam de 3× a mediana e vinham desmarcadas). Continua valendo em TODO grupo de receita e despesa.
+ * O farol da FORMA (ficha 02/12) segue igual em todos.
+ */
+export const farolDoValorVale = (g: { cdb: boolean; propriaEmpresa: boolean }): boolean => !g.cdb && !g.propriaEmpresa
+
 /** a chave do grupo: a REGRA (alvo.regraId); pronto que não veio de regra agrupa pela família */
 export function chaveDoGrupo(p: PalpiteDaLinha): string {
   return typeof p.alvo.regraId === 'string' && p.alvo.regraId ? p.alvo.regraId : `acao:${p.acao}`
@@ -111,7 +119,7 @@ export function gruposDaPrevia(linhas: readonly LinhaDaPrevia[], filtro?: string
     const propria = chave === GRUPO_DA_PROPRIA_EMPRESA
     const cdb = p.alvo.cdb === 'RESGATE' || p.alvo.cdb === 'APLICACAO'
     const porForma = foraDoPadrao(ls)
-    const porValor = foraPeloValor(ls)
+    const porValor = farolDoValorVale({ cdb, propriaEmpresa: propria }) ? foraPeloValor(ls) : new Set<string>()
     const motivo = new Map<string, 'FORMA' | 'VALOR'>()
     for (const id of porForma) motivo.set(id, 'FORMA')
     for (const id of porValor) motivo.set(id, 'VALOR')

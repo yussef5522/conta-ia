@@ -169,6 +169,12 @@ R124 — O FAROL POR VALOR (no lote inteiro). A régua da forma (ficha de
       heurística SUGERE, nunca decide (grupo com menos de 5 itens não
       tem farol — variância natural). 199,80 no meio de 99,90 NÃO
       dispara (2× = plano maior); 5.000,00 dispara (50×).
+      EMENDA 07/12 (OK do dono): o farol por VALOR NÃO se aplica a grupo
+      de TRANSFERÊNCIA/sweep (CDB automático, transferência da própria
+      empresa) — valor sem padrão por natureza, o banco move o que
+      sobrou/faltou. Continua valendo em todo grupo de receita e despesa:
+      o grupo do CDB abre com as 17 marcadas; as mensalidades seguem
+      desmarcando o 5.000 no meio dos 99,90.
 
       BASE REAL: 357 entradas de alunos na caixa da profit · 194
       pagadores · valores de tabela 99,90 / 129,90 / 199,80 / 27,98
@@ -1180,8 +1186,9 @@ const R123={doisNiveis:true,familiaPor:['prefixo da operação','conta','direç�
  nuncaConfirmaSozinha:true,semprePeloLote:true,propriaEmpresaFora:true,
  desfazerDesativaRegra:true,caso:{naCaixa:357,pagadores:194}};
 const R124={minItens:5,multiploDaMediana:3,desmarcadaDestacada:true,conviveComFormaDaFicha:true,
- sugereNuncaDecide:true};
+ sugereNuncaDecide:true,naoValeEmTransferencia:true};
 const farolValor=(v,med,n)=>n>=5&&v>med*3;
+const farolDoValorVale=(g)=>!g.cdb&&!g.propriaEmpresa;
 const LOTE_V10={n:38,marcadas:37,mediana:99.90,fora:5000.00,planoMaior:199.80};
 
 /* ── v11: o bolso do CDB (R125/R126/R127) ── */
@@ -1387,13 +1394,17 @@ const PINOS=[
    return R123.doisNiveis && R123.familiaPor.length===3 && R123.nuncaPorValor
     && R123.nuncaConfirmaSozinha && R123.semprePeloLote && R123.propriaEmpresaFora
     && R123.desfazerDesativaRegra && R123.caso.naCaixa===357 && R123.caso.pagadores===194;}],
- ['P40 R124 farol por valor: grupo com ≥5 itens, valor acima de 3× a mediana vem DESMARCADO e destacado; 199,80 no meio de 99,90 NÃO dispara (plano maior); 5.000 dispara; grupo pequeno não tem farol; convive com o farol da forma; sugere, nunca decide',()=>{
+ ['P40 R124 farol por valor: grupo com ≥5 itens, valor acima de 3× a mediana vem DESMARCADO e destacado; 199,80 no meio de 99,90 NÃO dispara (plano maior); 5.000 dispara; grupo pequeno não tem farol; convive com o farol da forma; sugere, nunca decide; EMENDA 07/12: não vale em grupo de transferência/sweep',()=>{
    const L=LOTE_V10;
    return R124.minItens===5 && R124.multiploDaMediana===3 && R124.desmarcadaDestacada
     && R124.conviveComFormaDaFicha && R124.sugereNuncaDecide
     && farolValor(L.fora,L.mediana,L.n)===true
     && farolValor(L.planoMaior,L.mediana,L.n)===false
     && farolValor(L.fora,L.mediana,4)===false
+    && R124.naoValeEmTransferencia
+    && farolDoValorVale({cdb:true,propriaEmpresa:false})===false
+    && farolDoValorVale({cdb:false,propriaEmpresa:true})===false
+    && farolDoValorVale({cdb:false,propriaEmpresa:false})===true
     && L.n-L.marcadas===1;}],
  ['P41 R125 o sweep nunca é venda: detector declarado (o que já existe), palpite certo pras categorias de TRANSFERÊNCIA (saem do DRE sem par), lote em grupo próprio, venda em sweep só com dupla confirmação, regra NUNCA nasce de sweep+venda, 3 variantes cobertas',()=>{
    return R125.detectorDeclarado && R125.detectorJaExiste==='detectCdbNature'

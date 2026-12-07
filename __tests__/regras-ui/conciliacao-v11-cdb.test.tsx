@@ -24,7 +24,8 @@ import { escolherPalpite } from '@/lib/conciliacao/palpite-da-linha'
 import { ehPronto, corpoDoGesto } from '@/lib/conciliacao/prontos'
 import { modoDaResposta, ETIQUETAS } from '@/lib/conciliacao/regua-da-mesa'
 import { secoesDaMesa, secoesDoMenu } from '@/lib/conciliacao/categorias-do-gesto'
-import { gruposDaPrevia, cabecalhoDaPrevia, marcadasIniciais, somaPorSentido, categoriaCurta, type LinhaDaPrevia } from '@/lib/conciliacao/previa-do-lote'
+import { gruposDaPrevia, cabecalhoDaPrevia, marcadasIniciais, somaPorSentido, categoriaCurta, farolDoValorVale, type LinhaDaPrevia } from '@/lib/conciliacao/previa-do-lote'
+import { GRUPO_DA_PROPRIA_EMPRESA } from '@/lib/conciliacao/propria-empresa'
 import { CDB } from '@/lib/conciliacao/pele-da-mesa'
 import { TravaDaVenda } from '@/components/conciliacao/mesa/trava-da-venda'
 import { valorDigitado } from '@/components/conciliacao/mesa/linha-da-mesa'
@@ -52,8 +53,8 @@ const caso = (src: string, rotulo: string) => { const i = src.indexOf(rotulo); r
 const lei = () => {
   const ctx: Record<string, unknown> = { console: { log: () => {} } }
   vm.createContext(ctx)
-  vm.runInContext(`${SCRIPT}\n;globalThis.__r=rodaPinos();globalThis.__n=PINOS.length;globalThis.__L={R125,R126,R127,CDB_NOV}`, ctx)
-  return ctx as { __r: string; __n: number; __L: { R125: { variantes: string[]; palpiteCerto: { resgate: string; aplicacao: string }; grupoDasCategorias: string }; R126: Record<string, boolean>; R127: { bolsoTipo: string; rendimento: string }; CDB_NOV: { resgates: number; vResg: number; aplicacoes: number; vAplic: number; abertas: number } } }
+  vm.runInContext(`${SCRIPT}\n;globalThis.__r=rodaPinos();globalThis.__n=PINOS.length;globalThis.__L={R125,R126,R127,CDB_NOV};globalThis.__fv=farolDoValorVale`, ctx)
+  return ctx as { __fv: (g: { cdb: boolean; propriaEmpresa: boolean }) => boolean; __r: string; __n: number; __L: { R125: { variantes: string[]; palpiteCerto: { resgate: string; aplicacao: string }; grupoDasCategorias: string }; R126: Record<string, boolean>; R127: { bolsoTipo: string; rendimento: string }; CDB_NOV: { resgates: number; vResg: number; aplicacoes: number; vAplic: number; abertas: number } } }
 }
 
 describe('a lei v11 é a aprovada e o que ela pede existe na LIB', () => {
@@ -130,6 +131,43 @@ describe('R125 — o palpite do bolso: CDB ⇄ BOLSO, ALTA, pronto; o grupo pró
     expect(x).toEqual({ entra: 11055, sai: 5415 })
     expect(categoriaCurta(CDB_TARGET_CATEGORY.RESGATE)).toBe('Resgate de Aplicação')
     expect(categoriaCurta(CDB_TARGET_CATEGORY.APLICACAO)).toBe('Aplicação Financeira')
+  })
+  // ⭐⭐ R124 EMENDADA (07/12) — o farol por VALOR não vale em grupo de transferência/sweep; vale em receita/despesa
+  it('R124 emendada: o grupo CDB abre com as 17 MARCADAS mesmo com 7 pernas acima de 3× a mediana (o caso da profit)', () => {
+    // 10 pernas pequenas + 7 grandes: mediana = a 9ª (pequena) → as 7 grandes passam de 3× (o farol antigo desmarcava as 7)
+    const vs = [300, 310, 320, 330, 340, 350, 360, 370, 380, 390, 2500, 2600, 2700, 2800, 2900, 3000, 3100]
+    const ls: LinhaDaPrevia[] = vs.map((v, i) => {
+      const n = i % 2 ? 'APLICACAO' : 'RESGATE'
+      return { id: `c${i}`, data: `2026-11-${String(i + 1).padStart(2, '0')}`, descricao: n === 'RESGATE' ? 'RESGATE CDB AUTOMATICO' : 'APLICACAO AUTOMATICA CDB', valor: v, sentido: n === 'RESGATE' ? 'ENTRADA' as const : 'SAIDA' as const, palpite: pal(n, v) }
+    })
+    const g = gruposDaPrevia(ls)
+    expect(g).toHaveLength(1)
+    expect(g[0]!.cdb).toBe(true)
+    expect(g[0]!.foraDoPadrao.size).toBe(0)
+    expect(marcadasIniciais(g).size).toBe(17)
+  })
+  it('R124 emendada: a transferência da PRÓPRIA empresa também não tem farol por valor', () => {
+    const base = pal('RESGATE', 1)
+    const p = { ...base, alvo: { categoryId: 'tr', regraId: GRUPO_DA_PROPRIA_EMPRESA } }
+    const vs = [100, 100, 100, 100, 100, 9000]
+    const g = gruposDaPrevia(vs.map((v, i) => ({ id: `p${i}`, data: '2026-11-01', descricao: 'PIX ENVIADO PROFIT', valor: v, palpite: p })))
+    expect(g[0]!.propriaEmpresa).toBe(true)
+    expect(marcadasIniciais(g).size).toBe(6)
+  })
+  it('R124 emendada: o grupo de MENSALIDADES continua desmarcando o 5.000 no meio dos 99,90 (o farol vale em receita)', () => {
+    const base = pal('RESGATE', 1)
+    const p = { ...base, familia: 'MENSALIDADE', alvo: { categoryId: 'rec', regraId: 'regra-mensalidade', regraRotulo: 'Mensalidades' } }
+    const vs = [...Array(36).fill(99.9), 199.8, 5000]
+    const g = gruposDaPrevia(vs.map((v, i) => ({ id: `m${i}`, data: '2026-11-01', descricao: 'PIX RECEBIDO', valor: v, sentido: 'ENTRADA' as const, palpite: p })))
+    expect([g[0]!.cdb, g[0]!.propriaEmpresa]).toEqual([false, false])
+    expect([...g[0]!.foraDoPadrao]).toEqual(['m37'])
+    expect(g[0]!.motivoDoFora.get('m37')).toBe('VALOR')
+    expect(marcadasIniciais(g).size).toBe(37)
+  })
+  it('R124 emendada: a régua da lib é a da LEI (farolDoValorVale aberto do arquivo, nas 4 combinações)', () => {
+    const { __fv } = lei()
+    for (const cdb of [true, false]) for (const propriaEmpresa of [true, false])
+      expect(farolDoValorVale({ cdb, propriaEmpresa })).toBe(__fv({ cdb, propriaEmpresa }))
   })
   it('a lei fecha com os números reais da profit (o pino P43 rodado aqui contra a soma da lib)', () => {
     const { CDB_NOV } = lei().__L
