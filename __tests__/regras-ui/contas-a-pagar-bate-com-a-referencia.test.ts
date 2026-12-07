@@ -36,12 +36,12 @@ const raiz = process.cwd()
 const ler = (p: string) => readFileSync(join(raiz, p), 'utf8')
 
 const REF = ler('docs/contas-a-pagar-referencia.html')
-// ⭐ 30/11 — a tela da lei v2 MUDOU de pasta (vive em /antiga até 07/12); a tela nova responde à lei v3
-// (`__tests__/regras-ui/contas-bate-com-a-lei.test.tsx`, que herda estes invariantes)
-const PAGE = ler('app/(dashboard)/contas-a-pagar/antiga/page.tsx')
+// ⛔ FAXINA FASE 1 (07/12/2026): a tela da lei v2 (`/contas-a-pagar/antiga`) e o `CartoesDoTempo`
+// MORRERAM (0 acesso em 01–07/12, 0 chamador vivo). Saíram as asserções sobre os dois; FICA o que
+// cobra peça VIVA (PayableTable, BulkActionsBar, PayableFilters, rotulo-do-tempo e as libs da régua).
+// A tela nova responde à lei v3 (`__tests__/regras-ui/contas-bate-com-a-lei.test.tsx`).
 const TABELA = ler('components/contas-pagar/PayableTable.tsx')
 const BARRA = ler('components/contas-pagar/BulkActionsBar.tsx')
-const CARTOES = ler('components/contas-pagar/CartoesDoTempo.tsx')
 const FILTROS = ler('components/contas-pagar/PayableFilters.tsx')
 const ROTULO_LIB = ler('lib/contas-pagar/rotulo-do-tempo.ts')
 
@@ -245,46 +245,6 @@ describe('P2 · OS CARTÕES DO TEMPO — o rótulo adulto é NOME + DATA', () =>
     expect(REF_SCRIPT).toMatch(/sub:"\d{2} a \d{2}\/\d{2}"/)
   })
 
-  it('os cartões desenham o rótulo que o SERVIDOR mediu — a tela não deriva data', () => {
-    const limpo = semComentarios(CARTOES)
-    expect(limpo, 'o cartão parou de desenhar o rótulo medido').toContain('m?.rotulo')
-    expect(limpo, 'a tela voltou a derivar o rótulo — um relógio só manda')
-      .not.toMatch(/nomeDoEscopo|dataDoEscopo|rotuloDoEscopo|new Date\(\)/)
-  })
-
-  it('⛔ o cartão FILTRA, e o número não é morto', () => {
-    expect(REF_SCRIPT).toContain('onclick="filtrar(')
-    const limpo = semComentarios(CARTOES)
-    expect(limpo).toContain('onEscolherEscopo')
-    expect(limpo, 'o cartão do estado perdeu o testid').toContain('cartao-escopo-')
-    const pag = semComentarios(PAGE)
-    expect(pag, 'a tela parou de desenhar a família de cartões').toContain('<CartoesDoTempo')
-    // ⭐ o cartão zera o escopo dos cards: senão a lista é recortada 2× e o número divergiria
-    const chamada = blocoEntre(pag, '<CartoesDoTempo', '/>')
-    expect(chamada, 'o cartão parou de mandar o estado que ele mediu').toContain('escopo: e')
-    /**
-     * ⛔⛔ o cartão **mata a faixa legada** ao filtrar: deixar as duas ligadas recortaria a
-     * lista DUAS vezes, e o cartão diria 25 com a tabela mostrando 3 (a divergência de 13/09).
-     */
-    expect(chamada, 'a faixa legada ficou ligada junto do escopo — recorte duplo').toContain('faixa: undefined')
-    expect(chamada, 'o cartão deixou de limpar o status — o recorte sai por duas réguas').toContain("status: 'TODOS'")
-  })
-
-  it('⭐ Σ DOS ESTADOS == TOTAL EM ABERTO, e a tela GRITA quando não fecha', () => {
-    const limpo = semComentarios(CARTOES)
-    expect(limpo).toContain('somaDosEstados')
-    expect(limpo).toContain('totalEmAberto')
-    expect(limpo, 'o alarme deixou de ser VISÍVEL na tela').toMatch(/Math\.abs\(somaDosEstados - totalEmAberto\)/)
-    /**
-     * ⭐⭐ A LEGENDA PERMANENTE MORREU (item 5 do dono, 21/10): *"o invariante mora no TESTE,
-     * não precisa morar na frente do dono"*. ⛔ **O GRITO FICA** — esconder uma Σ que NÃO
-     * fecha trocaria a legenda por uma MENTIRA. O que o guard trava é a assimetria: a frase
-     * de sucesso sai, o alarme fica, e é ele que renderiza só no `!fecha`.
-     */
-    expect(limpo, 'a legenda permanente do Σ voltou pra tela').not.toContain('= o total em aberto')
-    expect(limpo, 'o grito deixou de ser condicional ao NÃO fechar').toContain('{!fecha && (')
-  })
-
   /**
    * ⚠️⚠️ **TESTE INVERTIDO em 23/10, com o motivo escrito — não apagado.** Ele exigia
    * `faixasVisiveis`/`faixaAtiva`: com 5 chips havia o risco real de o chip FILTRADO sumir da
@@ -297,16 +257,6 @@ describe('P2 · OS CARTÕES DO TEMPO — o rótulo adulto é NOME + DATA', () =>
    * cartão filtrado tem caminho de volta"* — e agora isso é **o próprio cartão**, que
    * desliga o filtro no 2º toque.
    */
-  it('⭐ os TRÊS cartões de aberto são desenhados SEMPRE — nenhum some ao filtrar', () => {
-    const limpo = semComentarios(CARTOES)
-    expect(limpo, 'a fileira parou de derivar da família — cartão pode sumir ao filtrar')
-      .toContain('ESCOPOS_EM_ABERTO.map')
-    expect(limpo, 'a fileira passou a esconder o cartão filtrado')
-      .not.toMatch(/\.filter\([^)]*escopoAtivo/)
-    // ⭐ e o caminho de volta é o próprio cartão: 2º toque desliga o filtro
-    expect(limpo, 'o cartão deixou de desligar o próprio filtro no 2º toque')
-      .toContain('onEscolherEscopo(ativa ? undefined : e)')
-  })
 })
 
 describe('⭐⭐⭐ FATIA 1.1 — UMA FAMÍLIA SÓ DE CARTÕES DO TEMPO', () => {
@@ -321,14 +271,6 @@ describe('⭐⭐⭐ FATIA 1.1 — UMA FAMÍLIA SÓ DE CARTÕES DO TEMPO', () => 
    * com tom próprio — e o guard cobra a POSIÇÃO (último) pra ele não disputar a leitura das
    * faixas de aberto.
    */
-  it('⛔ os 4 cartões antigos e os 5 chips MORRERAM da tela', () => {
-    const pag = semComentarios(PAGE)
-    expect(pag, 'os StatsCards antigos voltaram — a mesma informação 2×').not.toContain('<StatsCard')
-    expect(pag, 'o grid de 4 colunas voltou').not.toContain('<StatCardGrid')
-    expect(pag, 'os chips duplicados voltaram').not.toContain('<ChipsDasFaixas')
-    expect(pag, 'a família de cartões do tempo não é desenhada').toContain('<CartoesDoTempo')
-  })
-
   it('⛔⛔ o COMPONENTE dos chips foi APAGADO, não deixado órfão', () => {
     /**
      * *Enquanto o componente existe no arquivo, alguém religa* (a cicatriz do
@@ -336,43 +278,6 @@ describe('⭐⭐⭐ FATIA 1.1 — UMA FAMÍLIA SÓ DE CARTÕES DO TEMPO', () => 
      */
     expect(existsSync(join(raiz, 'components/contas-pagar/ChipsDasFaixas.tsx')),
       'o ChipsDasFaixas voltou a existir').toBe(false)
-  })
-
-  it('a grade é a da referência — medidas LITERAIS, nunca traduzidas no olho', () => {
-    const faixas = blocoEntre(REF_CSS, '.faixas{', '}')
-    expect(faixas).toContain('minmax(170px,1fr)')
-    expect(faixas).toContain('gap:9px')
-    const limpo = semComentarios(CARTOES)
-    expect(limpo, 'a medida da grade saiu da referência').toContain('minmax(170px,1fr)')
-    expect(limpo).toContain('gap-[9px]')
-  })
-
-  it('⭐ PAGAS é o ÚLTIMO cartão, verde, com o detalhe das conciliadas', () => {
-    const limpo = semComentarios(CARTOES)
-    expect(limpo).toContain('cartao-pagas')
-    expect(limpo, 'o cartão de contexto perdeu o tom distinto').toMatch(/tone="emerald"/)
-    const i = limpo.indexOf('cartao-escopo-')
-    const j = limpo.indexOf('cartao-pagas')
-    expect(i, 'os cartões de estado sumiram').toBeGreaterThan(0)
-    expect(j, 'o cartão PAGAS sumiu').toBeGreaterThan(i)
-    const pag = semComentarios(PAGE)
-    const chamada = blocoEntre(pag, '<CartoesDoTempo', '/>')
-    expect(chamada, 'o detalhe das conciliadas saiu do cartão').toContain('countPagasConciliadas')
-    expect(chamada, 'a metade «sem vínculo» do detalhe sumiu').toContain('countPagasSemVinculo')
-  })
-
-  it('⛔ cada número aparece UMA vez — o IMPORT dos cartões antigos morreu', () => {
-    /**
-     * ⚠️ Proibir só a TAG (`<StatsCard`) deixaria o import vivo, e import vivo é o convite pra
-     * alguém redesenhar o cartão duplicado *"porque já estava pronto"* (a lição do bloco de
-     * avisos inline, 04/10). Sem o import, a mesma informação **não tem como** voltar 2×.
-     */
-    const pag = semComentarios(PAGE)
-    expect(pag, 'o import do StatsCard voltou').not.toMatch(/import .*StatsCard/)
-    expect(pag, 'o import do StatCardGrid voltou').not.toMatch(/import .*StatCardGrid/)
-    expect(pag, 'o import dos chips voltou').not.toMatch(/import .*ChipsDasFaixas/)
-    // ⭐ e o rótulo de faixa segue vindo MEDIDO do servidor, nunca escrito na tela
-    expect(semComentarios(CARTOES)).toContain("label={m?.rotulo ?? ''}")
   })
 
   it('⛔⛔ a BARRA desceu pra posição da LEI: fixa EMBAIXO', () => {
@@ -394,24 +299,6 @@ describe('⭐⭐⭐ FATIA 1.1 — UMA FAMÍLIA SÓ DE CARTÕES DO TEMPO', () => 
     // ⭐ o total GIGANTE é o da referência (27px), não o 24px de antes
     expect(blocoEntre(REF_CSS, '.barra .tot{', '}')).toContain('font-size:27px')
     expect(limpo, 'o total deixou de ter o tamanho da referência').toContain('text-[27px]')
-  })
-
-  it('⛔ a barra é renderizada no FIM do conteúdo, com o espaçador da referência', () => {
-    const pag = semComentarios(PAGE)
-    /**
-     * ⚠️ Barra `fixed` sai do fluxo e **cobre a última linha da tabela** — justamente a que o
-     * dono acabou de marcar. Os 110px são os do `body{padding-bottom:110px}` da referência, e
-     * o espaçador só existe enquanto a barra existe.
-     */
-    expect(REF_CSS, 'o espaçador saiu da referência').toContain('padding-bottom:110px')
-    expect(pag, 'o espaçador da barra fixa sumiu — ela cobre a última linha').toContain('h-[110px]')
-    const bloco = blocoEntre(pag, 'selectedCount > 0 && (', '</>')
-    expect(bloco, 'o espaçador deixou de nascer junto da barra').toContain('h-[110px]')
-    expect(bloco).toContain('<BulkActionsBar')
-    // ⭐ e ela vem DEPOIS da tabela: era a posição no DOM que a jogava pro topo
-    expect(pag.indexOf('<PayableTable'), 'a tabela sumiu').toBeGreaterThan(0)
-    expect(pag.indexOf('<BulkActionsBar'), 'a barra voltou pra ANTES do conteúdo')
-      .toBeGreaterThan(pag.indexOf('<PayableTable'))
   })
 
   it('⛔ o checkbox «Só vencidas» morreu — mas o link antigo continua funcionando', () => {
@@ -470,9 +357,6 @@ describe('P2 · SEÇÕES NA TABELA — subtotal da faixa e checkbox do grupo', (
   it('⭐ o subtotal é o da FAIXA INTEIRA (agregado do servidor), nunca a soma da página', () => {
     const limpo = semComentarios(TABELA)
     expect(limpo).toContain('totaisPorEstado')
-    const pag = semComentarios(PAGE)
-    expect(pag, 'a tabela deixou de receber os totais do servidor')
-      .toMatch(/totaisPorEstado=\{medidasDoTempo\}/)
   })
 })
 
@@ -526,7 +410,6 @@ describe('⭐ A CARA NOVA — tokens por PAPEL, zero hex nas peças da fatia', (
   })
 
   it('⛔ nenhuma peça NOVA crava hex — e o legado da tela não cresceu', () => {
-    expect(hexCravados(CARTOES), 'hex cravado nos cartões do tempo').toEqual([])
     expect(hexCravados(BARRA), 'hex cravado na barra').toEqual([])
     const selo = blocoEntre(semComentarios(TABELA), 'function SeloSemBanco', '\n}')
     expect(hexCravados(selo), 'hex cravado no selo sem-banco').toEqual([])
@@ -538,7 +421,6 @@ describe('⭐ A CARA NOVA — tokens por PAPEL, zero hex nas peças da fatia', (
   })
 
   it('as peças novas respondem aos DOIS temas', () => {
-    expect(semComentarios(CARTOES), 'os cartões não têm variante escura').toContain('dark:')
     expect(semComentarios(BARRA), 'a régua não tem variante escura').toContain('dark:')
     const selo = blocoEntre(semComentarios(TABELA), 'function SeloSemBanco', '\n}')
     expect(selo, 'o selo pinta por hex/classe fixa — ele lê token da família').toContain('--fam-ambar')
@@ -548,7 +430,6 @@ describe('⭐ A CARA NOVA — tokens por PAPEL, zero hex nas peças da fatia', (
 describe('⛔⛔ ZERO ESCRITA — a fatia 1 só LÊ', () => {
   it('nenhuma das peças novas grava nada', () => {
     for (const [nome, src] of [
-      ['CartoesDoTempo', CARTOES],
       ['BulkActionsBar', BARRA],
       ['rotulo-do-tempo', ROTULO_LIB],
       ['selecao-do-filtro', ler('lib/contas-pagar/selecao-do-filtro.ts')],
@@ -594,9 +475,6 @@ describe('⛔⛔ ZERO ESCRITA — a fatia 1 só LÊ', () => {
     expect(regua).toContain("'a-apurar'")
     expect(regua, 'o ?? 0 voltou — coral sobre um saldo que ninguém mediu')
       .not.toMatch(/saldoHoje\s*\?\?\s*0/)
-    const pag = semComentarios(PAGE)
-    expect(pag, 'a tela passou a chutar zero quando o saldo não vem')
-      .not.toMatch(/saldoCaixa\s*\?\?\s*0/)
   })
 })
 

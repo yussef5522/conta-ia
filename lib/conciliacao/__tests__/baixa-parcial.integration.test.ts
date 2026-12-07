@@ -6,12 +6,16 @@
 //
 // ⛔ E a régua que este arquivo trava: **o em aberto é DERIVADO da soma das baixas**, nunca
 // um status escrito à mão. Desfazer devolve o saldo sozinho.
+//
+// ⛔ FAXINA FASE 1 (07/12/2026): o CRIADOR (`aplicarBaixaParcial`) morreu com a tela antiga — a
+// mesa não cria baixa parcial. Os its que cobravam o criador (gravar, recusar a mais, recusar
+// conta conciliada, quitar por partes) saíram com ele. FICA o que é vivo: as baixas que já
+// existem em prod são LIDAS (`jaPagoPorConta`), o banco recusa a mesma linha 2× na mesma conta,
+// e o DESFAZER (a vista) as apaga e reabre a conta. O estado é montado como o legado está no banco.
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { PrismaClient } from '@prisma/client'
-import {
-  aplicarBaixaParcial, jaPagoPorConta, desfazerBaixasDoGrupo, BaixaParcialError,
-} from '../aplicar-baixa-parcial'
+import { jaPagoPorConta, desfazerBaixasDoGrupo } from '../aplicar-baixa-parcial'
 
 const db = new PrismaClient()
 let companyId = ''
@@ -27,6 +31,10 @@ const criarPayable = async (desc: string, valor: number, venc: string) =>
       origin: 'MANUAL', supplierId: fornecedorId,
     },
   })).id
+
+/** ⭐ uma baixa parcial do LEGADO, gravada como o criador morto a deixava no banco */
+const baixaLegada = (payableId: string, extratoId: string, valor: number, reconcileGroupId: string | null = null) =>
+  db.conciliacaoBaixaParcial.create({ data: { companyId, payableId, extratoId, valor, reconcileGroupId } })
 
 beforeAll(async () => {
   const c = await db.company.create({
@@ -73,17 +81,9 @@ afterAll(async () => {
 })
 
 describe('⭐⭐ BOX PAPER — 283,04 na NF 6477, 1.797,09 continuam em aberto', () => {
-  it('⭐ a baixa grava e o EM ABERTO é derivado', async () => {
-    const r = await aplicarBaixaParcial({
-      companyId, payableId: ids.nf6477, extratoId: ids.linhaBox, valor: 283.04,
-      reconcileGroupId: 'rg_box',
-    }, db)
-    expect(r.pagoTotal).toBeCloseTo(283.04, 2)
-    expect(r.emAberto).toBeCloseTo(1797.09, 2)
-    expect(r.quitou).toBe(false)
-  })
+  beforeAll(async () => { await baixaLegada(ids.nf6477, ids.linhaBox, 283.04, 'rg_box') })
 
-  it('⛔⛔ e a conta CONTINUA em aberto — parcial não é paga', async () => {
+  it('⛔⛔ a conta CONTINUA em aberto — parcial não é paga', async () => {
     const c = await db.transaction.findUniqueOrThrow({ where: { id: ids.nf6477 } })
     expect(c.lifecycle).toBe('PAYABLE')
     expect(c.status).toBe('PENDING')
@@ -95,43 +95,13 @@ describe('⭐⭐ BOX PAPER — 283,04 na NF 6477, 1.797,09 continuam em aberto',
   })
 
   it('⛔ e a MESMA linha não baixa a MESMA conta duas vezes — o banco recusa', async () => {
-    await expect(aplicarBaixaParcial({
-      companyId, payableId: ids.nf6477, extratoId: ids.linhaBox, valor: 10,
-    }, db)).rejects.toThrow()
+    await expect(baixaLegada(ids.nf6477, ids.linhaBox, 10)).rejects.toThrow()
   })
 })
 
-describe('⛔⛔ NUNCA MAIS DO QUE A CONTA DEVE', () => {
-  it('recusa a baixa que faria o em aberto ficar negativo', async () => {
-    await expect(aplicarBaixaParcial({
-      companyId, payableId: ids.nf6472, extratoId: ids.linhaOesa, valor: 9999,
-    }, db)).rejects.toThrow(BaixaParcialError)
-  })
-
-  it('⛔ e recusa baixa em conta já conciliada por inteiro', async () => {
-    await db.transaction.update({
-      where: { id: ids.nf6474 },
-      data: { reconciledWithId: ids.linhaBox, status: 'RECONCILED', lifecycle: 'EFFECTED' },
-    })
-    await expect(aplicarBaixaParcial({
-      companyId, payableId: ids.nf6474, extratoId: ids.linhaOesa, valor: 1,
-    }, db)).rejects.toThrow(/já está conciliada/)
-    await db.transaction.update({
-      where: { id: ids.nf6474 },
-      data: { reconciledWithId: null, status: 'PENDING', lifecycle: 'PAYABLE' },
-    })
-  })
-})
-
-describe('⭐⭐ O INVERSO — N linhas pagando 1 nota, até o em aberto zerar', () => {
-  it('duas baixas na OESA NF 3866696: 1.099,62 + 541,50 = quitada', async () => {
-    const a = await aplicarBaixaParcial({
-      companyId, payableId: ids.oesaA, extratoId: ids.linhaOesa, valor: 1099.62,
-      reconcileGroupId: 'rg_oesa',
-    }, db)
-    expect(a.emAberto).toBeCloseTo(541.50, 2)
-    expect(a.quitou).toBe(false)
-
+describe('⭐ DESFAZER devolve o saldo sozinho', () => {
+  it('⛔ apagar as baixas do grupo REABRE a conta que tinha sido quitada', async () => {
+    // ⭐ o legado: OESA NF 3866696 quitada em 2 PIX (1.099,62 + 541,50) — a 2ª baixa fechou a conta
     const segunda = await db.transaction.create({
       data: {
         description: 'OESA - 2º PIX', amount: 541.50, type: 'DEBIT',
@@ -139,23 +109,14 @@ describe('⭐⭐ O INVERSO — N linhas pagando 1 nota, até o em aberto zerar',
         origin: 'OFX', bankAccountId: contaBancariaId,
       },
     })
-    const b = await aplicarBaixaParcial({
-      companyId, payableId: ids.oesaA, extratoId: segunda.id, valor: 541.50,
-      reconcileGroupId: 'rg_oesa2',
-    }, db)
-    expect(b.emAberto).toBeCloseTo(0, 2)
-    expect(b.quitou).toBe(true)
+    await baixaLegada(ids.oesaA, ids.linhaOesa, 1099.62, 'rg_oesa')
+    await baixaLegada(ids.oesaA, segunda.id, 541.50, 'rg_oesa2')
+    await db.transaction.update({
+      where: { id: ids.oesaA },
+      data: { lifecycle: 'EFFECTED', status: 'RECONCILED', reconciledWithId: segunda.id, reconcileGroupId: 'rg_oesa2' },
+    })
+    expect((await jaPagoPorConta([ids.oesaA], db)).get(ids.oesaA)).toBeCloseTo(1641.12, 2)
 
-    // ⭐ quitou → a conta sai da fila pelo caminho normal
-    const c = await db.transaction.findUniqueOrThrow({ where: { id: ids.oesaA } })
-    expect(c.lifecycle).toBe('EFFECTED')
-    expect(c.status).toBe('RECONCILED')
-    expect(c.reconciledWithId).toBe(segunda.id)
-  })
-})
-
-describe('⭐ DESFAZER devolve o saldo sozinho', () => {
-  it('⛔ apagar as baixas do grupo REABRE a conta que tinha sido quitada', async () => {
     const n = await desfazerBaixasDoGrupo('rg_oesa2', db)
     expect(n).toBe(1)
     const c = await db.transaction.findUniqueOrThrow({ where: { id: ids.oesaA } })

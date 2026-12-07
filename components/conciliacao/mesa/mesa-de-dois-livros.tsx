@@ -10,7 +10,6 @@
  * `/conciliation/apply-active-transfers`, `/transferencias/[g]/unpair`, `/fluxo-caixa/fila`).
  */
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import Link from 'next/link'
 import { fetchComTimeout } from '@/lib/http/fetch-com-timeout'
 import { PELE, ACABAMENTO, VIDA, CONCILIADAS, PREVIA } from '@/lib/conciliacao/pele-da-mesa'
 import { criarFilaSerial, podarSaidas, type FilaSerial } from '@/lib/conciliacao/fila-de-gestos'
@@ -547,7 +546,6 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
             <button key={m} type="button" onClick={() => setModo(m)} className="rounded-full px-3 py-1 text-[12px] font-extrabold" style={modo === m ? { background: PELE.rox2, color: ACABAMENTO.branco } : { color: PELE.tinta2 }}>{m === 'turbo' ? '⚡ turbo' : '▦ mesa'}</button>
           ))}
         </div>
-        <Link href={`/conciliacao/antiga?empresaId=${empresaId}`} className="ml-auto text-[11.5px] underline opacity-70" data-tela-antiga-link>voltar pra tela antiga</Link>
       </div>
       <div className="rounded-[26px] px-4 pb-[22px] pt-[22px] md:px-[30px]" style={{ background: modo === 'turbo' && !vista ? ACABAMENTO.fundoDoTurbo : ACABAMENTO.fundoDaMesa, color: PELE.tinta, boxShadow: PELE.sh }} data-pele="mesa">
         {vista ? (

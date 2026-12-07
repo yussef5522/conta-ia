@@ -373,9 +373,19 @@ describe('a tela no USO (sem comentário)', () => {
       expect(ler('components/contas-pagar/lei/PecasDaLei.tsx'), f).not.toContain(f)
     }
   })
-  it('⭐ a tela antiga vive em /contas-a-pagar/antiga (até 07/12) com o link pra nova', () => {
-    expect(existsSync(join(RAIZ, 'app/(dashboard)/contas-a-pagar/antiga/page.tsx'))).toBe(true)
-    expect(ler('app/(dashboard)/contas-a-pagar/antiga/page.tsx')).toContain('data-ir-pra-nova')
+  /**
+   * ⛔ INVERTIDO NA FAXINA FASE 1 (07/12/2026): a antiga viveu até 07/12 como prometido e MORREU
+   * (0 acesso em 01–07/12, 0 chamador vivo). A lei agora: a página NÃO existe, a nova NÃO aponta
+   * pra ela, e o link salvo NUNCA vira 404 — o 301 (EXECUTADO do next.config) leva pra nova.
+   */
+  it('⛔ a tela antiga morreu: sem página, sem link na nova, e o link salvo cai na nova (301)', async () => {
+    expect(existsSync(join(RAIZ, 'app/(dashboard)/contas-a-pagar/antiga/page.tsx')), 'a tela antiga voltou').toBe(false)
+    expect(PAGINA, 'a tela nova voltou a apontar pra tela morta').not.toContain('/contas-a-pagar/antiga')
+    const cfg = (await import('../../next.config.mjs')).default as { redirects: () => Promise<{ source: string; destination: string; statusCode?: number }[]> }
+    const r = (await cfg.redirects()).find((x) => x.source === '/contas-a-pagar/antiga')
+    expect(r, 'o link salvo da tela antiga viraria 404').toBeDefined()
+    expect(r!.destination).toBe('/contas-a-pagar')
+    expect(r!.statusCode).toBe(301)
   })
   it('⛔ S24 — sem max-w próprio na página nova', () => {
     expect(PAGINA).not.toMatch(/className="[^"]*\bmax-w-\[(1[0-9]{3})px\]/)

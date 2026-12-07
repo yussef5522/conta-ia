@@ -16,6 +16,7 @@ import {
   PASSA_DIRETO_DIAS, JANELA_ESTENDIDA_DIAS,
 } from '../regua-da-data'
 import { montarRastro } from '../rastro-da-conciliacao'
+import { corpoDoGesto } from '../prontos'
 
 const ler = (p: string) => readFileSync(join(process.cwd(), p), 'utf-8')
 /** ⚠️ sem comentário: o arquivo que DOCUMENTA o defeito não pode ser o que o absolve */
@@ -128,27 +129,26 @@ describe('⛔⛔ a régua tem UM DONO — a tela pergunta o que o servidor exige
     expect(r).not.toMatch(/if \(days > /)
   })
 
-  it('⭐ a TELA consome a MESMA função — nunca uma cópia', () => {
-    const t = semComentario(ler('components/conciliacao/caixa-de-entrada.tsx'))
-    expect(t).toContain("from '@/lib/conciliacao/regua-da-data'")
+  // ⭐ REAPONTADO NA FAXINA FASE 1 (07/12/2026): a tela antiga (`caixa-de-entrada.tsx`) morreu; a MESA
+  // pergunta o atraso pelo quadro (`quadro-da-diferenca.ts`, R88) — é ele quem tem de consumir a régua.
+  it('⭐ a MESA (o quadro) consome a MESMA função — nunca uma cópia', () => {
+    const t = semComentario(ler('lib/conciliacao/quadro-da-diferenca.ts'))
+    expect(t).toContain("from './regua-da-data'")
     expect(t).toContain('avaliarDistanciaDeDatas(')
   })
 
+  // ⭐ REAPONTADO NA FAXINA FASE 1 (07/12/2026): o corpo da mesa é montado por `corpoDoGesto` — e aqui
+  // ele é EXECUTADO (REGRA 3), não lido.
   it('⛔⛔ e a resposta CHEGA NO GESTO — coletar e não enviar foi o bug de 12/09', () => {
-    const t = semComentario(ler('components/conciliacao/caixa-de-entrada.tsx'))
-    // ⭐ o que morde é o campo dentro do CORPO que o gesto monta
-    const i = t.indexOf('const comDiferenca =')
-    const corpo = t.slice(i, i + 900)
-    expect(corpo, 'a confirmação do atraso ficou num estado de tela que ninguém envia')
-      .toContain('distanciaAceita: vdata.dias')
+    const corpo = corpoDoGesto('emp', 'tx', 'CASAR_PAGAR', { contaId: 'c1' }, { distanciaAceita: 6 })
+    expect(corpo.distanciaAceita, 'a confirmação do atraso ficou num estado de tela que ninguém envia').toBe(6)
   })
 
   it('⛔⛔ e a ROTA declara o campo — o que o schema não declara SOME em silêncio', () => {
     /** ⚠️ a cicatriz do `empresaId` do lote (23/09): zod recorta, e a tela promete sozinha */
     const r = semComentario(ler('lib/conciliacao/schema-do-resolver.ts') + ler('app/api/conciliacao/resolver/route.ts'))
     expect(r).toMatch(/distanciaAceita: z\./)
-    const c = semComentario(ler('app/api/conciliacao/confirmar/route.ts'))
-    expect(c).toMatch(/distanciaAceita: z\./)
+    // ⛔ faxina fase 1: a asserção da rota /confirmar saiu — a rota morreu com a tela antiga.
   })
 })
 
@@ -157,31 +157,11 @@ describe('⭐⭐ O CASO COMBINADO — atrasou E pagou juros, um confirmar só', 
    * ⭐ É o caso COMUM (o dono nomeou): *"se tiver diferença de valor TAMBÉM (juros do
    * atraso), as DUAS perguntas aparecem juntas no mesmo card e um confirmar só resolve"*.
    */
-  const t = semComentario(ler('components/conciliacao/caixa-de-entrada.tsx'))
-
-  it('⭐ o botão espera AS DUAS respostas', () => {
-    /**
-     * ⚠️⚠️ **A 1ª VERSÃO VEIO VERDE COM O DEFEITO REPOSTO.** Eu procurava a frase
-     * `!difRespondida || !dataRespondida` no arquivo — e ela também aparece no **AVISO**
-     * logo abaixo, então liberar o BOTÃO deixava o teste passar. *"Menção, não uso"* de
-     * novo. ⭐ O que morde é ancorar no `disabled=` do próprio botão.
-     */
-    const i = t.indexOf('onClick={() => onGesto(l, l.palpite!.acao, comDiferenca(')
-    const botao = t.slice(Math.max(0, i - 400), i)
-    expect(botao, 'o botão parou de esperar a confirmação do atraso')
-      .toContain('!dataRespondida')
-  })
-
-  it('⛔ e o aviso do que falta DIZ as duas quando faltam as duas', () => {
-    expect(t, 'botão travado mudo é o dono adivinhando')
-      .toContain('responda o atraso e a diferença')
-  })
-
+  // ⛔ Faxina fase 1 (07/12/2026): os its "o botão espera AS DUAS" e "o aviso DIZ as duas" liam o botão
+  // da tela antiga (`caixa-de-entrada.tsx`, morta). O corpo com as duas é cobrado executando `corpoDoGesto`.
   it('⭐ o corpo do gesto leva as DUAS confirmações juntas', () => {
-    const i = t.indexOf('const comDiferenca =')
-    const corpo = t.slice(i, i + 900)
-    expect(corpo).toContain('diferencaAceita: vd.diferenca')
-    expect(corpo).toContain('distanciaAceita: vdata.dias')
+    const corpo = corpoDoGesto('emp', 'tx', 'CASAR_PAGAR', { contaId: 'c1' }, { diferenca: { valor: 35.12, motivo: 'JUROS' }, distanciaAceita: 6 })
+    expect(corpo).toMatchObject({ diferencaAceita: 35.12, motivoDaDiferenca: 'JUROS', distanciaAceita: 6 })
   })
 
   it('⭐⭐ e o RASTRO guarda as duas — meia história é o contador sem resposta', () => {
@@ -217,24 +197,9 @@ describe('⭐⭐ O CASO COMBINADO — atrasou E pagou juros, um confirmar só', 
   })
 })
 
-describe('⭐ o caminho manual continua sem teto (senão o beco só mudou de sala)', () => {
-  it('⛔ o Find & Match aceita janela `all`', () => {
-    const f = semComentario(ler('app/api/conciliacao/find-and-match/route.ts'))
-    expect(f).toContain("data.windowDays !== 'all'")
-  })
-
-  it('⛔⛔ e a gravação de lá PULA esta pré-validação (allowMultiReconcile)', () => {
-    /**
-     * ⚠️ Medido antes de prometer a saída: a gravação do Find & Match passa pelo MESMO
-     * `reconcileTransactions`. Se ela caísse no teto, a recusa de 62 dias mandaria o dono
-     * pra uma sala onde o muro é o mesmo.
-     */
-    const rota = semComentario(ler('app/api/conciliacao/find-and-match/reconcile/route.ts'))
-    expect(rota).toContain('allowMultiReconcile: true')
-    const r = semComentario(ler('lib/conciliacao/reconcile.ts'))
-    expect(r).toContain('if (!input.force && !input.allowMultiReconcile)')
-  })
-})
+// ⛔ Faxina fase 1 (07/12/2026): o describe "o caminho manual continua sem teto" lia as rotas
+// /find-and-match e /find-and-match/reconcile (mortas; 0 chamador vivo, 0 acesso 01–07/12). Não há
+// mais caller vivo de `allowMultiReconcile: true` — fichado no relatório da faxina.
 
 describe('⛔⛔ DIAS DE CALENDÁRIO — as duas datas vêm com HORAS DIFERENTES do banco', () => {
   /**

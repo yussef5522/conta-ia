@@ -127,14 +127,6 @@ describe('4. a DIFERENÇA A MAIOR é declarada — e a fatura vira PAGA com ela 
   })
 })
 
-describe('a tela (lida sem comentário): os TRÊS caminhos de fatura passam pela pergunta', async () => {
-  const { semComentarios } = await import('../regras-ui/_leitura-de-fonte')
-  const { readFileSync } = await import('node:fs')
-  const t = semComentarios(readFileSync('components/conciliacao/caixa-de-entrada.tsx', 'utf8'), 'c.tsx')
-  it('palpite, chip e "não é essa" chamam quitarFatura — nenhum manda PGTO_CARTAO direto', () => {
-    expect(t.match(/quitarFatura\(/g)?.length ?? 0).toBeGreaterThanOrEqual(4) // 1 definição + 3 usos
-    expect(t).not.toMatch(/onEscolher=\{\(id\) => onGesto\(l, (?:'PGTO_CARTAO'|a\.acao), alvoDaFatura\(id\)\)\}/)
-    expect(t).toContain("l.palpite!.acao === 'PGTO_CARTAO'\n                  ? quitarFatura(")
-    expect(t).toContain('diferencaAceita: p.excesso, motivoDaDiferenca: motivoAMaior')
-  })
-})
+// ⛔ Faxina fase 1 (07/12/2026): o describe "a tela (lida sem comentário)" lia
+// components/conciliacao/caixa-de-entrada.tsx (a tela antiga, morta com 0 abertura real em
+// 01–07/12). As regras de dados acima (lista, ordem, palpite, acréscimo) seguem cobrando as libs vivas.

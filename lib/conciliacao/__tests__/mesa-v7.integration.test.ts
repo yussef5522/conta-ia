@@ -34,7 +34,7 @@ import { lerConciliadas, contarConciliadas, CHIPS_DA_VISTA } from '../conciliada
 import { lerCaixa } from '../leitura-da-caixa'
 import { palpitesDaCaixa } from '../palpites-da-caixa'
 import { desfazerGrupo } from '../desfazer-grupo'
-import { aplicarBaixaParcial, jaPagoPorConta } from '../aplicar-baixa-parcial'
+import { jaPagoPorConta } from '../aplicar-baixa-parcial'
 import { estadoDaFatura } from '@/lib/credit-card-pj/casar-pagamento'
 import { computeDreResult } from '@/app/api/empresas/[id]/dre/route'
 import { buildPairPendentes } from '@/lib/transfers/build-pair-pendentes'
@@ -351,7 +351,8 @@ describe('P34 · as curas de ferro, no banco', () => {
   })
   it('4.2 — desfazer o grupo apaga a BAIXA PARCIAL dele (a conta deixa de contar como paga)', async () => {
     const extrato = (await prisma.transaction.create({ data: { bankAccountId: m.stone, type: 'DEBIT', amount: 600, description: 'LATICINIOS - PIX parcial', date: new Date('2026-11-29T12:00:00Z'), lifecycle: 'EFFECTED', status: 'PENDING', origin: 'OFX' }, select: { id: true } })).id
-    await aplicarBaixaParcial({ companyId: m.companyId, payableId: m.cLat, extratoId: extrato, valor: 600, reconcileGroupId: `rg_v7_${m.cnpj}` }, prisma)
+    // ⭐ a baixa do LEGADO, como o criador morto (faxina fase 1) a deixava no banco
+    await prisma.conciliacaoBaixaParcial.create({ data: { companyId: m.companyId, payableId: m.cLat, extratoId: extrato, valor: 600, reconcileGroupId: `rg_v7_${m.cnpj}` } })
     expect((await jaPagoPorConta([m.cLat], prisma)).get(m.cLat)).toBe(600)
     const r = await desfazerGrupo(prisma, m.ctx, `rg_v7_${m.cnpj}`, [])
     expect(r.baixasDesfeitas).toBe(1)

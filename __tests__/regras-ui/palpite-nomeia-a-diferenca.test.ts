@@ -18,7 +18,6 @@ import { avaliarDiferenca, textoDoMotivo, MOTIVOS_DA_DIFERENCA } from '@/lib/con
 
 const ler = (p: string) => readFileSync(join(process.cwd(), p), 'utf-8')
 const semComentario = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
-const CAIXA = semComentario(ler('components/conciliacao/caixa-de-entrada.tsx'))
 
 describe('⛔⛔ a régua exige nome — e agora a tela oferece o controle', () => {
   it('⭐⭐ O CASO DO BORTOLAZZO: sem nomear NÃO fecha; nomeando fecha', () => {
@@ -92,41 +91,10 @@ describe('⭐⭐ o MOTIVO vai pro rastro — e "desconto" não pode virar "juros
   })
 })
 
+// ⛔ FAXINA FASE 1 (07/12/2026): os controles da caixa de entrada (botões de motivo, trava, corpo do
+// gesto) MORRERAM com a tela antiga — os its sobre ela saíram. Fica o lado do SERVIDOR, que é vivo.
 describe('⛔⛔⛔ A EXIGÊNCIA APONTA PRO CONTROLE (a régua de 23/09)', () => {
-  it('⭐⭐ a tela desenha os motivos como botões que ABREM a escolha', () => {
-    expect(CAIXA, 'o controle de nomear a diferença sumiu do palpite')
-      .toContain('MOTIVOS_DA_DIFERENCA.map')
-    expect(CAIXA).toMatch(/setMotivoDif\(motivoDif === m\.chave \? null : m\.chave\)/)
-  })
-
-  it('⛔⛔ o botão TRAVA sem a resposta — e DIZ o que falta', () => {
-    /**
-     * ⚠️ **REAPONTADO em 25/09 e MAIS FORTE:** o botão passou a esperar TAMBÉM a resposta
-     * do atraso (a LAMANA), então o literal `|| !difRespondida}` deixou de existir. A régua
-     * não afrouxou — *ele continua travando sem a diferença nomeada*; o que mudou é que
-     * agora ele trava por duas razões, e o guard exige as duas.
-     */
-    expect(CAIXA).toMatch(/\|\| !difRespondida \|\| !dataRespondida\}/)
-    expect(CAIXA, 'desabilitado mudo é o dono adivinhando')
-      .toContain('diga o que é a diferença ↑')
-  })
-
-  it('⭐⭐ e a resposta CHEGA no gesto — coletar e não enviar é o bug de 12/09', () => {
-    /**
-     * ⚠️ Em 12/09 o card *"coletava o nome da diferença, acendia o botão com ele e NUNCA o
-     * enviava"* — o servidor recusava com razão. O que morde é olhar o corpo do gesto.
-     */
-    expect(CAIXA).toContain('comDiferenca(comCategoria(l.palpite!.alvo))')
-    expect(CAIXA).toMatch(/diferencaAceita: vd\.diferenca, motivoDaDiferenca: motivoDif/)
-  })
-
-  it('⛔ nenhum motivo nasce PRÉ-SELECIONADO — nomear é um gesto', () => {
-    expect(CAIXA).toMatch(/useState<MotivoDaDiferenca \| null>\(null\)/)
-  })
-
   it('⭐⭐ e a régua da tela é a MESMA do servidor (REGRA 4)', () => {
-    expect(CAIXA, 'a tela ganhou régua própria de diferença — ela ofereceria o que o servidor recusa')
-      .toContain('avaliarDiferenca(linha, round2(linha - d.valor), motivoDif !== null)')
     const rota = semComentario(ler('lib/conciliacao/schema-do-resolver.ts') + ler('app/api/conciliacao/resolver/route.ts'))
     expect(rota).toContain('motivoDaDiferenca: z.enum')
   })

@@ -64,10 +64,8 @@ const DIVIDA_DE_HEX = new Set<string>([
   'app/(auth)/esqueci-senha/page.tsx',
   'app/(auth)/login/login-form.tsx',
   'app/(auth)/login/page.tsx',
-  'app/(dashboard)/conciliacao/antiga/page.tsx',
   'app/(dashboard)/contas-a-pagar/page.tsx',
   // ⭐ 30/11 — a tela de hoje MUDOU de pasta (vive até 07/12): é a MESMA dívida, não cresceu
-  'app/(dashboard)/contas-a-pagar/antiga/page.tsx',
   'app/(dashboard)/empresas/[id]/contas/[contaId]/importar/page.tsx',
   'app/(dashboard)/empresas/[id]/despesas/category-picker.tsx',
   'app/(dashboard)/empresas/[id]/estoque/cardapio/[chave]/page.tsx',
@@ -139,13 +137,6 @@ const DIVIDA_DE_HEX = new Set<string>([
      a lista não envelhecer dizendo que um arquivo já convertido ainda tem hex. */
   'components/categorias-pf/NovaCategoriaPFModal.tsx',
   'components/categorias/CategoryForm.tsx',
-  'components/conciliacao/caixa-de-entrada.tsx',
-  'components/conciliacao/chassi-do-cartao.tsx',
-  'components/conciliacao/escolher-na-mao-card.tsx',
-  'components/conciliacao/fila-escolher-na-mao.tsx',
-  'components/conciliacao/lote-sugerido.tsx',
-  'components/conciliacao/menu-do-chip.tsx',
-  'components/conciliacao/stats-do-mock.tsx',
   'components/contas-pagar/PayableTable.tsx',
   'components/equipe/equipe-client.tsx',
   'components/estoque/cadastrar-pessoa-modal.tsx',
@@ -239,8 +230,8 @@ describe('⭐⭐⭐ a catraca do hex cravado', () => {
   it('⭐ a dívida de 14/10 tem o tamanho que foi medido', () => {
     expect(
       DIVIDA_DE_HEX.size,
-      'medida em 113 (14/10) → 112 (sininho) → 109 (produção, 15/10) → 107 (componentes da contagem) → 106 (painel de produção, lei v9, 13/11) → 101 (13/11, lei R1: Por pessoa, Relatórios, placar, ações do gerente e redesignar morreram com as telas velhas) → 102 (30/11: a tela de contas de hoje mudou pra /antiga, MESMO código, sai em 07/12 e a conta volta a 101) → 101 (02/12, faxina fase 0: a tela morta /estoque/contas-a-pagar saiu do repo; a /antiga de 07/12 leva a 100) → 93 (02/12, faxina fase 0B: os 8 componentes do dashboard e do PF antigos saíram do repo; a /antiga de 07/12 leva a 92)',
-    ).toBe(93)
+      'medida em 113 (14/10) → 112 (sininho) → 109 (produção, 15/10) → 107 (componentes da contagem) → 106 (painel de produção, lei v9, 13/11) → 101 (13/11, lei R1: Por pessoa, Relatórios, placar, ações do gerente e redesignar morreram com as telas velhas) → 102 (30/11: a tela de contas de hoje mudou pra /antiga, MESMO código, sai em 07/12 e a conta volta a 101) → 101 (02/12, faxina fase 0: a tela morta /estoque/contas-a-pagar saiu do repo; a /antiga de 07/12 leva a 100) → 93 (02/12, faxina fase 0B: os 8 componentes do dashboard e do PF antigos saíram do repo; a /antiga de 07/12 leva a 92) → 84 (07/12, faxina fase 1: as 9 da tela antiga da conciliação e do contas a pagar morreram com elas — página, caixa, chassi, cards, fila, lote, menu do chip e stats)',
+    ).toBe(84)
     expect(TELAS.length, 'o universo varrido').toBeGreaterThan(400)
   })
 })

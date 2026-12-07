@@ -31,8 +31,8 @@ describe('PDF confirm aplica escada de status (categoryId null ⇒ PENDING)', ()
 describe('Fonte única usada em todos os callers de "pra revisar"', () => {
   const FILES = [
     'app/api/transacoes/route.ts',
-    'app/api/conciliacao/ofx-pendentes/route.ts',
-    'app/api/conciliacao/bulk-dry-run/route.ts',
+    // ⛔ faxina fase 1 (07/12/2026): /api/conciliacao/ofx-pendentes e /bulk-dry-run saíram — rotas mortas
+    // (0 chamador vivo, 0 acesso no nginx 01–07/12). O filtro segue cobrado nos callers vivos desta lista.
     // ⚠️⚠️ `badges/route.ts` SAIU da lista na faxina de 15/09. Ele contava `NEEDS_REVIEW`
     // (linha sem categoria, desde sempre) pro badge da tela **Pendentes**, que morreu. A
     // vigilância não sumiu: foi REAPONTADA pro contador da CAIXA — e lá a pergunta não é
@@ -78,20 +78,6 @@ describe('a CAIXA não define a fila por status nem por categoria', () => {
     const lei = readFileSync(root('lib/conciliacao/caixa-de-entrada.ts'), 'utf-8')
     expect(lei).toContain('export function estacaoDaLinha')
     expect(lei).toContain('export function comoFoiResolvida')
-  })
-})
-
-describe('/conciliacao/ofx-pendentes — NÃO duplica filtros inline (consolidou no spread)', () => {
-  const code = readFileSync(
-    root('app/api/conciliacao/ofx-pendentes/route.ts'),
-    'utf-8',
-  )
-
-  it('o spread NEEDS_REVIEW_WHERE_PRISMA está dentro do where da query', () => {
-    // Busca o bloco `findMany({ where: { ... ... } })` e confirma o spread
-    const block = code.match(/findMany\(\{[\s\S]+?where:\s*\{[\s\S]+?\}/)
-    expect(block).toBeTruthy()
-    expect(block![0]).toMatch(/\.\.\.NEEDS_REVIEW_WHERE_PRISMA/)
   })
 })
 

@@ -79,36 +79,6 @@ describe('Sprint Visual — calendar.tsx (shadcn) cores via tokens', () => {
   })
 })
 
-describe('Sprint Visual — /pendentes usa ActiveFilterChips (substitui banner amarelo)', () => {
-  // A decisão de design real: o INDICADOR DE FILTRO ATIVO em /pendentes é o
-  // ActiveFilterChips (chips roxos), NÃO um banner amarelo de estado de filtro.
-  // O teste original barrava `bg-amber-50` no arquivo inteiro como proxy de "o
-  // banner de filtro sumiu" — proxy ruim: quebra sempre que alguém adiciona um
-  // CTA âmbar legítimo e SEM relação com filtro (ex.: reclassificar CDB, Sprint
-  // 02/08). Não há regra de design reservando âmbar (é cor semântica de atenção,
-  // usada em vários CTAs). Então a proteção certa é afirmar o indicador de filtro,
-  // não caçar cor no arquivo todo.
-    /**
-   * ⚠️⚠️ REAPONTADO EM 15/09 — A TELA MORREU, E A RÉGUA MUDOU DE LADO.
-   *
-   * `/pendentes` deixou de existir: ela era a **segunda fila** sobre o mesmo extrato (a
-   * linha aparecia lá sem categoria E na Conciliação sem vínculo), e virou a **CAIXA DE
-   * ENTRADA**, com duas abas por sentido.
-   *
-   * ⛔ **E o filtro de período NÃO foi realocado, de propósito** — é a régua desta casa
-   * desde 14/09: *"Pendentes é FILA DE TRABALHO e NUNCA ganha mês: esconder pendente antigo
-   * é esconder trabalho, e foi assim que 21 notas ficaram invisíveis"*. A caixa é fila, não
-   * lista; quem navega por período é **Movimentações**, o arquivo. O que a caixa tem no
-   * lugar é o **corte de época**, que é outra coisa: ele diz de quando o dono começou a
-   * conciliar, não esconde o que ele ainda não resolveu.
-   */
-  it('⛔ a caixa de entrada é FILA — e fila não ganha filtro de período', () => {
-    const caixa = readFileSync(join(ROOT, 'components/conciliacao/caixa-de-entrada.tsx'), 'utf-8')
-    expect(caixa).not.toMatch(/DateRangeFilter|useDateRangeFilter/)
-    // ⭐ e o corte de época (que é outra coisa) mora no servidor, não na tela
-    // ⚠️ o corte saiu da ROTA pra a LEITURA ÚNICA na faxina de 15/09 — a rota virou casca,
-    // e é a leitura que a tela e o badge do menu compartilham.
-    const leitura = readFileSync(join(ROOT, 'lib/conciliacao/leitura-da-caixa.ts'), 'utf-8')
-    expect(leitura).toContain('conciliarAPartirDe')
-})
-})
+// ⛔ Faxina fase 1 (07/12/2026): o describe "/pendentes usa ActiveFilterChips" tinha UM it, que lia
+// `components/conciliacao/caixa-de-entrada.tsx` (morta). A régua ("fila não ganha filtro de período")
+// foi REAPONTADA pra MESA em `sprint-date-filter-A.test.ts` — era duplicada aqui e lá.

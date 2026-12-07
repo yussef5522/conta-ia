@@ -24,8 +24,6 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { conviteDaPonte, ehRetirada, tipoSugerido } from '@/lib/conciliacao/convite-da-ponte'
-import { posicaoDoMenu } from '@/lib/conciliacao/posicao-do-menu'
-import { VAZIO } from '@/lib/conciliacao/vazio-do-menu'
 
 const fonte = (arq: string) =>
   readFileSync(join(process.cwd(), arq), 'utf-8')
@@ -33,10 +31,6 @@ const fonte = (arq: string) =>
     .replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
     .replace(/^\s*\/\/.*$/gm, '')
 
-const TELA = 'components/conciliacao/caixa-de-entrada.tsx'
-/** ⚠️ o chassi ≍ virou componente em 20/09 — o cartão (e o overflow) moram nele agora */
-const CHASSI = 'components/conciliacao/chassi-do-cartao.tsx'
-const MENU = 'components/conciliacao/menu-do-chip.tsx'
 
 // ═══════════════════════════════════════════════════════════════════════════════
 describe('⭐⭐ 1. RETIRADA OFERECE A PONTE — meia-ponte não se grava em silêncio', () => {
@@ -86,145 +80,20 @@ describe('⭐⭐ 1. RETIRADA OFERECE A PONTE — meia-ponte não se grava em sil
    * ⭐ Agora quem sabe é quem GRAVOU, e por isso o guard **proíbe** a tela de voltar a
    * derivar: a asserção nova cobre a antiga e mais um defeito que ela não via.
    */
-  it('⭐⭐ a TELA oferece o convite — e ele vem do SERVIDOR, não derivado na tela', () => {
-    const t = fonte(TELA)
-    expect(t, 'a tela deixou de oferecer a ponte depois de gravar a retirada')
-      .toMatch(/r\.data\.consequencia[\s\S]{0,200}setPonte/)
-    expect(t, 'a tela voltou a derivar o convite por conta própria').not.toMatch(/conviteDaPonte\(/)
-    expect(t, 'reescreveu a ponte em vez de usar o WithdrawalPanel').toMatch(/<WithdrawalPanel/)
-    // ⛔ e quem decide é o choke-point, envolvendo o switch dos 12 gestos
+  // ⚠️ faxina fase 1 (07/12): as asserções sobre a caixa-de-entrada.tsx (tela antiga, morta) saíram;
+  // fica a do SERVIDOR — o choke-point que decide a ponte continua vivo e cobrado.
+  it('⭐⭐ o convite vem do SERVIDOR, não derivado na tela', () => {
+    // ⛔ quem decide é o choke-point, envolvendo o switch dos 12 gestos
     const resolver = fonte('lib/conciliacao/resolver-linha.ts')
     expect(resolver, 'a decisão da ponte saiu do servidor').toMatch(/tipo:\s*'PONTE_PJ_PF'/)
-  })
-
-  /**
-   * ⚠️ ASSERÇÃO ATUALIZADA EM 19/09 com o motivo: o destino do "pular" deixou de ser a
-   * frase solta *"Retiradas pendentes"* e passou a nomear a TELA **Retiradas** — que no
-   * mesmo commit ganhou entrada no menu e a seção das concluídas. O que o teste cobra
-   * continua sendo o mesmo: *pular tem que dizer onde o gesto continua existindo*.
-   */
-  it('⛔ PULAR é legítimo — e a tela diz onde reabrir, senão pular vira perder', () => {
-    expect(fonte(TELA)).toMatch(/fica em Retiradas/)
-    expect(fonte(TELA)).toMatch(/ponte pendente em Retiradas/)
-  })
-
-  it('⭐ o selo do sucesso nomeia AS DUAS PONTAS', () => {
-    expect(fonte(TELA)).toMatch(/entrada no perfil PF · pontas vinculadas/)
-  })
-})
-
-// ═══════════════════════════════════════════════════════════════════════════════
-describe('⛔⛔ 2. O MENU NÃO PODE SER RECORTADO PELO CARTÃO', () => {
-  it('⭐ o painel vai pro PORTAL — o cartão ≍ é overflow-hidden e cortava tudo', () => {
-    const m = fonte(MENU)
-    expect(m, 'o menu voltou a ser absolute dentro do cartão — será recortado de novo')
-      .toMatch(/createPortal\(/)
-    expect(m, 'voltou o posicionamento absoluto relativo ao cartão').not.toMatch(/absolute left-0 top-\[calc/)
-  })
-
-  it('⛔ e o cartão CONTINUA com overflow-hidden (é o que arredonda os dois lados)', () => {
-    // ⚠️ o guard prova que o conserto foi no MENU, não removendo o arredondamento do cartão
-    expect(fonte(CHASSI), 'o cartão perdeu o overflow que arredonda os dois lados').toMatch(/overflow-hidden rounded-\[22px\]/)
-  })
-
-  it('⭐ abre pra BAIXO quando há espaço', () => {
-    const p = posicaoDoMenu({ left: 40, top: 100, bottom: 130, width: 120 }, { largura: 400, altura: 800 })
-    expect(p.lado).toBe('ABAIXO')
-    expect(p.top).toBe(136)
-    expect(p.maxAltura).toBeGreaterThan(600)
-  })
-
-  it('⭐ abre pra CIMA quando o chip está no rodapé — senão o menu nasce num vão de 40px', () => {
-    const p = posicaoDoMenu({ left: 40, top: 700, bottom: 740, width: 120 }, { largura: 400, altura: 800 })
-    expect(p.lado).toBe('ACIMA')
-    expect(p.bottom).toBe(800 - 700 + 6)
-  })
-
-  it('⛔ nunca sangra pela direita (o chip fica perto da borda no celular)', () => {
-    const p = posicaoDoMenu({ left: 380, top: 100, bottom: 130, width: 60 }, { largura: 400, altura: 800 })
-    expect(p.left + p.largura).toBeLessThanOrEqual(400 - 12)
-    expect(p.left).toBeGreaterThanOrEqual(12)
-  })
-
-  it('⭐ a altura é o espaço REAL que sobra — foi altura fixa que produziu o menu "vazio"', () => {
-    const apertado = posicaoDoMenu({ left: 10, top: 300, bottom: 330, width: 100 }, { largura: 400, altura: 420 })
-    expect(apertado.maxAltura).toBeLessThan(300)
-    expect(apertado.maxAltura).toBeGreaterThanOrEqual(160)
-  })
-})
-
-// ═══════════════════════════════════════════════════════════════════════════════
-describe('⛔⛔ o vazio NÃO afirma o que não sabe', () => {
-  it('⭐ FALHOU diz que não conseguiu carregar — nunca "não existe"', () => {
-    const f = VAZIO.contratos('FALHOU')
-    expect(f.texto).toMatch(/Não consegui carregar/)
-    expect(f.texto, 'afirmou sobre a empresa a partir de uma falha de rede').not.toMatch(/Nenhum contrato/)
-    expect(f.tom).toBe('ALERTA')
-  })
-
-  it('⭐ OK + vazio é a ÚNICA situação que fala da empresa', () => {
-    expect(VAZIO.contratos('OK').texto).toMatch(/Nenhum contrato com parcela em aberto nesta empresa/)
-    expect(VAZIO.categorias('OK').texto).toMatch(/Nenhuma categoria ativa nesta empresa/)
-    expect(VAZIO.cartoes('OK').texto).toMatch(/Nenhum cartão cadastrado nesta empresa/)
-  })
-
-  it('⭐ CARREGANDO não é vazio nem erro', () => {
-    expect(VAZIO.contratos('CARREGANDO').texto).toMatch(/carregando/i)
-  })
-
-  it('⭐ e a TELA consome os três estados (não escreve a frase à mão)', () => {
-    const t = fonte(TELA)
-    expect(t).toMatch(/VAZIO\.contratos\(cargas\.contratos\)/)
-    expect(t).toMatch(/VAZIO\.categorias\(cargas\.categorias\)/)
-    expect(t).toMatch(/VAZIO\.cartoes\(cargas\.cartoes\)/)
-    expect(t, 'a tela deixou de registrar se a carga falhou').toMatch(/setCargas\(\{/)
   })
 })
 
 // ═══════════════════════════════════════════════════════════════════════════════
 describe('⭐ DONO ÚNICO — seletor e painel de empréstimos leem a MESMA fonte', () => {
-  it('⭐ a caixa lê a rota da carteira, não uma consulta própria', () => {
-    expect(fonte(TELA)).toMatch(/\/api\/empresas\/\$\{empresaId\}\/emprestimos/)
-  })
-
   it('⛔ e a tela de Empréstimos lê a mesma — se divergirem, uma lista contrato que a outra não', () => {
     const carteira = fonte('app/(dashboard)/empresas/[id]/emprestimos/page.tsx')
     expect(carteira).toMatch(/\/api\/empresas\/\$\{[a-zA-Z]+\}\/emprestimos/)
-  })
-})
-
-// ═══════════════════════════════════════════════════════════════════════════════
-describe('⛔⛔ NADA QUE SOME SOZINHO CARREGA DECISÃO (19/09)', () => {
-  /**
-   * **O dono:** *"clico «Distribuição de Lucros» e aparece uma mensagem em cima que
-   * DESAPARECE sozinha — não abre a tela de escolher na hora, e depois eu não sei ONDE
-   * achar as retiradas. Fiz 2 que teriam ido pra PF e não sei se deram certo."*
-   *
-   * ⭐ O convite deixou de ser faixa no topo: ele abre **ancorado na linha**, como o Find &
-   * Match — e a linha **fica na caixa** até ele responder (mandar ou pular, explícito).
-   */
-  const t = () => fonte(TELA)
-
-  it('⭐ o painel da ponte abre NA LINHA que ele categorizou', () => {
-    expect(t(), 'o convite voltou a ser uma faixa solta no topo')
-      .toMatch(/ponte\?\.linha\.id === l\.id/)
-  })
-
-  it('⛔⛔ e a linha NÃO sai da caixa antes de ele responder', () => {
-    /**
-     * ⚠️ REAPONTADO EM 30/09: o convite passou a vir do servidor (`r.data.consequencia`),
-     * então o gate mudou de forma. **O que o teste cobra é o mesmo e é o que importa: no
-     * ramo da ponte o gesto RETORNA antes do `carregar()`** — senão a linha sai da caixa
-     * na hora e o convite fica órfão, que é a queixa original do dono (*"a mensagem
-     * desaparece sozinha e eu não sei onde achar as retiradas"*).
-     */
-    expect(t(), 'voltou a recarregar na hora — a linha some e o convite fica órfão')
-      .toMatch(/cq\?\.tipo === 'PONTE_PJ_PF'[\s\S]{0,260}return\s*\n/)
-  })
-
-  it('⭐ pular é explícito e diz onde o gesto continua', () => {
-    expect(t()).toMatch(/pular — fica em Retiradas/)
-    expect(t()).toMatch(/ponte pendente em Retiradas/)
   })
 })
 

@@ -217,13 +217,6 @@ describe('⛔⛔⛔ fetch que NÃO SAI — o carregamento nunca fica refém', ()
     expect((src.match(/tentar de novo/g) ?? []).length, 'erro sem saída é beco').toBeGreaterThanOrEqual(2)
     expect(src, 'voltou a inventar um segundo jeito de saber a empresa').toContain('useEmpresa()')
   })
-
-  it('⭐ e o histórico da conciliação — a 2ª instância que o detector achou — foi junto', () => {
-    const src = readFileSync(join(raiz, 'components/conciliacao/historico-table.tsx'), 'utf-8')
-    expect(src).toContain('fetchComTimeout')
-    expect(src, 'o erro voltou a virar lista vazia').toContain('tentar de novo')
-    expect(carregamentoRefem(src)).toEqual([])
-  })
 })
 
 // ⭐⭐ REGRA 11 — os dois detectores novos mordem o defeito que os motivou.

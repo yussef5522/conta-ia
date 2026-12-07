@@ -254,45 +254,15 @@ describe('Sprint Find&Match World-Class — (c) nudge "isso é Create"', () => {
 // (d) filtro de data corta fora da janela
 // ============================================================================
 describe('Sprint Find&Match World-Class — (d) filtro de janela de data', () => {
-  it('endpoint aceita windowDays como número (1-365) OU "all" (default 15)', () => {
-    // Teste de presença do schema: lê o arquivo e confirma o aceite.
-    const code = readFileSync(
-      join(__dirname, '..', 'app/api/conciliacao/find-and-match/route.ts'),
-      'utf-8',
-    )
-    expect(code).toMatch(/windowDays/)
-    expect(code).toMatch(/z\.literal\('all'\)/)
-    expect(code).toMatch(/min\(1\)\.max\(365\)/)
-    expect(code).toMatch(/\.default\(15\)/)
-  })
-
-  it('janela aplicada em dueDate (Sprint Find-And-Match-Strict: RAMO 2 removido)', () => {
-    const code = readFileSync(
-      join(__dirname, '..', 'app/api/conciliacao/find-and-match/route.ts'),
-      'utf-8',
-    )
-    // Sprint Find-And-Match-Strict (30/06/2026): janela agora é parâmetro
-    // do helper compartilhado buildStrictReconciliationWhere; ramo2 (e seu
-    // OR de paymentDate/dueDate/date) foram REMOVIDOS. Só dueDate fica.
-    expect(code).toMatch(/dueWindow/)
-    expect(code).toMatch(/data\.windowDays !== 'all'/)
-    expect(code).toMatch(/buildStrictReconciliationWhere/)
-  })
-
-  it('windowDays="all" não monta filtro de data (passa universo inteiro pro ranking)', () => {
-    const code = readFileSync(
-      join(__dirname, '..', 'app/api/conciliacao/find-and-match/route.ts'),
-      'utf-8',
-    )
-    // Sprint Find-And-Match-Strict: quando 'all', dueWindow fica undefined
-    // e o helper recebe `undefined` no 3o arg, omitindo dueDate do where.
+  // ⛔ Faxina fase 1 (07/12/2026): a rota /api/conciliacao/find-and-match morreu com a tela antiga
+  // (0 chamador vivo, 0 acesso 01–07/12). Os its que liam o SCHEMA da rota (windowDays, dueWindow)
+  // saíram; fica a régua do HELPER vivo (`strict-where.ts`, caller vivo: find-candidates).
+  it('helper: sem janela (windowDays="all") NÃO monta filtro de data', () => {
     const helperCode = readFileSync(
       join(__dirname, '..', 'lib/conciliacao/strict-where.ts'),
       'utf-8',
     )
     expect(helperCode).toMatch(/window\s*\?\s*\{\s*dueDate:\s*\{\s*gte:\s*window\.gte/)
-    // E o endpoint só constrói dueWindow se windowDays !== 'all'.
-    expect(code).toMatch(/let\s+dueWindow\s*:/)
   })
 })
 
@@ -332,46 +302,7 @@ describe('Sprint Find&Match World-Class — (e) direção incoerente descartada'
 // ============================================================================
 // (f) paginação top N + hasMore
 // ============================================================================
-describe('Sprint Find&Match World-Class — (f) paginação', () => {
-  it('endpoint aceita page (>=0) e limit (1-50, default 15)', () => {
-    const code = readFileSync(
-      join(__dirname, '..', 'app/api/conciliacao/find-and-match/route.ts'),
-      'utf-8',
-    )
-    expect(code).toMatch(/page:\s*z\.coerce\.number\(\)\.int\(\)\.min\(0\)\.default\(0\)/)
-    expect(code).toMatch(/limit:\s*z\.coerce\.number\(\)\.int\(\)\.min\(1\)\.max\(50\)\.default\(15\)/)
-  })
-
-  it('payload retorna ranking.hasMore + ranking.totalRanked + ranking.page', () => {
-    const code = readFileSync(
-      join(__dirname, '..', 'app/api/conciliacao/find-and-match/route.ts'),
-      'utf-8',
-    )
-    expect(code).toMatch(/totalRanked,/)
-    expect(code).toMatch(/hasMore,/)
-    expect(code).toMatch(/topScore,/)
-    expect(code).toMatch(/nudgeCreate,/)
-  })
-
-  it('slice de paginação usa start = page * limit; hasMore = end < totalRanked', () => {
-    const code = readFileSync(
-      join(__dirname, '..', 'app/api/conciliacao/find-and-match/route.ts'),
-      'utf-8',
-    )
-    expect(code).toMatch(/data\.page \* data\.limit/)
-    expect(code).toMatch(/hasMore = end < totalRanked/)
-  })
-
-  it('ordenação puramente em memória sobre o universo (até scanLimit=200)', () => {
-    // Garante que scanLimit fica como cap defensivo separado de limit.
-    const code = readFileSync(
-      join(__dirname, '..', 'app/api/conciliacao/find-and-match/route.ts'),
-      'utf-8',
-    )
-    expect(code).toMatch(/scanLimit/)
-    expect(code).toMatch(/take: data\.scanLimit/)
-  })
-})
+// ⛔ (f) paginação saiu na faxina fase 1 (07/12/2026): os 4 its liam só o schema/payload da rota morta.
 
 // ============================================================================
 // (regressão) scoreMatch sem opts mantém comportamento Sprint 4.0.2
@@ -400,63 +331,5 @@ describe('Sprint Find&Match World-Class — shape MatchScore tem reasons[]', () 
   })
 })
 
-// ============================================================================
-// UI — testes de presença no painel (selo, chips, nudge, filtro)
-// ============================================================================
-describe('Sprint Find&Match World-Class — Painel UI (presença)', () => {
-  const PANEL_PATH = join(
-    __dirname,
-    '..',
-    'components/conciliacao/find-and-match-panel.tsx',
-  )
-  const code = readFileSync(PANEL_PATH, 'utf-8')
-
-  it('importa MatchReason do engine + tem REASON_LABEL', () => {
-    expect(code).toMatch(/import type \{ MatchReason \}/)
-    expect(code).toMatch(/REASON_LABEL: Record<MatchReason, string>/)
-  })
-
-  it('selo "Provável" (≥90, verde) + "Quase" (70-89, âmbar) + sem selo (<70)', () => {
-    expect(code).toMatch(/data-testid="confidence-strong"/)
-    expect(code).toMatch(/data-testid="confidence-weak"/)
-    expect(code).toMatch(/Provável · \{c\.score\}/)
-    expect(code).toMatch(/Quase · \{c\.score\}/)
-    expect(code).toMatch(/score >= 90/)
-    expect(code).toMatch(/score >= 70/)
-  })
-
-  it('chips do "porque" usando REASON_LABEL', () => {
-    expect(code).toMatch(/data-testid="reason-chips"/)
-    expect(code).toMatch(/c\.reasons\.map/)
-    expect(code).toMatch(/REASON_LABEL\[r\]/)
-  })
-
-  it('valor exato destacado em verde (estilo emerald)', () => {
-    expect(code).toMatch(/VALOR_EXATO[\s\S]{0,200}bg-emerald-50/)
-  })
-
-  it('banner nudge "isso é Create" quando ranking.nudgeCreate=true', () => {
-    expect(code).toMatch(/data-testid="nudge-create"/)
-    expect(code).toMatch(/Nenhum candidato com valor próximo/)
-    expect(code).toMatch(/onSwitchToCreate/)
-  })
-
-  it('controle de filtro de janela (Select com 4 opções)', () => {
-    expect(code).toMatch(/windowDays/)
-    expect(code).toMatch(/±15 dias \(recomendado\)/)
-    expect(code).toMatch(/Todas as datas/)
-  })
-
-  it('botão "Ver mais" quando ranking.hasMore=true', () => {
-    expect(code).toMatch(/Ver mais \(\{ranking\.totalRanked - candidates\.length/)
-    expect(code).toMatch(/ranking\?\.hasMore/)
-  })
-
-  it('AbortController pra evitar race condition de fetch', () => {
-    expect(code).toMatch(/AbortController/)
-    expect(code).toMatch(/abortRef\.current\.abort\(\)/)
-  })
-
-  // 'XeroRow passa onSwitchToCreate' saiu em 02/12 (faxina fase 0): xero-row era órfão.
-
-})
+// ⛔ Faxina fase 1 (07/12/2026): o describe "Painel UI (presença)" lia
+// components/conciliacao/find-and-match-panel.tsx — o painel da tela antiga, morto com ela.

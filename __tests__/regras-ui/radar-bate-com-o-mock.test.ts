@@ -77,10 +77,21 @@ describe('⭐ as CORES do Radar saem do :root{} do mock, ao caractere', () => {
     })
   }
 
-  it('⭐ a paleta é a MESMA do mock v3 da Conciliação — a casa tem UMA paleta', async () => {
-    const { V3 } = await import('@/components/conciliacao/mock-v3-tokens')
+  /**
+   * ⚠️ REAPONTADO NA FAXINA FASE 1 (07/12/2026), não afrouxado: os tokens `V3` moravam em
+   * `components/conciliacao/mock-v3-tokens.ts`, que morreu com a tela antiga. A régua (*a casa tem
+   * UMA paleta, a do mock v3*) agora pergunta DIRETO à referência versionada — o `:root{}` de
+   * `docs/mocks/conciliacao-caixa-mock-v3.html` (o mesmo extrator que provava V3 == mock, ao caractere).
+   */
+  it('⭐ a paleta é a MESMA do mock v3 da Conciliação — a casa tem UMA paleta', () => {
+    const mock = readFileSync(join(raiz, 'docs/mocks/conciliacao-caixa-mock-v3.html'), 'utf-8')
+    const ini = mock.indexOf(':root{')
+    expect(ini, 'o mock v3 perdeu o :root{} — a referência sumiu').toBeGreaterThan(-1)
+    const root = mock.slice(ini, mock.indexOf('}', ini))
     for (const k of ['bg', 'card', 'ink', 'sub', 'line', 'roxo', 'verde', 'coral', 'ambar'] as const) {
-      expect(RADAR[k], `o Radar inventou um tom próprio pra "${k}"`).toBe(V3[k])
+      const m = root.match(new RegExp(`--${k}\\s*:\\s*([^;]+);`))
+      expect(m, `o mock v3 não declara --${k}`).not.toBeNull()
+      expect(RADAR[k], `o Radar inventou um tom próprio pra "${k}"`).toBe(m![1]!.trim())
     }
   })
 })

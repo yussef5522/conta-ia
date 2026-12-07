@@ -81,38 +81,6 @@ describe('⛔⛔ a gravação é a PORTA ÚNICA — nenhuma segunda régua nasce
   })
 })
 
-describe('⭐ e a TELA não abre o painel quando já tem a resposta', () => {
-  const t = fonte('components/conciliacao/caixa-de-entrada.tsx')
-
-  it('⛔ o desvio pro painel passou a exigir AUSÊNCIA de alvo', () => {
-    expect(t, 'voltou a abrir o painel sempre — é o bug da ELIANE de volta')
-      .not.toMatch(/if \(acao === 'CASAR_PAGAR' \|\| acao === 'CASAR_RECEBER'\) \{ setProcurando\(linha\); return \}/)
-    expect(t).toMatch(/&& !idsDoAlvo\.length\) \{ setProcurando\(linha\); return \}/)
-  })
-
-  it('⭐ e quando o painel abre, ele vem COM o candidato marcado', () => {
-    /**
-     * ⚠️ REAPONTADO EM 23/09, NÃO AFROUXADO. A régua continua a mesma — *"se o palpite já
-     * resolveu o alvo, o painel abre COM ele marcado"* (o bug da ELIANE) — mas ela ganhou
-     * **uma exceção explícita**: o *"não é essa — escolher outra"*, em que o dono ACABOU
-     * de dizer que a sugerida está errada. Marcar a errada ali seria obrigá-lo a desmarcar
-     * antes de escolher, e desmarcar é o gesto que ninguém lembra de fazer.
-     *
-     * ⛔ O guard passou a exigir as DUAS metades: com o palpite, marcado; na troca, vazio.
-     * Aceitar só `preSelecionados={...}` genérico deixaria passar o dia em que alguém
-     * apagasse a pré-marcação de vez.
-     */
-    expect(t, 'a pré-marcação do palpite sumiu — é o bug da ELIANE de volta')
-      .toMatch(/preSelecionados=\{trocandoConta \? \[\] : idsDoPalpite\(l\)\}/)
-    expect(fonte('components/conciliacao/find-and-match-panel.tsx'))
-      .toMatch(/useState<Set<string>>\(new Set\(preSelecionados \?\? \[\]\)\)/)
-  })
-
-  it('⭐ o alvo vai pro servidor num formato só (lista), nunca em dois', () => {
-    expect(t).toMatch(/contaIds: idsDoAlvo, contaId: undefined/)
-  })
-})
-
 describe('⛔⛔⛔ NADA sai da caixa sem categoria', () => {
   const r = fonte('lib/conciliacao/resolver-linha.ts')
 

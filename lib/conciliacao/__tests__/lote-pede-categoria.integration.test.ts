@@ -15,8 +15,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
 import { prisma } from '@/lib/db'
 import { resolverLinha, ResolverError } from '../resolver-linha'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 
 const CNPJ = '50607080000933' // ⚠️ exclusivo deste arquivo
 let companyId = ''
@@ -154,45 +152,7 @@ describe('⛔⛔ nada sai da caixa sem categoria — e o LOTE não é exceção'
   })
 })
 
-describe('⛔ A PORTA É UMA SÓ — o lote não pode ter rota própria', () => {
-  const tela = readFileSync(join(process.cwd(), 'components/conciliacao/lote-sugerido.tsx'), 'utf-8')
-  const semComentario = tela.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
-
-  it('⛔⛔ o lote posta no `/resolver`, nunca no `/find-and-match/reconcile`', () => {
-    expect(semComentario, 'o lote voltou a ter porta própria — o PEDE_CATEGORIA fica de fora')
-      .not.toContain('find-and-match/reconcile')
-    expect(semComentario).toContain("'/api/conciliacao/resolver'")
-    expect(semComentario).toContain("acao: 'CASAR_PAGAR'")
-    /**
-     * ⚠️⚠️ O CORPO TEM QUE CASAR COM O SCHEMA DA ROTA — e foi a PROVA EM PROD que pegou a
-     * falta do `empresaId` (HTTP 400 *"Gesto inválido"*), não a suíte: os testes acima
-     * chamam o `resolverLinha` DIRETO e passam por cima do zod. ***Testar a lib não prova
-     * o encaixe da rota.***
-     */
-    /**
-     * ⚠️ E a 1ª versão deste guard NÃO MORDEU: `\\bempresaId[,:]` casava com a DECLARAÇÃO
-     * da prop (`empresaId: string`) lá em cima. *"Menção, não uso"* de novo — o que morde
-     * é olhar DENTRO do corpo que vai pro servidor.
-     */
-    const corpo = semComentario.slice(
-      semComentario.indexOf("'/api/conciliacao/resolver'"),
-      semComentario.indexOf('const body', semComentario.indexOf("'/api/conciliacao/resolver'")),
-    )
-    for (const campo of ['empresaId', 'txId', 'contaIds']) {
-      expect(corpo, `o corpo do lote não manda \`${campo}\` — a rota recusa com 400`)
-        .toContain(campo)
-    }
-  })
-
-  it('⭐ a tela PEDE antes do clique — e o Vincular não libera sem resposta', () => {
-    // ⚠️ o dono não deve descobrir a regra clicando e levando um não
-    expect(semComentario).toContain('faltamCategoria')
-    expect(semComentario).toMatch(/disabled=\{ocupado \|\| !bate \|\| faltamCategoria\.length > 0\}/)
-    // ⛔ e o botão desabilitado DIZ por quê — desabilitado mudo é o dono sem entender
-    expect(tela).toContain('diga a categoria primeiro')
-  })
-
-  it('⭐ e a recusa do servidor ainda vira a pergunta (a rede, se a tela falhar)', () => {
-    expect(semComentario).toContain("body?.code === 'PEDE_CATEGORIA'")
-  })
-})
+// ⛔ Faxina fase 1 (07/12/2026): o describe "A PORTA É UMA SÓ" lia components/conciliacao/lote-sugerido.tsx
+// (o lote da tela antiga, morto com ela — 0 abertura real 01–07/12) e a rota /find-and-match/reconcile
+// morreu junto. O lote vivo é o da MESA (`previa-do-lote.ts`) e grava pela porta única do resolver.
+// Os its de integração acima seguem cobrando o `resolverLinha` REAL (o PEDE_CATEGORIA).

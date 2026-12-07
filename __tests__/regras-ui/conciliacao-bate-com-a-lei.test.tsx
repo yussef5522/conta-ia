@@ -463,10 +463,22 @@ describe('a mesa no USO (sem comentário)', () => {
     expect(MESA).toContain("if (ehCelular()) setModo('turbo')")
     expect(MESA).toContain("(['turbo', 'mesa'] as const)")
   })
-  it('R87 — a tela antiga vive em /conciliacao/antiga com o link discreto de volta', () => {
-    expect(existsSync(join(RAIZ, 'app/(dashboard)/conciliacao/antiga/page.tsx'))).toBe(true)
-    expect(MESA).toContain('voltar pra tela antiga')
-    expect(MESA).toContain('/conciliacao/antiga?empresaId=')
+  /**
+   * ⛔ R87 INVERTIDO (faxina fase 1, 07/12/2026). A antiga viveu os 7 dias do rollback de um
+   * clique e MORREU: 0 abertura real em 01–07/12 (os 162 hits eram o prefetch `_rsc` do link da
+   * mesa; 0 requisição com referer da tela antiga). Daqui pra frente a lei é: a página NÃO existe,
+   * a mesa NÃO aponta pra ela, e o link salvo NUNCA vira 404 — o 301 leva pra mesa.
+   * ⚠️ O redirect é EXECUTADO (`redirects()` do next.config), não procurado como texto.
+   */
+  it('R87 — a tela antiga morreu: sem página, sem link na mesa, e o link salvo cai na mesa (301)', async () => {
+    expect(existsSync(join(RAIZ, 'app/(dashboard)/conciliacao/antiga/page.tsx')), 'a tela antiga voltou').toBe(false)
+    expect(MESA, 'a mesa voltou a apontar pra tela morta').not.toContain('/conciliacao/antiga')
+    expect(MESA).not.toContain('voltar pra tela antiga')
+    const cfg = (await import('../../next.config.mjs')).default as { redirects: () => Promise<{ source: string; destination: string; statusCode?: number; permanent?: boolean }[]> }
+    const r = (await cfg.redirects()).find((x) => x.source === '/conciliacao/antiga')
+    expect(r, 'o link salvo da tela antiga viraria 404').toBeDefined()
+    expect(r!.destination).toBe('/conciliacao')
+    expect(r!.statusCode).toBe(301)
   })
   it('⛔ S24 — a página não tem max-w próprio', () => {
     expect(PAGINA).not.toMatch(/max-w-/)

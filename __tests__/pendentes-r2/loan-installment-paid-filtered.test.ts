@@ -32,27 +32,13 @@ function temFiltroLoanInstallment(code: string): boolean {
 }
 
 describe('Sprint Pendentes R2 — loanInstallmentPaid em endpoints de pendencias', () => {
-  it('1) /api/conciliacao/ofx-pendentes exclui parcela casada', () => {
-    const code = readFileSync(
-      root('app/api/conciliacao/ofx-pendentes/route.ts'),
-      'utf-8',
-    )
-    expect(temFiltroLoanInstallment(code)).toBe(true)
-  })
-
+  // ⛔ faxina fase 1 (07/12/2026): /api/conciliacao/ofx-pendentes e /bulk-dry-run saíram — rotas mortas
+  // (0 chamador vivo, 0 acesso no nginx 01–07/12). O filtro segue cobrado nos callers vivos (its 2, 4 e 5).
   it('2) /api/transacoes (semCategoria=true) exclui parcela casada', () => {
     const code = readFileSync(root('app/api/transacoes/route.ts'), 'utf-8')
     // Sprint Fundação Status: filtro vem do spread NEEDS_REVIEW_WHERE_PRISMA
     // dentro do bloco if(semCategoria). Ambos devem aparecer.
     expect(code).toMatch(/semCategoria/)
-    expect(temFiltroLoanInstallment(code)).toBe(true)
-  })
-
-  it('3) /api/conciliacao/bulk-dry-run exclui parcela casada', () => {
-    const code = readFileSync(
-      root('app/api/conciliacao/bulk-dry-run/route.ts'),
-      'utf-8',
-    )
     expect(temFiltroLoanInstallment(code)).toBe(true)
   })
 

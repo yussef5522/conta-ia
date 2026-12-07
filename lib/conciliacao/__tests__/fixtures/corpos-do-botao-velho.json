@@ -1,0 +1,153 @@
+{
+  "casar conta a pagar (1)": {
+    "empresaId": "«companyId»",
+    "txId": "«L.casar1»",
+    "acao": "CASAR_PAGAR",
+    "contaIds": [
+      "«p1»"
+    ]
+  },
+  "casar conta a pagar (N)": {
+    "empresaId": "«companyId»",
+    "txId": "«L.casarN»",
+    "acao": "CASAR_PAGAR",
+    "contaIds": [
+      "«pN1»",
+      "«pN2»"
+    ]
+  },
+  "casar conta a pagar sem categoria (a categoria vai na conta)": {
+    "empresaId": "«companyId»",
+    "txId": "«L.casarSemCat»",
+    "acao": "CASAR_PAGAR",
+    "categoryId": "«catMP»",
+    "contaIds": [
+      "«pSemCat»"
+    ]
+  },
+  "casar conta a receber": {
+    "empresaId": "«companyId»",
+    "txId": "«L.receber»",
+    "acao": "CASAR_RECEBER",
+    "contaIds": [
+      "«r1»"
+    ]
+  },
+  "categoria direta": {
+    "empresaId": "«companyId»",
+    "txId": "«L.tarifa»",
+    "acao": "CATEGORIA",
+    "categoryId": "«catTarifa»"
+  },
+  "recebimento de venda": {
+    "empresaId": "«companyId»",
+    "txId": "«L.venda»",
+    "acao": "RECEBIMENTO_VENDA",
+    "categoryId": "«catVenda»"
+  },
+  "despesa avulsa": {
+    "empresaId": "«companyId»",
+    "txId": "«L.avulsa»",
+    "acao": "AVULSA_CONFIRMADA",
+    "categoryId": "«catMP»"
+  },
+  "parcela de empréstimo (porta única)": {
+    "empresaId": "«companyId»",
+    "txId": "«L.parcela»",
+    "acao": "PARCELA_EMPRESTIMO",
+    "loanId": "«loanId»",
+    "installmentNumber": 1
+  },
+  "fatura de cartão": {
+    "empresaId": "«companyId»",
+    "txId": "«L.fatura»",
+    "acao": "PGTO_CARTAO",
+    "cardId": "«cardId»",
+    "invoiceMonth": "2026-09"
+  },
+  "aporte": {
+    "empresaId": "«companyId»",
+    "txId": "«L.aporte»",
+    "acao": "APORTE_INVESTIMENTO",
+    "contractId": "«contractId»",
+    "competencia": "2026-11"
+  },
+  "estorno": {
+    "empresaId": "«companyId»",
+    "txId": "«L.estorno»",
+    "acao": "ESTORNO",
+    "estornoDeTxId": "«L.estornoOrig»",
+    "categoryId": "«catEstorno»"
+  },
+  "ignorar": {
+    "empresaId": "«companyId»",
+    "txId": "«L.ignorar»",
+    "acao": "IGNORAR"
+  },
+  "pagar com JUROS declarados + atraso (busca manual com o quadro)": {
+    "empresaId": "«companyId»",
+    "txId": "«L.juros»",
+    "acao": "CASAR_PAGAR",
+    "diferencaAceita": 25,
+    "motivoDaDiferenca": "JUROS",
+    "distanciaAceita": 10,
+    "contaIds": [
+      "«pJuros»"
+    ]
+  },
+  "pagar com DESCONTO (pagou a menos, busca manual com o quadro)": {
+    "empresaId": "«companyId»",
+    "txId": "«L.desconto»",
+    "acao": "CASAR_PAGAR",
+    "diferencaAceita": -10,
+    "motivoDaDiferenca": "DESCONTO",
+    "contaIds": [
+      "«pDesc»"
+    ]
+  },
+  "distribuição de lucros (o passo 1; a ponte abre o painel do sócio)": {
+    "empresaId": "«companyId»",
+    "txId": "«L.retirada»",
+    "acao": "CATEGORIA",
+    "categoryId": "«catDist»"
+  },
+  "R99 sem palpite → quase-palpite/busca → casa com DESCONTO declarado (OESA)": {
+    "empresaId": "«companyId»",
+    "txId": "«L.oesaDesc»",
+    "acao": "CASAR_PAGAR",
+    "diferencaAceita": -39.53,
+    "motivoDaDiferenca": "DESCONTO",
+    "contaIds": [
+      "«pOesaDesc»"
+    ]
+  },
+  "R99 sem palpite → casa com JUROS declarados (o par real da OESA, 665,01 + 35,46)": {
+    "empresaId": "«companyId»",
+    "txId": "«L.oesaJuros»",
+    "acao": "CASAR_PAGAR",
+    "diferencaAceita": 35.46,
+    "motivoDaDiferenca": "JUROS",
+    "contaIds": [
+      "«pOesaJuros»"
+    ]
+  },
+  "R99 entrada sem par → é conta a receber (busca nas abertas)": {
+    "empresaId": "«companyId»",
+    "txId": "«L.entradaSemPar»",
+    "acao": "CASAR_RECEBER",
+    "contaIds": [
+      "«r2»"
+    ]
+  },
+  "⭐ R112/R113 quase-palpite → CASAMENTO → juros 68,49 + categoria dada no fluxo (DIVINE) ≡ busca manual/botão velho": {
+    "empresaId": "«companyId»",
+    "txId": "«L.divine»",
+    "acao": "CASAR_PAGAR",
+    "diferencaAceita": 68.49,
+    "motivoDaDiferenca": "JUROS",
+    "categoryId": "«catMP»",
+    "contaIds": [
+      "«pDivine»"
+    ]
+  }
+}

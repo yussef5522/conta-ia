@@ -21,25 +21,11 @@ function temFiltroCardPayment(code: string): boolean {
 }
 
 describe('Sprint R6.1 — isCardPayment filtrado em endpoints de pendencias', () => {
-  it('1) /api/conciliacao/ofx-pendentes exclui isCardPayment', () => {
-    const code = readFileSync(
-      root('app/api/conciliacao/ofx-pendentes/route.ts'),
-      'utf-8',
-    )
-    expect(temFiltroCardPayment(code)).toBe(true)
-  })
-
+  // ⛔ faxina fase 1 (07/12/2026): os its 1 (/ofx-pendentes) e 3 (/bulk-dry-run) saíram — as rotas
+  // morreram (0 chamador, 0 acesso 01–07/12; a /fila que as substituiu também morreu). O filtro vive em 2, 4 e 5.
   it('2) /api/transacoes (semCategoria=true) exclui isCardPayment', () => {
     const code = readFileSync(root('app/api/transacoes/route.ts'), 'utf-8')
     expect(code).toMatch(/semCategoria/)
-    expect(temFiltroCardPayment(code)).toBe(true)
-  })
-
-  it('3) /api/conciliacao/bulk-dry-run exclui isCardPayment', () => {
-    const code = readFileSync(
-      root('app/api/conciliacao/bulk-dry-run/route.ts'),
-      'utf-8',
-    )
     expect(temFiltroCardPayment(code)).toBe(true)
   })
 

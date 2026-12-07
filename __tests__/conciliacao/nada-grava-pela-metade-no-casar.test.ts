@@ -147,13 +147,4 @@ describe('⭐ a ROTA nunca mais devolve 500 sem corpo, e a TELA tem saída', () 
     expect(r).toMatch(/code: 'FALHA_INESPERADA'/)
     expect(r, 'o ctx real precisa chegar na lib').toMatch(/authCtx: ctx/)
   })
-
-  it('⭐ e o cartão da linha oferece "tentar de novo" com o MESMO gesto', () => {
-    const t = fonte('components/conciliacao/caixa-de-entrada.tsx')
-    expect(t).toMatch(/onTentarDeNovo/)
-    expect(t, 'o retry tem que repetir a ação e o alvo, não recarregar a tela')
-      .toMatch(/const e = erroDaLinha; void gesto\(l, e\.acao, e\.alvo\)/)
-    expect(t, 'a frase genérica do helper não pode chegar crua na tela')
-      .toMatch(/r\.erro !== 'Não consegui carregar\.'/)
-  })
 })

@@ -2,8 +2,12 @@
  * ⭐⭐⭐ R87 — A PROVA DE EQUIVALÊNCIA: A CASCA MUDA, AS PORTAS NÃO (29/11/2026).
  *
  * Cada gesto roda DUAS vezes, em dois mundos idênticos:
- *   · mundo A — o corpo que o BOTÃO VELHO montava (cópia literal da régua de
- *     `components/conciliacao/caixa-de-entrada.tsx`: `gesto` + `comCategoria`), pela porta de hoje;
+ *   · mundo A — o corpo que o BOTÃO VELHO montava, pela porta de hoje. ⛔ A tela velha MORREU
+ *     (faxina fase 1, 07/12/2026): o corpo dela agora é FIXTURE CONGELADA
+ *     (`fixtures/corpos-do-botao-velho.json`, md5 PINADO abaixo), gerada uma vez pela régua de
+ *     `caixa-de-entrada.tsx` (`gesto` + `comCategoria`, conferida contra a tela antes de ela sair)
+ *     com PAPÉIS no lugar dos ids (`«L.casar1»`, `«p1»`, `«companyId»`) — o teste troca os papéis
+ *     pelos ids do mundo A. Nenhuma linha deste teste depende mais da tela morta;
  *   · mundo B — o corpo que a MESA monta (`corpoDoGesto`), pela mesma porta;
  * e o banco dos dois é comparado CAMPO A CAMPO (linhas, contas, parcelas, aportes, avulsas,
  * faturas e o rastro do audit), com os ids trocados pelo PAPEL de cada registro.
@@ -11,6 +15,9 @@
  * `reconcileTransactions` e as portas de volta rodam de verdade contra o banco de teste.
  */
 import { describe, it, expect, beforeEach, afterAll } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { createHash } from 'node:crypto'
 import { prisma } from '@/lib/db'
 import { resolverLinha } from '../resolver-linha'
 import { schemaDoResolver } from '../schema-do-resolver'
@@ -184,13 +191,32 @@ async function retrato(m: Mundo) {
   return troca({ txs, parcelas, pagamentos, aportes, avulsas, faturas, audit, loan })
 }
 
-/** ⭐ o corpo do BOTÃO VELHO — cópia literal da régua de `caixa-de-entrada.tsx` (`gesto` + `comCategoria`) */
-function corpoDoBotaoVelho(empresaId: string, txId: string, acao: string, alvoIn: Record<string, unknown>, categoriaEscolhida?: string) {
-  const comCategoria = (alvo: Record<string, unknown> = {}) => (categoriaEscolhida ? { ...alvo, categoryId: categoriaEscolhida } : alvo)
-  let alvo = comCategoria(alvoIn)
-  const idsDoAlvo = Array.isArray(alvo.contaIds) ? (alvo.contaIds as string[]) : typeof alvo.contaId === 'string' ? [alvo.contaId] : []
-  if (idsDoAlvo.length) alvo = { ...alvo, contaIds: idsDoAlvo, contaId: undefined }
-  return JSON.parse(JSON.stringify({ empresaId, txId, acao, ...alvo }))
+/**
+ * ⭐⭐ O CORPO DO BOTÃO VELHO, CONGELADO (faxina fase 1, 07/12/2026).
+ *
+ * ⛔ O md5 é PINADO: mexer na fixture (ou "consertá-la" pra fazer a mesa passar) fica vermelho aqui
+ * antes de qualquer comparação de banco. A fixture é o que a tela morta FAZIA — ela não evolui.
+ */
+const FIXTURE_DO_BOTAO_VELHO = join(__dirname, 'fixtures', 'corpos-do-botao-velho.json')
+const MD5_DO_BOTAO_VELHO = '65f91cd21a33e0b944c1c6a639f7ab0c'
+const CORPOS_DO_BOTAO_VELHO = JSON.parse(readFileSync(FIXTURE_DO_BOTAO_VELHO, 'utf8')) as Record<string, Record<string, unknown>>
+
+/** troca cada `«papel»` da fixture pelo id do mundo: `«companyId»`, `«L.<linha>»`, `«<campo do mundo>»` */
+function corpoDoBotaoVelho(m: Mundo, nomeDoGesto: string): Record<string, unknown> {
+  const corpo = CORPOS_DO_BOTAO_VELHO[nomeDoGesto]
+  if (!corpo) throw new Error(`a fixture congelada não tem o gesto "${nomeDoGesto}"`)
+  const resolver = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(resolver)
+    if (typeof v !== 'string') return v
+    const papel = /^«(.+)»$/.exec(v)?.[1]
+    if (!papel) return v
+    const id = papel === 'companyId' ? m.companyId
+      : papel.startsWith('L.') ? m.L[papel.slice(2) as keyof Mundo['L']]
+      : (m as unknown as Record<string, unknown>)[papel]
+    if (typeof id !== 'string') throw new Error(`o papel «${papel}» não existe no mundo`)
+    return id
+  }
+  return Object.fromEntries(Object.entries(corpo).map(([k, v]) => [k, resolver(v)]))
 }
 
 /** a rota `/api/conciliacao/resolver` sem o HTTP: o MESMO schema, a MESMA porta */
@@ -205,8 +231,6 @@ async function pelaMesa(m: Mundo, corpo: Record<string, unknown>) {
 
 interface Gesto {
   nome: string; acao: string; linha: keyof Mundo['L']; alvo: (m: Mundo) => Record<string, unknown>; categoria?: (m: Mundo) => string
-  /** ⭐ R88 — o que o botão velho punha a mais no corpo (`comDiferenca` da caixa-de-entrada.tsx:1035-1046) */
-  velhoExtra?: Record<string, unknown>
   /** ⭐ R88 — o que a MESA manda: as escolhas saem do QUADRO (o mesmo do palpite), pela busca manual */
   quadro?: Parameters<typeof quadroDaDiferenca>[0]
   /** ⭐ R112 — a MESA grava pelo casamento do quase-palpite (`corpoDoCasamento`), não pela busca */
@@ -228,31 +252,26 @@ const GESTOS: Gesto[] = [
   // ⭐⭐ R88 (30/11) — as sub-telas, gesto a gesto (foi por não cobrir que os furos passaram na 15/15)
   {
     nome: 'pagar com JUROS declarados + atraso (busca manual com o quadro)', acao: 'CASAR_PAGAR', linha: 'juros', alvo: (m) => ({ contaId: m.pJuros }),
-    velhoExtra: { diferencaAceita: 25, motivoDaDiferenca: 'JUROS', distanciaAceita: 10 },
     quadro: { caminho: 'busca-manual', valorDaLinha: 135, valorDaConta: 110, dataDaLinha: '2026-11-20T12:00:00Z', vencimentoDaConta: '2026-11-10T00:00:00Z', motivo: 'JUROS', atrasoOk: true },
   },
   {
     nome: 'pagar com DESCONTO (pagou a menos, busca manual com o quadro)', acao: 'CASAR_PAGAR', linha: 'desconto', alvo: (m) => ({ contaId: m.pDesc }),
-    velhoExtra: { diferencaAceita: -10, motivoDaDiferenca: 'DESCONTO' },
     quadro: { caminho: 'busca-manual', valorDaLinha: 110, valorDaConta: 120, dataDaLinha: '2026-11-12T12:00:00Z', vencimentoDaConta: '2026-11-10T00:00:00Z', motivo: 'DESCONTO', atrasoOk: false },
   },
   { nome: 'distribuição de lucros (o passo 1; a ponte abre o painel do sócio)', acao: 'CATEGORIA', linha: 'retirada', alvo: () => ({}), categoria: (m) => m.catDist },
   // ⭐⭐ R99 (30/11) — os gestos NOVOS da mesa: o sem-palpite oferece contas; a gravação é a de sempre
   {
     nome: 'R99 sem palpite → quase-palpite/busca → casa com DESCONTO declarado (OESA)', acao: 'CASAR_PAGAR', linha: 'oesaDesc', alvo: (m) => ({ contaId: m.pOesaDesc }),
-    velhoExtra: { diferencaAceita: -39.53, motivoDaDiferenca: 'DESCONTO' },
     quadro: { caminho: 'busca-manual', valorDaLinha: 700.47, valorDaConta: 740, dataDaLinha: '2026-11-30T12:00:00Z', vencimentoDaConta: '2026-11-25T00:00:00Z', motivo: 'DESCONTO', atrasoOk: false },
   },
   {
     nome: 'R99 sem palpite → casa com JUROS declarados (o par real da OESA, 665,01 + 35,46)', acao: 'CASAR_PAGAR', linha: 'oesaJuros', alvo: (m) => ({ contaId: m.pOesaJuros }),
-    velhoExtra: { diferencaAceita: 35.46, motivoDaDiferenca: 'JUROS' },
     quadro: { caminho: 'busca-manual', valorDaLinha: 700.47, valorDaConta: 665.01, dataDaLinha: '2026-11-30T12:00:00Z', vencimentoDaConta: '2026-11-26T00:00:00Z', motivo: 'JUROS', atrasoOk: false },
   },
   { nome: 'R99 entrada sem par → é conta a receber (busca nas abertas)', acao: 'CASAR_RECEBER', linha: 'entradaSemPar', alvo: (m) => ({ contaId: m.r2 }) },
   {
     nome: '⭐ R112/R113 quase-palpite → CASAMENTO → juros 68,49 + categoria dada no fluxo (DIVINE) ≡ busca manual/botão velho',
     acao: 'CASAR_PAGAR', linha: 'divine', alvo: (m) => ({ contaId: m.pDivine }), categoria: (m) => m.catMP, casamento: true,
-    velhoExtra: { diferencaAceita: 68.49, motivoDaDiferenca: 'JUROS' },
     // ⭐ o motivo é o que o casamento PALPITA (o dono confirma no OK), não um valor fixo da prova
     quadro: { caminho: 'busca-manual', valorDaLinha: 1191.49, valorDaConta: 1123, dataDaLinha: '2026-11-30T12:00:00Z', vencimentoDaConta: '2026-11-27T00:00:00Z', motivo: motivoPalpitado(68.49, '2026-11-30', '2026-11-27'), atrasoOk: false },
   },
@@ -286,11 +305,15 @@ beforeEach(async () => {
 afterAll(async () => { await limpar(CNPJS.A); await limpar(CNPJS.B) })
 
 describe('⭐⭐⭐ R87 — cada gesto da MESA grava IDÊNTICO ao botão velho', () => {
+  it('⛔ a fixture do botão velho está CONGELADA (md5 pinado) e cobre exatamente os gestos da prova', () => {
+    expect(createHash('md5').update(readFileSync(FIXTURE_DO_BOTAO_VELHO)).digest('hex')).toBe(MD5_DO_BOTAO_VELHO)
+    expect(Object.keys(CORPOS_DO_BOTAO_VELHO).sort()).toEqual(GESTOS.map((g) => g.nome).sort())
+  })
   for (const g of GESTOS) {
     it(`⭐ ${g.nome}: registro idêntico, e o desfazer também`, async () => {
       const A = mundos.A!, B = mundos.B!
       const antesA = await retrato(A)
-      const rVelho = await pelaRota(A, corpoDoBotaoVelho(A.companyId, A.L[g.linha], g.acao, { ...g.alvo(A), ...(g.velhoExtra ?? {}) }, g.categoria?.(A)))
+      const rVelho = await pelaRota(A, corpoDoBotaoVelho(A, g.nome))
       const q = g.quadro ? quadroDaDiferenca(g.quadro) : null
       if (q) expect(q.respondido).toBe(true)
       const corpoB = g.casamento
@@ -354,7 +377,12 @@ describe('⭐⭐⭐ R87 — cada gesto da MESA grava IDÊNTICO ao botão velho',
     const pA = await palpitesDaCaixa(A.companyId, await naCaixa(A), prisma)
     const palpite = pA.get(A.L.casar1)
     expect(palpite?.acao).toBe('CASAR_PAGAR')
-    await pelaRota(A, corpoDoBotaoVelho(A.companyId, A.L.casar1, palpite!.acao, palpite!.alvo))
+    // ⭐ o OK de um por um da tela velha = o corpo CONGELADO do "casar (1)"; e o palpite de HOJE tem que
+    // apontar a MESMA conta que a fixture (senão a comparação seria contra um gesto que o motor não dá)
+    const corpoVelho = corpoDoBotaoVelho(A, 'casar conta a pagar (1)')
+    const idsDoPalpite = Array.isArray(palpite!.alvo.contaIds) ? palpite!.alvo.contaIds : [palpite!.alvo.contaId]
+    expect(idsDoPalpite).toEqual(corpoVelho.contaIds)
+    await pelaRota(A, corpoVelho)
     const r1 = await confirmarProntos(prisma, B.companyId, [B.L.casar1], B.ctx)
     expect(r1.confirmadas).toBe(1)
     expect(await retrato(B)).toEqual(await retrato(A))

@@ -12,7 +12,7 @@
 // é como o dono aprende a contornar o sistema por fora.***
 
 import { describe, it, expect } from 'vitest'
-import { origemDaCategoria, podeDisparar, estadoDoSeletor, AVISO_CATEGORIA } from '@/lib/conciliacao/categoria-antes-do-gesto'
+import { origemDaCategoria, podeDisparar, estadoDoSeletor } from '@/lib/conciliacao/categoria-antes-do-gesto'
 import { acoesDoSentido } from '@/lib/conciliacao/caixa-de-entrada'
 
 describe('⛔⛔ quem PEDE categoria e quem não pede', () => {
@@ -78,38 +78,6 @@ describe('⭐⭐ o que o SELETOR da esquerda mostra', () => {
     for (const a of [null, 'CATEGORIA', 'CASAR_PAGAR', 'PGTO_CARTAO', 'IGNORAR'] as const)
       for (const cat of [null, 'Salários'])
         expect(estadoDoSeletor(a, cat).texto.length).toBeGreaterThan(0)
-  })
-})
-
-describe('⭐ a TELA consome a régua — e o aviso aponta pro seletor', () => {
-  const fonte = (arq: string) =>
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    require('node:fs').readFileSync(require('node:path').join(process.cwd(), arq), 'utf-8')
-      .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/^\s*\/\/.*$/gm, '')
-
-  it('⛔ o botão do palpite espera a categoria', () => {
-    const t = fonte('components/conciliacao/caixa-de-entrada.tsx')
-    expect(t, 'o confirmar voltou a disparar sem a categoria')
-      .toMatch(/disabled=\{ocupado \|\| !podeDisparar\(l\.palpite\.acao/)
-    /**
-     * ⭐ a tela usa a CONSTANTE, não o literal — se ela escrevesse a frase à mão, seria a
-     * segunda cópia do texto e as duas divergiriam no dia em que o aviso mudasse.
-     */
-    expect(t, 'o aviso sumiu — chip bloqueado sem explicação é botão quebrado').toContain('{AVISO_CATEGORIA}')
-    expect(t, 'alguém escreveu a frase à mão em vez de usar a constante').not.toContain(AVISO_CATEGORIA)
-  })
-
-  it('⭐⭐ o chip de categoria NÃO abre um 2º menu — usa a escolha da esquerda', () => {
-    const t = fonte('components/conciliacao/caixa-de-entrada.tsx')
-    const bloco = t.slice(t.indexOf("a.pedeAlvo === 'CATEGORIA'"), t.indexOf("a.pedeAlvo === 'CARTAO'"))
-    expect(bloco, 'dois menus pra mesma pergunta = duas réguas na mesma tela')
-      .not.toContain('<MenuDoChip')
-    expect(bloco).toContain('comCategoria()')
-  })
-
-  it('⭐ e o servidor recebe a categoria junto do gesto', () => {
-    expect(fonte('components/conciliacao/caixa-de-entrada.tsx'))
-      .toMatch(/categoriaEscolhida \? \{ \.\.\.alvo, categoryId: categoriaEscolhida\.id \} : alvo/)
   })
 })
 

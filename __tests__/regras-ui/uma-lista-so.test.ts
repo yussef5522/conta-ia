@@ -15,85 +15,13 @@ import { passaNoFiltro, contadoresDaLista, linhasDaLista, type LinhaDaLista } fr
 import { estadoDoSeletorDoLote } from '@/lib/conciliacao/categoria-antes-do-gesto'
 
 const ler = (p: string) => readFileSync(join(process.cwd(), p), 'utf-8')
+// ⛔ FAXINA FASE 1 (07/12/2026): a página `/conciliacao/antiga`, a caixa de entrada, o lote sugerido e o card do
+// "escolher na mão" MORRERAM (0 abertura real em 01–07/12) — os blocos que liam a tela saíram. FICA o que cobra a
+// régua pura (`lista-unica`, `categoria-antes-do-gesto`), a rota VIVA `/api/conciliacao/caixa` e o mock versionado.
 const semComentario = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
 
-const PAGINA = ler('app/(dashboard)/conciliacao/antiga/page.tsx')
-const CAIXA = ler('components/conciliacao/caixa-de-entrada.tsx')
-
-describe('⛔⛔ a PÁGINA tem UM contêiner de lista — as seções morreram', () => {
-  const p = semComentario(PAGINA)
-
-  it('⛔⛔ nenhum cartão de decisão é desenhado FORA da caixa', () => {
-    /**
-     * ⚠️ São os três que existiam: o lote (PRONTOS PRA CONFIRMAR), o card de escolha
-     * (PRA TUA MÃO) e o par 1↔1. Cada um é uma superfície que respondia a MESMA pergunta
-     * que a caixa — *"o que esta linha do banco é?"*.
-     */
-    for (const tag of ['<LoteSugerido', '<FilaEscolherNaMao', '<ParSugerido']) {
-      expect(p, `${tag} voltou a ser desenhado fora da lista — são 2 modelos de novo`)
-        .not.toContain(tag)
-    }
-  })
-
-  it('⛔ e os RÓTULOS das seções sumiram junto — senão a casa volta sem o cartão', () => {
-    expect(p).not.toContain('prontos pra confirmar')
-  })
-
-  it('⭐ a caixa é a ÚNICA lista que a página desenha', () => {
-    expect(p).toContain('<CaixaDeEntrada')
-    expect(p.match(/<CaixaDeEntrada/g) ?? []).toHaveLength(1)
-  })
-
-  it('⛔ a dupla contagem FICA — ela é anomalia, não seção de decisão', () => {
-    /**
-     * ⚠️ Conta marcada como paga E sem vínculo é **o mesmo dinheiro em duas linhas**.
-     * Ela não é "espera", é defeito — e se saísse junto com as seções não sobraria lugar
-     * nenhum onde ela aparecesse (a exceção que a régua de 08/09 já tinha nomeado).
-     */
-    expect(p).toContain('duplaContagem')
-  })
-})
-
-describe('⭐⭐ o CASO renderiza DENTRO do cartão ≍ da linha', () => {
-  const c = semComentario(CAIXA)
-
-  it('⭐ as três famílias têm painel na linha', () => {
-    expect(c).toMatch(/l\.caso\.tipo === 'LOTE'[\s\S]{0,200}<LoteSugerido/)
-    expect(c).toMatch(/l\.caso\.tipo === 'ESCOLHA'[\s\S]{0,200}<EscolherNaMaoCard/)
-    expect(c).toMatch(/l\.caso\.tipo === 'AMBIGUO'[\s\S]{0,200}<PainelDoCaso/)
-  })
-
-  it('⛔⛔ e eles entram em MODO PAINEL — senão o chassi ≍ nasce duas vezes', () => {
-    /**
-     * ⛔ Cada um desses componentes desenha o próprio `ChassiDoCartao` (com a coluna
-     * *O BANCO DIZ*). Dentro do cartão da linha, isso mostraria **a linha do banco duas
-     * vezes no mesmo cartão** — o oposto do "um modelo só".
-     */
-    expect(c).toMatch(/<LoteSugerido\s+comoPainel/)
-    expect(c).toMatch(/<EscolherNaMaoCard\s+comoPainel/)
-    /**
-     * ⚠️ REAPONTADO no mesmo dia, e ficou MAIS FORTE: o lote virou **painel-only** — o
-     * ramo do card inteiro (com chassi próprio) ficou sem chamador quando a seção morreu,
-     * e código sem chamador é o que alguém religa por descuido. Ele não tem mais um `if`
-     * a checar: ele **não sabe** desenhar chassi.
-     */
-    expect(semComentario(ler('components/conciliacao/lote-sugerido.tsx')),
-      'o lote voltou a desenhar o próprio chassi — a linha do banco apareceria 2×')
-      .not.toContain('<ChassiDoCartao')
-    expect(semComentario(ler('components/conciliacao/escolher-na-mao-card.tsx')))
-      .toContain('if (comoPainel) return')
-  })
-
-  it('⛔ a 2ª linha do caso APONTA, nunca redesenha o painel', () => {
-    expect(c).toContain("l.caso?.hospeda === false")
-    expect(CAIXA).toContain('parte do caso')
-    // ⛔ e o painel só sai quando hospeda === true
-    expect(c).toMatch(/l\.caso\?\.hospeda === true && l\.caso\.tipo === 'LOTE'/)
-  })
-})
 
 describe('⛔⛔⛔ O BECO — toda exigência aponta pra um controle QUE ABRE', () => {
-  const c = semComentario(CAIXA)
 
   /**
    * **O que o dono viveu:** o lote exigia categoria (*"Vincular 6 · diga a categoria
@@ -110,36 +38,6 @@ describe('⛔⛔⛔ O BECO — toda exigência aponta pra um controle QUE ABRE',
     expect(estadoDoSeletorDoLote(2, 6).gravaEm).toBe(2)
   })
 
-  it('⛔⛔ e o modo PEDE abre a PÍLULA — exigência sem controle é beco', () => {
-    /**
-     * ⚠️ A régua estrutural: o único ramo que renderiza um controle é o `PEDE`. Se o lote
-     * caísse em HERDA/ESTRUTURAL (uma caixinha de texto), o botão exigiria algo que a tela
-     * não oferece — que é exatamente o defeito.
-     */
-    expect(c).toMatch(/sel\.modo === 'PEDE' \?[\s\S]{0,120}<MenuDoChip/)
-    // ⭐ e a tela escolhe a régua pelo CASO, não pelo palpite da linha
-    expect(c, 'o seletor voltou a ler o palpite — o lote tinha palpite de FATURA')
-      .toMatch(/l\.caso\?\.tipo === 'LOTE'[\s\S]{0,120}estadoDoSeletorDoLote/)
-  })
-
-  it('⛔⛔ e a exigência APONTA pro controle — cobrar sem dizer onde é meia-porta', () => {
-    const lote = semComentario(ler('components/conciliacao/lote-sugerido.tsx'))
-    expect(lote, 'o botão exige categoria e não diz mais ONDE responder')
-      .toContain('escolha a categoria na esquerda ←')
-    // ⭐ e ele diz o TAMANHO da resposta: uma escolha, N contas
-    expect(lote).toMatch(/grava nas \{faltamCategoria\.length\} contas/)
-  })
-
-  it('⭐ a resposta da ESQUERDA chega no Vincular — uma pergunta, um lugar', () => {
-    expect(c).toContain('categoriaEscolhida={categoriaEscolhida?.id ?? null}')
-    const lote = semComentario(ler('components/conciliacao/lote-sugerido.tsx'))
-    expect(lote, 'o Vincular ignora a resposta da esquerda')
-      .toContain('void vincular(categoriaEscolhida ?? undefined)')
-    // ⛔ e o seletor MORTO (que vivia no chassi não-renderizado) não pode voltar
-    expect(lote, 'o seletor do lote voltou pro chassi que o modo painel não desenha')
-      .not.toContain('function SeletorDoLote')
-  })
-
   it('⛔⛔ e o DEEP-LINK sobrevive: `?abrir=` entra na LISTA', () => {
     /**
      * ⛔ Com as seções mortas, o `?abrir=` continuava sendo lido e alimentava um bloco que
@@ -149,7 +47,6 @@ describe('⛔⛔⛔ O BECO — toda exigência aponta pra um controle QUE ABRE',
     const rota = semComentario(ler('app/api/conciliacao/caixa/route.ts'))
     expect(rota, 'a rota da lista parou de aceitar o deep-link')
       .toContain('cardsDeEscolha({ empresaId, abrir, conta }')
-    expect(c, 'a caixa parou de repassar o ?abrir= na carga').toContain('deepLink()')
   })
 })
 
@@ -224,10 +121,4 @@ describe('⛔⛔ NENHUMA LINHA EM DOIS LUGARES, e Σ dos filtros == a lista', ()
     expect(r[0].soPeloCaso).toBe(true)
   })
 
-  it('⭐ a tela LÊ da mesma régua — nunca de um filtro próprio', () => {
-    const c = semComentario(CAIXA)
-    expect(c, 'a caixa escreveu um filtro próprio — contador e lista vão divergir')
-      .toContain('passaNoFiltro(')
-    expect(c).toContain('contadoresDaLista(')
-  })
 })

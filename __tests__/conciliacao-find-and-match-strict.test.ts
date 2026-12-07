@@ -1,6 +1,7 @@
-// Sprint Find-And-Match-Strict (30/06/2026) — defensivos do endpoint
-// /api/conciliacao/find-and-match: tem que usar o helper compartilhado +
-// NÃO ter RAMO 2 (EFFECTED MANUAL/IMPORT_EXCEL) hardcoded.
+// Sprint Find-And-Match-Strict (30/06/2026) — o helper estrito compartilhado.
+// ⛔ Faxina fase 1 (07/12/2026): a rota /api/conciliacao/find-and-match morreu com a tela antiga
+// (0 chamador vivo, 0 acesso no nginx 01–07/12). Os guards que liam a ROTA saíram; ficam os do
+// HELPER (`strict-where.ts`) e do caller vivo (`find-candidates.ts`).
 
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
@@ -8,53 +9,7 @@ import { join } from 'path'
 
 const root = (p: string) => join(__dirname, '..', p)
 
-describe('/api/conciliacao/find-and-match — usa helper estrito', () => {
-  const code = readFileSync(
-    root('app/api/conciliacao/find-and-match/route.ts'),
-    'utf-8',
-  )
-
-  it('importa buildStrictReconciliationWhere do helper único', () => {
-    expect(code).toMatch(/import\s*\{\s*buildStrictReconciliationWhere\s*\}/)
-    expect(code).toMatch(/from\s+['"]@\/lib\/conciliacao\/strict-where['"]/)
-  })
-
-  it('CHAMA buildStrictReconciliationWhere no fluxo da query', () => {
-    expect(code).toMatch(/strictWhere\s*=\s*buildStrictReconciliationWhere/)
-  })
-
-  it('REMOVEU ramo1 / ramo2 / universoRamos locais', () => {
-    expect(code).not.toMatch(/const\s+ramo1\s*:/)
-    expect(code).not.toMatch(/const\s+ramo2\s*:/)
-    expect(code).not.toMatch(/const\s+universoRamos\s*:/)
-  })
-
-  it('NÃO inclui mais lifecycle EFFECTED hardcoded no where', () => {
-    // O scan SQL não deve conter mais "lifecycle: 'EFFECTED'" como filtro
-    // (era o RAMO 2 puxando despesa já realizada).
-    expect(code).not.toMatch(/lifecycle:\s*'EFFECTED'/)
-  })
-
-  it('NÃO inclui origin IN (IMPORT_EXCEL, MANUAL) hardcoded (era RAMO 2)', () => {
-    expect(code).not.toMatch(
-      /origin:\s*\{\s*in:\s*\[\s*'IMPORT_EXCEL'\s*,\s*'MANUAL'\s*\]/,
-    )
-  })
-
-  it('preserva busca textual + janela + paginação + exclusão de ids', () => {
-    // Confirma que o resto do endpoint continua intacto.
-    expect(code).toMatch(/buscaWhere/)
-    expect(code).toMatch(/dueWindow|windowDays/)
-    expect(code).toMatch(/excluirIds/)
-    expect(code).toMatch(/rankCandidates/)
-  })
-
-  it('citação Sprint Find-And-Match-Strict no comentário', () => {
-    expect(code).toMatch(/Sprint Find-And-Match-Strict/)
-  })
-})
-
-describe('/api/conciliacao/find-and-match — 6 cenários (estrutura via grep)', () => {
+describe('helper estrito — 6 cenários (estrutura via grep)', () => {
   const helperCode = readFileSync(
     root('lib/conciliacao/strict-where.ts'),
     'utf-8',
@@ -84,10 +39,6 @@ describe('Helper compartilhado — sem drift entre callers', () => {
     root('lib/conciliacao/find-candidates.ts'),
     'utf-8',
   )
-  const findAndMatchCode = readFileSync(
-    root('app/api/conciliacao/find-and-match/route.ts'),
-    'utf-8',
-  )
 
   it('find-candidates importa o helper compartilhado', () => {
     expect(findCandidatesCode).toMatch(
@@ -100,11 +51,5 @@ describe('Helper compartilhado — sem drift entre callers', () => {
     // hardcoded — agora vem do helper.
     expect(findCandidatesCode).not.toMatch(/const\s+companyScope\s*=\s*\{\s*OR:\s*\[\s*\{\s*bankAccount/)
     expect(findCandidatesCode).not.toMatch(/const\s+sameAccountOrNull\s*=\s*\{\s*OR:/)
-  })
-
-  it('find-and-match importa o MESMO helper (fonte única)', () => {
-    expect(findAndMatchCode).toMatch(
-      /import\s*\{\s*buildStrictReconciliationWhere\s*\}\s*from\s+['"]@\/lib\/conciliacao\/strict-where['"]/,
-    )
   })
 })

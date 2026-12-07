@@ -11,18 +11,7 @@
 // ⭐ *"Deep-link que abre a tela sem o alvo é porta pintada na parede."*
 
 import { describe, it, expect } from 'vitest'
-import { agruparDTO } from '@/components/conciliacao/fila-escolher-na-mao'
 import { identidadeDoCard } from '@/lib/conciliacao/escolher-na-mao'
-import type { CardDeEscolhaDTO } from '@/components/conciliacao/escolher-na-mao-card'
-
-const card = (id: string, fornecedorId: string, fornecedorNome: string): CardDeEscolhaDTO => ({
-  linha: { id, descricao: 'PJBANK PAGAMENTOS S.A. - Transferência', valor: 183.65, data: '2026-09-11', conta: 'stone', categoria: null },
-  fornecedorId, fornecedorNome, vencidas: [], aVencer: [], atalho: null, semFornecedor: [],
-})
-
-/** a MESMA redução da fila: "o grupo aberto ainda existe?" */
-const aindaAberto = (a: string | null, grupos: { fornecedorId: string }[]) =>
-  a !== null && grupos.some((g) => g.fornecedorId === a) ? a : null
 
 // ⚠️⚠️ A REGRA 11 ME PEGOU AQUI e o bloco abaixo é a correção.
 //
@@ -60,33 +49,6 @@ describe('⛔⛔⛔ quem decide a identidade do card — a função que a rota c
   })
 })
 
-describe('⛔⛔ o grupo da linha sem fornecedor não pode nascer falsy', () => {
-  it('⭐⭐ o card ganha um id NÃO-VAZIO — senão o grupo fecha sozinho', () => {
-    const g = agruparDTO([card('l1', 'linha:l1', 'PJBANK PAGAMENTOS S.A.')])
-    expect(g).toHaveLength(1)
-    expect(g[0].fornecedorId, 'id vazio volta a quebrar a abertura').not.toBe('')
-    expect(aindaAberto(g[0].fornecedorId, g), 'o grupo fechou no mesmo render').toBe(g[0].fornecedorId)
-  })
-
-  it('⛔⛔ O CONTRAFACTUAL: com id vazio, a redução FECHA o grupo que acabou de abrir', () => {
-    // ⚠️ é ele que prova que o bug era este, e não outra coisa — sem o contrafactual o
-    // teste de cima passaria verde num mundo onde o id nunca foi vazio
-    const g = agruparDTO([card('l1', '', '')])
-    expect(aindaAberto('', g)).toBe('') // ⭐ com a régua nova (`a !== null`) sobrevive
-    // ⛔ a régua VELHA, executada: `a && …` com string vazia devolvia null e fechava o grupo
-    const reguaVelha = (a: string | null) => (a && g.some((x) => x.fornecedorId === a) ? a : null)
-    expect(reguaVelha(''), 'a régua velha deixaria o grupo aberto — então não era ela').toBeNull()
-  })
-
-  it('⭐⭐ e o card tem NOME — cabeçalho em branco é um card que o dono não reconhece', () => {
-    const g = agruparDTO([card('l1', 'linha:l1', 'PJBANK PAGAMENTOS S.A.')])
-    expect(g[0].fornecedorNome).toBe('PJBANK PAGAMENTOS S.A.')
-  })
-
-  it('⭐ cada linha não reconhecida é o PRÓPRIO grupo — elas não têm nada em comum', () => {
-    // ⛔ juntá-las num grupo "sem fornecedor" faria a navegação ‹ anterior / próxima ›
-    // passear entre pagamentos que não têm relação nenhuma
-    const g = agruparDTO([card('l1', 'linha:l1', 'PJBANK'), card('l2', 'linha:l2', 'MIXX PLAY')])
-    expect(g).toHaveLength(2)
-  })
-})
+// ⛔ FAXINA FASE 1 (07/12/2026): o 2º bloco (a redução `agruparDTO` da fila do "escolher na mão") saiu
+// com a fila — o componente morreu junto da tela antiga. FICA quem DECIDE a identidade (`identidadeDoCard`),
+// que a lib viva `cards-de-escolha.ts` chama.

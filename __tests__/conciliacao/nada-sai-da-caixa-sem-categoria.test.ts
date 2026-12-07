@@ -17,8 +17,6 @@
 // que tira a linha da caixa e olha o ESTADO em que a linha ficou — não procura string.
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { rotularLinha, CAT_SEM, type LinhaFluxo } from '@/lib/fluxo-caixa/motor'
 import { ResolverError } from '@/lib/conciliacao/resolver-linha'
 
@@ -212,21 +210,5 @@ describe('⛔⛔⛔ toda linha que SAI da caixa termina com nome', () => {
       await expect(resolver(acao, {}, 'linha_entrada')).rejects.toThrow(ResolverError)
     }
     expect(estado.categoriaNome).toBeNull()
-  })
-})
-
-// ═══════════════════════════════════════════════════════════════════════════════
-describe('⭐ e a TELA oferece onde responder — recusa sem gesto é porta pintada', () => {
-  const t = readFileSync(join(process.cwd(), 'components/conciliacao/caixa-de-entrada.tsx'), 'utf-8')
-    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/^\s*\/\/.*$/gm, '')
-
-  it('⭐ o code PEDE_CATEGORIA abre o chip na linha, não um texto vermelho', () => {
-    expect(t, 'a recusa vira erro morto — o dono lê "diga qual é" e não tem onde dizer')
-      .toMatch(/PEDE_CATEGORIA'\)?\s*\{?\s*[\s\S]{0,160}setPedeCategoria/)
-    expect(t).toMatch(/pedeCategoria\?\.linha\.id === l\.id/)
-  })
-
-  it('⭐⭐ e a escolha REENVIA O MESMO GESTO — nenhum caminho novo de gravação', () => {
-    expect(t).toMatch(/gesto\(l, pedeCategoria\.acao, \{ \.\.\.pedeCategoria\.alvo, categoryId: id \}\)/)
   })
 })

@@ -23,22 +23,9 @@ const ler = (p: string) => readFileSync(join(raiz, p), 'utf-8')
 /** ⚠️ sem comentário: o arquivo que DOCUMENTA o defeito não pode ser o que o absolve */
 const semComentario = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
 
-const TELA = 'components/conciliacao/caixa-de-entrada.tsx'
+// ⛔ FAXINA FASE 1 (07/12/2026): a caixa de entrada (`components/conciliacao/caixa-de-entrada.tsx`) MORREU
+// com a tela antiga — os blocos que liam a fileira dela saíram. Fica o que cobra a lib e o retrato vivos.
 const brl = (n: number) => `R$ ${n.toFixed(2).replace('.', ',')}`
-
-describe('⛔⛔ 1. a fileira de caminhos NUNCA esconde o gesto que o palpite usou', () => {
-  it('⭐ o filtro que tirava o chip do palpite morreu', () => {
-    const c = semComentario(ler(TELA))
-    /**
-     * ⛔ O que morde é o FILTRO ter morrido, não a frase existir. Qualquer `filter` sobre
-     * `l.acoes` comparando com a ação do palpite é a mesma doença com outro nome.
-     */
-    expect(c, 'a fileira voltou a esconder o caminho que o palpite usou')
-      .not.toMatch(/l\.acoes\.filter\([\s\S]{0,120}palpite/)
-    // ⭐ e a fileira desenha a lista INTEIRA
-    expect(c).toContain('l.acoes.map((a) => {')
-  })
-})
 
 describe('⭐⭐ 2. o menu diz CARTÃO e COMPETÊNCIA — um toque, as duas respostas', () => {
   const cartoes: CartaoComFaturas[] = [
@@ -80,60 +67,6 @@ describe('⭐⭐ 2. o menu diz CARTÃO e COMPETÊNCIA — um toque, as duas resp
     expect(alvoDaFatura('c2')).toEqual({ cardId: 'c2' })
   })
 
-  it('⛔⛔ e o menu tem UM DONO — a tela não remonta as seções na mão', () => {
-    /**
-     * ⚠️ Eu mesmo montei estas seções DUAS vezes (no chip e no *"não é essa"*) na primeira
-     * versão deste sprint. Duas derivações da mesma pergunta divergem no primeiro campo
-     * novo — bastaria alguém acrescentar o "já paga" num só lado.
-     */
-    const c = semComentario(ler(TELA))
-    expect((c.match(/titulo: `💳 \$\{/g) ?? []).length,
-      'a tela voltou a montar as seções de fatura à mão — é a segunda derivação')
-      .toBe(0)
-    expect((c.match(/secoesDeFatura\(/g) ?? []).length, 'o menu tem que sair da lib, uma vez só').toBe(1)
-  })
-})
-
-describe('⭐⭐ 3. o palpite de fatura tem a porta de troca — o irmão do "não é essa" da conta', () => {
-  const c = semComentario(ler(TELA))
-
-  it('⭐ existe e abre o MESMO menu do chip (uma pergunta, um lugar)', () => {
-    /**
-     * ⚠️⚠️ **A 1ª VERSÃO DESTE TESTE VEIO VERDE COM O DEFEITO REPOSTO.** Eu troquei o gate
-     * por `{false && (` e ele passou — porque a FRASE continua no arquivo. É a *"menção,
-     * não uso"* mais uma vez (o `moldura ? 'O BANCO DIZ' : null` de 20/09, o
-     * `hrefSemPagamento` de 20/09, o `IgnoradosDoCardapio` de 23/09).
-     *
-     * ⭐ O que morde é o **GATE que renderiza**: o último `&& (` antes do controle tem que
-     * ser o do palpite de fatura. Esvaziar a condição vira vermelho na hora.
-     */
-    expect(c, 'o palpite de fatura voltou a não ter saída quando erra')
-      .toContain('não é essa — escolher outro cartão/fatura →')
-    const i = c.indexOf('não é essa — escolher outro cartão/fatura →')
-    const gate = c.slice(0, i).lastIndexOf('&& (')
-    expect(c.slice(Math.max(0, gate - 60), gate),
-      'o controle ficou preso a outro gate — esvaziar a condição o apaga da tela em silêncio')
-      .toContain("l.palpite.acao === 'PGTO_CARTAO'")
-    // ⭐ o bloco inteiro do palpite de fatura tem que consumir o menu único
-    const bloco = c.slice(i, i + 600)
-    expect(bloco, 'a porta de troca montou um menu próprio').toContain('secoes={menuDeFaturas}')
-    expect(bloco).toContain('alvoDaFatura(id)')
-  })
-
-  it('⛔ e ela NÃO é uma segunda porta de gravação — quem efetiva é o gesto de sempre', () => {
-    const i = c.indexOf('não é essa — escolher outro cartão/fatura →')
-    const bloco = c.slice(i, i + 600)
-    expect(bloco).not.toContain('fetch(')
-    // ⭐ (24/11) a troca passa pela PERGUNTA antes de quitar (`quitarFatura`), e ela termina no
-    // MESMO gesto — sem fetch próprio: continua não sendo uma 2ª porta de gravação
-    expect(bloco).toContain('quitarFatura(')
-    const q = c.slice(c.indexOf('function quitarFatura('), c.indexOf('function confirmarQuitacao('))
-    expect(q).toContain("onGesto(l, 'PGTO_CARTAO', alvo)")
-    expect(q).not.toContain('fetch(')
-    const conf = c.slice(c.indexOf('function confirmarQuitacao('), c.indexOf('const quitacaoPronta'))
-    expect(conf).toContain("onGesto(l, 'PGTO_CARTAO', corpo)")
-    expect(conf).not.toContain('fetch(')
-  })
 })
 
 describe('⭐ 4. o retrato da fatura diz o VENCIMENTO junto do valor', () => {

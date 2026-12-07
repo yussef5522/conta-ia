@@ -193,7 +193,8 @@ describe('⭐ as TRÊS superfícies passam pela MESMA porta', () => {
    * ⛔⛔ O GUARD QUE FALTAVA: a 1ª versão cobriu duas rotas e deixou a `/fila` decidindo
    * sozinha — e foi exatamente ela que o dono viu com botão.
    */
-  it('⛔ /caixa, /fila e /escolher-na-mao chamam divisaoDaTela', () => {
+  // ⚠️ faxina fase 1 (07/12): /fila e /escolher-na-mao morreram com a tela antiga; ficam a /caixa e os cards.
+  it('⛔ /caixa e os cards chamam divisaoDaTela', () => {
     /**
      * ⚠️ REAPONTADO EM 23/09, NÃO AFROUXADO. A orquestração dos cards **saiu da rota** pra
      * `cards-de-escolha.ts` — o caixa precisava dos MESMOS cards ("uma lista só") e copiar
@@ -205,7 +206,6 @@ describe('⭐ as TRÊS superfícies passam pela MESMA porta', () => {
      */
     for (const r of [
       'app/api/conciliacao/caixa/route.ts',
-      'app/api/conciliacao/fila/route.ts',
       'lib/conciliacao/cards-de-escolha.ts',
     ]) {
       expect(fonte(r), `${r} voltou a decidir sozinha — é assim que as réguas divergem`)
@@ -229,9 +229,6 @@ describe('⭐ as TRÊS superfícies passam pela MESMA porta', () => {
     expect(fonte('app/api/conciliacao/caixa/route.ts'), 'a caixa parou de montar o painel do caso')
       .toContain('function montarCaso(')
     expect(fonte('lib/conciliacao/cards-de-escolha.ts')).toContain('oCardDesenhaBotao(')
-    // ⛔ e a rota que ficou casca NÃO pode ter orquestração própria de volta
-    expect(fonte('app/api/conciliacao/escolher-na-mao/route.ts'), 'a rota voltou a orquestrar por fora da lib')
-      .toContain('cardsDeEscolha(')
     for (const r of ['app/api/conciliacao/caixa/route.ts', 'lib/conciliacao/cards-de-escolha.ts'])
       expect(fonte(r), `${r} compara a casa na mão — é assim que a 3ª casa passa despercebida`)
         .not.toMatch(/\.casa === '(CARD|FILA|CAIXA)'/)
@@ -249,19 +246,6 @@ describe('⭐ as TRÊS superfícies passam pela MESMA porta', () => {
     const d = fonte('lib/conciliacao/divisao-da-tela.ts')
     expect(d, 'perdeu a fonte dos [Vincular]').toContain('contasEsperandoPagamento(')
     expect(d, 'perdeu a fonte dos palpites').toContain('palpitesDaCaixa(')
-  })
-
-  it('⭐ a tela aponta em vez de decidir, e o card carrega a âncora', () => {
-    const t = fonte('components/conciliacao/caixa-de-entrada.tsx')
-    const iBotao = t.indexOf('l.palpite.botao')
-    expect(t.slice(t.lastIndexOf('{l.palpite &&', iBotao), iBotao),
-      'o palpite voltou a desenhar botão num caso — dois botões pra mesma decisão').toContain('!l.caso')
-    // ⭐ e o painel do caso renderiza DENTRO do cartão, no lugar do palpite
-    expect(t, 'o caso voltou a ser seção separada').toContain('<PainelDoCaso')
-    expect(fonte('components/conciliacao/escolher-na-mao-card.tsx')).toContain('id={ancoraDoCard(card.linha.id)}')
-    // ⛔ e o par da FILA também é alcançável — "resolver lá" sem o "lá" é ordem, não caminho
-    expect(fonte('components/conciliacao/par-sugerido.tsx'), 'o ponteiro do ambíguo apontaria pro nada')
-      .toContain('id={ancoraDoPar(item.conta.id)}')
   })
 })
 

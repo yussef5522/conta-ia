@@ -3,7 +3,8 @@
 /**
  * ⭐⭐⭐ CONCILIAÇÃO — A MESA DE DOIS LIVROS + MODO TURBO (29/11/2026).
  * Lei: `docs/conciliacao-referencia.html` (v2 APROVADA, R76–R87). A tela velha vive em
- * `/conciliacao/antiga` por 7 dias (rollback de um clique, R87).
+ * `/conciliacao/antiga` por 7 dias (rollback de um clique, R87) — prazo vencido: morreu na faxina
+ * fase 1 (07/12/2026) com 301 de volta pra cá; a equivalência R87 roda contra a fixture congelada.
  * ⚠️ S24: sem `max-w` próprio — a largura é a do shell; a pele (R84) muda, a largura não.
  */
 import { Suspense, useEffect, useState } from 'react'

@@ -78,6 +78,27 @@ const nextConfig = {
         destination: '/empresas/:id/socios',
         statusCode: 301,
       },
+      // Faxina fase 1 (07/12/2026) — as telas antigas morreram; link salvo nunca vira 404.
+      // A query (`?empresaId=`) segue junto: o Next a preserva no redirect.
+      // ⚠️ /conciliacao/antiga: 0 abertura real em 01–07/12 (os 162 hits eram o prefetch `_rsc`
+      // do link da mesa; 0 requisição com referer da tela antiga). /contas-a-pagar/antiga: 0 hit.
+      {
+        source: '/conciliacao/antiga',
+        destination: '/conciliacao',
+        statusCode: 301,
+      },
+      {
+        source: '/contas-a-pagar/antiga',
+        destination: '/contas-a-pagar',
+        statusCode: 301,
+      },
+      // /onboarding: os 18 acessos de 14 dias vieram de 2 scanners (varrem .env, .git/config,
+      // index.php, graphql) — nunca um 200, nunca uma API autenticada. Sem link no código.
+      {
+        source: '/onboarding',
+        destination: '/',
+        statusCode: 301,
+      },
     ]
   },
 }

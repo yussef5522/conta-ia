@@ -30,28 +30,13 @@ const ler = (p: string) => readFileSync(join(raiz, p), 'utf-8')
 const semComentario = (s: string) =>
   s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/^[ \t]*\/\/.*$/gm, '')
 
-const CAIXA_UI = semComentario(ler('components/conciliacao/caixa-de-entrada.tsx'))
-const HISTORICO_UI = semComentario(ler('components/conciliacao/historico-table.tsx'))
-const HISTORICO_ROTA = semComentario(ler('app/api/conciliacao/historico/route.ts'))
+// ⛔ FAXINA FASE 1 (07/12/2026): a caixa de entrada e o histórico da tela antiga MORRERAM (0 acesso em
+// 01–07/12) — as asserções sobre eles saíram; fica tudo que cobra o resolver, as libs e o form vivos.
 const RESOLVER = semComentario(ler('lib/conciliacao/resolver-linha.ts'))
 const REGUA_CATEGORIA = semComentario(ler('lib/conciliacao/categoria-antes-do-gesto.ts'))
 const FORM_TX = semComentario(ler('components/transacoes/transacao-form.tsx'))
 
 describe('⛔⛔ 1. GESTO DE DESFECHO PEDE CONFIRMAÇÃO', () => {
-  it('⛔⛔ a AVULSA não grava no primeiro clique — ela pergunta antes', () => {
-    // o chip abre o freio; quem grava é o "confirmar"
-    expect(CAIXA_UI).toContain('setConfirmandoAvulsa(true)')
-    expect(CAIXA_UI).toMatch(/arquivar como avulsa\?/)
-    /**
-     * ⛔ E o `onGesto` da avulsa só pode estar DEPOIS do freio. O que morde é a ordem: se o
-     * chip disparasse direto, o freio existiria no arquivo e não no caminho.
-     */
-    const iFreio = CAIXA_UI.indexOf('setConfirmandoAvulsa(true)')
-    const iGrava = CAIXA_UI.indexOf("onGesto(l, a.acao, comCategoria())", CAIXA_UI.indexOf('AVULSA_CONFIRMADA'))
-    expect(iFreio, 'o freio sumiu do caminho da avulsa').toBeGreaterThan(0)
-    expect(iGrava, 'a avulsa parou de mandar a categoria').toBeGreaterThan(0)
-  })
-
   it('⛔ e o EXCLUIR de lançamento também pergunta, com o motivo indo pro rastro', () => {
     expect(FORM_TX).toContain('Excluir este lançamento?')
     expect(FORM_TX).toContain('setConfirmandoExcluir(true)')
@@ -64,33 +49,11 @@ describe('⛔⛔ 1. GESTO DE DESFECHO PEDE CONFIRMAÇÃO', () => {
      * casa (22/08 na contagem, 23/09 no reprocessar do dia). Gesto de dinheiro não pode
      * depender de um diálogo que o browser pode engolir.
      */
-    expect(CAIXA_UI, 'voltou o confirm() nativo na caixa').not.toMatch(/\bconfirm\(/)
     expect(FORM_TX, 'confirm() nativo no formulário de lançamento').not.toMatch(/\bconfirm\(/)
   })
 })
 
 describe('⛔⛔ 2. ARQUIVO INENCONTRÁVEL = VERMELHO', () => {
-  it('⛔⛔ a rota do histórico devolve as AVULSAS — elas não têm vínculo, logo não entram no `where`', () => {
-    /**
-     * ⚠️ É o ponto exato do beco: `where: { reconciledWithId: { not: null } }` nunca
-     * alcançaria a avulsa. A lista dela é uma consulta À PARTE, pela tabela da decisão.
-     */
-    expect(HISTORICO_ROTA).toContain('conciliacaoAvulsaConfirmada.findMany')
-    expect(HISTORICO_ROTA).toMatch(/avulsas:\s*itensAvulsos/)
-  })
-
-  it('⛔ a TELA desenha a seção e oferece a VOLTA', () => {
-    expect(HISTORICO_UI).toContain('Arquivadas como despesa avulsa')
-    expect(HISTORICO_UI).toContain('trazer de volta')
-    // ⭐ e a volta passa pela PORTA ÚNICA do balcão, nunca por uma rota nova
-    expect(HISTORICO_UI).toMatch(/acao:\s*'DESFAZER_AVULSA'/)
-    expect(HISTORICO_UI).toContain('/api/conciliacao/resolver')
-  })
-
-  it('⛔⛔ a tela MOSTRA quando a avulsa está sem categoria (era o furo do DRE)', () => {
-    expect(HISTORICO_UI).toContain('sem categoria')
-  })
-
   it('⭐ e o gesto de volta está no enum da ROTA — senão daria "Gesto inválido"', () => {
     /**
      * ⚠️ A cicatriz de 25/09: dois gestos novos ficaram MORTOS por dias porque o `z.enum` da
@@ -118,10 +81,6 @@ describe('⛔⛔ 3. CATEGORIA-COM-PONTE QUE NÃO DISPARA = VERMELHO', () => {
      */
     expect(RESOLVER).toContain('conviteDaPonte')
     expect(RESOLVER).toMatch(/tipo:\s*'PONTE_PJ_PF'/)
-    expect(CAIXA_UI).toMatch(/consequencia/)
-    expect(CAIXA_UI, 'a tela voltou a derivar o convite por conta própria').not.toMatch(
-      /conviteDaPonte\(/,
-    )
   })
 
   it('⛔ e ela é decidida UMA vez, envolvendo o switch — não dentro de um ramo', () => {
@@ -159,15 +118,6 @@ describe('⛔⛔ 3. CATEGORIA-COM-PONTE QUE NÃO DISPARA = VERMELHO', () => {
     expect(RESOLVER).toMatch(/AVULSA_CONFIRMADA[\s\S]{0,900}if \(!input\.categoryId\)/)
   })
 
-  it('⭐ e o chip sem alvo passou a respeitar a régua — genérico, não caso a caso', () => {
-    /**
-     * ⛔ O ramo genérico fazia `onGesto(l, a.acao)` **sem a categoria**. Era por ele que a
-     * avulsa saía. O gating sai de `origemDaCategoria`, então gesto novo que precise de
-     * categoria nasce travado e mandando o campo.
-     */
-    expect(CAIXA_UI).toMatch(/origemDaCategoria\(a\.acao as AcaoDoBalcao\) === 'ESCOLHER'/)
-    expect(CAIXA_UI).toMatch(/precisaCategoria \? comCategoria\(\) : undefined/)
-  })
 })
 
 describe('⛔ 4. O TETO DE LEITURA DIZ O QUE NÃO ALCANÇOU', () => {
@@ -180,15 +130,6 @@ describe('⛔ 4. O TETO DE LEITURA DIZ O QUE NÃO ALCANÇOU', () => {
      */
     const LEITURA = semComentario(ler('lib/conciliacao/leitura-da-caixa.ts'))
     expect(LEITURA).toMatch(/truncado:\s*totalNoPeriodo > rows\.length/)
-    expect(CAIXA_UI).toMatch(/caixa\.cobertura\?\.truncado/)
-    /**
-     * ⚠️ REAPONTADO EM 01/10 **COM O MOTIVO**: a frase mudou porque o TETO mudou de
-     * natureza. Era um `take` único que cortava pela linha **mais antiga** — e foi assim que
-     * os juros de 02/09 do banco caixa ficariam invisíveis *mesmo pedindo decisão*. Agora a
-     * varredura cobre o período inteiro e **só a LISTA do arquivo** é aparada, então o
-     * contador fala do PERÍODO. A régua (*"o teto diz o que não alcançou"*) é a mesma.
-     */
-    expect(CAIXA_UI).toContain('das {caixa.cobertura.totalNoPeriodo} do')
   })
 
   /**
@@ -210,9 +151,6 @@ describe('⛔ 4. O TETO DE LEITURA DIZ O QUE NÃO ALCANÇOU', () => {
     expect(LEITURA, 'o contador voltou a contar só o que a tela desenha').toMatch(
       /contadores:\s*\{\s*saidas,\s*entradas,\s*arquivo,\s*total:\s*escaneadas\s*\}/,
     )
-    // ⭐ e a tela GRITA se a varredura não alcançou o período inteiro
-    expect(CAIXA_UI).toMatch(/periodoInteiro === false/)
-    expect(CAIXA_UI).toContain('pode haver linha esperando decisão fora desta tela')
   })
 
   /**

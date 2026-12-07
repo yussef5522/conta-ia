@@ -71,7 +71,6 @@ describe('Etapa 1 — call-sites críticos migrados', () => {
     'app/(dashboard)/transacoes/page.tsx',
     'app/(dashboard)/contas-a-pagar/page.tsx',
     'app/(dashboard)/contas-a-receber/page.tsx',
-    'app/(dashboard)/conciliacao/antiga/page.tsx',
     // ⚠️ a tela dos Pendentes morreu em 15/09 — o call-site crítico agora é a CAIXA,
     // que usa `fetchComTimeout` (o irmão que NUNCA lança, da lição do spinner eterno).
   ]

@@ -245,13 +245,13 @@ describe('trava 3 — A PORTA QUE FALTAVA: o menu da MESA, nas duas direções',
       expect(secoesDoMenu(cats, s).flatMap((x) => x.itens).some((c) => c.dreGroup === 'TRANSFERENCIA')).toBe(false)
     }
   })
-  it('a MESA usa o menu da mesa (linha e vista); a tela antiga segue intocada no menu de sempre', () => {
+  it('a MESA usa o menu da mesa (linha e vista)', () => {
     const L = ler('components/conciliacao/mesa/linha-da-mesa.tsx')
     expect(L).toContain('const validas = useMemo(() => secoesDaMesa(apoio.categorias, l.sentido)')
     expect(L).toContain('transferencias.itens.map((c) => (')
     expect(L).not.toMatch(/\bsecoesDoMenu\(/)
     expect(ler('components/conciliacao/mesa/vista-das-conciliadas.tsx')).toContain('secoesDaMesa(categorias, sentido)')
-    expect(ler('components/conciliacao/caixa-de-entrada.tsx')).toContain('secoesDoMenu(categorias, l.sentido)')
+    // (a caixa antiga, que seguia no `secoesDoMenu`, morreu na faxina fase 1 de 07/12)
   })
 })
 

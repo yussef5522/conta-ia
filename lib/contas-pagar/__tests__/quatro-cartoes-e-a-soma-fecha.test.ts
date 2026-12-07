@@ -21,9 +21,8 @@ const ler = (p: string) => readFileSync(join(process.cwd(), p), 'utf-8')
 /** ⚠️ sem comentário: o arquivo que DOCUMENTA a remoção não pode ser o que a reprova */
 const semComentario = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
 
-// ⭐ 30/11 — a tela dos cartões do tempo vive em /antiga até 07/12; a nova herda estes invariantes no
-// guard da lei v3 (`contas-bate-com-a-lei.test.tsx`)
-const PAGINA = 'app/(dashboard)/contas-a-pagar/antiga/page.tsx'
+// ⭐ 30/11 — a tela dos cartões do tempo viveu em /antiga até 07/12 (morta na faxina fase 1); a nova
+// herda estes invariantes no guard da lei v3 (`contas-bate-com-a-lei.test.tsx`)
 const ROTA = 'app/api/contas-a-pagar/route.ts'
 
 /** ⭐ 23h de São Paulo do dia 13 — o servidor em UTC já diz 14 */
@@ -101,82 +100,14 @@ describe('⛔⛔⛔ Σ DOS CARTÕES DE ABERTO == TOTAL EM ABERTO (o guard que o 
   })
 })
 
-describe('⭐⭐ O CARD EXISTE, NA ORDEM, E É O FILTRO', () => {
-  const pagina = semComentario(ler(PAGINA))
-
-  it('⭐ o estado VENCE HOJE é ALCANÇÁVEL e manda o MESMO escopo que o servidor contou', () => {
-    /**
-     * ⚠️⚠️ **REAPONTADO em 21/10 (fatia 1.1), não afrouxado — e ele ficou VERMELHO COM A TELA
-     * CERTA.** Ele ancorava no literal `label="Vence hoje"` dos 4 `StatsCard`; a fatia 1.1
-     * substituiu os quatro por **UMA família só** (`CartoesDoTempo`), em que o rótulo vem
-     * **MEDIDO PELO SERVIDOR** (`m.rotulo` → *"VENCE HOJE (qua · 21/10)"*) — derivar a data no
-     * cliente faria um aparelho com a hora torta imprimir a janela de um dia sobre o número de
-     * outro. ***Grep não distingue "refatorei" de "quebrei"*** (a razão de existir da REGRA 3).
-     *
-     * ⭐ **A PERGUNTA NÃO MUDOU:** *o 4º estado está alcançável e manda o escopo que o servidor
-     * contou?* — ⚠️ mas o **número de caminhos caiu de dois pra UM, em 21/10**: a régua do rodapé
-     * (`StickyFooter`) foi apagada no item 2 do dono e o `applyFilterPreset` estreitou pra o único
-     * recorte que NÃO é faixa (as PAGAS do mês).
-     *
-     * ⭐⭐ **E o caminho que sobrou é o MAIS FORTE, não o mais fraco:** o cartão filtra por
-     * `faixa`, e `whereDaFaixa` **delega a `whereDoStatus` por RECURSÃO** — é o MESMO corte que o
-     * preset mandava, por construção, sem a chance de as duas réguas divergirem (o defeito de
-     * 13/09, em que o card dizia 34 e a tabela pintava 9).
-     */
-    const cartoes = semComentario(ler('components/contas-pagar/CartoesDoTempo.tsx'))
-    expect(cartoes, 'o cartão do VENCE HOJE sumiu da família').toContain('cartao-escopo-')
-    expect(cartoes, 'o rótulo voltou a ser derivado no cliente — dois relógios')
-      .toContain("label={m?.rotulo ?? ''}")
-    expect(pagina, 'a família de cartões saiu da tela').toContain('<CartoesDoTempo')
-    // ⭐ a FAIXA existe na lib (é dele que sai o `cartao-escopo-VENCE_HOJE`) — mais forte que
-    // procurar a string na página, porque é o tipo que alimenta o `.map` da família
+// ⛔ FAXINA FASE 1 (07/12/2026): a tela `contas-a-pagar/antiga` e o `CartoesDoTempo` morreram (0 acesso
+// 01–07/12, 0 chamador vivo). Os its que liam a PÁGINA antiga ou a família de cartões saíram — a tela nova
+// herda esses invariantes no guard da lei v3 (`contas-bate-com-a-lei.test.tsx`). Ficam aqui SÓ as
+// asserções sobre código VIVO: a rota, a lib dos escopos, o dropdown (`PayableFilters`) e o
+// `NavegadorDeMes` (usado em custos-fixos, recebimentos, transações PF).
+describe('⭐⭐ O CARD EXISTE, NA ORDEM, E É O FILTRO — a parte viva', () => {
+  it('⭐ VENCE_HOJE é estado de aberto na lib (é dela que sai o escopo do cartão)', () => {
     expect(ESCOPOS_EM_ABERTO, 'VENCE_HOJE saiu da família de estados de aberto').toContain('VENCE_HOJE')
-    // ⭐ e o 4º estado continua dentro do total em aberto que o invariante da tela confere
-    expect(pagina).toContain('kpis.totalVenceHoje')
-    // ⛔ a régua do rodapé não pode renascer (era a 3ª apresentação do mesmo número)
-    expect(pagina, 'o StickyFooter voltou — 3ª forma dos mesmos totais').not.toContain('StickyFooter')
-  })
-
-  it('⭐⭐ PAGAS é o ÚLTIMO cartão — e não se confunde com faixa de aberto', () => {
-    /**
-     * ⚠️⚠️ **INVERTIDO em 21/10 com o motivo escrito, não apagado.** A régua antiga era
-     * *"a ORDEM é PAGAS · VENCE HOJE · A PAGAR · VENCIDAS"*; o dono decidiu o contrário
-     * (fatia 1.1, item 1): a família passa a ser **cronológica** (VENCIDAS → VENCE HOJE →
-     * PRÓXIMOS 7 DIAS → RESTO DO MÊS → DEPOIS) e **PAGAS vira o ÚLTIMO, verde, com o detalhe
-     * das conciliadas** — ele é *contexto*, não faixa de aberto.
-     *
-     * ⭐ **A metade que continua valendo é a que importa**, e ela fica travada aqui: PAGAS
-     * **não pode voltar pra o meio das faixas de aberto** (ali ele se leria como uma delas e a
-     * Σ das faixas pararia de fechar com o total em aberto na frente do dono).
-     */
-    const cartoes = semComentario(ler('components/contas-pagar/CartoesDoTempo.tsx'))
-    expect(cartoes.indexOf('cartao-pagas'), 'o cartão das PAGAS sumiu').toBeGreaterThan(-1)
-    expect(cartoes.indexOf('cartao-pagas'), 'PAGAS deixou de ser o ÚLTIMO — virou estado de aberto')
-      .toBeGreaterThan(cartoes.indexOf('cartao-escopo-'))
-    // ⛔ e o rótulo NÃO pode voltar a se chamar "(sem conciliar)": ele conta as conciliadas
-    expect(pagina, 'o rótulo do card promete menos do que ele entrega')
-      .not.toContain('label={`${ROTULO_PAGAS}')
-    expect(pagina, 'o cartão das pagas perdeu o recorte do mês').toContain('Pagas · ')
-  })
-
-  it('⛔⛔ o 4º estado conta no TOTAL EM ABERTO — a dupla contagem ao contrário', () => {
-    /**
-     * ⚠️⚠️ **INVERTIDO em 21/10 com o motivo escrito, não apagado.** A régua antiga era
-     * *"o RODAPÉ soma os quatro — ele se declara fechado"*, e ela nasceu em 26/09 porque o 4º
-     * card tinha acabado de existir e o `StickyFooter` somaria **menos** que a realidade sem ele.
-     *
-     * ⛔ **O rodapé MORREU no item 2 do dono** (era a 3ª apresentação dos mesmos quatro totais),
-     * então não há mais soma pra conferir ali. ⭐ **A metade que importa é a mesma e continua
-     * travada:** o VENCE HOJE não pode ficar fora do total em aberto — se ficasse, a Σ das faixas
-     * pararia de fechar com ele e o grito do `CartoesDoTempo` acenderia na frente do dono.
-     *
-     * ⭐⭐ E ela agora é conferida no lugar CERTO: o total que a tela mostra, somado dos **três**
-     * estados de aberto, é o MESMO denominador que o invariante `Σ(faixas) == total em aberto`
-     * usa — então um estado esquecido aqui vira vermelho em DOIS testes, não em zero.
-     */
-    expect(pagina, 'o VENCE HOJE saiu do total em aberto que a família confere')
-      .toContain('kpis.totalVenceHoje + kpis.totalPendente + kpis.totalVencido')
-    expect(pagina, 'a família deixou de receber o total em aberto').toContain('totalEmAberto=')
   })
 
   it('⛔ a ROTA devolve o KPI — sem ele o card nasce zerado e muda', () => {
@@ -186,18 +117,7 @@ describe('⭐⭐ O CARD EXISTE, NA ORDEM, E É O FILTRO', () => {
     expect(rota).toContain('countVenceHoje')
   })
 
-  it('⭐⭐ e a RESSALVA não morreu — ela virou o DETALHE do cartão e o recorte do dropdown', () => {
-    /**
-     * ⚠️⚠️ **A tensão com a régua de 13/09 continua registrada, e é ela que este teste guarda.**
-     * Naquele dia o rótulo ganhou *"(sem conciliar)"* porque *"nenhum rótulo promete mais do
-     * que entrega"*. O card passou a entregar TODAS — então a ressalva **desceu pra a linha
-     * pequena** (a divisão honesta) e o recorte virou **opção do dropdown**.
-     * ⛔ Se as duas sumirem, volta a MENTIRA, que é pior que o mistério.
-     */
-    expect(pagina, 'a divisão honesta saiu do cartão — o total voltaria a esconder o meio')
-      .toContain('conciliadas com o banco')
-    expect(pagina).toContain('sem vínculo')
-
+  it('⭐⭐ e a RESSALVA não morreu — o recorte das pagas vive no dropdown', () => {
     const filtros = semComentario(ler('components/contas-pagar/PayableFilters.tsx'))
     expect(filtros, 'as sub-opções do recorte das pagas sumiram do dropdown')
       .toContain('ROTULO_RECORTE.PAGA_CONCILIADA')
@@ -205,36 +125,9 @@ describe('⭐⭐ O CARD EXISTE, NA ORDEM, E É O FILTRO', () => {
     // ⭐ e o rótulo honesto do STATUS continua onde ele é verdade (`status=RECONCILED`)
     expect(filtros).toContain('ROTULO_PAGAS')
   })
-
-  it('⛔⛔ e o campo morto do "a vencer (3d)" SUMIU do tipo', () => {
-    /** ⚠️ o card morreu em 13/09 e os campos ficaram no tipo, sem ninguém desenhar — e o
-     *  rodapé somava `countAVencer3d` (sempre 0) achando que contava algo. */
-    expect(pagina, 'o campo morto voltou — é o que alguém religa por descuido')
-      .not.toContain('AVencer3d')
-  })
 })
 
-describe('⭐⭐ A LIMPEZA — a tela AGE, não se explica', () => {
-  const pagina = semComentario(ler(PAGINA))
-
-  it('⛔ a legenda de construção MORREU', () => {
-    expect(pagina).not.toContain('Esta tela mostra o que está')
-    expect(pagina, 'a frase das conciliadas voltou pra primeira dobra').not.toContain('NOTA_CONCILIADAS')
-  })
-
-  it('⛔⛔ o SELETOR DE MÊS do topo saiu — um controle por pergunta, não dois', () => {
-    /**
-     * ⭐ *"A tela SEMPRE abre no mês corrente, e quem quiser outra época usa o «Selecionar
-     * período» de baixo, que já faz isso."*
-     */
-    expect(pagina, 'o segundo controle de período voltou pro topo').not.toContain('<NavegadorDeMes')
-  })
-
-  it('⭐ e o "Selecionar período" de baixo continua vivo — a capacidade não se perdeu', () => {
-    /** ⛔ *remoção sem realocação é perda* (a régua da conferência de saldo, 10/09) */
-    expect(pagina).toContain('<PayableFilters')
-  })
-
+describe('⭐⭐ A LIMPEZA — a parte viva', () => {
   it('⛔ o subtítulo duplicado não existe mais em lugar nenhum', () => {
     const nav = semComentario(ler('components/contas-pagar/NavegadorDeMes.tsx'))
     expect(nav, 'o default voltou — uma frase de Contas a Pagar servindo qualquer tela')
@@ -242,10 +135,5 @@ describe('⭐⭐ A LIMPEZA — a tela AGE, não se explica', () => {
     // ⭐ e a `frase` é OBRIGATÓRIA: tela nova tem que dizer o que o mês dela alcança
     expect(nav).toMatch(/frase: string\b/)
     expect(nav).not.toMatch(/frase\?: string/)
-  })
-
-  it('⭐⭐ a tela abre no MÊS CORRENTE, sempre', () => {
-    // ⚠️ o `?mes=` da URL continua respeitado — link antigo não vira 404 silencioso
-    expect(pagina).toContain("useState(searchParams.get('mes') ?? mesCorrente())")
   })
 })

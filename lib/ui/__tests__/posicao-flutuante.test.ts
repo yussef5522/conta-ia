@@ -77,10 +77,3 @@ describe('⭐ ABAIXO × ACIMA — controle no rodapé não abre num vão de 40px
   })
 })
 
-describe('⚠️ a porta antiga continua valendo (os 2 importadores de 18/09 intocados)', () => {
-  it('⭐ `posicaoDoMenu` é a MESMA função, com o default de 320 — re-export, não cópia', async () => {
-    const { posicaoDoMenu } = await import('@/lib/conciliacao/posicao-do-menu')
-    const direto = posicaoFlutuante(campo(), NOTEBOOK)
-    expect(posicaoDoMenu(campo(), NOTEBOOK)).toEqual(direto)
-  })
-})

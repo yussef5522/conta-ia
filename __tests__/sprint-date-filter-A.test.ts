@@ -4,9 +4,10 @@
 // (c) /api/transacoes cap subiu pra 500
 
 import { describe, it, expect } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { rangeForPreset } from '../lib/hooks/use-date-range-filter'
+import { semComentarios } from './regras-ui/_leitura-de-fonte'
 
 const ROOT = join(__dirname, '..')
 
@@ -83,9 +84,14 @@ describe('Sprint Filtro de Data Parte A — uso compartilhado nas 3 páginas', (
    * lugar é o **corte de época**, que é outra coisa: ele diz de quando o dono começou a
    * conciliar, não esconde o que ele ainda não resolveu.
    */
-  it('⛔ a caixa de entrada é FILA — e fila não ganha filtro de período', () => {
-    const caixa = readFileSync(join(ROOT, 'components/conciliacao/caixa-de-entrada.tsx'), 'utf-8')
-    expect(caixa).not.toMatch(/DateRangeFilter|useDateRangeFilter/)
+  // ⭐ REAPONTADO NA FAXINA FASE 1 (07/12/2026): a caixa de entrada (`caixa-de-entrada.tsx`) morreu
+  // com a tela antiga; a fila agora é a MESA (R76–R133). A régua é a mesma e vale pra TODO arquivo
+  // da mesa + a página, lidos SEM comentário (o arquivo que documenta não pode ser o que absolve).
+  it('⛔ a fila (a MESA) não ganha filtro de período', () => {
+    const dir = join(ROOT, 'components/conciliacao/mesa')
+    const fontes = [...readdirSync(dir).filter((f) => f.endsWith('.tsx') || f.endsWith('.ts')).map((f) => join(dir, f)), join(ROOT, 'app/(dashboard)/conciliacao/page.tsx')]
+    expect(fontes.length).toBeGreaterThanOrEqual(5)
+    for (const f of fontes) expect(semComentarios(readFileSync(f, 'utf-8'), f), f).not.toMatch(/DateRangeFilter|useDateRangeFilter/)
     // ⭐ e o corte de época (que é outra coisa) mora no servidor, não na tela
     // ⚠️ o corte saiu da ROTA pra a LEITURA ÚNICA na faxina de 15/09 — a rota virou casca,
     // e é a leitura que a tela e o badge do menu compartilham.
@@ -104,12 +110,13 @@ describe('Sprint Filtro de Data Parte A — uso compartilhado nas 3 páginas', (
   // É o mesmo raciocínio que este arquivo já registra pra `/transferencias` logo
   // abaixo. A `/pendentes` — que continua sendo lista — mantém o filtro, e o teste
   // dela continua valendo.
+  // ⭐ REAPONTADO NA FAXINA FASE 1 (07/12/2026): lia `conciliacao/antiga/page.tsx` (morta). A régua
+  // passa pra página VIVA; a asserção do `comSugestao` (o contador por aba da tela antiga) saiu com ela.
   it('/conciliacao é fila de decisão, não lista: NÃO tem filtro de período', () => {
-    const code = readFileSync(join(ROOT, 'app/(dashboard)/conciliacao/antiga/page.tsx'), 'utf-8')
+    const code = semComentarios(readFileSync(join(ROOT, 'app/(dashboard)/conciliacao/page.tsx'), 'utf-8'), 'page.tsx')
+    expect(code).toMatch(/MesaDeDoisLivros/)
     expect(code).not.toMatch(/useDateRangeFilter/)
     expect(code).not.toMatch(/const \[periodo, setPeriodo\]/)
-    // ⛔ e o que ela TEM que ter é o contador honesto por aba
-    expect(code).toMatch(/comSugestao/)
   })
 
   it('/transferencias (dashboard) NÃO precisa de filtro de data — mostra o mês corrente automaticamente via dashboard-summary', () => {

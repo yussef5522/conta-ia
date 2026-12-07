@@ -2,9 +2,8 @@
 //
 // pendingTransfer: false adicionado em:
 //   - DRE engine (calculator.ts) + DRE SQL (dre/route.ts)
-//   - ofx-pendentes
 //   - transacoes (semCategoria)
-//   - bulk-dry-run
+//   (ofx-pendentes e bulk-dry-run também, até a faxina fase 1 de 07/12/2026 — rotas mortas)
 //   - dashboard badges (2 queries)
 //   - drill-down
 
@@ -40,9 +39,9 @@ function temFiltroPendingTransfer(code: string): boolean {
 describe('Sprint Pending Transfer — DRE SQL + filas filtram pendingTransfer', () => {
   const files = [
     'app/api/empresas/[id]/dre/route.ts',
-    'app/api/conciliacao/ofx-pendentes/route.ts',
     'app/api/transacoes/route.ts',
-    'app/api/conciliacao/bulk-dry-run/route.ts',
+    // ⛔ faxina fase 1 (07/12/2026): /api/conciliacao/ofx-pendentes e /bulk-dry-run saíram — rotas mortas
+    // (0 chamador vivo, 0 acesso no nginx 01–07/12). O filtro segue cobrado nos callers vivos desta lista.
     'app/api/empresas/[id]/relatorios/drill-down/transacoes/route.ts',
   ]
   for (const f of files) {
