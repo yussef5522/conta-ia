@@ -94,7 +94,7 @@ export function CatalogoEditavel({ planos, impacto, historico, mesesGratisNoAnua
             ⚠ impacto: {alcance} assinatura(s) em {mudou.map((m) => m.nome).join(' · ')} — mantêm o preço contratado; a mudança vale pra NOVAS
           </span>
         )}
-        <span className={`${s.chip} ${s.num}`} style={{ background: '#EEF0F6', color: 'var(--ink2)' }}>
+        <span className={`${s.chip} ${s.num}`}>
           desconto anual: <input type="number" min={0} max={11} aria-label="meses grátis no anual" value={meses}
             onChange={(x) => { setMsg(null); setConfirmando(false); setMeses(Math.min(11, Math.max(0, Math.floor(Number(x.target.value) || 0)))) }} /> meses ({(meses / 12 * 100).toFixed(1).replace('.', ',')}%)
           <Info regua="anual = mensal × (12 − meses grátis). Um desconto só pra escada inteira." />
