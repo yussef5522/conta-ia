@@ -7,6 +7,9 @@
 // Trava: travas_de_cron "cobranca" (dois não rodam juntos; vence em 30 min se o processo morrer).
 // ⛔ ASAAS = SANDBOX: o script RECUSA rodar com ASAAS_ENV de produção. A virada é decisão do dono (chave nova).
 // ⛔ Log só contagens; erro pelo mascarador (`mensagemSegura`) — a exceção do Prisma carrega a URI do banco.
+// ⛔ o tsx não lê o .env: sem isto o ASAAS_API_KEY chega vazio (o Prisma lê o banco sozinho, o Asaas não)
+import { loadEnvConfig } from '@next/env'
+loadEnvConfig(process.cwd())
 import { PrismaClient } from '@prisma/client'
 import { hostname } from 'os'
 import { rodarCicloDaCobranca } from '../lib/cobranca/ciclo'
