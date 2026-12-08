@@ -58,14 +58,14 @@ export default async function AssinarPage() {
   const planos = montarVitrine(await lerCatalogoVigente())
   const sub = await prisma.subscription.findUnique({
     where: { userId: user.id },
-    select: { planId: true, precoContratado: true, cicloContratado: true, descontoTipo: true, descontoValor: true, descontoAte: true, mesesGratisAte: true, descontoOrigem: true, descontoPlano: true },
+    select: { planId: true, precoContratado: true, cicloContratado: true, descontoTipo: true, descontoValor: true, descontoAte: true, mesesGratisAte: true, descontoOrigem: true, descontoPlano: true, descontoAncorar: true },
   })
   // ⭐ R141 — o benefício da assinatura (cupom/cortesia): a tela mostra o MESMO valor que o checkout cobra
   const beneficio = sub && (sub.descontoTipo || sub.mesesGratisAte)
     ? {
         descontoTipo: sub.descontoTipo, descontoValor: sub.descontoValor === null ? null : Number(sub.descontoValor.toString()),
         descontoAte: sub.descontoAte?.toISOString() ?? null, mesesGratisAte: sub.mesesGratisAte?.toISOString() ?? null,
-        descontoOrigem: sub.descontoOrigem, descontoPlano: sub.descontoPlano,
+        descontoOrigem: sub.descontoOrigem, descontoPlano: sub.descontoPlano, descontoAncorar: sub.descontoAncorar,
       }
     : null
   const contrato = sub

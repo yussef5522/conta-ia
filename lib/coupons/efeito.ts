@@ -7,7 +7,8 @@
 //
 // ⛔ O relógio nunca decide sozinho: toda função recebe `agora`.
 
-import { fimDoPeriodo, somarMeses, type Ciclo } from '@/lib/cobranca/regua'
+import { descontoAteAncorado } from '@/lib/cobranca/regua'
+export { descontoAteAncorado }
 
 export const DURACOES = ['PRIMEIRO_CICLO', 'MESES', 'PRA_SEMPRE'] as const
 export type Duracao = (typeof DURACOES)[number]
@@ -33,18 +34,6 @@ export function ancoraDaDuracao(duracao: string, meses: number | null): string |
     return `MESES:${meses}`
   }
   return null
-}
-
-/**
- * `descontoAte` a partir do início do 1º ciclo PAGO. A régua aplica o desconto ao ciclo que COMEÇA antes de
- * `descontoAte` — então: 1º ciclo → o fim dele (o 2º começa exatamente ali e já não desconta);
- * N meses → início + N meses (os ciclos mensais 1..N descontam, o N+1 não).
- */
-export function descontoAteAncorado(ancorar: string, inicio: Date, ciclo: Ciclo): Date {
-  if (ancorar === 'PRIMEIRO_CICLO') return fimDoPeriodo(inicio, ciclo)
-  const m = /^MESES:(\d{1,2})$/.exec(ancorar)
-  if (!m) throw new Error(`âncora de duração desconhecida: ${ancorar}`)
-  return somarMeses(inicio, Number(m[1]))
 }
 
 export interface EfeitoNaAssinatura {

@@ -17,6 +17,7 @@ export interface BeneficioSerializado {
   mesesGratisAte: string | null
   descontoOrigem: string | null
   descontoPlano: string | null
+  descontoAncorar?: string | null
 }
 const dataOuNull = (iso: string | null) => (iso ? new Date(iso) : null)
 

@@ -11,7 +11,7 @@ import type { Prisma, PrismaClient, Subscription } from '@prisma/client'
 import { precoParaCobrar } from '@/lib/planos/contrato'
 import type { PlanoVigente } from '@/lib/planos/vitrine'
 import { gravarRastro } from '@/lib/admin/rastro'
-import { diaBR, fimDoPeriodo, instanteDoDia, valorDaFatura, valorDoCheckout, beneficiosDaAssinatura, MINIMO_DO_GATEWAY, type Ciclo, type Forma, type OrigemDoPago, type ValorDaFatura } from './regua'
+import { diaBR, fimDoPeriodo, instanteDoDia, valorDoCheckout, MINIMO_DO_GATEWAY, type Ciclo, type Forma, type OrigemDoPago, type ValorDaFatura } from './regua'
 export { valorDoCheckout }
 import { registrarEvento, cortesiaNaFatura } from './fatura'
 import { lerReguaVigente } from './regua-do-dono'
@@ -173,7 +173,7 @@ export async function ativarPeloCheckout(tx: Tx, a: AtivacaoPeloCheckout): Promi
   let faturaId: string | null = null
   // R141 — o cobrado pode vir com o benefício (cupom/cortesia): a fatura guarda o CHEIO e o desconto, carimbados
   const precoCheio = precoCheioDaAtivacao(s, a)
-  const doBeneficio = precoCheio > a.valor ? valorDaFatura(precoCheio, a.ciclo, beneficiosDaAssinatura(s, a.planId ?? s.planId), inicio) : null
+  const doBeneficio = precoCheio > a.valor ? valorDoCheckout(s, a.planId ?? s.planId, a.ciclo, precoCheio, inicio) : null
   if (s.companyId && a.valor > 0) {
     const colide = await tx.faturaPlataforma.findUnique({ where: { companyId_periodoInicio: { companyId: s.companyId, periodoInicio: inicio } }, select: { id: true } })
     if (colide) inicio = a.agora // a régua já tem fatura nesse começo: o checkout vira período próprio, sem colidir a chave

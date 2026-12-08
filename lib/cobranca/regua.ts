@@ -73,6 +73,19 @@ export interface BeneficiosGuardados {
   mesesGratisAte: Date | null
   descontoOrigem?: string | null
   descontoPlano?: string | null
+  /** R141 — duração de cupom ainda sem data ("PRIMEIRO_CICLO" | "MESES:<n>"), ancorada no 1º ciclo pago */
+  descontoAncorar?: string | null
+}
+
+/**
+ * ⭐ R141 — `descontoAte` a partir do início do 1º ciclo PAGO. A régua desconta o ciclo que COMEÇA antes de
+ * `descontoAte`: 1º ciclo → o fim dele; N meses → início + N meses (os ciclos 1..N descontam, o N+1 não).
+ */
+export function descontoAteAncorado(ancorar: string, inicio: Date, ciclo: Ciclo): Date {
+  if (ancorar === 'PRIMEIRO_CICLO') return fimDoPeriodo(inicio, ciclo)
+  const m = /^MESES:(\d{1,2})$/.exec(ancorar)
+  if (!m) throw new Error(`âncora de duração desconhecida: ${ancorar}`)
+  return somarMeses(inicio, Number(m[1]))
 }
 
 /**
@@ -134,7 +147,9 @@ export function valorDaFatura(precoBase: number, ciclo: Ciclo, b: Beneficios, pe
  * escolhido casar. Duração ainda pendente = vale (ela ancora neste ciclo).
  */
 export function valorDoCheckout(sub: BeneficiosGuardados, planId: string, ciclo: Ciclo, base: number, agora: Date): ValorDaFatura {
-  return valorDaFatura(base, ciclo, beneficiosDaAssinatura(sub, planId), agora)
+  // a duração pendente ancora NESTE ciclo — o valor e a DESCRIÇÃO já dizem "até <data>" (nunca "pra sempre")
+  const s = sub.descontoAncorar ? { ...sub, descontoAte: descontoAteAncorado(sub.descontoAncorar, agora, ciclo) } : sub
+  return valorDaFatura(base, ciclo, beneficiosDaAssinatura(s, planId), agora)
 }
 
 /**

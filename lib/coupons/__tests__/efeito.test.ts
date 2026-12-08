@@ -76,6 +76,19 @@ describe('o efeito na assinatura = os campos que a régua JÁ lê + o carimbo', 
   })
 })
 
+describe('a descrição nunca promete mais que a duração (achado vivo de 08/12: "pra sempre" num cupom de 3 meses)', () => {
+  const pendente = { descontoTipo: 'PERCENT', descontoValor: 20, descontoAte: null, mesesGratisAte: null, descontoOrigem: 'CUPOM:BEMVINDO20', descontoPlano: 'controle' }
+  test('MESES:3 pendente → o checkout já diz "até <início + 3 meses>"', () => {
+    const v = valorDoCheckout({ ...pendente, descontoAncorar: 'MESES:3' }, 'controle', 'MONTHLY', 99, INICIO)
+    expect(v.valor).toBe(79.2)
+    expect(v.descricao).toBe('desconto 20% até 2091-06-10 · CUPOM:BEMVINDO20')
+  })
+  test('1º ciclo pendente → "até <fim do 1º ciclo>"; pra sempre segue "pra sempre"', () => {
+    expect(valorDoCheckout({ ...pendente, descontoAncorar: 'PRIMEIRO_CICLO' }, 'controle', 'MONTHLY', 99, INICIO).descricao).toBe('desconto 20% até 2091-04-10 · CUPOM:BEMVINDO20')
+    expect(valorDoCheckout({ ...pendente, descontoAncorar: null }, 'controle', 'MONTHLY', 99, INICIO).descricao).toBe('desconto 20% pra sempre · CUPOM:BEMVINDO20')
+  })
+})
+
 describe('R141③ — cupom com PLANO só vale se o plano casar', () => {
   const sub = { descontoTipo: 'PERCENT', descontoValor: 20, descontoAte: null, mesesGratisAte: null, descontoOrigem: 'CUPOM:BEMVINDO20', descontoPlano: 'controle' }
   test('plano certo desconta; outro plano paga cheio', () => {

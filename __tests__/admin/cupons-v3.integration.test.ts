@@ -147,6 +147,9 @@ describe('P-2 · 20% · 3 meses · plano Controle — do cadastro à 4ª fatura'
     // 1ª = checkout (79,20 com o cheio e o desconto carimbados) · 2ª e 3ª descontam · 4ª e 5ª cheias
     expect(fs.map((f) => Number(f.valor))).toEqual([79.2, 79.2, 79.2, 99, 99])
     expect(fs[0]).toMatchObject({ descontoDescricao: expect.stringContaining(`CUPOM:${code}`) })
+    expect(fs[0].descontoDescricao).not.toContain('pra sempre') // achado vivo 08/12: a 1ª fatura dizia "pra sempre" num cupom de 3 meses
+    expect(fs[0].descontoDescricao).toContain(`até ${ativa.descontoAte!.toISOString().slice(0, 10)}`)
+    expect(d.vai === 'GATEWAY' && d.beneficio).toContain('até ')
     expect(Number(fs[0].precoBase)).toBe(99)
     expect(Number(fs[0].desconto)).toBe(19.8)
     expect(fs[1].descontoDescricao).toContain(`CUPOM:${code}`)
