@@ -214,3 +214,14 @@ Entra **depois** que o dono validar o cartão PF em prod (importar a fatura + ca
 - **Código que ficou sem chamador vivo** (não tocado): ramo `allowMultiReconcile` de `lib/conciliacao/reconcile.ts` · `estadoDoSeletorDoLote` (`lib/conciliacao/categoria-antes-do-gesto.ts`) · `components/conciliacao/mock-tokens.ts` · talvez `secoesDeFatura` · tabelas órfãs NÃO se dropam nesta fase.
 - **Sondas históricas que batem em rota morta:** `scripts/prova-cards-na-tela.ts`, `prova-lote-pelas-rotas.ts`, `prova-nm-no-chassi.ts`.
 - **Guards da tela antiga que saíram sem par conferido na mesa:** "o botão espera as duas respostas (diferença + atraso)" e "o lote pede categoria antes do clique" — conferir se a mesa tem guard equivalente.
+
+## 📌 FICHADO NO SPRINT ADMIN 3 (07/12/2026)
+- **E-mail de cobrança** (Resend existe): lembrete/suspensão hoje só no sininho + rastro — decisão do dono.
+- **Migrar assinaturas antigas pra versão nova do catálogo** (R105 "migrar com aviso e data"): não existe fluxo; a tela mostra o impacto e diz "mantêm o contratado".
+- **Cartão sem token** (1º pagamento cujo webhook não trouxe e o GET não achou): a fatura vai pelo LEMBRETE (link do Asaas), não pelo retry. Medir no 1º cartão real de sandbox se o hosted `DETACHED` devolve o token.
+- **Falha de cartão real no sandbox**: o número "de falha" que testei passou; a falha está provada só com gateway falso.
+- **Fatura abaixo de R$ 5,00** (mínimo do Asaas, ex.: desconto grande) fica AGENDADA com contagem `abaixoDoMinimo` — sem regra do dono.
+- **REFUNDED/DELETED** no webhook segue cancelando a assinatura; a fatura da régua não vira CANCELADA (sem tela de estorno).
+- **`/assinar/sucesso`** segue ativando "provisório" sem período (agora carimbado); o período vem pelo webhook.
+- **Log do Prisma (`prisma:error`)** nas sondas imprime a linha recusada (sem URI) — fora do mascarador.
+- Ficha da empresa (SALA 3) só LINKA a Cobrança; faturas dentro da ficha = emenda se o dono pedir.

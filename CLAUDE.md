@@ -157,9 +157,11 @@ lista só por LEITURA (`de-outras-telas.ts`, nunca cria conta). Prova de equival
 **v5 (R96–R98, 30/11 15h16):** a lista é os 4 grupos-placar (vencidas→hoje→a vencer→pagas) por rolagem contínua, sem
 página; grupo e "todas do filtro" pedem pela MESMA porta (`paramsDoGrupo` em `lista-da-lei.ts`); toda linha é `linhaDaLei`.
 
-**ADMIN 1–2 (02/12)** — lei `docs/admin-referencia.html`. Preço é DADO (`plano_catalogo`); assinatura GUARDA o contratado
-(`lib/planos/contrato.ts`). Cookie de empresa só com `VinculoProvado`. Trial/suspensão/sessão AO VIVO no proxy, nunca só no JWT.
-Salas: guarda `exigirOwner`; rastro SÓ por `gravarRastro` (await, na tx; recusa chave de segredo). Detalhe: `sprints-historico.md`.
+**ADMIN 1–3 (02–07/12)** — lei `docs/admin-referencia.html`. Preço é DADO (`plano_catalogo`, versão por `validFrom`; mudar = INSERIR
+versão por `mudarCatalogo`, nunca UPDATE); assinatura GUARDA o contratado. Cookie de empresa só com `VinculoProvado`. Salas: guarda
+`exigirOwnerNaPagina` em TODA página (o proxy não as protege); rastro SÓ por `gravarRastro`. **Cobrança (R106):** NÓS emitimos —
+`faturas_plataforma` única por empresa+ciclo; ⛔ "PAGA" só por `pagarFatura`/`ativarPeloCheckout`/`cortesiaNaFatura` (CHECK carimbo);
+retry só cartão, na MESMA fatura; D+15 suspende `sistema:cobranca` e só isso o pago desfaz. ASAAS = SANDBOX. Detalhe: `sprints-historico.md`.
 
 **VITEST EM SÉRIE (07/12)** — 2 rodadas simultâneas se apagam (o teardown global remove as empresas da OUTRA): vermelho de integração com rodada concorrente não é atribuível. Faxina: `sprints-historico.md` (07/12).
 
@@ -318,7 +320,7 @@ TypeScript strict em tudo · commits semânticos (feat/fix/refactor/docs/test/ch
 
 ## Log de sessões
 
-Detalhamento cronológico integral de 23+ sessões (29/04/2026 → 05/06/2026) em **`CLAUDE_HISTORY.md`** — consultar com grep pra contexto de "por que X foi feito assim" ou como uma feature evoluiu. Sessões 30/06-01/07 (Redesign Sócios, Fluxo Retirada Unificado, Parear Transferências) ainda pendentes de registro no HISTORY — a próxima sessão de manutenção deve consolidá-las.
+Cronologia 29/04→05/06 em **`CLAUDE_HISTORY.md`** (grep); de 06/06 em diante, `docs/memoria/sprints-historico.md`.
 
 ## Links úteis
 
