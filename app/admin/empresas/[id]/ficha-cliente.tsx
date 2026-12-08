@@ -90,7 +90,7 @@ export function FichaDaEmpresa({ ficha }: { ficha: F }) {
               <div className={s.asub} data-testid="beneficios">
                 {a.descontoTipo && <>desconto {a.descontoTipo === 'PERCENT' ? `${a.descontoValor}%` : `${brl(a.descontoValor ?? 0)}/mês`} {a.descontoAte ? `até ${dia(a.descontoAte)}` : 'pra sempre'} · </>}
                 {a.mesesGratisAte && <>grátis até {dia(a.mesesGratisAte)} · </>}
-                <b>registrado — entra na fatura quando a régua de cobrança nascer (sprint 3)</b>
+                <b>aplica na próxima fatura</b>
               </div>
             )}
             <div className={s.acoes}>
@@ -184,7 +184,7 @@ export function FichaDaEmpresa({ ficha }: { ficha: F }) {
           ))}
         </div>
         <div className={s.rnote}>
-          <b>cobranças desta conta:</b> {ficha.timeline.some((e) => e.tipo === 'cobranca') ? 'na fita acima' : 'nenhuma ainda'} — a régua completa da fatura nasce no sprint 3.
+          <b>faturas desta conta:</b> <Link className={s.lnk} href={`/admin/cobranca?empresa=${ficha.linha.id}`}>ver na Cobrança →</Link>
         </div>
         <div className={s.rnote}><Link className={s.lnk} href="/admin/empresas">← voltar pra lista</Link></div>
       </div>

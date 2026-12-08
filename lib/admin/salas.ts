@@ -265,7 +265,7 @@ export async function lerVisao(db: Db, agora: Date = new Date()): Promise<Visao>
   return {
     mrr: {
       valor: r2(comPreco.reduce<number>((a, v) => a + (v ?? 0), 0)),
-      regua: 'Σ do preço CONTRATADO (anual ÷ 12) das assinaturas ACTIVE. Cortesia, trial e vencida não somam. Desconto registrado só entra quando a régua da fatura (sprint 3) aplicar.',
+      regua: 'Σ do preço CONTRATADO (anual ÷ 12) das assinaturas ACTIVE. Cortesia, trial e vencida não somam. Desconto registrado entra na FATURA emitida (Sala Cobrança), não aqui.',
     },
     pagantes: { valor: ativas.length, regua: 'assinaturas com status efetivo ACTIVE' },
     pagantesSemPreco: { valor: comPreco.filter((v) => v === null).length, regua: 'ACTIVE sem preço guardado — fora do MRR (ausência ≠ zero)' },

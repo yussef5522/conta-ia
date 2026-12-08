@@ -6,7 +6,7 @@
 //     nasce ANTES de a rota responder (R109);
 //   - o WHERE repete o estado lido (ninguém mexeu entre a leitura e a escrita);
 //   - ⛔ NENHUMA cobrança: nada aqui chama o Asaas. Desconto e meses grátis ficam GUARDADOS na assinatura;
-//     quem os aplica numa fatura é a régua (sprint 3).
+//     quem os aplica numa fatura é a régua (lib/cobranca/ciclo.ts, na emissão).
 //   - quando o acesso muda (cortesia, meses grátis, encerrar trial), o cache do relógio é esquecido: o
 //     cliente sente na hora, sem re-login (R111).
 
@@ -82,7 +82,7 @@ export async function darDesconto(
     })
     await gravarRastro(tx, {
       gerenciadorId: autor.gerenciadorId, acao: ACAO.DESCONTO, entidade: { tipo: 'Subscription', id: sub.id },
-      metadata: { companyId: sub.companyId, tipo: e.tipo, valor: e.valor, meses: e.meses ?? 'pra sempre', ate: descontoAte?.toISOString() ?? null, motivo: e.motivo.trim(), aplicaNaFatura: 'régua do sprint 3' },
+      metadata: { companyId: sub.companyId, tipo: e.tipo, valor: e.valor, meses: e.meses ?? 'pra sempre', ate: descontoAte?.toISOString() ?? null, motivo: e.motivo.trim(), aplicaNaFatura: 'na próxima emissão' },
       origem: autor.origem,
     })
   })

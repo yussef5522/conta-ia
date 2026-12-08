@@ -51,6 +51,8 @@ export interface Pagamento {
   em: Date
   eventoOrigem: OrigemDoEvento
   detalhe?: Record<string, unknown>
+  /** pagamento MANUAL: o gerenciador que marcou (vai pro rastro de plataforma) */
+  gerenciadorId?: string | null
 }
 
 export type ResultadoDoPagamento = { ok: true; jaEstavaPaga: boolean; reativou: boolean } | { ok: false; erro: string }
@@ -80,8 +82,8 @@ export async function pagarFatura(db: Db, p: Pagamento): Promise<ResultadoDoPaga
     await registrarEvento(tx, f.id, 'PAGA', p.eventoOrigem, '', { origem: p.origem, por: p.por, ...(p.detalhe ?? {}) })
     await avancarAssinatura(tx, f.subscriptionId, f.periodoFim)
     await gravarRastro(tx, {
-      gerenciadorId: null, acao: ACAO_COBRANCA.PAGA, entidade: { tipo: 'FaturaPlataforma', id: f.id },
-      metadata: { companyId: f.companyId, valor, origem: p.origem, por: p.por, periodo: [diaBR(f.periodoInicio), diaBR(f.periodoFim)] },
+      gerenciadorId: p.gerenciadorId ?? null, acao: ACAO_COBRANCA.PAGA, entidade: { tipo: 'FaturaPlataforma', id: f.id },
+      metadata: { companyId: f.companyId, valor, origem: p.origem, por: p.por, ...(p.detalhe?.motivo ? { motivo: p.detalhe.motivo } : {}), periodo: [diaBR(f.periodoInicio), diaBR(f.periodoFim)] },
     })
     const reativou = await reativarSePagou(tx, f.companyId, f.id, p.em, p.eventoOrigem)
     return { ok: true as const, jaEstavaPaga: false, reativou }

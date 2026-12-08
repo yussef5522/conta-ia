@@ -121,7 +121,7 @@ function LinhaDaEmpresa({ e, appUrl }: { e: Linha; appUrl: string }) {
       {aberto === 'cobrar' && (
         <div className={s.painel} style={{ gridColumn: '1 / -1' }}>
           <div className={s.rnote} style={{ marginTop: 0 }}>
-            <b>Cobrar:</b> mande o link de assinatura pro cliente — nada é cobrado automaticamente neste sprint (a régua da fatura é o sprint 3).
+            <b>Cobrar:</b> link de assinatura do cliente
           </div>
           <div className={s.linha}>
             <input readOnly value={`${appUrl}/assinar`} onFocus={(ev) => ev.currentTarget.select()} aria-label="link de assinatura" />
