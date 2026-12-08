@@ -273,6 +273,25 @@ describe('R137 · a tela do suspenso', () => {
   })
 })
 
+describe('R137 · a tela paga a fatura QUE SUSPENDEU (cicatriz da prova viva 08/12)', () => {
+  test('2 faturas abertas (a que suspendeu + uma mais nova): o Pix sai na que segura a suspensão', async () => {
+    const e = await empresaNoCartao('duas', { fim: '2093-06-10', forma: 'PIX', token: null })
+    const { g } = gatewayFalso()
+    await emitir(prisma, g, dia('2093-06-07'))
+    await vencer(prisma, dia('2093-06-11')); await suspender(prisma, dia('2093-06-25'))
+    const [velha] = await faturasDe(e.companyId)
+    // uma 2ª fatura aberta, de vencimento MAIS NOVO (ex.: reemitida depois de um estorno)
+    await prisma.subscription.update({ where: { id: e.subId }, data: { currentPeriodEnd: instanteDoDia('2093-06-28') } })
+    await emitir(prisma, g, dia('2093-06-25'))
+    const fs = await faturasDe(e.companyId)
+    expect(fs).toHaveLength(2)
+    const c = (await lerCobrancaDoCliente(e.userId, e.companyId, prisma))!
+    expect(c.fatura?.id, 'a tela ofereceu pagar a fatura que NÃO tira a suspensão').toBe(velha.id)
+    expect(await pagarComPix(prisma, g, c, dia('2093-06-25'))).toMatchObject({ ok: true })
+    expect((await eventosDe(velha.id)).some((x) => x.tipo === 'PIX_GERADO')).toBe(true)
+  })
+})
+
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 describe('R139 · estorno desfaz', () => {
   test('webhook de estorno → fatura REABRE (ESTORNADA), PAGA de antes intacta, assinatura NÃO cancelada, régua volta a correr do estorno', async () => {

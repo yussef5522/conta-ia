@@ -27,6 +27,18 @@ export interface CobrancaDoCliente {
   vencendo: boolean
 }
 
+/**
+ * ⛔ Medido na prova viva de 08/12: com 2 faturas abertas (a que SUSPENDEU e uma reemitida depois de estorno), a tela
+ * escolhia a de vencimento mais NOVO — e o Pix saía numa cobrança que não tirava a suspensão. A ordem é:
+ *   1. a que segura a suspensão (`suspendeuEm`) · 2. a que falhou · 3. a mais atrasada (dia-base mais antigo).
+ */
+export function qualFaturaMostrar<T extends { suspendeuEm: Date | null; status: string; vencimento: Date; reabertaEm: Date | null }>(fs: T[]): T | null {
+  const base = (f: T) => (f.reabertaEm ?? f.vencimento).getTime()
+  return [...fs].sort((a, b) =>
+    (a.suspendeuEm ? 0 : 1) - (b.suspendeuEm ? 0 : 1) || (a.status === 'FALHOU' ? 0 : 1) - (b.status === 'FALHOU' ? 0 : 1) || base(a) - base(b),
+  )[0] ?? null
+}
+
 export async function lerCobrancaDoCliente(
   userId: string, empresaDoCookie: string | null, db: PrismaClient = defaultPrisma, agora: Date = new Date(),
 ): Promise<CobrancaDoCliente | null> {
@@ -39,7 +51,7 @@ export async function lerCobrancaDoCliente(
       const [emp, dono, f] = await Promise.all([
         db.company.findUnique({ where: { id: companyId }, select: { suspensaPor: true, suspensaEm: true } }),
         db.userCompany.findFirst({ where: { userId, companyId, role: 'OWNER' }, select: { userId: true } }),
-        db.faturaPlataforma.findFirst({ where: { companyId, status: { in: ['EMITIDA', 'FALHOU', 'VENCIDA', 'ESTORNADA'] } }, orderBy: { vencimento: 'desc' } }),
+        db.faturaPlataforma.findMany({ where: { companyId, status: { in: ['EMITIDA', 'FALHOU', 'VENCIDA', 'ESTORNADA'] } } }).then(qualFaturaMostrar),
       ])
       const venc = f ? diaBR(f.reabertaEm ?? f.vencimento) : null
       return {

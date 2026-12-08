@@ -88,6 +88,15 @@ async function suspenderTeste() {
   console.log(`  → o DONO: painel do sandbox → cobrança ${f.gatewayPaymentId} → "Confirmar recebimento". Depois: conferir.`)
 }
 
+async function pix() {
+  const t = await teste(); if (!t) throw new Error('nada montado')
+  const c = await lerCobrancaDoCliente(t.userId, t.companyId, prisma)
+  const f = c?.fatura ? await prisma.faturaPlataforma.findUnique({ where: { id: c.fatura.id } }) : null
+  const r = await pagarComPix(prisma, gatewayAsaas, c, new Date())
+  console.log(`a tela do suspenso oferece a fatura ${f?.id} (${f?.formaDeCobranca}, suspendeu: ${f?.suspendeuEm ? 'SIM' : 'NÃO'})`)
+  console.log(`porta do Pix: ${r.ok ? `✓ QR na MESMA cobrança ${f?.gatewayPaymentId}` : `⛔ ${r.erro}`}`)
+}
+
 async function estornar() {
   const t = await teste(); if (!t) throw new Error('nada montado')
   const f = await prisma.faturaPlataforma.findFirst({ where: { companyId: t.companyId, status: 'PAGA', formaDeCobranca: 'CREDIT_CARD', gatewayPaymentId: { not: null } }, orderBy: { periodoInicio: 'desc' } })
@@ -127,7 +136,7 @@ async function limpar() {
 
 async function main() {
   exigirSandbox()
-  const passos: Record<string, () => Promise<void>> = { montar, ciclo, suspender: suspenderTeste, estornar, conferir, limpar }
+  const passos: Record<string, () => Promise<void>> = { montar, ciclo, suspender: suspenderTeste, pix, estornar, conferir, limpar }
   const f = passos[process.argv[2] ?? '']
   if (!f) { console.error(`uso: ${Object.keys(passos).join(' | ')}`); process.exitCode = 1; return }
   await f()
