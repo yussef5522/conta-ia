@@ -234,3 +234,13 @@ Entra **depois** que o dono validar o cartão PF em prod (importar a fatura + ca
 - **Sala 6 (rastro) como tela própria com filtros** não existe ainda: os eventos novos (ESTORNADA · RETRY · AVISO) aparecem no rastro de cobrança da Sala 5 e no `gerenciador_audit_log`.
 - **Recusa real de cartão no sandbox:** a conta não simula; R135 provada com gateway falso. Na 1ª recusa real, conferir o texto contra o mapa (código fora do mapa aparece listado na central).
 - E-mail de cobrança · migração de assinaturas entre versões do catálogo · sala de alertas · texto "R$49" da home (fichados do bloco).
+
+## 📌 FICHADO NO SPRINT ADMIN v3 (08/12/2026)
+- **Morte do Gerenciador velho** (mini de quinta 10/12; nginx já medido no dossiê de 08/12). `/admin/cupons` está viva SEM entrada; a Sala 8 pode herdar a rota depois. O link "Gerenciador antigo" do cockpit morre junto.
+- **Tremido `regua` × `admin-v2` em paralelo (PRÉ-EXISTENTE, provado em `6218d5ff`):** juntos falham 2–4 testes por rodada (crons globais `emitir/cobrarCartoes/vencer/suspender` + `regua_da_cobranca` compartilhada). Cura sugerida: os dois arquivos passam a usar o `escopo` do `emitir` (nasceu no v3) e escopo equivalente nos outros crons; a régua do dono por cenário isolado.
+- **CLAUDE.md acima do teto:** 30.978 chars ANTES do sprint; 30.905 depois (a linha "Recente 30/06-01/07" foi realocada pro histórico). Precisa de uma faxina própria.
+- **Cupom com plano × troca de plano:** o benefício de cupom com plano some se a assinatura trocar de plano (porta `beneficiosDaAssinatura`); voltar ao plano devolve. Declarado, não discutido com o dono.
+- **FREE_MONTHS:** `mesesGratisAte` = fim do trial já esticado pelo bônus (o bônus antigo continua); meses grátis "depois do trial" seria outra regra.
+- **Cortesia da ficha TOMA o benefício** (`darDesconto`/`darMesesGratis` apagam carimbo e plano do cupom): cupom de desconto + meses grátis da ficha perdem o vínculo de plano do cupom.
+- **2 cobranças EMITIDA (79,20 e 99,00) da prova viva** seguem abertas no sandbox do Asaas (as faturas locais foram apagadas).
+- E-mail de cobrança · migração de assinaturas entre versões do catálogo · sala de alertas · home "R$49" — seguem fichados (fora do bloco).

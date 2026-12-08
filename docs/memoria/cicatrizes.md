@@ -4251,3 +4251,15 @@ que só aquele fornecedor tem* — senão é casar por assunto, que é palpite.
 **O defeito (latente, estrago medido R$ 0,00):** o menu da mesa mostrava só INCOME na entrada; as categorias certas (TRANSFER/TRANSFERENCIA) não tinham porta, e o 1º chip era a receita mais usada da empresa. Um clique em "Receita Cartão" num RESGATE nascia regra conta+descrição de confiança 1 → palpite ALTA → pronto → o L marcaria TODO resgate seguinte como venda (novembro +67%).
 **A lição:** ⛔ porta que falta vira porta errada — o dono clica no que está na frente. ⛔ "Nenhuma regra aprende X" tem que ser perguntada em TODA porta que aprende: eram 5 (gesto, família, fila do fluxo, contraparte do PUT, memória de fornecedor do PUT — esta última com retroativo). ⛔ E toda porta que GRAVA categoria precisa da trava (resolver, fila, PUT), não só a tela da mesa.
 **Lição 2 (conflito medido):** o farol por valor (R124) num grupo de sweep desmarca 7/17 — valor de sweep não tem "padrão". Regra genérica aplicada a dado mecânico vira alarme falso; decisão levada ao dono, não tomada em silêncio.
+
+## ⛔ O RÓTULO QUE DIZIA "PRA SEMPRE" NUM CUPOM DE 3 MESES (08/12/2026, prova viva do Admin v3)
+A duração do cupom fica PENDENTE até o 1º ciclo pago (o trial não sabe quando ele começa), e a pendente mora como
+`descontoAte = NULL` — que pra `valorDaFatura` significa "pra sempre". O VALOR saía certo (79,20); a DESCRIÇÃO do
+checkout e da 1ª fatura (imutável!) dizia "desconto 20% pra sempre". Os testes verdes não olhavam o texto. Cura:
+`valorDoCheckout` ancora a pendente no próprio cálculo. **Lição:** estado "pendente" representado por NULL que já
+tem outro significado é o "ausência ≠ zero" de novo — o rótulo herdou o significado errado do NULL.
+
+## ⚠️ SONDA DE SMOKE QUE MENTIU 400 (08/12/2026) — zsh não quebra `$a` sem aspas
+`for a in "POST /rota"; do set -- $a; curl -X $1 …$2` no zsh: `$a` NÃO sofre word-split → `$1` = a string inteira,
+`$2` vazio → curl com método inválido e URL sem caminho → 400 nas 3 APIs novas. Direto, deram 401. *Sonda errada dá
+um vermelho tão convincente quanto um defeito real* — comparar com a irmã (`/regua` deu 401 na mesma hora) desmascarou.

@@ -163,6 +163,7 @@ versão por `mudarCatalogo`, nunca UPDATE); assinatura GUARDA o contratado. Cook
 `faturas_plataforma` única por empresa+ciclo; ⛔ "PAGA" só por `pagarFatura`/`ativarPeloCheckout`/`cortesiaNaFatura` (CHECK carimbo);
 retry só cartão, na MESMA fatura; D+15 suspende `sistema:cobranca` e só isso o pago desfaz. ASAAS = SANDBOX.
 **v2 (08/12):** cartão = token+últimos 4+bandeira; recusa classificada (`recusas.ts`, definitiva = 0 retry); régua é DADO
+**v3 (R141, 08/12):** Cupons = Sala 8 `/admin/sala-de-cupons`. Resgate = UMA porta (`redeemCoupon`: resgate+efeito na assinatura+rastro, 1 tx, awaitado; sem TRIAL não gasta). Benefício entra em fatura SÓ por `beneficiosDaAssinatura` (cupom com plano só no plano); duração ancora no 1º ciclo PAGO; checkout = `decidirCheckout` (0 → `ativarSemGateway`, CORTESIA); contrato guarda o CHEIO (`|cheio:`).
 (a fatura copia); estorno REABRE, nunca cancela; cliente lê `lerCobrancaDoCliente` (tela do suspenso paga a que SUSPENDEU).
 
 **VITEST EM SÉRIE (07/12)** — 2 rodadas simultâneas se apagam (o teardown global remove as empresas da OUTRA): vermelho de integração com rodada concorrente não é atribuível. Faxina: `sprints-historico.md` (07/12).
@@ -215,7 +216,6 @@ Next.js 16.2.4 (App Router) · TypeScript 5 strict · Prisma 5.22 · SQLite dev 
 
 - **PJ:** Sprint 0.5 + 1 + 3.0.4 + 5.0.4.0a/b/c1 + Gestão de Conta + Asaas 3A/B/C + Reformulação Conciliação Xero B.1/B.2/B.3/B.4 deployados.
 - **PF:** Fatia 1 (Fundação) + 2 (Cartão) + 3 (OFX+IA) + 3.5 (PDF Vision GATED) + 4 (Bridge PJ→PF) + Dashboard PF deployados.
-- **Recente (30/06-01/07):** Redesign Sócios Mercury/Ramp (nomenclatura "Retirada" nunca "Ponte") · Fluxo unificado retirada (aba "Retiradas pendentes" + convite pós-categorização) · CategoryCombobox unificado 14/16 telas · UI parear transferências (`/transferencias/parear` expõe `POST /api/transferencias/pair-pendentes` Sprint 1.7) · dashboard-summary aceita `?mes=` + fallback auto-detect último mês com dados · placeholder Fase B.3 conciliação vira link útil.
 - **Suite:** 6.029 testes verdes · TS strict 0.
 
 Contexto detalhado de qualquer sprint acima → `CLAUDE_HISTORY.md`.
