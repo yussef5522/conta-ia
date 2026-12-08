@@ -22,13 +22,18 @@ export async function lerCatalogoVigente(
   db: PrismaClient = defaultPrisma,
   agora: Date = new Date(),
 ): Promise<PlanoVigente[]> {
+  // ⛔ Sprint Admin 3 (07/12): o filtro de `ativo` mora DEPOIS da escolha da versão. Filtrar no WHERE
+  // fazia "desativar" (versão nova com ativo=false) RESSUSCITAR a versão ativa anterior, com o preço velho.
   const linhas = await db.planoCatalogo.findMany({
-    where: { ativo: true, validFrom: { lte: agora } },
+    where: { validFrom: { lte: agora } },
     orderBy: [{ codigo: 'asc' }, { validFrom: 'desc' }],
   })
+  const vistos = new Set<string>()
   const vigentes = new Map<PlanoId, PlanoVigente>()
   for (const l of linhas) {
-    if (!ehPlanoId(l.codigo) || vigentes.has(l.codigo)) continue // 1ª = a de maior validFrom
+    if (!ehPlanoId(l.codigo) || vistos.has(l.codigo)) continue // 1ª = a de maior validFrom
+    vistos.add(l.codigo)
+    if (!l.ativo) continue // a versão mais nova DIZ que o plano saiu de venda
     vigentes.set(l.codigo, {
       versaoId: l.id,
       codigo: l.codigo,

@@ -142,3 +142,30 @@
   .ulast { margin-left: 0; width: 100%; }
 }
 .linhaSaude { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+/* ⭐ SALA 4 — catálogo (Sprint Admin 3) · tokens POR VALOR do bloco "catálogo" da lei */
+.cat { display: grid; grid-template-columns: repeat(4, 1fr); gap: 13px; }
+.plan { border-radius: 18px; padding: 16px; box-shadow: var(--sh); background: #fff; position: relative; }
+.plan.dest { outline: 2.5px solid rgba(79,70,229,.35); background: linear-gradient(135deg,#fff,#F4F3FF); }
+.plan.fora { opacity: .62; }
+.plan .pn { font-size: 13px; font-weight: 800; letter-spacing: .05em; }
+.plan .pn input { font: inherit; letter-spacing: inherit; text-transform: uppercase; border: 1.5px dashed #C9CEDB; border-radius: 9px; padding: 2px 6px; background: #FBFBFD; width: 70%; }
+.plan .pr { display: flex; align-items: baseline; gap: 4px; margin-top: 8px; }
+.plan .pr input { width: 96px; font: 800 24px/1 inherit; letter-spacing: -.02em; color: var(--ink); border: 1.5px dashed #C9CEDB; border-radius: 9px; padding: 4px 8px; background: #FBFBFD; }
+.plan .pr .mo { font-size: 12px; color: var(--ink3); font-weight: 700; }
+.plan .anu { font-size: 11.5px; color: var(--ink2); margin-top: 6px; }
+.plan .anu b { color: #3730A3; }
+.plan ul { list-style: none; margin: 10px 0 0; padding: 0; font-size: 12px; color: var(--ink2); }
+.plan ul li { padding: 3px 0; display: flex; gap: 6px; align-items: center; }
+.plan ul li b { color: var(--ink); }
+.plan ul li input[type='number'] { width: 56px; font: inherit; font-weight: 800; border: 1.5px dashed #C9CEDB; border-radius: 7px; padding: 1px 5px; background: #FBFBFD; }
+.plan .vig { position: absolute; top: 12px; right: 12px; font-size: 9px; font-weight: 800; letter-spacing: .07em; background: var(--verbg); color: var(--ver); border-radius: 999px; padding: 3px 8px; }
+.plan .vig.mud { background: var(--ambbg); color: #92400E; }
+.plan .hist { margin-top: 8px; font-size: 10.5px; color: var(--ink3); line-height: 1.7; }
+.catfoot { display: flex; gap: 12px; align-items: center; margin-top: 13px; flex-wrap: wrap; font-size: 12.5px; }
+.catfoot .imp { background: linear-gradient(120deg,#FEF3C7,#FBE49B); border-radius: 12px; padding: 9px 13px; font-weight: 700; color: #92400E; }
+.catfoot .salvar { margin-left: auto; font-size: 13px; font-weight: 800; border-radius: 11px; padding: 10px 18px; background: linear-gradient(135deg,#34D399,#0E9F6E); color: #04281C; cursor: pointer; box-shadow: 0 5px 16px rgba(16,185,129,.4); border: 0; }
+.catfoot .salvar:disabled { opacity: .45; cursor: default; box-shadow: none; }
+.catfoot input[type='number'] { width: 46px; font: inherit; font-weight: 800; border: 1.5px dashed #C9CEDB; border-radius: 7px; padding: 1px 5px; background: #FBFBFD; }
+@media (max-width: 1100px) { .cat { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 760px) { .cat { grid-template-columns: 1fr; } .catfoot .salvar { margin-left: 0; width: 100%; } }

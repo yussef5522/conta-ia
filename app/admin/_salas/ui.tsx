@@ -8,14 +8,14 @@ export { s }
 const SALAS: Array<{ href: string | null; rotulo: string; breve?: string }> = [
   { href: '/admin/visao', rotulo: 'Visão' },
   { href: '/admin/empresas', rotulo: 'Empresas' },
-  { href: null, rotulo: 'Cobrança', breve: 'sprint 3' },
-  { href: null, rotulo: 'Catálogo', breve: 'sprint 4' },
+  { href: '/admin/cobranca', rotulo: 'Cobrança' },
+  { href: '/admin/catalogo', rotulo: 'Catálogo' },
   { href: '/admin/cupons', rotulo: 'Cupons' },
   { href: null, rotulo: 'Rastro', breve: 'sprint 4' },
   { href: '/admin/visao#saude', rotulo: 'Saúde' },
 ]
 
-export function Cockpit({ ativa, dono, children }: { ativa: 'Visão' | 'Empresas'; dono: string; children: React.ReactNode }) {
+export function Cockpit({ ativa, dono, children }: { ativa: 'Visão' | 'Empresas' | 'Cobrança' | 'Catálogo'; dono: string; children: React.ReactNode }) {
   return (
     <div className={s.raiz}>
       <div className={s.cock}>
