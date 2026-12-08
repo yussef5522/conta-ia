@@ -17,7 +17,7 @@
 import { describe, it, expect } from 'vitest'
 import { montarCasa, COBERTURA_MINIMA } from '../casa'
 import { sobrasDoPeriodo, type LinhaParaSobra } from '../sobra'
-import { montarCascata, CMV_SAUDAVEL } from '../cascata'
+import { montarCascata, CMV_SAUDAVEL, vendeuDosProdutos } from '../cascata'
 
 const linha = (o: Partial<LinhaParaSobra> & { chave: string; nome: string }): LinhaParaSobra => ({
   status: 'FICHA_OK', vendasQtd: 10, vendasValor: 1000, precoUsado: 100, precoOrigem: 'praticado',
@@ -52,7 +52,7 @@ function cenario(opts: { custoFixo: number | null; linhas?: LinhaParaSobra[]; co
 
 const cascataDe = (o: Parameters<typeof cenario>[0], cmvPorCompra: number | null = null) => {
   const { sobras, casa } = cenario(o)
-  return { c: montarCascata(casa, sobras, cmvPorCompra), casa, sobras }
+  return { c: montarCascata(casa, sobras, cmvPorCompra, vendeuDosProdutos(sobras)), casa, sobras }
 }
 
 const cartao = (c: ReturnType<typeof montarCascata>, qual: string) =>
@@ -272,7 +272,7 @@ describe('⛔⛔ A HONESTIDADE — o que o número NÃO é fica dito', () => {
       composicao: { casa: true, banco: true, compromissos: true },
       complementos: { custo: 9_255.55, ocorrenciasComCusto: 1000, ocorrenciasSemCusto: 1272 },
     })
-    const c = montarCascata(casa, sobras, null)
+    const c = montarCascata(casa, sobras, null, vendeuDosProdutos(sobras))
     const tudo = c.honestidade.explicacoes.map((e) => e.texto).join(' | ')
     expect(tudo).toContain('1272 ocorrências ainda sem ficha')
     expect(tudo).toContain('MÍNIMO')

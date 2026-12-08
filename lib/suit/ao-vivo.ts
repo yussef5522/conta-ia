@@ -143,6 +143,11 @@ export interface AoVivoDTO {
   feed: PedidoDTO[]
   taxaDia: { valorCent: number; taxaCent: number; liquidoCent: number } | null
   semana: { dia: string; totalCent: number | null; selo: 'conferido' | 'divergiu' | 'conferindo' | 'em andamento' | 'fechado'; hoje: boolean }[]
+  /**
+   * ⭐ R143 ① (08/12) — o MESMO dia da semana passada, ATÉ O MESMO MINUTO operacional (a régua
+   * do ritmo, uma semana só): é o "↑ 12% vs ter. passada" da tela de Vendas. `null` sem espelho.
+   */
+  mesmoDiaPassado: { dia: string; cent: number; pct: number | null } | null
 }
 
 const SELECT_PEDIDO = {
@@ -176,6 +181,9 @@ export async function montarAoVivo(db: PrismaClient, companyId: string, agora: D
   }
   const corte = minutoOperacional(agora)
   const r = reguaDoRitmo(anteriores, corte)
+  const d7 = somarDias(dia, -7)
+  const ant7 = anteriores.find((a) => a.dia === d7)
+  const cent7 = ant7 ? ant7.pedidos.filter((p) => contaNoVendido(p) && minutoOperacional(p.criado) <= corte).reduce((t, p) => t + p.valorCent, 0) : null
   const rt = ritmo(vendidoCent, r.tipicoCent)
 
   // curva (E2): o eixo é o DIA INTEIRO — união das horas com venda (7 dias) + régua + hoje
@@ -252,6 +260,7 @@ export async function montarAoVivo(db: PrismaClient, companyId: string, agora: D
     ticketCent: comVenda.length ? Math.round(vendidoCent / comVenda.length) : null,
     regua: { semanas: r.semanas, tipicoCent: r.tipicoCent, tipicoDiaCent: r.tipicoDiaCent, ritmoPct: rt.pct, alerta: rt.alerta },
     curva, canais: [...canaisM.values()].sort((a, b) => b.cent - a.cent), feed, taxaDia, semana,
+    mesmoDiaPassado: cent7 == null ? null : { dia: d7, cent: cent7, pct: cent7 > 0 ? (100 * (vendidoCent - cent7)) / cent7 : null },
   }
 }
 

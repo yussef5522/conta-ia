@@ -3,6 +3,7 @@
 // lote (beef, porção) baixa o PACK; matéria-prima/revenda baixa direto. Idempotente por dia
 // (reprocessar estorna as baixas anteriores e refaz — movimento é imutável). Só stock_.
 
+import { gravarVendaDoPdv, centavosPorMeioDaSuit, type FonteDoPdv } from '@/lib/vendas/venda-do-pdv'
 import type { PrismaClient } from '@prisma/client'
 import { prisma as defaultPrisma } from '@/lib/db'
 import { explodirReceita } from '@/lib/stock/explodir-receita'
@@ -276,7 +277,7 @@ export async function processarVendas(companyId: string, data: string, html: str
   // ⛔ ANTES de ler/gravar qualquer coisa: dia que a Suit já entregou não leva XLS por cima calado
   await exigirDiaSemApi(companyId, data, sobrescreverDiaDaApi, db)
   const { resultado } = await lerComQuarentena({ companyId, relatorio: 'PRODUTOS', html, data, userId }, parseSuitable, db)
-  const recibo = await gravarVenda(companyId, data, resultado.linhas, incluir, userId, db, confirmouSanidade, itensPendentes)
+  const recibo = await gravarVenda(companyId, data, resultado.linhas, incluir, userId, db, confirmouSanidade, itensPendentes, 'XLS')
   if (sobrescreverDiaDaApi) await marcarXlsPorCima(companyId, data, db)
   /**
    * ⭐ O Σ DO ARQUIVO passa a ser GUARDADO (08/10) — era a lacuna que o retrato achou.
@@ -340,7 +341,7 @@ function registrarSomaDaApi(companyId: string, data: string, linhas: LinhaVenda[
  */
 export async function processarLinhasDaApi(companyId: string, data: string, linhas: LinhaVenda[], db: PrismaClient = defaultPrisma, confirmouSanidade = false): Promise<ReciboVenda> {
   // ⛔ `confirmouSanidade` só chega true pela RESPOSTA do dono (lib/suit/dia-parado.ts) — o laço sempre passa false
-  const recibo = await gravarVenda(companyId, data, linhas, null, undefined, db, confirmouSanidade, [])
+  const recibo = await gravarVenda(companyId, data, linhas, null, undefined, db, confirmouSanidade, [], 'API')
   await registrarSomaDaApi(companyId, data, linhas, db)
   return recibo
 }
@@ -424,9 +425,15 @@ export async function reprocessarDia(companyId: string, data: string, userId: st
   return gravarVenda(companyId, data, linhas.map((l) => ({ produto: l.nomeSuitable, quantidade: l.quantidade, valorTotal: l.valorTotal })), null, userId, db, confirmouSanidade, itensPendentes)
 }
 
+/** quem entregou o dia, pelo REGISTRO: dia materializado pela Suit (e não sobrescrito por XLS) = API */
+async function fonteRegistradaDoDia(db: PrismaClient, companyId: string, data: string): Promise<FonteDoPdv> {
+  const m = await db.suitDiaMaterializado.findUnique({ where: { companyId_dia: { companyId, dia: data } }, select: { status: true } })
+  return m && m.status !== 'XLS_POR_CIMA' ? 'API' : 'XLS'
+}
+
 /** EXECUTA: cria/atualiza o import do dia (idempotente), estorna baixas anteriores e refaz,
  *  grava BAIXA_VENDA no ledger + as linhas (pra pendentes/reprocessar). */
-async function gravarVenda(companyId: string, data: string, linhas: LinhaVenda[], incluir: string[] | null, userId: string | undefined, db: PrismaClient = defaultPrisma, confirmouSanidade = false, itensPendentes: string[] = []): Promise<ReciboVenda> {
+async function gravarVenda(companyId: string, data: string, linhas: LinhaVenda[], incluir: string[] | null, userId: string | undefined, db: PrismaClient = defaultPrisma, confirmouSanidade = false, itensPendentes: string[] = [], fonte?: FonteDoPdv): Promise<ReciboVenda> {
   // ⭐ BLINDAGEM DO REPROCESSO: o produto que já tem ACERTO (ficha tardia) não entra no plano — o acerto é a baixa dele
   const jaExiste = await db.stockVendaImport.findUnique({ where: { companyId_data: { companyId, data: new Date(`${data}T12:00:00`) } }, select: { id: true } })
   const { acertados } = jaExiste ? await blindagemDoReprocesso(db, companyId, jaExiste.id) : { acertados: new Set<string>() }
@@ -437,6 +444,15 @@ async function gravarVenda(companyId: string, data: string, linhas: LinhaVenda[]
   if (plano.sanidade.precisaConfirmar && !confirmouSanidade) throw new SanidadeNaoConfirmadaError(plano.sanidade)
   const dataDate = new Date(`${data}T12:00:00`)
   const totalUnidades = linhas.reduce((s, l) => s + l.quantidade, 0)
+  /**
+   * ⭐⭐⭐ R142 (08/12) — a dona única: o dia do PDV vira VendaDiaria (origem PDV) DENTRO da mesma
+   * transação das linhas. O meio vem da SuitAPI quando é ela que entregou o dia; o XLS não
+   * diz o meio → OUTRO (nunca inventa). Reprocesso/lançamento sem `fonte`: quem entregou o dia
+   * é o registro do fechamento da Suit (`suit_dia_materializado`), não um palpite.
+   */
+  const fonteDoDia: FonteDoPdv = fonte ?? await fonteRegistradaDoDia(db, companyId, data)
+  const pesosDoMeio = fonteDoDia === 'API' ? await centavosPorMeioDaSuit(db, companyId, data) : null
+  const totalCentDoDia = linhas.reduce((s, l) => s + Math.round(l.valorTotal * 100), 0)
 
   const importId = await db.$transaction(async (tx) => {
     // import do dia (idempotente por data)
@@ -508,6 +524,7 @@ async function gravarVenda(companyId: string, data: string, linhas: LinhaVenda[]
     const mantidos = new Set(ativas.filter((b) => travados.has(b.itemId)).map((b) => b.itemId))
     const naoBaixaram = [...itensPendentes, ...[...travados.keys()].filter((id) => !mantidos.has(id))]
     await gravarLinhasDoImport(tx, companyId, imp.id, dataDate, linhas, nomesQueBaixam(plano, naoBaixaram))
+    await gravarVendaDoPdv(tx, companyId, data, totalCentDoDia, pesosDoMeio)
     return imp.id
   })
 

@@ -53,8 +53,9 @@ describe('resolveRegraRecebimento — vigência (bug dos dois mundos Tuna)', () 
     const r = resolveRegraRecebimento(regras, CACULA_IDS.stoneId, 'PIX', D('2026-08-15'))
     expect(r).toMatchObject({ diasUteisAtraso: 0, recebeSabDom: true, confirmado: true })
   })
-  it('Sicredi PIX ANTES de 12/08 (10/08) → DEFAULT + flag não-confirmado (a tela não olha antes)', () => {
-    const r = resolveRegraRecebimento(regras, CACULA_IDS.sicrediId, 'PIX', D('2026-08-10'))
+  // R145 (08/12): a vigência real (prod) é 01/08 — "antes" passa a ser 30/07
+  it('Sicredi PIX ANTES da vigência (30/07) → DEFAULT + flag não-confirmado (a tela não olha antes)', () => {
+    const r = resolveRegraRecebimento(regras, CACULA_IDS.sicrediId, 'PIX', D('2026-07-30'))
     expect(r.confirmado).toBe(false)
   })
   it('conta/meio sem regra → DEFAULT D+1 + flag', () => {

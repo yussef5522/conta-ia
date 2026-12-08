@@ -18,6 +18,7 @@
  * aqui, uma vez, e **passado** pras libs puras. Cada lib olhando o relógio seria N respostas
  * pra *"que dia é hoje"* — e na virada do dia elas discordariam entre si.
  */
+import { lerDiasDeVenda } from '@/lib/vendas/leitura-das-vendas'
 import type { PrismaClient } from '@prisma/client'
 import { prisma as defaultPrisma } from '@/lib/db'
 import { hojeBrasil, janelaDoMes, mesCorrente } from '@/lib/periodo/mes-corrente'
@@ -25,9 +26,7 @@ import { horaEmSaoPaulo } from '@/lib/datas/dia-sao-paulo'
 
 import { lerMargem } from '@/lib/margem/leitura'
 import { montarCascata } from '@/lib/margem/cascata'
-import { totaisDoPdvPorDia } from '@/lib/stock/vendas/total-do-pdv'
-import { whereCruzaOMes } from '@/lib/vendas/janela-mes'
-import { montarDias, mediaPorDiaDaSemana, type EntradaDoExtrato } from '@/lib/vendas/dia-a-dia'
+import { mediaPorDiaDaSemana } from '@/lib/vendas/dia-a-dia'
 import { whereDoStatus } from '@/lib/contas-pagar/escopo'
 /**
  * ⛔⛔ **"DE QUEM É ESTA CONTA A PAGAR?" TEM UM DONO — e ele não é `bankAccount.companyId`.**
@@ -207,57 +206,18 @@ export async function lerMesaDeOperacoes(
         falhas,
       ),
       /**
-       * ⭐ OS DIAS DE VENDA pelo MESMO caminho da tela de Vendas (`totaisDoPdvPorDia` +
-       * `whereCruzaOMes` + `montarDias`) — ⛔ a sobreposição é obrigatória: filtrar por
+       * ⭐ OS DIAS DE VENDA pelo MESMO caminho da tela de Vendas (desde 08/12: `lerDiasDeVenda`,
+       * a dona única — antes `totaisDoPdvPorDia` + `whereCruzaOMes` + `montarDias`) — ⛔ a sobreposição é obrigatória: filtrar por
        * pertencimento esconde o bloco de fim de semana INTEIRO (foram R$ 43.106,03 invisíveis
        * em 25/08).
        */
       porta(
         'a média por dia da semana',
-        async () => {
-          const [pdv, vs, primeira] = await Promise.all([
-            totaisDoPdvPorDia(empresaId, desdeHistoria, dt(hoje), db),
-            db.vendaDiaria.findMany({
-              where: { companyId: empresaId, ...whereCruzaOMes(desdeHistoria, dt(hoje)) },
-              orderBy: { dataCompetencia: 'asc' },
-              select: {
-                dataCompetencia: true,
-                dataCompetenciaFim: true,
-                meio: true,
-                valorLiquido: true,
-              },
-            }),
-            db.regraRecebimento.findFirst({
-              where: { companyId: empresaId },
-              orderBy: { vigenteDe: 'asc' },
-              select: { vigenteDe: true },
-            }),
-          ])
-          const extrato: EntradaDoExtrato[] = vs.map((v) => ({
-            dia: dia(v.dataCompetencia),
-            fim: dia(v.dataCompetenciaFim),
-            total: v.valorLiquido,
-            meio: v.meio,
-          }))
-          return montarDias({
-            de: dia(desdeHistoria),
-            ate: dia(new Date(dt(hoje).getTime() - DIA_MS)),
-            pdv: new Map(
-              [...pdv].map(([k, v]) => [
-                k,
-                {
-                  vendeu: v.vendeu,
-                  unidades: v.unidades,
-                  produtos: v.produtos,
-                  complementos: v.complementos,
-                },
-              ]),
-            ),
-            extrato,
-            hoje,
-            moduleInicio: primeira ? dia(primeira.vigenteDe) : null,
-          })
-        },
+        /**
+         * ⭐⭐⭐ R142 (08/12) — pela PORTA da dona única (`lerDiasDeVenda`), a MESMA da tela de
+         * Vendas: PDV/extrato/manual saem da VendaDiaria; a sobreposição do bloco é dela.
+         */
+        async () => (await lerDiasDeVenda(db, empresaId, dia(desdeHistoria), dia(new Date(dt(hoje).getTime() - DIA_MS)), hoje)).dias,
         falhas,
       ),
       /**
@@ -336,7 +296,7 @@ export async function lerMesaDeOperacoes(
     ? montarPregao({
         rotuloDoPeriodo: margem.janela.rotuloCurto,
         casa: margem.casa,
-        cascata: montarCascata(margem.casa, margem.sobras, margem.cmvPorCompra),
+        cascata: montarCascata(margem.casa, margem.sobras, margem.cmvPorCompra, margem.vendidoDaVenda),
         ontem: margem.linhaDeChegada,
         medias,
         hoje,

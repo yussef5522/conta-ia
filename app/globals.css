@@ -1293,6 +1293,45 @@
   padding: 1px 8px;
 }
 
+/* ─────────────────────────────────────────────────────────────────────────────
+   ⭐⭐⭐ R143 — A PELE VIVA DA TELA DE VENDAS (08/12/2026)
+   Lei: `docs/vendas-referencia-v1.html` (v1 APROVADA, pentes 19:59 e 20:05). Cor POR SIGNIFICADO:
+   índigo/violeta = venda · verde = dinheiro no banco · âmbar = atenção/prazo · dourado = recorde ·
+   rosa = queda/taxa. Hero com gradiente, nunca uma fileira toda branca.
+   ⛔ Os valores CLAROS são os da lei, VERBATIM — o guard `vendas-pele-viva.test.ts` ABRE a lei e
+   confere token a token. O escuro inverte fundo↔tinta (a regra 50↔800 da fundação).
+   ───────────────────────────────────────────────────────────────────────────── */
+:root {
+  --vnd-cartao: #FFFFFF; --vnd-tinta: #10131C; --vnd-tinta2: #444B5E; --vnd-tinta3: #8A92A6; --vnd-linha: #E7E9F0;
+  --vnd-sobe: #0E9F6E; --vnd-sobe-bg: #E7F6EF;
+  --vnd-prazo: #B45309; --vnd-prazo-bg: #FDF1DF;
+  --vnd-queda: #BE123C; --vnd-queda-bg: #FCE9EE;
+  --vnd-venda: #4F46E5; --vnd-venda-bg: #EEF0FD; --vnd-venda-ink: #3730A3;
+  --vnd-hero-de: #4F46E5; --vnd-hero-ate: #7C3AED; --vnd-hero-rotulo: #C7CCF4; --vnd-hero-sub: #D8DCF9;
+  --vnd-banco-de: #E9F9F1; --vnd-banco-ate: #D4F2E3; --vnd-banco-borda: #BFE8D4; --vnd-banco-ink: #0B7A55;
+  --vnd-ouro-de: #FFF7E0; --vnd-ouro-ate: #FDE9C2; --vnd-ouro-borda: #F3DCA4; --vnd-ouro-ink: #92400E;
+  --vnd-hoje-de: #10131C; --vnd-hoje-ate: #232A44; --vnd-hoje-rotulo: #9AA3C0; --vnd-hoje-m: #C7CDE2; --vnd-pulso: #34D399;
+  --vnd-barra: #C9D2F2; --vnd-barra-fds: #8EA0F0; --vnd-barra-hov-de: #6366F1; --vnd-barra-hov-ate: #312E81; --vnd-recorde: #FBBF24;
+  --vnd-trilho: #EDEFF5; --vnd-d7: #E3E7F4; --vnd-pn: #F8F9FC; --vnd-inf: #EEF0F6; --vnd-fato: #6D28D9; --vnd-tipico: #7C3AED;
+  --vnd-sombra: 0 1px 2px rgba(16,19,28,.06), 0 4px 14px rgba(16,19,28,.05);
+  --vnd-hero-sombra: 0 10px 30px rgba(79,70,229,.35);
+}
+.dark {
+  --vnd-cartao: #161A24; --vnd-tinta: #EEF0F7; --vnd-tinta2: #C3C8D6; --vnd-tinta3: #8A92A6; --vnd-linha: #2A3040;
+  --vnd-sobe: #34D399; --vnd-sobe-bg: #0C2E24;
+  --vnd-prazo: #F59E0B; --vnd-prazo-bg: #352508;
+  --vnd-queda: #FB7185; --vnd-queda-bg: #3A1520;
+  --vnd-venda: #818CF8; --vnd-venda-bg: #23264F; --vnd-venda-ink: #C7CBFF;
+  --vnd-hero-de: #4338CA; --vnd-hero-ate: #6D28D9; --vnd-hero-rotulo: #C7CCF4; --vnd-hero-sub: #D8DCF9;
+  --vnd-banco-de: #0C2E24; --vnd-banco-ate: #0A3A2B; --vnd-banco-borda: #155E45; --vnd-banco-ink: #6EE7B7;
+  --vnd-ouro-de: #352508; --vnd-ouro-ate: #45300A; --vnd-ouro-borda: #6B4A10; --vnd-ouro-ink: #FCD38D;
+  --vnd-hoje-de: #0B0E16; --vnd-hoje-ate: #1A2036; --vnd-hoje-rotulo: #9AA3C0; --vnd-hoje-m: #C7CDE2; --vnd-pulso: #34D399;
+  --vnd-barra: #3A4170; --vnd-barra-fds: #6F7FE0; --vnd-barra-hov-de: #818CF8; --vnd-barra-hov-ate: #4338CA; --vnd-recorde: #FBBF24;
+  --vnd-trilho: #262C3B; --vnd-d7: #2A3044; --vnd-pn: #1C2130; --vnd-inf: #262C3B; --vnd-fato: #C4B5FD; --vnd-tipico: #A78BFA;
+  --vnd-sombra: 0 1px 2px rgba(0,0,0,.4), 0 4px 14px rgba(0,0,0,.3);
+  --vnd-hero-sombra: 0 10px 30px rgba(67,56,202,.45);
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════════════════════
    ⭐⭐ O TOPO (FRENTE C de 14/10/2026) — cópia 1:1 do `.topo` de
    `docs/cara-do-sistema-referencia.html`, a referência aprovada pelo dono em 14/10.
@@ -1480,4 +1519,3 @@
     transform: translateX(-50%);
   }
 }
-

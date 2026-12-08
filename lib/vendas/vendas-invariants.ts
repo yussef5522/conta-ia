@@ -152,8 +152,10 @@ async function checkConsistenciaCaixa(
   inicio: Date,
 ): Promise<VendaInvariantFail[]> {
   const out: VendaInvariantFail[] = []
+  // ⭐ R142 (08/12): a ponte Vendas×Caixa é a do EXTRATO — a linha do PDV (e a manual) não
+  //    tem transação de origem e mediria o dinheiro duas vezes.
   const linhasDb = await db.vendaDiaria.findMany({
-    where: { companyId, dataCompetenciaFim: { gte: inicio } },
+    where: { companyId, origem: 'EXTRATO_INFERIDO', dataCompetenciaFim: { gte: inicio } },
     include: { origens: { select: { transactionId: true, valor: true } } },
   })
   if (linhasDb.length === 0) return out

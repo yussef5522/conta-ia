@@ -219,8 +219,11 @@ describe('⛔⛔⛔ as duas telas, a mesma definição', () => {
     expect(central, 'a central voltou a definir "vendeu" na mão').not.toMatch(/vProd\s*\+\s*vComp/)
     expect(central, 'e consome o `vendeu` da porta').toMatch(/t\?\.vendeu/)
 
+    // ⭐ R142/R143 (08/12): a rota delega à lib da tela, que lê pela porta da dona única
     const rota = semComentarios(
-      readFileSync(join(process.cwd(), 'app/api/empresas/[id]/vendas/route.ts'), 'utf8'),
+      readFileSync(join(process.cwd(), 'app/api/empresas/[id]/vendas/route.ts'), 'utf8') + '\n' +
+      readFileSync(join(process.cwd(), 'lib/vendas/tela-de-vendas.ts'), 'utf8') + '\n' +
+      readFileSync(join(process.cwd(), 'lib/vendas/leitura-das-vendas.ts'), 'utf8'),
     )
     expect(usosDe(rota, 'totaisDoPdvPorDia'), 'a tela de Vendas consome o MESMO dono')
       .toBeGreaterThan(0)

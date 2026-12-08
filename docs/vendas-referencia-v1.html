@@ -1,0 +1,485 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<title>VENDAS (um número só) — referência v1 APROVADA</title>
+<!--
+═══════════════════════════════════════════════════════════════════════════════
+VENDAS — ARQUIVO-LEI (referência v1) · 08/12/2026
+Campanha aberta pelo dono em 08/12 15:00 e elevada às 19:38: "revisar
+tudo e refazer do zero, algo do maior nível que o mundo já viu... me
+entrega o melhor do mundo". Régua dupla do dono: ZERO prosa (15:25) e
+ZERO deserto (19:38) — rótulo curto, dado denso, ⓘ.
+Dossiê de 19:50 (só leitura) é a BASE REAL abaixo. Líderes estudados:
+Square (resumo/tendências/meios, top itens, filtro por hora), Shopify
+(hoje × ontem com % em cada cartão, Live View desde a meia-noite,
+ticket médio, 4 métricas da Home). O nosso órgão que eles NÃO têm: a
+PONTE DO BALCÃO AO BANCO (extrato conciliado ao lado do PDV).
+Pente de 08/12 19:59: ① "do balcão ao banco pode tirar ou melhorar
+BASTANTE — muito texto, cara de sistema fraco" → virou CASCATA
+(waterfall de CFO): 6 colunas, rótulo de UMA palavra, número em cima,
+ZERO frase; a explicação inteira mora no ⓘ; baseline do eixo declarada
+(480k) porque cascata de ajustes não começa em zero — os valores estão
+escritos. ② "tá tudo branco, sem vida — dá mais cor, olha a tela dos
+gigantes" → PELE VIVA: cor POR SIGNIFICADO (índigo/violeta = venda ·
+verde = dinheiro no banco · âmbar = atenção/prazo · dourado = recorde ·
+rosa = queda/taxa), hero com gradiente, nunca uma fileira toda branca.
+Pente de 08/12 20:05: ① a cascata "não dá pra entender nada" (2ª
+tentativa do órgão) → SAI DA TELA. A ponte do balcão ao banco vira
+PAINEL NO CLIQUE: o cartão verde "CAIU NO BANCO" ganha "do balcão ao
+banco →" e só quem clica vê a anatomia (os mesmos números provados ao
+centavo). No lugar dela entra HOJE POR HORA (barras por hora do dia,
+pico aceso — a SuitAPI já tem a hora de cada pedido; órgão do Square).
+② O gráfico do mês fala no toque: MOUSE EM CIMA mostra o valor do dia
+(tooltip); CLIQUE abre o dia embaixo; no celular, segurar mostra o
+valor e tocar abre. Desenhado aberto no dia 16.
+v1 APROVADA pelo dono em 08/12 20:07 ("ok vamos fazer"), após 2 rodadas
+de pente (19:59 e 20:05) — R142 + R143 + R144 + R145 + R146.
+
+R142 — UM NÚMERO SÓ (a dona única). VendaDiaria responde "quanto vendi
+      por dia" para TODAS as telas.
+      ① O PDV passa a ESCREVER nela: materializarDia/baixa do XLS fazem
+        upsert com origem PDV (XLS: dia sem hora/meio; SuitAPI: com
+        meio real por pagamento). O deleteMany do recompute respeita
+        origem: só re-cria EXTRATO_INFERIDO — linha PDV fica.
+      ② O extrato segue escrevendo via perfil (origem EXTRATO), como
+        hoje. No dia coberto pelos DOIS, o PDV é o "vendido" e o
+        extrato vira o "recebido" — a tela mostra os dois lados e a
+        diferença (taxa/prazo), nunca esconde um.
+      ③ Quem lê VendaDiaria passa a ser: tela Vendas, Mesa, central de
+        import E a margem ("Vendeu" da cascata). DRE e fluxo de caixa
+        NÃO mudam: eles são o lado do dinheiro (caixa/competência) — a
+        PONTE explica a diferença, ninguém "corrige" ninguém.
+      ④ PASSADO NÃO SE REPROCESSA: a virada é de leitura e de novos
+        gravados; nenhuma VendaDiaria histórica é apagada fora da
+        régua de origem acima.
+
+R143 — A TELA VIVA (nível mundial; R95: os 8 órgãos atuais atravessam
+      — mês até agora · no ritmo fecha em · melhor dia ★ · semana ·
+      vendido/recebido/a caminho · calendário · como entrou · dia
+      típico). Os órgãos, todos rótulo+número+ⓘ:
+      ① HOJE AO VIVO: vendido até HH:MM · pedidos · ticket, contra a
+        MESMA terça passada (%) — Caçula pela SuitAPI (2 min); Profit
+        pelo extrato D+0 do dia.
+      ② O número do período GRANDE com % contra o período anterior
+        (verde/vermelho) — padrão Shopify, em todo cartão.
+      ③ Gráfico do período dia a dia (barras; fim de semana aceso;
+        hoje pulsando). MOUSE EM CIMA = valor do dia no balão; CLIQUE
+        = o dia abre embaixo; celular: segurar = balão, tocar = abre.
+      ④ COMO ENTROU com % por meio (PIX · cartão · dinheiro) — meio da
+        VENDA (R144), nunca da conta.
+      ⑤ O DIA TÍPICO (média seg→dom) + MELHOR DIA ★ + SEMANA.
+      ⑥ NO RITMO FECHA EM (projeção) — cartão atual, mantido.
+      ⑦ A PONTE NO CLIQUE: "CAIU NO BANCO" leva "do balcão ao banco →"
+        — abre painel com PDV → taxas → VENDA → prazo → BANCO (os
+        números provados ao centavo). NUNCA fixo na tela principal.
+      ⑦b HOJE POR HORA: barras por hora (SuitAPI tem a hora de cada
+        pedido), pico aceso — "que horas a casa enche" num olhar.
+      ⑧ TOP PRODUTOS do período (stock_venda_linha, Caçula já tem).
+      ⑨ CONFERÊNCIA DIA A DIA: cada dia com venda ganha o selo
+        banco×PDV (✓ bate · taxa esperada · ⚠ furo) — clicar abre.
+      ⑩ PERFIL DE RECEBIMENTO na tela (R145).
+      ⑪ Estado nunca é buraco: sem PDV, os órgãos de hora/ticket/
+        produto mostram a PORTA ("ligar os relatórios do caixa") com o
+        que acende ao ligar; extrato atrasado mostra "extrato até DD/MM
+        — importar ⚠".
+      ⑫ EXCLUIR existe: venda lançada à mão pode ser excluída (com
+        rastro); linha de PDV/extrato se corrige pela origem, nunca
+        some no escuro.
+
+R144 — O MEIO É DA VENDA, NÃO DA CONTA (cura do PIX da Profit).
+      ① O recompute olha primeiro a transação (categoria/descritor:
+        "Receita Pix" → PIX; "Receita Cartão" → CARTAO); só sem sinal
+        usa a regra da conta. Os 3.495,36 de PIX da Profit (43
+        lançamentos em nov) param de virar "cartão".
+      ② Na Caçula com SuitAPI, o meio vem do PAGAMENTO real do pedido.
+      ③ UM mapa de rótulo só (PIX · cartão · dinheiro · outros, com
+        acento): morrem o toLowerCase sem til e o 3º mapa FORMA_META.
+      ④ Backfill AUTORIZADO e cirúrgico: re-rotular o MEIO das linhas
+        EXTRATO_INFERIDO da Profit cuja transação diga o meio — valor,
+        dia e vínculos intocados (só o campo meio).
+
+R145 — O PERFIL GANHA PORTA NA TELA. As regras vivas (conta · meio ·
+      D+N · sáb/dom · vigência) aparecem e se editam na tela de
+      Vendas, com rastro (quem · quando · de→para) e recompute
+      declarado ao salvar (nunca silencioso). Regra nova nasce com
+      vigência explícita. FeriadoMunicipal continua FICHADO (tabela
+      vazia, ninguém lê — não entra agora). Divergência builder
+      (12/08) × prod (01/08) na vigência da Caçula: reconciliar no
+      sprint, decidindo pelo PROD e corrigindo o builder.
+
+R146 — RELATÓRIO NÃO MENTE. "Categorias · Receitas" para de somar
+      crédito cru: passa pela MESMA régua da DRE (EFFECTED, sem
+      transferência, sem par de empréstimo, sem OFX consumido, com
+      categoria). Morrem as mentiras medidas: Caçula nov 1.184.081,06
+      (608.600,00 da renovação do capital de giro + 10.083,14 de
+      aporte dentro de "Receitas") e Profit nov 208.455,58 (77.595,09
+      de transferência + 129,90 sem categoria). Receita sem categoria
+      não soma em silêncio: vira linha "dar nome ⚠" que aponta pra
+      mesa.
+
+BASE REAL (dossiê 08/12 19:50, prod):
+- Caçula nov: PDV 556.268,27 · VendaDiaria 522.387,73 · caiu no banco
+  565.397,92 · DRE compet. 564.790,92. Pontes ao centavo:
+  556.268,27 − 33.880,54 (complementos/taxas fora do PDV-produtos) =
+  522.387,73; 565.397,92 − 59.318,05 (créditos de nov que eram venda
+  de out) + 16.307,86 (créditos de dez que eram venda de nov) =
+  522.387,73; cofre: −3.124,00 (01/11→out) +2.517,00 (01/12→nov) =
+  DRE 564.790,92.
+- Caçula nov por meio (VendaDiaria): PIX 260.373,14 · CARTAO
+  183.371,91 · DINHEIRO 78.642,68 (Σ = 522.387,73).
+- Caçula out: 593.475,12 → nov 522.387,73 = −12,0%.
+- Profit nov: 130.730,59 (= Receita Cartão 127.235,23 + Receita Pix
+  3.495,36), 19 dias EXTRATO + 11 SEM_DADO; dez: ZERO em tudo —
+  extrato das 2 contas termina em 30/11 (clique do dono: importar).
+- VendaDiaria: 1 escritor (recompute), links Σ = valor ao centavo,
+  origem só EXTRATO_INFERIDO em prod, sem hora, quantidade/valorBruto
+  nunca preenchidos, sem unique (companyId+dataCompetencia+meio+tipo:
+  candidata a unique ADITIVA no sprint).
+- SuitAPI (Caçula): hora, tipo de pagamento e unitário já chegam a
+  cada 2 min (suit_pedido/suit_pagamento) — hoje só ao-vivo/guarda
+  leem o meio. XLS PRODUTOS: Produto|Quantidade|Valor Extra|Valor
+  total, sem data no arquivo (o dono informa), sem hora, sem meio.
+- Perfis vivos: Caçula 4 regras (banrisul CARTAO D+1 · sicredi PIX
+  D+1 · stone PIX D+0 sáb/dom · dinheiro D+1) · Profit 2 (sicredi e
+  banrisul CARTAO D+0 sáb/dom, vigência 01/07). Zero tela/API hoje.
+═══════════════════════════════════════════════════════════════════════════════
+-->
+<style>
+:root{--ink:#10131C;--ink2:#444B5E;--ink3:#8A92A6;--line:#E7E9F0;
+--ver:#0E9F6E;--verbg:#E7F6EF;--amb:#B45309;--ambbg:#FDF1DF;--ros:#BE123C;--rosbg:#FCE9EE;
+--ind:#4F46E5;--indbg:#EEF0FD;--sh:0 1px 2px rgba(16,19,28,.06),0 4px 14px rgba(16,19,28,.05)}
+*{box-sizing:border-box;margin:0}
+body{font-family:ui-sans-serif,-apple-system,'Segoe UI',Roboto,Inter,sans-serif;background:#F1F2F6;color:var(--ink);padding:24px;font-size:13px}
+.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:1560px;margin:0 auto}
+.vband{display:flex;gap:10px;align-items:center;margin-bottom:14px}
+.vpill{font-size:10.5px;font-weight:800;letter-spacing:.08em;background:var(--ink);color:#fff;border-radius:999px;padding:4px 11px}
+.card{background:#fff;border-radius:18px;box-shadow:var(--sh);padding:15px 17px;margin-bottom:12px}
+.inf{display:inline-flex;width:15px;height:15px;border-radius:50%;background:#EEF0F6;color:var(--ink3);font-size:9.5px;font-weight:800;align-items:center;justify-content:center;cursor:help;flex:0 0 auto}
+.amo{font-size:9px;font-weight:800;color:var(--ink3);background:#EEF0F6;border-radius:999px;padding:2px 7px;white-space:nowrap}
+.tchip{font-size:10.5px;font-weight:800;border-radius:999px;padding:7px 12px;background:#fff;border:1.5px solid var(--line);cursor:pointer;white-space:nowrap}
+.tchip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.up{color:var(--ver);font-weight:800}.dn{color:var(--ros);font-weight:800}
+.bl{font-size:10px;font-weight:800;letter-spacing:.08em;color:var(--ink3)}
+.fact{font-size:10.5px;font-weight:800;color:#6D28D9;cursor:pointer;white-space:nowrap}
+/* pele viva (pente 19:59) */
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:7px;flex:0 0 auto}
+.k.hero{background:linear-gradient(135deg,#4F46E5,#7C3AED);color:#fff;box-shadow:0 10px 30px rgba(79,70,229,.35)}
+.k.hero .kl{color:#C7CCF4}
+.k.hero .ks{color:#D8DCF9}
+.k.hero .pill{display:inline-block;background:rgba(255,255,255,.16);border-radius:999px;padding:3px 10px;font-size:11px;font-weight:800}
+.k.verde{background:linear-gradient(135deg,#E9F9F1,#D4F2E3);border:1px solid #BFE8D4}
+.k.verde .kv{color:#0B7A55}
+.k.ouro{background:linear-gradient(135deg,#FFF7E0,#FDE9C2);border:1px solid #F3DCA4}
+.k.ouro .kv{color:#92400E}
+.k.ritmo{border:1.5px dashed #C7CCF4}
+/* cascata do balcão ao banco */
+.wf{display:flex;gap:10px;align-items:flex-end;height:128px;padding:16px 4px 18px}
+.wfc{flex:1;position:relative;min-width:0;height:100%}
+.wfc .b{position:absolute;left:0;right:0;border-radius:7px 7px 2px 2px}
+.wfc i{position:absolute;left:-14px;right:-14px;text-align:center;font-style:normal;font-size:10.5px;font-weight:800;color:var(--ink)}
+.wfc u{position:absolute;bottom:-16px;left:-14px;right:-14px;text-align:center;text-decoration:none;font-size:8.5px;font-weight:800;letter-spacing:.05em;color:var(--ink3)}
+/* topo */
+.top{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.hoje{display:flex;gap:16px;align-items:baseline;background:linear-gradient(135deg,#10131C,#232A44);color:#fff;border-radius:16px;padding:12px 18px;margin-left:auto}
+.hoje .hl{font-size:9.5px;font-weight:800;letter-spacing:.08em;color:#9AA3C0}
+.hoje b{font-size:19px;letter-spacing:-.01em}
+.hoje .m{font-size:12px;color:#C7CDE2;font-weight:700}
+.pulse{display:inline-block;width:7px;height:7px;border-radius:50%;background:#34D399;margin-right:6px;animation:pu 1.6s infinite}
+@keyframes pu{0%,100%{opacity:1}50%{opacity:.35}}
+/* grid dos cartões */
+.kgrid{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:12px;margin-bottom:12px}
+.k{background:#fff;border-radius:16px;box-shadow:var(--sh);padding:13px 16px}
+.k .kl{font-size:9.5px;font-weight:800;letter-spacing:.08em;color:var(--ink3)}
+.k .kv{font-size:26px;font-weight:800;letter-spacing:-.02em;margin-top:3px}
+.k .kv.big{font-size:34px}
+.k .ks{font-size:11px;color:var(--ink3);font-weight:700;margin-top:2px}
+/* gráfico mês */
+.mbars{display:flex;gap:3px;align-items:flex-end;height:120px;padding:18px 2px 16px}
+.mb{flex:1;background:#C9D2F2;border-radius:4px 4px 1px 1px;position:relative;min-width:0}
+.mb.fds{background:linear-gradient(180deg,#8EA0F0,#4F46E5)}
+.mb.best{background:linear-gradient(180deg,#FBBF24,#B45309)}
+.mb u{position:absolute;bottom:-14px;left:-4px;right:-4px;text-align:center;text-decoration:none;font-size:7.5px;font-weight:700;color:var(--ink3)}
+.mb i{position:absolute;top:-14px;left:-14px;right:-14px;text-align:center;font-style:normal;font-size:8px;font-weight:800;color:var(--ink2);display:none}
+.mb.best i,.mb.hov i{display:block}
+.tip{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:10px;padding:7px 11px;font-size:11px;font-weight:800;white-space:nowrap;box-shadow:0 8px 20px rgba(16,19,28,.35);z-index:3}
+.tip::after{content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);border:5px solid transparent;border-top-color:var(--ink)}
+.mb.hov{background:linear-gradient(180deg,#6366F1,#312E81)}
+/* linha de 3 painéis */
+.p3{display:grid;grid-template-columns:1.15fr 1fr 1.25fr;gap:12px;margin-bottom:12px}
+.meio{display:flex;flex-direction:column;gap:8px}
+.meio .m1{display:flex;gap:9px;align-items:center;font-size:12.5px;font-weight:700}
+.meio .ml{width:72px;flex:0 0 auto}
+.meio .tr{flex:1;height:9px;border-radius:99px;background:#EDEFF5;overflow:hidden}
+.meio .tr i{display:block;height:100%;border-radius:99px}
+.meio .pc{width:46px;text-align:right;flex:0 0 auto}
+.meio .vv{width:92px;text-align:right;flex:0 0 auto;font-weight:800}
+.dt7{display:flex;gap:6px;align-items:flex-end;height:86px;padding:14px 0 14px}
+.d7{flex:1;background:#E3E7F4;border-radius:5px 5px 2px 2px;position:relative}
+.d7.on{background:linear-gradient(180deg,#8EA0F0,#4F46E5)}
+.d7 u{position:absolute;bottom:-14px;left:0;right:0;text-align:center;text-decoration:none;font-size:8.5px;font-weight:800;color:var(--ink3)}
+.d7 i{position:absolute;top:-13px;left:-8px;right:-8px;text-align:center;font-style:normal;font-size:8px;font-weight:800;color:var(--ink2)}
+/* balcão ao banco */
+.ponte{display:flex;gap:0;align-items:stretch;margin-top:6px}
+.pn{flex:1;text-align:center;padding:10px 6px;border-radius:12px;background:#F8F9FC}
+.pn b{display:block;font-size:16px;letter-spacing:-.01em}
+.pn .pl{font-size:9px;font-weight:800;letter-spacing:.06em;color:var(--ink3);margin-bottom:3px}
+.pn .ps{font-size:9.5px;color:var(--ink3);font-weight:700;margin-top:2px}
+.px{display:flex;flex-direction:column;justify-content:center;padding:0 7px;color:var(--ink3);font-size:14px}
+.px small{font-size:8.5px;font-weight:800;text-align:center;line-height:1.3}
+.pn.ok{background:var(--verbg)}.pn.ok b{color:var(--ver)}
+.pn.src b{color:#3730A3}
+/* listas */
+.lrow{display:grid;grid-template-columns:96px 1fr 120px 150px;gap:10px;align-items:center;padding:8px 6px;border-bottom:1px solid var(--line);font-size:12.5px}
+.lrow:last-child{border:0}
+.lrow .d{font-weight:800}
+.lrow .v{font-weight:800;text-align:right}
+.badge{font-size:10px;font-weight:800;border-radius:999px;padding:4px 10px;white-space:nowrap;display:inline-block}
+.b-ok{background:var(--verbg);color:var(--ver)}.b-at{background:var(--ambbg);color:#92400E}.b-ab{background:var(--indbg);color:#3730A3}
+.tp{display:flex;gap:9px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--line);font-size:12.5px;font-weight:700}
+.tp:last-child{border:0}
+.tp .n{width:18px;color:var(--ink3);font-weight:800;flex:0 0 auto}
+.tp .tr{flex:1;height:7px;border-radius:99px;background:#EDEFF5;overflow:hidden}
+.tp .tr i{display:block;height:100%;background:linear-gradient(90deg,#8EA0F0,#4F46E5);border-radius:99px}
+.tp b{width:88px;text-align:right;flex:0 0 auto}
+.pline{display:flex;gap:9px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:12.5px;font-weight:700}
+.pline:last-child{border:0}
+.pline .tag{font-size:10px;font-weight:800;border-radius:999px;padding:4px 10px;background:var(--verbg);color:var(--ver);white-space:nowrap}
+.est{display:flex;gap:8px;align-items:center;background:#F8F9FC;border-radius:12px;padding:9px 13px;font-size:11.5px;font-weight:800}
+</style></head><body><div class="wrap">
+
+<div class="vband">
+  <span class="vpill">VENDAS — REFERÊNCIA V1</span>
+  <span class="amo">números reais do dossiê 08/12 · "~" = amostra</span>
+</div>
+
+<!-- topo: empresa · período · HOJE AO VIVO -->
+<div class="card"><div class="top">
+  <span class="tchip on">caçula mix ⌄</span>
+  <span class="tchip num">novembro ⌄</span>
+  <span class="tchip num">dia · semana · mês · 📅</span>
+  <span class="inf">ⓘ</span>
+  <div class="hoje num"><span><span class="pulse"></span><span class="hl">HOJE · ATÉ 19:50</span><br><b>R$ 14.820 <span class="amo">~</span></b> <span class="up">↑ 12% vs ter. passada</span></span>
+    <span><span class="hl">PEDIDOS</span><br><span class="m">412 ~ · ticket 35,97 ~</span></span>
+    <span><span class="hl">AGORA</span><br><span class="m">18 abertos ~ · pico 19h ~</span></span>
+  </div>
+</div></div>
+
+<!-- cartões do período -->
+<div class="kgrid num">
+  <div class="k hero"><div class="kl">VENDEU · NOVEMBRO</div><div class="kv big">R$ 522.387,73</div><div class="ks"><span class="pill">↓ 12,0% vs outubro</span> · 593.475,12</div></div>
+  <div class="k verde"><div class="kl">CAIU NO BANCO · NOV</div><div class="kv">565.397,92</div><div class="ks">conciliado ✓ · <span class="fact">do balcão ao banco →</span></div></div>
+  <div class="k ouro"><div class="kl">MELHOR DIA ★</div><div class="kv">31.240 <span class="amo">~</span></div><div class="ks">sáb 29/11</div></div>
+  <div class="k ritmo"><div class="kl">NO RITMO FECHA EM</div><div class="kv">—</div><div class="ks">mês fechado · em dez: projeção viva</div></div>
+</div>
+
+<!-- gráfico do mês -->
+<div class="card">
+  <div style="display:flex;gap:8px;align-items:center"><span class="dot" style="background:#4F46E5"></span><span class="bl">NOVEMBRO · DIA A DIA</span><span class="amo">~ alturas de amostra</span><span style="flex:1"></span><span class="bl">SEMANA ATUAL <b style="color:var(--ink)">128.4xx ~</b> · VENDIDO <b style="color:var(--ink)">522.387,73</b> · RECEBIDO <b style="color:var(--ink)">548.1xx ~</b> · A CAMINHO <b style="color:var(--ink)">17.2xx ~</b></span></div>
+  <div class="mbars">
+    <div class="mb" style="height:42%"><u>1</u></div><div class="mb fds" style="height:74%"><u>2</u></div><div class="mb" style="height:38%"><u>3</u></div><div class="mb" style="height:35%"><u>4</u></div><div class="mb" style="height:40%"><u>5</u></div><div class="mb" style="height:47%"><u>6</u></div><div class="mb" style="height:52%"><u>7</u></div><div class="mb fds" style="height:78%"><u>8</u></div><div class="mb fds" style="height:85%"><u>9</u></div><div class="mb" style="height:36%"><u>10</u></div><div class="mb" style="height:39%"><u>11</u></div><div class="mb" style="height:43%"><u>12</u></div><div class="mb" style="height:41%"><u>13</u></div><div class="mb" style="height:50%"><u>14</u></div><div class="mb fds" style="height:80%"><u>15</u></div><div class="mb fds hov" style="height:88%"><div class="tip num">dom 16 · R$ 24.1xx ~</div><u>16</u></div><div class="mb" style="height:37%"><u>17</u></div><div class="mb" style="height:42%"><u>18</u></div><div class="mb" style="height:44%"><u>19</u></div><div class="mb" style="height:40%"><u>20</u></div><div class="mb" style="height:49%"><u>21</u></div><div class="mb fds" style="height:83%"><u>22</u></div><div class="mb fds" style="height:86%"><u>23</u></div><div class="mb" style="height:38%"><u>24</u></div><div class="mb" style="height:41%"><u>25</u></div><div class="mb" style="height:45%"><u>26</u></div><div class="mb" style="height:43%"><u>27</u></div><div class="mb" style="height:55%"><u>28</u></div><div class="mb fds best" style="height:100%"><i>31.240 ★</i><u>29</u></div><div class="mb fds" style="height:76%"><u>30</u></div>
+  </div>
+</div>
+
+<!-- 3 painéis: como entrou · dia típico · balcão ao banco -->
+<div class="p3">
+  <div class="card" style="margin:0">
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><span class="dot" style="background:#0E9F6E"></span><span class="bl">COMO ENTROU · NOV</span><span class="inf">ⓘ</span></div>
+    <div class="meio num">
+      <div class="m1"><span class="ml">PIX</span><span class="tr"><i style="width:49.8%;background:linear-gradient(90deg,#34D399,#0E9F6E)"></i></span><span class="pc">49,8%</span><span class="vv">260.373,14</span></div>
+      <div class="m1"><span class="ml">cartão</span><span class="tr"><i style="width:35.1%;background:linear-gradient(90deg,#8EA0F0,#4F46E5)"></i></span><span class="pc">35,1%</span><span class="vv">183.371,91</span></div>
+      <div class="m1"><span class="ml">dinheiro</span><span class="tr"><i style="width:15.1%;background:linear-gradient(90deg,#FBBF24,#B45309)"></i></span><span class="pc">15,1%</span><span class="vv">78.642,68</span></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:12px"><span class="est num" style="flex:1">ticket médio · nov<b style="margin-left:auto">34,60 ~</b></span><span class="est num" style="flex:1">pedidos<b style="margin-left:auto">15.098 ~</b></span></div>
+  </div>
+  <div class="card" style="margin:0">
+    <div style="display:flex;gap:8px;align-items:center"><span class="dot" style="background:#7C3AED"></span><span class="bl">O DIA TÍPICO</span><span class="amo">~</span></div>
+    <div class="dt7 num">
+      <div class="d7" style="height:38%"><i>13,1k</i><u>seg</u></div>
+      <div class="d7" style="height:34%"><i>11,8k</i><u>ter</u></div>
+      <div class="d7" style="height:40%"><i>13,9k</i><u>qua</u></div>
+      <div class="d7" style="height:44%"><i>15,2k</i><u>qui</u></div>
+      <div class="d7" style="height:58%"><i>20,1k</i><u>sex</u></div>
+      <div class="d7 on" style="height:100%"><i>29,4k</i><u>sáb</u></div>
+      <div class="d7 on" style="height:86%"><i>25,3k</i><u>dom</u></div>
+    </div>
+    <div class="est num" style="margin-top:10px">fim de semana<b style="margin-left:auto">46% do mês ~</b></div>
+  </div>
+  <div class="card" style="margin:0">
+    <div style="display:flex;gap:8px;align-items:center"><span class="dot" style="background:#0B7A55"></span><span class="bl">HOJE POR HORA</span><span class="amo">~</span><span style="flex:1"></span><span class="bl num" style="color:var(--ink)">pico 19h · 2.4xx ~</span></div>
+    <div class="dt7 num" style="height:96px">
+      <div class="d7" style="height:14%"><u>11h</u></div>
+      <div class="d7" style="height:30%"><u>12h</u></div>
+      <div class="d7" style="height:36%"><u>13h</u></div>
+      <div class="d7" style="height:12%"><u>14h</u></div>
+      <div class="d7" style="height:8%"><u>15h</u></div>
+      <div class="d7" style="height:10%"><u>16h</u></div>
+      <div class="d7" style="height:18%"><u>17h</u></div>
+      <div class="d7" style="height:52%"><u>18h</u></div>
+      <div class="d7 on" style="height:100%"><i>2,4k</i><u>19h</u></div>
+      <div class="d7 on" style="height:92%"><u>20h</u></div>
+      <div class="d7" style="height:66%"><u>21h</u></div>
+      <div class="d7" style="height:38%"><u>22h</u></div>
+      <div class="d7" style="height:16%"><u>23h</u></div>
+    </div>
+    <div class="est num" style="margin-top:12px">noite (18h–22h)<b style="margin-left:auto">71% do dia ~</b></div>
+  </div>
+</div>
+
+<!-- top produtos · conferência · perfil -->
+<div class="p3" style="grid-template-columns:1.1fr 1.2fr 1fr">
+  <div class="card" style="margin:0">
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><span class="dot" style="background:#4F46E5"></span><span class="bl">TOP PRODUTOS · NOV</span><span class="amo">~ nomes de amostra</span></div>
+    <div class="tp num"><span class="n">1</span>pizza grande<span class="tr"><i style="width:100%"></i></span><b>88.4xx</b></div>
+    <div class="tp num"><span class="n">2</span>pizza média<span class="tr"><i style="width:72%"></i></span><b>63.7xx</b></div>
+    <div class="tp num"><span class="n">3</span>bebidas<span class="tr"><i style="width:48%"></i></span><b>42.5xx</b></div>
+    <div class="tp num"><span class="n">4</span>esfiha<span class="tr"><i style="width:39%"></i></span><b>34.6xx</b></div>
+    <div class="tp num"><span class="n">5</span>combo família<span class="tr"><i style="width:31%"></i></span><b>27.2xx</b></div>
+    <div style="font-size:11.5px;font-weight:800;color:#6D28D9;padding:8px 4px 0;cursor:pointer">▸ todos · margem por produto →</div>
+  </div>
+  <div class="card" style="margin:0">
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><span class="dot" style="background:#0E9F6E"></span><span class="bl">BANCO × PDV · DIA A DIA</span><span class="inf">ⓘ</span></div>
+    <div class="lrow num"><span class="d">sáb 29/11</span><span>PDV 31.240 ~ → sicredi/stone seg 01/12</span><span><span class="badge b-ok">bate ✓</span></span><span class="fact" style="text-align:right">abrir o dia →</span></div>
+    <div class="lrow num"><span class="d">sex 28/11</span><span>PDV 24.1xx ~ → banrisul D+1</span><span><span class="badge b-ok">bate ✓</span></span><span class="fact" style="text-align:right">abrir o dia →</span></div>
+    <div class="lrow num"><span class="d">qui 27/11</span><span>PDV 15.3xx ~ → taxa esperada −1,9% ~</span><span><span class="badge b-at">confere taxa</span></span><span class="fact" style="text-align:right">abrir o dia →</span></div>
+    <div class="lrow num"><span class="d">qua 26/11</span><span>dinheiro → cofre 01/12 ✓</span><span><span class="badge b-ok">bate ✓</span></span><span class="fact" style="text-align:right">abrir o dia →</span></div>
+  </div>
+  <div class="card" style="margin:0">
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><span class="dot" style="background:#B45309"></span><span class="bl">PERFIL DE RECEBIMENTO</span><span class="inf">ⓘ</span></div>
+    <div class="pline"><span style="flex:1">banrisul · cartão</span><span class="tag num">D+1 útil</span><span class="fact">editar ⌄</span></div>
+    <div class="pline"><span style="flex:1">sicredi · PIX</span><span class="tag num">D+1 útil</span><span class="fact">editar ⌄</span></div>
+    <div class="pline"><span style="flex:1">stone · PIX</span><span class="tag num">D+0 · sáb/dom ✓</span><span class="fact">editar ⌄</span></div>
+    <div class="pline"><span style="flex:1">caixa/cofre · dinheiro</span><span class="tag num">D+1</span><span class="fact">editar ⌄</span></div>
+    <div style="display:flex;gap:8px;margin-top:10px"><span class="tchip">+ meio</span><span class="tchip">lançar venda ⌄</span><span class="tchip" style="color:var(--ros)">excluir lançamento ⌄</span></div>
+  </div>
+</div>
+
+<!-- PROFIT: a mesma tela, estados -->
+<div class="card" id="profit-estado">
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <span class="tchip">profit itaqui ⌄</span>
+    <span class="est num">novembro<b style="margin-left:6px">130.730,59</b><span style="margin-left:6px" class="up">· PIX 3.495,36 separado ✓</span></span>
+    <span class="est">PDV · não ligado — liga e acende: hoje ao vivo · ticket · produtos<span class="fact" style="margin-left:8px">ligar →</span></span>
+    <span class="est" style="background:var(--ambbg);color:#92400E">extrato até 30/11 — importar dezembro ⚠</span>
+  </div>
+</div>
+
+</div>
+<script>
+/* ═══ SPEC EXECUTÁVEL — VENDAS v1 (node: "PINOS OK") ═══ */
+const r2 = x => Math.round(x*100)/100;
+const P = [];
+const ok = (nome, cond) => P.push((cond?'✓ ':'✗ ')+nome);
+
+/* R142 — a dona única */
+const R142 = {donaUnica:'VendaDiaria', pdvEscreve:{upsert:true, origem:'PDV', xls:'dia sem hora/meio', suitapi:'meio real por pagamento'},
+ deleteManyRespeitaOrigem:'só re-cria EXTRATO_INFERIDO', extratoSegueViaPerfilOrigem:'EXTRATO',
+ diaComOsDois:{vendido:'PDV', recebido:'extrato', mostraOsDois:true},
+ leitores:['tela Vendas','Mesa','central de import','margem (Vendeu)'],
+ dreEFluxoNaoMudam:true, passadoNaoSeReprocessa:true,
+ uniqueCandidata:['companyId','dataCompetencia','meio','tipo']};
+
+/* R143 — a tela viva */
+const ORGAOS_ATUAIS = ['mês até agora','no ritmo fecha em','melhor dia ★','semana atual','vendido/recebido/a caminho','calendário do período','como entrou o dinheiro','o dia típico'];
+const ORGAOS_NOVOS = ['hoje ao vivo (SuitAPI 2min · Profit extrato D+0)','% vs período anterior em todo cartão','gráfico dia a dia com fds aceso e hoje pulsando','meio da VENDA com % (R144)','hoje por hora (SuitAPI)','ponte do balcão ao banco NO CLIQUE','top produtos','banco × PDV dia a dia com selo','perfil na tela (R145)','estado nunca é buraco (porta de ligar PDV · importar extrato ⚠)','excluir lançamento manual com rastro'];
+const R143 = {zeroProsa:true, zeroDeserto:true, explicacaoSoNoInfo:true, atuaisAtravessam:true,
+ peleViva:{heroGradiente:true, nuncaFileiraTodaBranca:true,
+  corPorSignificado:{indigo:'venda', verde:'dinheiro no banco', ambar:'atenção/prazo', dourado:'recorde', rosa:'queda/taxa'}}};
+const PONTE_NO_CLIQUE = {abrePeloCartao:'CAIU NO BANCO', textoDaPorta:'do balcão ao banco →',
+ foraDaTelaPrincipal:true, numerosProvados:['PDV','taxas','VENDA','prazo','BANCO'], aoCentavo:true};
+const TOOLTIP_DO_MES = {mouseEmCima:'valor do dia no balão', clique:'o dia abre embaixo',
+ celular:{segurar:'balão', tocar:'abre'}, desenhadoAbertoNoDia:16};
+const POR_HORA = {fonte:'SuitAPI (hora de cada pedido)', picoAceso:true, orgaoDo:'Square (filtro por hora do dia)'};
+
+/* R144 — o meio é da venda */
+const R144 = {ordem:['transação (categoria/descritor)','SuitAPI pagamento real','regra da conta (último recurso)'],
+ curaProfitPix:3495.36, lancamentosPix:43, mapaDeRotuloUnico:true, morrem:['toLowerCase sem til','FORMA_META'],
+ backfillAutorizado:{escopo:'meio das EXTRATO_INFERIDO da Profit', soCampoMeio:true, valorDiaVinculosIntocados:true}};
+
+/* R145 — perfil na tela */
+const PERFIS_CACULA = [
+ {conta:'banrisul', meio:'CARTAO', dn:1, sabdom:false},
+ {conta:'sicredi', meio:'PIX', dn:1, sabdom:false},
+ {conta:'stone', meio:'PIX', dn:0, sabdom:true},
+ {conta:'caixa loja/cofre', meio:'DINHEIRO', dn:1, sabdom:true}];
+const R145 = {portaNaTela:true, rastro:'quem · quando · de→para', recomputeDeclaradoAoSalvar:true,
+ vigenciaExplicita:true, feriadosFichado:true, divergenciaBuilderProd:'decide pelo PROD e corrige o builder'};
+
+/* R146 — relatório não mente */
+const R146 = {categoriasUsaReguaDaDre:true,
+ mentirasMedidas:{caculaNov:1184081.06, dentroDela:[608600.00,10083.14], profitNov:208455.58, dentroDaProfit:[77595.09,129.90]},
+ semCategoriaNaoSomaEmSilencio:'vira linha "dar nome ⚠" apontando pra mesa'};
+
+/* BASE REAL — números de ouro */
+const OURO = {pdvNov:556268.27, vendaNov:522387.73, bancoNov:565397.92, dreCompNov:564790.92,
+ compTaxas:33880.54, praFrente:59318.05, deVolta:16307.86, cofreOut:3124.00, cofreNov:2517.00,
+ meios:{pix:260373.14, cartao:183371.91, dinheiro:78642.68},
+ out:593475.12, profitNov:130730.59, profitCartao:127235.23, profitPix:3495.36, profitDez:0};
+
+/* ───────── PINOS ───────── */
+ok('P1 R142 dona única: PDV escreve (upsert origem PDV; XLS sem hora/meio; SuitAPI com meio real), deleteMany só re-cria EXTRATO_INFERIDO, extrato segue via perfil, margem entra nos leitores, DRE/fluxo intocados, passado não se reprocessa, unique candidata declarada',
+ R142.donaUnica==='VendaDiaria' && R142.pdvEscreve.upsert && R142.pdvEscreve.origem==='PDV'
+ && R142.deleteManyRespeitaOrigem.includes('EXTRATO_INFERIDO') && R142.leitores.length===4
+ && R142.leitores.includes('margem (Vendeu)') && R142.dreEFluxoNaoMudam && R142.passadoNaoSeReprocessa
+ && R142.uniqueCandidata.length===4 && R142.diaComOsDois.mostraOsDois);
+
+ok('P2 R95: os 8 órgãos da tela atual atravessam + 11 novos — e a régua dupla do dono (zero prosa E zero deserto, explicação só no ⓘ)',
+ ORGAOS_ATUAIS.length===8 && ORGAOS_NOVOS.length===11 && R143.atuaisAtravessam
+ && R143.zeroProsa && R143.zeroDeserto && R143.explicacaoSoNoInfo);
+
+ok('P3 a ponte do balcão ao banco fecha ao centavo, duas vezes: PDV − compl/taxas = VENDA; BANCO − praFrente + deVolta = VENDA; e o cofre explica a DRE',
+ r2(OURO.pdvNov - OURO.compTaxas)===OURO.vendaNov
+ && r2(OURO.bancoNov - OURO.praFrente + OURO.deVolta)===OURO.vendaNov
+ && r2(OURO.bancoNov - OURO.cofreOut + OURO.cofreNov)===OURO.dreCompNov);
+
+ok('P4 como entrou: PIX+cartão+dinheiro = 522.387,73 ao centavo e as % (49,8 · 35,1 · 15,1) somam 100,0',
+ r2(OURO.meios.pix+OURO.meios.cartao+OURO.meios.dinheiro)===OURO.vendaNov
+ && r2(49.8+35.1+15.1)===100.0
+ && Math.abs(100*OURO.meios.pix/OURO.vendaNov - 49.8)<0.05
+ && Math.abs(100*OURO.meios.cartao/OURO.vendaNov - 35.1)<0.05
+ && Math.abs(100*OURO.meios.dinheiro/OURO.vendaNov - 15.1)<0.05);
+
+ok('P5 out→nov: 593.475,12 → 522.387,73 = −12,0% (o cartão grande mostra a % contra o período anterior, padrão dos líderes)',
+ Math.abs(100*(OURO.vendaNov-OURO.out)/OURO.out - (-12.0))<0.05);
+
+ok('P6 R144 o meio é da venda: ordem transação → SuitAPI → conta; os 3.495,36 (43 lançamentos PIX da Profit) separam do cartão; 1 mapa de rótulo; backfill cirúrgico só no campo meio',
+ R144.ordem.length===3 && R144.ordem[0].includes('transação')
+ && r2(OURO.profitCartao+OURO.profitPix)===OURO.profitNov
+ && R144.curaProfitPix===3495.36 && R144.lancamentosPix===43
+ && R144.mapaDeRotuloUnico && R144.morrem.length===2
+ && R144.backfillAutorizado.soCampoMeio && R144.backfillAutorizado.valorDiaVinculosIntocados);
+
+ok('P7 R145 perfil na tela: as 4 regras reais da Caçula no desenho (banrisul CARTAO D+1 · sicredi PIX D+1 · stone PIX D+0 sáb/dom · dinheiro D+1), rastro, recompute declarado, vigência explícita, feriados fichado, divergência builder×prod decidida pelo prod',
+ PERFIS_CACULA.length===4 && PERFIS_CACULA[2].dn===0 && PERFIS_CACULA[2].sabdom===true
+ && PERFIS_CACULA[0].meio==='CARTAO' && R145.portaNaTela && R145.recomputeDeclaradoAoSalvar
+ && R145.vigenciaExplicita && R145.feriadosFichado && R145.divergenciaBuilderProd.includes('PROD'));
+
+ok('P8 R146 relatório não mente: Categorias passa pela régua da DRE; as mentiras medidas (1.184.081,06 com os 608.600,00 do empréstimo dentro · 208.455,58 com 77.595,09 de transferência) morrem; sem categoria vira "dar nome ⚠"',
+ R146.categoriasUsaReguaDaDre && R146.mentirasMedidas.caculaNov===1184081.06
+ && R146.mentirasMedidas.dentroDela.includes(608600.00)
+ && R146.mentirasMedidas.profitNov===208455.58
+ && R146.semCategoriaNaoSomaEmSilencio.includes('dar nome'));
+
+ok('P9 estado nunca é buraco: Profit mostra a porta do PDV (o que acende ao ligar) e o aviso "extrato até 30/11 — importar dezembro ⚠" (dez = 0 em tudo até o clique do dono)',
+ ORGAOS_NOVOS.some(o=>o.includes('estado nunca é buraco')) && OURO.profitDez===0);
+
+ok('P11 a ponte NO CLIQUE (pente 20:05, 2 strikes): fora da tela principal, abre pelo cartão CAIU NO BANCO, com os 5 números provados — e as equações continuam fechando ao centavo',
+ PONTE_NO_CLIQUE.foraDaTelaPrincipal && PONTE_NO_CLIQUE.abrePeloCartao==='CAIU NO BANCO'
+ && PONTE_NO_CLIQUE.numerosProvados.length===5 && PONTE_NO_CLIQUE.aoCentavo
+ && r2(OURO.vendaNov + OURO.praFrente - OURO.deVolta)===OURO.bancoNov);
+
+ok('P13 o gráfico fala no toque (pente 20:05): mouse em cima = valor do dia, clique = abre o dia, celular segura/toca — desenhado aberto no dia 16; e HOJE POR HORA entra no lugar da cascata (a SuitAPI já tem a hora)',
+ TOOLTIP_DO_MES.mouseEmCima.includes('valor') && TOOLTIP_DO_MES.clique.includes('abre')
+ && TOOLTIP_DO_MES.desenhadoAbertoNoDia===16 && TOOLTIP_DO_MES.celular.segurar==='balão'
+ && POR_HORA.fonte.includes('SuitAPI') && POR_HORA.picoAceso);
+
+ok('P12 pele viva (pente 19:59): hero com gradiente, nunca fileira toda branca, cor por significado (índigo venda · verde banco · âmbar prazo · dourado recorde · rosa taxa/queda)',
+ R143.peleViva.heroGradiente && R143.peleViva.nuncaFileiraTodaBranca
+ && Object.keys(R143.peleViva.corPorSignificado).length===5);
+
+ok('P10 hoje ao vivo: Caçula pela SuitAPI que JÁ chega a cada 2 min com hora e pagamento (hoje desperdiçada fora do ao-vivo); comparação contra a MESMA terça passada, não contra ontem',
+ ORGAOS_NOVOS[0].includes('SuitAPI') && ORGAOS_NOVOS[0].includes('2min'));
+
+const falhas = P.filter(p=>p.startsWith('✗'));
+P.forEach(p=>console.log(p));
+console.log(falhas.length ? `PINOS FALHARAM — ${falhas.length}` : `PINOS OK — ${P.length}/${P.length}`);
+</script>
+</body></html>

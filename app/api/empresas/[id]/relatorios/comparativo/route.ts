@@ -5,6 +5,7 @@
 // caller passa meses != 3 OU granularidade != 'mes', usamos
 // computeComparativoMulti (shape novo).
 
+import { whereDasReceitas, soReceitasDaDre } from '@/lib/relatorios/regua-da-receita'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/db'
@@ -58,8 +59,10 @@ export async function GET(request: NextRequest, { params }: Params) {
     // paymentDate (=date) em mês X+1 ficavam FORA do range quando X era o
     // último mês — causando bucket "ref" vazio. Veja
     // docs/sprints/comparativo-bug-referencia-audit.md.
+    // ⭐⭐⭐ R146 (08/12): "Receitas" passa pela régua do REALIZADO DA DRE (lib/relatorios/regua-da-receita.ts)
+    const whereReceita = input.tipo === 'RECEITA' ? whereDasReceitas(empresaId, { start: sqlRangeStart, end: sqlRangeEnd }, input.regime) : null
     const txs = await prisma.transaction.findMany({
-      where: {
+      where: whereReceita ?? {
         AND: [
           {
             OR: [
@@ -115,13 +118,15 @@ export async function GET(request: NextRequest, { params }: Params) {
     // a coluna Média/vs-Média seja calculada em todos os casos (legacy
     // engine não tinha esses campos). Veja
     // docs/sprints/comparativo-fix-media-audit.md.
-    const result = computeComparativoMulti(inputTxs, {
+    // ⭐ R146: sem categoria → "dar nome ⚠" (não soma em silêncio); fora da DRE → fora
+    const receitas = input.tipo === 'RECEITA' ? soReceitasDaDre(inputTxs) : { txs: inputTxs, darNome: null }
+    const result = computeComparativoMulti(receitas.txs, {
       ymRef: input.refMonth,
       nPeriodos: input.meses,
       granularidade: input.granularidade as Granularidade,
       tipo: input.tipo,
     })
-    return NextResponse.json({ ...result, multi: true })
+    return NextResponse.json({ ...result, multi: true, darNome: receitas.darNome })
   } catch (error) {
     return handleApiError(error)
   }

@@ -1,0 +1,113 @@
+/**
+ * ⭐⭐⭐ R142 — UM NÚMERO SÓ: O PDV ESCREVE NA DONA ÚNICA (lei `docs/vendas-referencia-v1.html`).
+ *
+ * `VendaDiaria` responde "quanto vendi por dia" para TODAS as telas. Até 08/12 só o extrato
+ * escrevia nela (via perfil, origem EXTRATO_INFERIDO) e o PDV morava à parte em `stock_*` — a
+ * tela de Vendas escolhia entre os dois por fora, e a margem lia um terceiro número.
+ *
+ * Esta é a ÚNICA porta pela qual o PDV grava. Quem chama: `gravarVenda` (a esteira comum do
+ * XLS, da SuitAPI, do reprocesso e do lançamento de produto) — no MESMO `$transaction` que
+ * grava as `stock_venda_linha` do dia, então o total desta linha é, por construção, o Σ das
+ * linhas do PDV daquele dia (o mesmo "vendeu" que a central mostra).
+ *
+ * O MEIO (R144):
+ *  - SuitAPI: o meio vem do PAGAMENTO real de cada pedido (`suit_pedido_pagamento.tipo`). O
+ *    valor de cada pedido (Σ itens não cancelados — a régua do materializado) é repartido
+ *    entre os meios na PROPORÇÃO dos pagamentos DAQUELE pedido. ⚠️ Não se usa o valor do
+ *    pagamento como soma: medido em prod (05/12), 142 pedidos têm pagamento MAIOR que o
+ *    pedido (um pagamento cobrindo mais de um pedido) — o tipo é confiável, o valor não.
+ *    Pedido sem pagamento → OUTRO.
+ *  - XLS: o arquivo não traz meio → a linha inteira é OUTRO. ⛔ NUNCA se inventa meio.
+ *
+ * Idempotente: apaga as linhas PDV do dia e recria (o dia do PDV é sempre inteiro).
+ */
+import type { Prisma, PrismaClient } from '@prisma/client'
+import { STATUS_FORA_DA_REGUA } from '@/lib/suit/regua-sombra'
+import { meioDoPagamentoSuit, type Meio } from './meio'
+
+type Db = PrismaClient | Prisma.TransactionClient
+
+export const ORIGEM_PDV = 'PDV'
+export const ORIGEM_EXTRATO = 'EXTRATO_INFERIDO'
+export const ORIGEM_MANUAL = 'MANUAL'
+
+export type FonteDoPdv = 'API' | 'XLS'
+
+const diaUtc = (dia: string) => new Date(`${dia}T00:00:00.000Z`)
+
+/**
+ * Reparte `totalCent` inteiro pelos pesos, com o MAIOR RESTO (Σ das partes = total, ao
+ * centavo, sempre). Pesos zerados/vazios → tudo em OUTRO.
+ */
+export function repartirCentavos(totalCent: number, pesos: ReadonlyMap<Meio, number>): Map<Meio, number> {
+  const out = new Map<Meio, number>()
+  const entradas = [...pesos].filter(([, p]) => p > 0)
+  const somaPesos = entradas.reduce((s, [, p]) => s + p, 0)
+  if (totalCent === 0) return out
+  if (somaPesos <= 0) { out.set('OUTRO', totalCent); return out }
+  let usado = 0
+  const restos: { meio: Meio; resto: number }[] = []
+  for (const [meio, p] of entradas) {
+    const exato = (totalCent * p) / somaPesos
+    const piso = Math.floor(exato)
+    out.set(meio, piso)
+    usado += piso
+    restos.push({ meio, resto: exato - piso })
+  }
+  restos.sort((a, b) => b.resto - a.resto || a.meio.localeCompare(b.meio))
+  for (let i = 0; i < totalCent - usado; i++) {
+    const m = restos[i % restos.length].meio
+    out.set(m, (out.get(m) ?? 0) + 1)
+  }
+  for (const [m, v] of [...out]) if (v === 0) out.delete(m)
+  return out
+}
+
+/**
+ * Os centavos do dia por meio, pela SuitAPI — mesma régua do `linhasDaRegua` (pula pedido
+ * sumido/abandonado e item cancelado). Devolve `null` quando a Suit não tem pedido no dia.
+ */
+export async function centavosPorMeioDaSuit(db: Db, companyId: string, dia: string): Promise<Map<Meio, number> | null> {
+  const pedidos = await db.suitPedido.findMany({
+    where: { companyId, dia },
+    select: {
+      status: true, sumidoEm: true,
+      itens: { select: { precoCent: true, canceladoEm: true } },
+      pagamentos: { select: { tipo: true, valorCent: true } },
+    },
+  })
+  if (pedidos.length === 0) return null
+  const total = new Map<Meio, number>()
+  for (const p of pedidos) {
+    if (p.sumidoEm || p.status === STATUS_FORA_DA_REGUA) continue
+    const cent = p.itens.filter((i) => !i.canceladoEm).reduce((s, i) => s + i.precoCent, 0)
+    if (cent === 0) continue
+    const pesos = new Map<Meio, number>()
+    for (const pg of p.pagamentos) {
+      const m = meioDoPagamentoSuit(pg.tipo)
+      pesos.set(m, (pesos.get(m) ?? 0) + Math.max(0, pg.valorCent))
+    }
+    for (const [m, c] of repartirCentavos(cent, pesos)) total.set(m, (total.get(m) ?? 0) + c)
+  }
+  return total
+}
+
+/**
+ * Grava (substitui) as linhas PDV do dia. `totalCent` = Σ das `stock_venda_linha` do dia;
+ * `pesos` = os centavos por meio da Suit (ou `null` → OUTRO).
+ */
+export async function gravarVendaDoPdv(db: Db, companyId: string, dia: string, totalCent: number, pesos: ReadonlyMap<Meio, number> | null): Promise<{ linhas: number; totalCent: number }> {
+  const d = diaUtc(dia)
+  await db.vendaDiaria.deleteMany({ where: { companyId, origem: ORIGEM_PDV, dataCompetencia: d } })
+  const partes = repartirCentavos(totalCent, pesos ?? new Map())
+  for (const [meio, cent] of partes) {
+    await db.vendaDiaria.create({
+      data: {
+        companyId, dataCompetencia: d, dataCompetenciaFim: d, meio, tipo: 'VENDA',
+        valorLiquido: cent / 100, origem: ORIGEM_PDV, status: 'CONFIRMADO',
+        isBloco: false, confirmadoPerfil: true,
+      },
+    })
+  }
+  return { linhas: partes.size, totalCent: [...partes.values()].reduce((s, v) => s + v, 0) }
+}

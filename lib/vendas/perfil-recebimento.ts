@@ -8,7 +8,9 @@
 // silêncio). Mesma disciplina dos empréstimos: o que é inferido é marcado, não
 // tem cara de fato.
 
-export type Meio = 'PIX' | 'CARTAO' | 'DINHEIRO' | 'OUTRO'
+// ⭐ R144: o tipo do meio tem UM dono — `lib/vendas/meio.ts`.
+import type { Meio } from './meio'
+export type { Meio }
 
 export interface RegraRecebimento {
   bankAccountId: string

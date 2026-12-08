@@ -37,7 +37,7 @@ import { pctBR } from '@/lib/format/percentual'
  * ⭐ E ele não pede import (o relatório do PDV entra na madrugada — a mesma razão do gate
  * das 10h do aviso de import torto), nem entra na média do dia típico.
  */
-export type FonteDoDia = 'PDV' | 'EXTRATO' | 'BLOCO' | 'SEM_DADO' | 'FUTURO' | 'HOJE_ABERTO'
+export type FonteDoDia = 'PDV' | 'EXTRATO' | 'MANUAL' | 'BLOCO' | 'SEM_DADO' | 'FUTURO' | 'HOJE_ABERTO'
 
 export interface DiaDeVenda {
   /** `YYYY-MM-DD` */
@@ -51,6 +51,18 @@ export interface DiaDeVenda {
   estimado: boolean
   /** unidades vendidas (só o PDV sabe) */
   unidades: number | null
+  /**
+   * ⭐ R142/R144 (08/12) — o vendido do dia POR MEIO (o meio da venda). Σ = `total`. É daqui
+   * que sai o "como entrou" — nunca de uma 2ª soma por fora.
+   */
+  porMeio: Record<string, number>
+  /**
+   * ⭐ R142 (08/12) — o BLOCO de fim de semana do extrato entra no vendido do período UMA vez,
+   * no dia em que ele começa (a mesma convenção do SQL por `dataCompetencia`). As células do
+   * bloco continuam "no bloco" (sem valor próprio) — o recorde e a média nunca o leem.
+   */
+  blocoValor: number | null
+  blocoPorMeio: Record<string, number> | null
   /**
    * ⭐⭐ o dia É de venda e NÃO tem import → a célula vira *"importar ⚠"* clicável.
    * ⚠️ Só vale pra dia que já ACABOU: cobrar import do dia de hoje é cobrar o impossível
@@ -101,9 +113,16 @@ export interface MontarDiasInput {
    * soma — *"número sem régua em tela de dinheiro é pior que ausência"*. O `complementos`
    * é conferência de import, nunca parcela da venda.
    */
-  pdv: Map<string, { vendeu: number; unidades: number; produtos?: number; complementos?: number }>
+  pdv: Map<string, { vendeu: number; unidades: number; produtos?: number; complementos?: number; porMeio?: Record<string, number> }>
   /** o que o extrato atribuiu (dia único ou bloco) */
   extrato: EntradaDoExtrato[]
+  /** ⭐ R143 ⑫ — venda lançada à mão (origem MANUAL): SOMA no vendido do dia, qualquer que seja a fonte */
+  manual?: Map<string, Record<string, number>>
+  /**
+   * ⭐ R142 — o dia que TEM import no PDV (stock), mesmo sem linha PDV na VendaDiaria (o passado
+   * não se reprocessa): é ele que apaga o "importar ⚠". Ausente = o próprio `pdv`.
+   */
+  temImport?: Set<string>
   /** `YYYY-MM-DD` de hoje no fuso de quem olha */
   hoje: string
   /** antes disto o módulo não tem dado — a célula fica cinza "sem dado" */
@@ -126,13 +145,38 @@ const str = (d: Date) => d.toISOString().slice(0, 10)
 export function montarDias(i: MontarDiasInput): DiaDeVenda[] {
   // ── 1. o extrato, separado em dia único × bloco
   const extratoDoDia = new Map<string, number>()
+  const extratoPorMeio = new Map<string, Record<string, number>>()
   const blocos: BlocoDoExtrato[] = []
   for (const e of i.extrato) {
     if (e.dia === e.fim) {
       extratoDoDia.set(e.dia, round2((extratoDoDia.get(e.dia) ?? 0) + e.total))
+      const pm = extratoPorMeio.get(e.dia) ?? {}
+      pm[e.meio] = round2((pm[e.meio] ?? 0) + e.total)
+      extratoPorMeio.set(e.dia, pm)
     } else {
       blocos.push({ inicio: e.dia, fim: e.fim, total: e.total, meio: e.meio })
     }
+  }
+  const somaMeios = (a: Record<string, number>, b: Record<string, number> | undefined) => {
+    const o = { ...a }
+    for (const [k, v] of Object.entries(b ?? {})) o[k] = round2((o[k] ?? 0) + v)
+    return o
+  }
+  const totalManual = (dia: string) => Object.values(i.manual?.get(dia) ?? {}).reduce((s, v) => s + v, 0)
+  /**
+   * ⭐ o bloco conta no vendido SE nenhum dia dele tem PDV (com PDV o dia é do PDV e o extrato
+   * do bloco é só "recebido") — e conta UMA vez, no dia em que começa, se esse dia está no recorte.
+   */
+  const blocoNoInicio = new Map<string, { total: number; porMeio: Record<string, number> }>()
+  for (const b of blocos) {
+    if (b.inicio < i.de || b.inicio > i.ate) continue
+    let temPdv = false
+    for (let d = dt(b.inicio); str(d) <= b.fim; d = new Date(d.getTime() + 86_400_000)) if (i.pdv.has(str(d))) temPdv = true
+    if (temPdv) continue
+    const cur = blocoNoInicio.get(b.inicio) ?? { total: 0, porMeio: {} }
+    cur.total = round2(cur.total + b.total)
+    cur.porMeio[b.meio] = round2((cur.porMeio[b.meio] ?? 0) + b.total)
+    blocoNoInicio.set(b.inicio, cur)
   }
   /** ⚠️ um dia pode ser coberto por mais de um bloco (PIX e CARTÃO liquidam juntos) */
   const blocoQueCobre = (dia: string): BlocoDoExtrato | null => {
@@ -153,15 +197,23 @@ export function montarDias(i: MontarDiasInput): DiaDeVenda[] {
     let total: number | null = null
     let fonte: FonteDoDia = 'SEM_DADO'
     let noBloco: string | null = null
+    let porMeio: Record<string, number> = {}
+    const man = i.manual?.get(dia)
 
     if (p) {
       // ⭐ O PDV MANDA. É o que foi vendido naquele dia, liso — e "vendido" é a Σ do
       //    relatório de PRODUTOS, pela porta única (a lei de 16/10).
-      total = p.vendeu
+      total = round2(p.vendeu + totalManual(dia))
       fonte = 'PDV'
+      porMeio = somaMeios(p.porMeio ?? { OUTRO: p.vendeu }, man)
     } else if (ex != null) {
-      total = ex
+      total = round2(ex + totalManual(dia))
       fonte = 'EXTRATO'
+      porMeio = somaMeios(extratoPorMeio.get(dia) ?? {}, man)
+    } else if (man) {
+      total = round2(totalManual(dia))
+      fonte = 'MANUAL'
+      porMeio = { ...man }
     } else if (bl) {
       /**
        * ⛔⛔ Dentro de um bloco e sem import: o número do DIA não existe. A célula aponta
@@ -185,13 +237,16 @@ export function montarDias(i: MontarDiasInput): DiaDeVenda[] {
       fonte,
       estimado: fonte === 'EXTRATO' || fonte === 'BLOCO',
       unidades: p?.unidades ?? null,
+      porMeio,
+      blocoValor: blocoNoInicio.get(dia)?.total ?? null,
+      blocoPorMeio: blocoNoInicio.get(dia)?.porMeio ?? null,
       produtos: p?.produtos ?? null,
       complementos: p?.complementos ?? null,
       /**
        * ⭐ *"dia de venda sem import"* = o extrato viu dinheiro daquele dia (direto ou em
        * bloco) e o PDV não entrou. ⚠️ E só cobra depois de o dia acabar.
        */
-      pedeImport: !p && acabou && !antesDoInicio && (ex != null || bl != null),
+      pedeImport: !p && !(i.temImport?.has(dia)) && acabou && !antesDoInicio && (ex != null || bl != null),
       noBloco,
       calor: 0,
       recorde: false,
@@ -318,7 +373,8 @@ export function projetarOMes(
     return a && a.length > 0 ? a.reduce((x, y) => x + y, 0) / a.length : null
   }
 
-  const realizado = medidos.reduce((a, d) => a + d.total!, 0)
+  const realizado = medidos.reduce((a, d) => a + d.total!, 0) +
+    dias.filter((d) => d.dia <= hoje).reduce((a, d) => a + (d.blocoValor ?? 0), 0)
   const faltam = dias.filter((d) => d.dia > hoje)
   if (faltam.length === 0) return { valor: round2(realizado), porque: 'o mês já fechou' }
 
@@ -354,7 +410,7 @@ export interface MontarCartoesInput {
  */
 export function montarCartoes(i: MontarCartoesInput): CartaoDeVendas[] {
   const medidos = i.dias.filter((d) => d.total != null)
-  const totalPeriodo = medidos.length > 0 ? round2(medidos.reduce((a, d) => a + d.total!, 0)) : null
+  const totalPeriodo = vendidoDoPeriodo(i.dias)
 
   // (a) o recorte
   const diasVendidos = medidos.filter((d) => d.total! > 0).length
@@ -422,6 +478,33 @@ export function montarCartoes(i: MontarCartoesInput): CartaoDeVendas[] {
 }
 
 /** ⚠️ semana SEG→DOM, a do calendário brasileiro */
+/**
+ * ⭐⭐⭐ R142 — O VENDIDO DO PERÍODO, de UMA função: Σ dos dias + Σ dos blocos que começam no
+ * recorte. A tela (cartão do período, faixa vendido×recebido) e a margem ("Vendeu") leem DAQUI
+ * — dois leitores, um número (P-3). `null` = nenhum dia medido (nunca 0).
+ */
+export function vendidoDoPeriodo(dias: DiaDeVenda[]): number | null {
+  const medidos = dias.filter((d) => d.total != null || d.blocoValor != null)
+  if (medidos.length === 0) return null
+  return round2(medidos.reduce((a, d) => a + (d.total ?? 0) + (d.blocoValor ?? 0), 0))
+}
+
+/** ⭐ R144 — o "como entrou" pelo meio da VENDA: Σ `porMeio` (+ blocos) dos dias do recorte */
+export function composicaoDoVendido(dias: DiaDeVenda[]): FatiaDoMeio[] {
+  const por = new Map<string, number>()
+  for (const d of dias) {
+    for (const src of [d.porMeio, d.blocoPorMeio ?? {}]) {
+      for (const [m, v] of Object.entries(src)) por.set(m, round2((por.get(m) ?? 0) + v))
+    }
+  }
+  const total = [...por.values()].reduce((a, b) => a + b, 0)
+  if (total <= 0) return []
+  return [...por]
+    .filter(([, v]) => v !== 0)
+    .map(([meio, valor]) => ({ meio, valor, pct: valor / total, rotulo: pctBR(valor / total) }))
+    .sort((a, b) => b.valor - a.valor)
+}
+
 export function segundaDaSemana(dia: string): string {
   const d = dt(dia)
   const off = (d.getUTCDay() + 6) % 7
@@ -507,4 +590,39 @@ export function diaTipico(dias: DiaDeVenda[]): BarraDoDiaTipico[] {
   const max = out.reduce((a, x) => Math.max(a, x.media ?? 0), 0)
   for (const x of out) if (x.media != null && max > 0) x.fracao = x.media / max
   return out
+}
+
+/* ═══════════════ R143 ⑤ — O DIA TÍPICO DE SEG A DOM (08/12) ═══════════════ */
+
+export interface BarraDaSemana {
+  dow: number
+  rotulo: string
+  /** média dos dias medidos desse dia da semana; `null` com menos de MIN_AMOSTRAS_DO_DIA */
+  media: number | null
+  amostras: number
+  fracao: number
+  fds: boolean
+}
+
+const DOW_CURTO_SEG = [1, 2, 3, 4, 5, 6, 0]
+const ROT_CURTO = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
+
+/**
+ * ⭐ A lei pede a média seg→dom (7 barras) + o peso do fim de semana no período. Só dias MEDIDOS
+ * (o bloco do extrato não tem dia próprio e nunca vira média inventada); hoje fica de fora.
+ */
+export function diaTipicoDaSemana(dias: DiaDeVenda[]): { barras: BarraDaSemana[]; fdsPct: number | null } {
+  const medidos = dias.filter((d) => !d.hoje && d.total != null)
+  const barras = DOW_CURTO_SEG.map((dow) => {
+    const vs = medidos.filter((d) => d.diaDaSemana === dow).map((d) => d.total!)
+    const media = vs.length >= MIN_AMOSTRAS_DO_DIA ? round2(vs.reduce((a, b) => a + b, 0) / vs.length) : null
+    return { dow, rotulo: ROT_CURTO[dow], media, amostras: vs.length, fracao: 0, fds: dow === 0 || dow === 6 }
+  })
+  const max = barras.reduce((a, b) => Math.max(a, b.media ?? 0), 0)
+  for (const b of barras) if (b.media != null && max > 0) b.fracao = b.media / max
+  const total = medidos.reduce((a, d) => a + d.total!, 0) + dias.reduce((a, d) => a + (d.blocoValor ?? 0), 0)
+  // o bloco do extrato (sex→dom) é fim de semana por construção — entra inteiro no peso do fds
+  const fds = medidos.filter((d) => d.diaDaSemana === 0 || d.diaDaSemana === 6).reduce((a, d) => a + d.total!, 0)
+    + dias.reduce((a, d) => a + (d.blocoValor ?? 0), 0)
+  return { barras, fdsPct: total > 0 ? fds / total : null }
 }

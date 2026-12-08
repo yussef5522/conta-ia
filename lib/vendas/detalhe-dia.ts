@@ -16,6 +16,8 @@ import type { PrismaClient } from '@prisma/client'
 import { prisma as defaultPrisma } from '@/lib/db'
 import { resolveRegraRecebimento, type Meio, type RegraRecebimento, type RegraResolvida } from './perfil-recebimento'
 import { isDiaUtil, proximoDia } from './dias-uteis'
+import { rotuloDoMeio } from './meio'
+import { ORIGEM_EXTRATO, ORIGEM_MANUAL, ORIGEM_PDV } from './venda-do-pdv'
 
 /** Anda N dias ÚTEIS PRA FRENTE. O módulo só tinha `voltarDiasUteis` (o motor vai da
  *  entrada pra a competência; aqui o caminho é o inverso: da competência pra a entrada
@@ -66,6 +68,10 @@ export interface DetalheDia {
   meios: MeioDetalhe[]
   /** meios cuja regra diz que o dinheiro ainda NÃO deveria ter chegado */
   aguardando: AguardandoMeio[]
+  /** ⭐ R142 — o que o PDV registrou no dia, por meio (null = o dia não tem linha do PDV) */
+  pdv: { meio: string; valor: number }[] | null
+  /** ⭐ R143 ⑫ — as vendas lançadas à mão no dia (excluíveis, com rastro) */
+  manuais: { id: string; meio: string; valor: number; motivo: string | null; criadoPor: string | null }[]
 }
 
 const DIA_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
@@ -97,10 +103,16 @@ export async function getDetalheDia(
   const inicio = new Date(`${input.de}T00:00:00.000Z`)
   const fim = new Date(`${input.ate}T23:59:59.999Z`)
 
-  const vendas = await db.vendaDiaria.findMany({
+  const todas = await db.vendaDiaria.findMany({
     where: { companyId: input.companyId, dataCompetencia: { gte: inicio, lte: fim } },
     include: { origens: true },
   })
+  // ⭐ R142 (08/12): a tabela tem 3 origens — o recebido (extrato, `total`/`meios`) nunca soma com o PDV nem com a mão
+  const vendas = todas.filter((v) => v.origem === ORIGEM_EXTRATO)
+  const pdvMap = new Map<string, number>()
+  for (const v of todas.filter((x) => x.origem === ORIGEM_PDV)) pdvMap.set(v.meio, round2((pdvMap.get(v.meio) ?? 0) + v.valorLiquido))
+  const manuais = todas.filter((v) => v.origem === ORIGEM_MANUAL)
+    .map((v) => ({ id: v.id, meio: v.meio, valor: round2(v.valorLiquido), motivo: v.motivo, criadoPor: v.criadoPor }))
 
   const txIds = vendas.flatMap((v) => v.origens.map((o) => o.transactionId))
   const txs = txIds.length
@@ -126,7 +138,11 @@ export async function getDetalheDia(
     for (const o of v.origens) {
       const t = txPorId.get(o.transactionId)
       if (!t) continue
-      const regra = t.bankAccountId ? resolveRegraRecebimento(regras, t.bankAccountId, v.meio as Meio, t.date) : null
+      // ⭐ R144: o prazo é o da REGRA DA CONTA — o meio da linha é o da venda (PIX numa conta CARTAO)
+      const regra = t.bankAccountId
+        ? resolveRegraRecebimento(regras, t.bankAccountId, v.meio as Meio, t.date)
+          ?? resolveRegraRecebimento(regras, t.bankAccountId, (regras.find((r) => r.bankAccountId === t.bankAccountId)?.meio ?? v.meio) as Meio, t.date)
+        : null
       m.lancamentos.push({
         transactionId: t.id,
         dataEntrada: iso(t.date),
@@ -163,7 +179,7 @@ export async function getDetalheDia(
       meio: r.meio,
       contaNome: contasPorId.get(r.bankAccountId) ?? '(conta)',
       chegaEm: iso(chega),
-      frase: `pela regra, o ${r.meio.toLowerCase()} deste dia cai no depósito de ${DIA_SEMANA[chega.getUTCDay()]} (${iso(chega).split('-').reverse().join('/')}) — se houve venda nesse meio, ela aparece aqui quando o dinheiro entrar`,
+      frase: `pela regra, o ${rotuloDoMeio(r.meio)} deste dia cai no depósito de ${DIA_SEMANA[chega.getUTCDay()]} (${iso(chega).split('-').reverse().join('/')}) — se houve venda nesse meio, ela aparece aqui quando o dinheiro entrar`,
     })
   }
 
@@ -172,5 +188,7 @@ export async function getDetalheDia(
     total: round2([...porMeio.values()].reduce((s, m) => s + m.valor, 0)),
     meios: [...porMeio.values()].sort((a, b) => b.valor - a.valor),
     aguardando,
+    pdv: pdvMap.size ? [...pdvMap].map(([meio, valor]) => ({ meio, valor })).sort((a, b) => b.valor - a.valor) : null,
+    manuais,
   }
 }

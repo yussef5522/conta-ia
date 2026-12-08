@@ -272,6 +272,12 @@ describe('⛔⛔ O MOTOR NÃO PODE VOLTAR A ESCONDER O COMPLEMENTO NEM A CRAVAR 
     const casa = semComentarios(ler(CASA))
     expect(casa).toMatch(/pagou\s*=.*sobraLiquida/)
     expect(casa).toMatch(/sobraLiquida\s*=\s*round2\(sobraTotal - complementos\.custo\)/)
+    // ⭐ R142 (08/12): o caminho da DONA ÚNICA também é líquido — a leitura passa a sobra da venda
+    //    pelo `cmvMedido`, que soma o custo dos complementos (nunca a bruta)
+    const leitura = semComentarios(ler(R('lib/margem/leitura.ts')))
+    expect(leitura).toMatch(/sobraLiquidaDaVenda:[^\n]*sobraDaVenda\(vendidoDaVenda, cmvMedido\(sobras, custoComp\)\)/)
+    const cascata = semComentarios(ler(R('lib/margem/cascata.ts')))
+    expect(cascata).toMatch(/return round2\(cmvProdutos \+ custoComplementos\)/)
   })
 
   it('⛔⛔ NENHUM fator por tamanho no motor da margem (o fator morreu em 07/10)', () => {

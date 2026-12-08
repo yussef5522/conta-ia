@@ -6,7 +6,6 @@ import { loadDashboardData } from '../lib/dashboard/engine'
 import {
   loadCashflowMensal,
   loadTopFornecedores,
-  loadReceitaPorForma,
 } from '../lib/dashboard/widgets'
 import { getCurrentMTD } from '../lib/dashboard/period-sp'
 
@@ -52,22 +51,7 @@ async function main() {
   console.log(`  totalDespesas widget = motor.despesaOperacional? ${Math.abs(fornec.totalDespesas - data.despesaOperacional) < 0.01 ? '✅' : '🚨 Δ ' + Math.abs(fornec.totalDespesas - data.despesaOperacional).toFixed(2)}`)
 
   // ───── 3. Receita por Forma ─────
-  console.log(`\n━━ Widget 3: Receita por Forma ━━`)
-  const rec = await loadReceitaPorForma({
-    companyId: CACULA,
-    periodStart: mtd.start,
-    periodEnd: mtd.end,
-    regime: 'caixa',
-  })
-  for (const f of rec.formas) {
-    console.log(`  ${f.label.padEnd(20)} R$ ${f.total.toFixed(2).padStart(11)} (${f.pct.toFixed(1)}%) [${f.qtdTx} tx]`)
-  }
-  const somaFormas = rec.formas.reduce((s, f) => s + f.total, 0)
-  console.log(`\n  Soma formas: R$ ${somaFormas.toFixed(2)} | totalReceita widget: R$ ${rec.totalReceita.toFixed(2)} | motor.receitaBruta: R$ ${data.receitaBruta.toFixed(2)}`)
-  const dReceita = Math.abs(somaFormas - data.receitaBruta)
-  console.log(`  Δ Soma formas vs Motor.receitaBruta: R$ ${dReceita.toFixed(2)} ${dReceita < 0.01 ? '✅' : '🚨'}`)
-  const somaPct = rec.formas.reduce((s, f) => s + f.pct, 0)
-  console.log(`  Soma %s: ${somaPct.toFixed(2)}% ${Math.abs(somaPct - 100) < 0.05 ? '✅' : '🚨'}`)
+  // (Widget 3 — Receita por Forma — morreu em 08/12/2026, R144: o meio tem UM dono, lib/vendas/meio.ts)
 
   // ───── Confronts finais ─────
   console.log(`\n${'━'.repeat(80)}`)
@@ -86,18 +70,6 @@ async function main() {
     rotulo: 'maioresFornecedores.totalDespesas = motor.despesaOperacional (varredura)',
     ok: Math.abs(fornec.totalDespesas - data.despesaOperacional) < 0.01,
     detalhe: `widget R$ ${fornec.totalDespesas.toFixed(2)} vs motor R$ ${data.despesaOperacional.toFixed(2)}`,
-  })
-
-  checks.push({
-    rotulo: 'receitaPorForma soma = motor.receitaBruta',
-    ok: dReceita < 0.01,
-    detalhe: `soma R$ ${somaFormas.toFixed(2)} vs motor R$ ${data.receitaBruta.toFixed(2)}`,
-  })
-
-  checks.push({
-    rotulo: 'receitaPorForma: soma %s = ~100%',
-    ok: Math.abs(somaPct - 100) < 0.05,
-    detalhe: `${somaPct.toFixed(2)}%`,
   })
 
   checks.push({

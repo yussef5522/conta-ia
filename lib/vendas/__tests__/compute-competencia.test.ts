@@ -56,8 +56,9 @@ describe('computeCompetencia — casos REAIS de agosto (uma função)', () => {
     expect(c.confirmado).toBe(false) // default assumido → a tela avisa
     expect(iv(c)).toBe('2026-08-13..2026-08-13') // D+1 default
   })
-  it('data ANTES de 12/08 → fora (não computa)', () => {
-    const c = comp('2026-08-10', CACULA_IDS.sicrediId, 'PIX')
+  // R145 (08/12): a vigência real (prod) é 01/08 — "antes da vigência" passa a ser 30/07
+  it('data ANTES da vigência (01/08) → fora (não computa)', () => {
+    const c = comp('2026-07-30', CACULA_IDS.sicrediId, 'PIX')
     expect(c.fora).toBe(true)
     expect(c.inicio).toBeNull() // fora
   })

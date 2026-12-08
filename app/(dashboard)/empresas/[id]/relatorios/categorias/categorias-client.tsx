@@ -18,6 +18,7 @@ import { useToast } from '@/components/ui/use-toast'
 import { formatBRL } from '@/lib/format/money'
 import { ExportReportButton } from '@/components/relatorios/ExportReportButton'
 import { DateRangeFilter } from '@/components/shared/DateRangeFilter'
+import { LinhaDarNome, type DarNomeDados } from '@/components/relatorios/dar-nome'
 import { useDateRangeFilter } from '@/lib/hooks/use-date-range-filter'
 import {
   colorForIndex,
@@ -137,6 +138,9 @@ export function CategoriasClient({ empresaId }: Props) {
           </div>
         </CardContent>
       </Card>
+
+      {/* ⭐ R146 — receita sem categoria: fora da soma, apontando pra mesa */}
+      {!loading && data && <LinhaDarNome darNome={(data as TopCategoriasResult & { darNome?: DarNomeDados | null }).darNome} />}
 
       {/* Stats */}
       {!loading && data && data.totalCategorias > 0 && (

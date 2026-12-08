@@ -2,6 +2,7 @@
 //
 // Decompõe a diferença entre 2 períodos (mês X vs mês Y OU vs média).
 
+import { whereDasReceitas, soReceitasDaDre } from '@/lib/relatorios/regua-da-receita'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/db'
@@ -79,8 +80,10 @@ export async function GET(request: NextRequest, { params }: Params) {
 
     // Where SQL padrão CORRIGIDO (competenceDate || fallback date) — mesmo do
     // comparativo após o bug-fix de 28/05/2026.
+    // ⭐⭐⭐ R146 (08/12): "Receitas" passa pela régua do REALIZADO DA DRE (lib/relatorios/regua-da-receita.ts)
+    const whereReceita = input.tipo === 'RECEITA' ? whereDasReceitas(empresaId, { start: sqlRangeStart, end: sqlRangeEnd }, input.regime) : null
     const txs = await prisma.transaction.findMany({
-      where: {
+      where: whereReceita ?? {
         AND: [
           {
             OR: [
@@ -134,6 +137,8 @@ export async function GET(request: NextRequest, { params }: Params) {
     // Hotfix cronológica (28/05/2026):
     // Adapter cronológico — engine sempre recebe antigo/novo ordenados.
     // Mes-vs-media: média = passado agregado → antigo; mês escolhido → novo.
+    // ⭐ R146: sem categoria → "dar nome ⚠" (não soma em silêncio); fora da DRE → fora
+    const receitas = input.tipo === 'RECEITA' ? soReceitasDaDre(inputTxs) : { txs: inputTxs, darNome: null }
     const analiseInput: AnaliseVariacaoInput =
       input.mode === 'mes-vs-mes'
         ? (() => {
@@ -143,7 +148,7 @@ export async function GET(request: NextRequest, { params }: Params) {
             )
             return {
               mode: 'mes-vs-mes',
-              txs: inputTxs,
+              txs: receitas.txs,
               mesAntigo: antigo,
               mesNovo: novo,
               tipo: input.tipo,
@@ -152,7 +157,7 @@ export async function GET(request: NextRequest, { params }: Params) {
           })()
         : {
             mode: 'mes-vs-media',
-            txs: inputTxs,
+            txs: receitas.txs,
             mesNovo: input.mesInvestigado,
             nMesesContexto: input.nMesesContexto,
             tipo: input.tipo,
@@ -160,7 +165,7 @@ export async function GET(request: NextRequest, { params }: Params) {
           }
 
     const result = analiseVariacao(analiseInput)
-    return NextResponse.json(result)
+    return NextResponse.json({ ...result, darNome: receitas.darNome })
   } catch (error) {
     return handleApiError(error)
   }

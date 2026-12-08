@@ -8,6 +8,7 @@ import type { PrismaClient, Prisma } from '@prisma/client'
 import { computeVendasDiarias, type VendaTxInput, type VendaDiariaComputada, type VendaOrigem } from './compute-vendas-diarias'
 import { feriadosNacionaisAnos } from './feriados-nacionais'
 import type { Meio, RegraRecebimento } from './perfil-recebimento'
+import { meioDaTransacao } from './meio'
 
 type Db = PrismaClient | Prisma.TransactionClient
 
@@ -26,9 +27,15 @@ export async function computeExpectedVendas(
   db: Db,
   companyId: string,
   moduleInicio: Date,
+  /**
+   * ⭐ R145 (08/12) — a PRÉVIA do perfil na tela: as regras SIMULADAS (como ficariam depois de
+   * salvar), pela MESMA função que grava — a declaração "re-calcula N dias" nunca diverge do que
+   * o recompute faz. Ausente = as regras gravadas.
+   */
+  regrasSimuladas?: Array<{ bankAccountId: string; meio: string; diasUteisAtraso: number; recebeSabDom: boolean; vigenteDe: Date; vigenteAte: Date | null; origemHint: string | null; confirmadoPeloDono: boolean }>,
 ): Promise<VendaDiariaComputada[]> {
   // 1. Perfil (regras) → meio por conta.
-  const regrasDb = await db.regraRecebimento.findMany({ where: { companyId } })
+  const regrasDb = regrasSimuladas ?? await db.regraRecebimento.findMany({ where: { companyId } })
   const regras: RegraRecebimento[] = regrasDb.map((r) => ({
     bankAccountId: r.bankAccountId, meio: r.meio as Meio, diasUteisAtraso: r.diasUteisAtraso,
     recebeSabDom: r.recebeSabDom, vigenteDe: r.vigenteDe, vigenteAte: r.vigenteAte,
@@ -42,6 +49,7 @@ export async function computeExpectedVendas(
   // 2. Categorias de venda (RECEITA_BRUTA) da empresa; estorno pelo NOME.
   const cats = await db.category.findMany({ where: { companyId, dreGroup: 'RECEITA_BRUTA' }, select: { id: true, name: true } })
   const catIds = cats.map((c) => c.id)
+  const nomeDaCat = new Map(cats.map((c) => [c.id, c.name]))
   const estornoCatIds = new Set(cats.filter((c) => /estorno/i.test(c.name)).map((c) => c.id))
 
   // 3. Transactions de venda das contas com regra, a partir do início do módulo.
@@ -54,10 +62,14 @@ export async function computeExpectedVendas(
   const inputs: VendaTxInput[] = txs.map((t) => {
     const isEstorno = (t.categoryId && estornoCatIds.has(t.categoryId)) || t.type !== 'CREDIT'
     const signed = t.type === 'CREDIT' ? t.amount : -t.amount
+    const meioDaConta = meioPorConta.get(t.bankAccountId!)
     return {
       id: t.id,
       bankAccountId: t.bankAccountId!,
-      meio: meioPorConta.get(t.bankAccountId!) ?? 'OUTRO',
+      // ⭐⭐ R144 — o meio é da VENDA: a categoria declarada ("Receita Pix") manda; a regra da
+      //    conta é o último recurso. O PRAZO continua sendo o da regra da conta (`meioRegra`).
+      meio: meioDaTransacao(t.categoryId ? nomeDaCat.get(t.categoryId) : null, meioDaConta),
+      meioRegra: meioDaConta ?? 'OUTRO',
       date: t.date,
       valorLiquido: signed,
       tipo: isEstorno ? 'ESTORNO' : 'VENDA',

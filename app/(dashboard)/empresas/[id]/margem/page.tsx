@@ -433,7 +433,7 @@ function LinhaDeChegadaCard({ d }: { d: MargemDaTela }) {
  */
 function CascataDoMes({ d }: { d: MargemDaTela }) {
   const c = d.casa
-  const casc = montarCascata(c, d.sobras, d.cmvPorCompra > 0 ? d.cmvPorCompra : null)
+  const casc = montarCascata(c, d.sobras, d.cmvPorCompra > 0 ? d.cmvPorCompra : null, d.vendidoDaVenda)
   const cobertura = linhaDaCobertura(c)
 
   return (

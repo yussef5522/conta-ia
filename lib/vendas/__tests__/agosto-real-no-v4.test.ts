@@ -21,6 +21,8 @@ import {
   montarDias,
   montarCartoes,
   composicaoPorMeio,
+  composicaoDoVendido,
+  vendidoDoPeriodo,
   type EntradaDoExtrato,
 } from '../dia-a-dia'
 
@@ -98,8 +100,14 @@ describe('⭐⭐ os blocos de fim de semana — o número mora no BLOCO, nunca i
 })
 
 describe('⭐⭐ os cartões do v4 sobre o agosto real', () => {
-  it('"Mês até agora" = Σ dos 6 dias medidos = R$ 105.402,78 (os blocos ficam de fora, declarados)', () => {
-    expect(cartao('periodo').valor).toBe(105402.78)
+  /**
+   * ⭐⭐⭐ R142 (08/12, lei docs/vendas-referencia-v1.html) — "um número só": o bloco de fim de
+   * semana ENTRA no vendido do período, UMA vez, no mês em que começa (a convenção do SQL por
+   * `dataCompetencia`). Até 08/12 ficava de fora "declarado" — e a tela não fechava com a
+   * VendaDiaria do mês. O 07–09/08 (58.572,95) entra em agosto; o 31/07–02/08 é de julho.
+   */
+  it('"Mês até agora" = 6 dias medidos (105.402,78) + o bloco 07–09/08 (58.572,95) = R$ 163.975,73', () => {
+    expect(cartao('periodo').valor).toBe(163975.73)
     expect(cartao('periodo').sub).toBe('6 dias vendidos')
   })
 
@@ -120,9 +128,15 @@ describe('⭐⭐⭐ a identidade que fecha com o total real gravado em prod', ()
     expect(porMeio).toEqual({ CARTAO: 138075.82, PIX: 50937.99, DINHEIRO: 33814.61 })
   })
 
-  it('Σ meios = R$ 222.828,42 = "Mês até agora" + os dois blocos (nenhum centavo some na troca de modelo)', () => {
+  it('Σ meios = R$ 222.828,42 = "Mês até agora" + o bloco que começou em julho (nenhum centavo some)', () => {
     const somaMeios = r2(composicaoPorMeio(EXTRATO).reduce((a, f) => a + f.valor, 0))
     expect(somaMeios).toBe(222828.42)
-    expect(r2(cartao('periodo').valor! + 58852.69 + 58572.95)).toBe(somaMeios)
+    expect(r2(cartao('periodo').valor! + 58852.69)).toBe(somaMeios)
+  })
+
+  it('⭐ R144 — o "como entrou" do vendido (composicaoDoVendido) fecha com o cartão do período', () => {
+    const soma = r2(composicaoDoVendido(DIAS).reduce((a, f) => a + f.valor, 0))
+    expect(soma).toBe(cartao('periodo').valor)
+    expect(soma).toBe(vendidoDoPeriodo(DIAS))
   })
 })

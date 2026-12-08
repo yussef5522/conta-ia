@@ -171,11 +171,19 @@ export function montarCasa(opts: {
   complementos: CustoDosComplementos
   /** sobra acumulada por dia (ordenada) — alimenta o placar do dia D */
   acumuladoPorDia?: readonly { dia: string; acumulado: number }[]
+  /**
+   * ⭐⭐⭐ R142 (08/12) — a sobra da VENDA (`sobraDaVenda(vendeu da dona, cmvMedido)`): é ela que
+   * decide "pagou", a mesma que a cascata mostra. Ausente = a dos produtos (o comportamento antigo).
+   */
+  sobraLiquidaDaVenda?: number
 }): Casa {
   const { sobras, custoFixo, dias, composicao, complementos } = opts
   const sobraTotal = sobras.sobraTotal
   // ⭐⭐ é a LÍQUIDA que decide "pagou" — a bruta segue sendo a Σ dos tijolos (o guard)
-  const sobraLiquida = round2(sobraTotal - complementos.custo)
+  let sobraLiquida = round2(sobraTotal - complementos.custo)
+  // ⭐⭐⭐ R142 (08/12): com o Vendeu da dona, a líquida é a da VENDA (vendeu − cmvMedido, que JÁ
+  //     desconta os complementos) — a mesma que a cascata mostra
+  if (opts.sobraLiquidaDaVenda !== undefined) sobraLiquida = opts.sobraLiquidaDaVenda
 
   // ⛔ a ÁREA divide pela SOBRA, nunca pelo custo fixo — ver o bloco acima
   const denominador = sobraTotal

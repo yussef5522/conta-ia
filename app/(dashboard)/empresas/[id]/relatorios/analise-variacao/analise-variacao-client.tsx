@@ -3,6 +3,7 @@
 // Sprint Análise de Variação (28/05/2026) — UI cliente.
 // Padrão padronizado: filtros + resumo + waterfall + tabela drivers.
 
+import { LinhaDarNome, type DarNomeDados } from '@/components/relatorios/dar-nome'
 import { useEffect, useMemo, useState } from 'react'
 import {
   Loader2,
@@ -406,6 +407,9 @@ export function AnaliseVariacaoClient({ empresaId }: Props) {
           </CardContent>
         </Card>
       )}
+
+      {/* ⭐ R146 — receita sem categoria: fora da soma, apontando pra mesa */}
+      {data && !loading && <LinhaDarNome darNome={(data as AnaliseVariacaoResult & { darNome?: DarNomeDados | null }).darNome} />}
 
       {data && !loading && (
         <>

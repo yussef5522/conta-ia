@@ -168,7 +168,7 @@ async function main() {
   /* ═════════════ 4. A CASCATA FECHA, A COMPOSIÇÃO SOMA 100 ═════════════ */
   console.log('\n═══ 4. A CASCATA E A COMPOSIÇÃO, no dado real')
   const m = await lerMargem(CO, 'MES', new Date(), {}, prisma)
-  const casc = montarCascata(m.casa, m.sobras, m.cmvPorCompra > 0 ? m.cmvPorCompra : null)
+  const casc = montarCascata(m.casa, m.sobras, m.cmvPorCompra > 0 ? m.cmvPorCompra : null, m.vendidoDaVenda)
   for (const c of casc.cartoes) {
     const op = c.operador ? `${c.operador} ` : '  '
     console.log(`  ${op}[${c.rotulo}] ${brl(c.valor)}${c.pctDasVendas ? ` · ${c.pctDasVendas}` : ''}`)

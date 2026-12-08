@@ -3,6 +3,7 @@
 // Sprint Comparativo-A (28/05/2026) — UI multi-período com média + heatmap.
 // Sprint Drill-Down (29/05/2026) — cells de valor clicáveis → modal.
 
+import { LinhaDarNome, type DarNomeDados } from '@/components/relatorios/dar-nome'
 import { useEffect, useMemo, useState } from 'react'
 import { Loader2, Sparkles, AlertTriangle, TrendingUp, TrendingDown } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
@@ -250,6 +251,9 @@ export function ComparativoClient({ empresaId }: Props) {
           </div>
         </CardContent>
       </Card>
+
+      {/* ⭐ R146 — receita sem categoria: fora da soma, apontando pra mesa */}
+      {!loading && data && <LinhaDarNome darNome={(data as ApiResponseMulti & { darNome?: DarNomeDados | null }).darNome} />}
 
       {/* Stats cards */}
       {!loading && data && (

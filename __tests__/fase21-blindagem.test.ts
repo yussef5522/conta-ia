@@ -5,7 +5,8 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const DRE_ROUTE = join(__dirname, '..', 'app/api/empresas/[id]/dre/route.ts')
+// R146 (08/12): o `where` do realizado da DRE mora em `lib/dre/where-da-dre.ts` (a rota só chama)
+const DRE_ROUTE = join(__dirname, '..', 'lib/dre/where-da-dre.ts')
 const MIGRATION_SQL = join(
   __dirname,
   '..',

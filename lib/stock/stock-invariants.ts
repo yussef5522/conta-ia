@@ -296,7 +296,18 @@ export interface IsolationSnapshot { [tabela: string]: number }
 const ESCOPO_EMPRESA: Record<string, (companyId: string) => object> = {
   transaction: (companyId) => ({ bankAccount: { companyId } }),
 }
-const escopoDe = (t: string, companyId: string) => (ESCOPO_EMPRESA[t] ?? ((c: string) => ({ companyId: c })))(companyId)
+/**
+ * ⭐ R142 (08/12) — o PDV passou a ESCREVER na VendaDiaria (a dona única), mas por UMA porta
+ * (`lib/vendas/venda-do-pdv.ts`) e só linhas `origem: 'PDV'`. A trava continua valendo para
+ * TODO o resto da tabela: operação de estoque que tocar linha de extrato/manual ainda acusa.
+ */
+const ESCOPO_EXTRA: Record<string, object> = {
+  vendaDiaria: { origem: { not: 'PDV' } },
+}
+const escopoDe = (t: string, companyId?: string) => ({
+  ...(companyId ? (ESCOPO_EMPRESA[t] ?? ((c: string) => ({ companyId: c })))(companyId) : {}),
+  ...(ESCOPO_EXTRA[t] ?? {}),
+})
 
 /**
  * Conta as linhas dos módulos FECHADOS. Sem `companyId` conta tudo (uso do juiz noturno).
@@ -314,7 +325,7 @@ export async function snapshotClosedModules(db: Db, companyId?: string): Promise
     // @ts-expect-error — acesso dinâmico ao delegate do Prisma
     const delegate = db[t]
     if (!delegate?.count) continue
-    snap[t] = companyId ? await delegate.count({ where: escopoDe(t, companyId) }) : await delegate.count()
+    snap[t] = await delegate.count({ where: escopoDe(t, companyId) })
   }
   return snap
 }

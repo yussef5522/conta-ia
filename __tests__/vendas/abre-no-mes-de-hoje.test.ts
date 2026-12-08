@@ -24,7 +24,8 @@ import { mesCorrente, hojeBrasil } from '@/lib/periodo/mes-corrente'
 const R = (p: string) => resolve(process.cwd(), p)
 const ler = (p: string) => readFileSync(R(p), 'utf8')
 const TELA = semComentarios(ler('app/(dashboard)/empresas/[id]/vendas/page.tsx'))
-const ROTA = semComentarios(ler('app/api/empresas/[id]/vendas/route.ts'))
+// ⭐ R143 (08/12): a rota delega a tela inteira a `lerTelaDeVendas` — "a ROTA" é a rota + a lib que ela chama
+const ROTA = semComentarios(ler('app/api/empresas/[id]/vendas/route.ts') + '\n' + ler('lib/vendas/tela-de-vendas.ts'))
 
 const q = (s: string) => new URLSearchParams(s)
 
@@ -96,8 +97,9 @@ describe('⛔⛔⛔ 1. O DEFAULT É O MÊS DE HOJE — com relógio controlado',
 
 describe('⛔⛔ 2. O FILTRO COMPLETO — dia · semana · mês · 📅 datas', () => {
   it('⭐ os 4 chips existem na tela', () => {
+    // R143 (08/12): o chip é { r: PERÍODO, rotulo } — o rótulo é o da lei ("dia · semana · mês · 📅")
     for (const r of ['dia', 'semana', 'mês', '📅 datas']) {
-      expect(TELA, `o chip "${r}"`).toContain(`r: '${r}'`)
+      expect(TELA, `o chip "${r}"`).toContain(`rotulo: '${r}'`)
     }
   })
 
@@ -154,43 +156,36 @@ describe('⛔⛔ 2. O FILTRO COMPLETO — dia · semana · mês · 📅 datas', 
 })
 
 describe('⛔⛔⛔ 3. OS VERMELHOS DA TELA (os outros três que o dono nomeou)', () => {
+  /**
+   * ⭐⭐⭐ R143 (08/12, lei docs/vendas-referencia-v1.html) — os 4 cartões MUDARAM DE LEI: o "chão
+   * sólido com número redondo" (Cara v1.2, 10/10) virou a PELE VIVA aprovada pelo dono em 08/12
+   * (pente 19:59: *"tá tudo branco, sem vida"*): hero com gradiente, cor por significado, e o
+   * VENDEU/CAIU NO BANCO ao CENTAVO (o P-5 cobra 522.387,73 e 565.397,92 na tela). O que
+   * atravessa é o princípio: 3 papéis por cartão, número pela régua do cartão, cor por token.
+   */
   const cartao = () => {
-    const i = TELA.indexOf('function CartaoSolido(')
-    expect(i, 'o cartão sólido existe').toBeGreaterThan(-1)
+    const i = TELA.indexOf('function OsQuatroCartoes(')
+    expect(i, 'os 4 cartões existem').toBeGreaterThan(-1)
     const resto = TELA.slice(i + 1)
     const j = resto.indexOf('\nfunction ')
     return j === -1 ? resto : resto.slice(0, j)
   }
 
-  /**
-   * ⛔⛔ *"parágrafo nos cartões = vermelho"*. O detector é ESTRUTURAL (conta os `<p>`), não
-   * uma lista de frases proibidas: lista de frases envelhece no dia em que alguém escrever um
-   * parágrafo NOVO. São 3 papéis — etiqueta · número · sub.
-   */
-  it('⛔⛔ o cartão desenha no MÁXIMO 3 parágrafos', () => {
-    const ps = (cartao().match(/<p\b/g) ?? []).length
-    expect(ps, `o cartão tem ${ps} <p> — são 3 papéis: etiqueta · número · sub`).toBeLessThanOrEqual(3)
+  it('⛔⛔ cada cartão tem 3 papéis — etiqueta · número · sub — e são 4 cartões', () => {
+    const c = cartao()
+    for (const papel of ['s.kl', 's.kv', 's.ks']) {
+      expect((c.match(new RegExp(`className=\\{\`?\\$?\\{?${papel.replace('.', '\\.')}`, 'g')) ?? []).length, papel).toBe(4)
+    }
   })
 
-  /**
-   * ⛔⛔ O CHÃO É O `-solid`, NUNCA o `-mid` nem pastel: branco sobre o `-mid` dá **3,51:1 no
-   * verde e 3,91:1 no coral já no tema CLARO** (medido em 10/10), e a etiqueta de 11px vive
-   * no mesmo chão. O contraste dos 4 × 2 temas é provado em `dois-temas-na-raiz`.
-   */
-  it('⛔⛔ o chão do cartão é sólido — nem `-mid`, nem `-bg`', () => {
+  it('⛔⛔ pele viva: nunca uma fileira toda branca — hero · verde · ouro · ritmo', () => {
     const c = cartao()
-    const chao = c.slice(c.indexOf('style={{ background'), c.indexOf('</p>'))
-    expect(chao, 'o degrau sólido').toContain('-solid)')
-    expect(chao, 'pastel no chão do cartão forte').not.toContain('-bg)')
-    expect(chao, 'o -mid cru não passa em contraste com branco').not.toContain('-mid)')
+    for (const pele of ['s.hero', 's.verde', 's.ouro', 's.ritmo']) expect(c, pele).toContain(pele)
   })
 
-  it('⛔ o número é redondo e o centavo vai pro tooltip (`valorDoCartao`)', () => {
-    const c = cartao()
-    expect(usosDe(c, 'valorDoCartao'), 'a régua do número redondo').toBeGreaterThan(0)
-    expect(c, 'formatBRL no cartão traria os centavos de volta').not.toContain('formatBRL(')
-    expect(c).toContain('v.cheio')
-    expect(c).toContain('text-[30px]')
+  it('⛔ o número passa pela régua do cartão (`valorDoCartao`), nunca formatBRL solto', () => {
+    expect(TELA).toMatch(/const cent = [^\n]*valorDoCartao\(n\)\?\.cheio/)
+    expect(TELA, 'formatBRL traria uma 2ª régua de número').not.toContain('formatBRL(')
   })
 
   it('⛔ ZERO HEX na tela — cor vem de token ou não vem', () => {
@@ -270,7 +265,11 @@ describe('⛔⛔⛔ 3. OS VERMELHOS DA TELA (os outros três que o dono nomeou)'
 
   /** ⭐ REGRA 12: uma composição, dois viewports — o CSS escolhe, não o JS */
   it('⭐ uma composição só: os cartões empilham no celular pelo grid', () => {
-    expect(TELA).toMatch(/grid-cols-1[^"]*sm:grid-cols-2[^"]*lg:grid-cols-4/)
+    // R143 (08/12): o grid mora no CSS da tela (vendas.module.css) — 4 → 2 → 1 coluna
+    const css = ler('app/(dashboard)/empresas/[id]/vendas/vendas.module.css')
+    expect(css).toMatch(/\.kgrid \{ display: grid; grid-template-columns: 1\.5fr 1fr 1fr 1fr/)
+    expect(css).toMatch(/max-width: 1100px\)[\s\S]*\.kgrid \{ grid-template-columns: 1fr 1fr; \}/)
+    expect(css).toMatch(/max-width: 560px\)[\s\S]*\.kgrid \{ grid-template-columns: 1fr; \}/)
     const blocos = (TELA.match(/sm:hidden|hidden sm:/g) ?? []).length
     expect(blocos, 'bloco só-celular = 2ª composição pra manter').toBe(0)
   })
@@ -294,9 +293,12 @@ describe('⛔⛔⛔ a faixa VENDIDO × RECEBIDO', () => {
     return j === -1 ? resto : resto.slice(0, j)
   }
 
-  it('⭐ a faixa é RENDERIZADA, logo abaixo dos 4 cartões', () => {
-    const lista = TELA.slice(TELA.indexOf('<OsQuatroCartoes'), TELA.indexOf('<Calendario'))
-    expect(lista, 'a faixa entra entre os cartões e o calendário').toContain('<FaixaRecebido')
+  it('⭐ a faixa é RENDERIZADA — na lei v1 (R143) ela é a linha do cabeçalho do calendário', () => {
+    const i = TELA.indexOf('function Calendario(')
+    expect(i, 'o calendário existe').toBeGreaterThan(-1)
+    expect(TELA.slice(i, TELA.indexOf('\nfunction ', i + 1)), 'a faixa no cabeçalho do calendário').toContain('<FaixaRecebido')
+    const ordem = TELA.slice(TELA.indexOf('<OsQuatroCartoes'))
+    expect(ordem.indexOf('<Calendario'), 'o calendário vem logo depois dos cartões').toBeGreaterThan(-1)
   })
 
   /**

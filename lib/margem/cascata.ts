@@ -134,13 +134,34 @@ const faixaSaudavel = () =>
  * @param sobras  o conjunto medido — é dele que sai o `vendeu`
  * @param cmvPorCompra  o CMV das NOTAS no mesmo período (a comparação do ⓘ); `null` sem dado
  */
+/** o que os produtos COM CUSTO venderam (Σ preço × unidades) — a base de onde o CMV medido sai */
+export function vendeuDosProdutos(sobras: Sobras): number {
+  return round2(sobras.dentro.reduce((s, p) => s + p.preco * p.unidades, 0))
+}
+
+/** ⭐ o CMV MEDIDO (consumo): o custo que a sobra dos produtos usou + o dos complementos */
+export function cmvMedido(sobras: Sobras, custoComplementos: number): number {
+  const cmvProdutos = round2(vendeuDosProdutos(sobras) - sobras.sobraTotal)
+  return round2(cmvProdutos + custoComplementos)
+}
+
+/** ⭐⭐ R142 — a sobra da VENDA: vendeu (dona única) − CMV medido. UM dono para a cascata e a casa. */
+export function sobraDaVenda(vendeu: number, cmv: number): number {
+  return round2(vendeu - cmv)
+}
+
 export function montarCascata(
   casa: Casa,
   sobras: Sobras,
   cmvPorCompra: number | null,
+  /**
+   * ⭐⭐⭐ R142 (08/12) — o "Vendeu" vem da DONA ÚNICA (`vendidoDoRecorte`): o MESMO número do
+   * cartão do período da tela de Vendas (P-3). ⛔ Obrigatório de propósito: um leitor novo não
+   * tem como esquecer e voltar a somar o PDV por fora. `null` = nenhuma venda medida.
+   */
+  vendidoDaVenda: number | null,
 ): Cascata {
-  // ⭐ o VENDEU do conjunto medido — Σ(preço × unidades) dos produtos que têm custo
-  const vendeu = round2(sobras.dentro.reduce((s, p) => s + p.preco * p.unidades, 0))
+  const vendeu = vendidoDaVenda == null ? 0 : round2(vendidoDaVenda)
   /**
    * ⭐⭐ O CMV É **DERIVADO DA SOBRA**, não somado por fora — e a razão é de ACOPLAMENTO, não
    * de arredondamento.
@@ -159,9 +180,9 @@ export function montarCascata(
    * ⛔ E o `fecha` morde nas causas REAIS (medido): o CMV esquecer os complementos, a sobra
    * virar a BRUTA, ou a casa entrar inflada no 2º elo dão **7 vermelhos** cada.
    */
-  const cmvProdutos = round2(vendeu - casa.sobraTotal)
-  const cmv = round2(cmvProdutos + casa.complementos.custo)
-  const sobra = casa.sobraLiquida
+  const cmv = cmvMedido(sobras, casa.complementos.custo)
+  // ⭐ R142: com o Vendeu da dona, a sobra é DERIVADA (vendeu − cmv) — a MESMA função que a casa usa
+  const sobra = sobraDaVenda(vendeu, cmv)
   const temPlano = casa.custoFixo != null && casa.custoFixo > 0
   const custoFixo = temPlano ? casa.custoFixo! : null
   /**
@@ -185,7 +206,7 @@ export function montarCascata(
       operador: null,
       rotulo: 'Vendeu',
       valor: vendeu > 0 ? vendeu : null,
-      sub: 'o que o PDV registrou',
+      sub: 'a venda do período',
       pctDasVendas: null,
     },
     {

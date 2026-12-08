@@ -1,7 +1,7 @@
 // VENDAS FASE 1 (17/08/2026) — regras default da Cacula (a partir de 12/08, o
 // 1º dia do PIX via Tuna; antes disso a tela não olha). Confirmadas pelo dono no
 // onboarding → `confirmadoPeloDono: true`. Builder puro (usado pelo seed E pelo
-// teste — REGRA 4, uma fonte só). O `vigenteDe` é 12/08/2026 (decisão do dono).
+// teste — REGRA 4, uma fonte só). O `vigenteDe` era 12/08/2026; desde 26/08 é 01/08 (prod — ver a constante).
 //
 // Perfil (extratos reais de agosto):
 //   Banrisul CARTAO   D+1 útil, sem fim de semana (inclui OP.CREDITO C/GARANTIA)
@@ -22,7 +22,12 @@ export interface CaculaAccountIds {
   cofreId: string
 }
 
-export const CACULA_PERFIL_VIGENTE_DE = new Date('2026-08-12T00:00:00Z')
+/**
+ * ⭐ R145 (08/12) — PROD MANDA: as 4 regras vivas da Caçula estão em **01/08** desde a extensão de
+ * 26/08 (medido em prod em 08/12: banrisul/sicredi/stone/cofre, `updatedAt` 26/08). O builder
+ * ainda dizia 12/08 — a divergência que o dossiê achou. Reconciliado pelo prod.
+ */
+export const CACULA_PERFIL_VIGENTE_DE = new Date('2026-08-01T00:00:00Z')
 
 export function buildCaculaDefaultRegras(
   ids: CaculaAccountIds,

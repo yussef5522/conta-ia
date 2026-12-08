@@ -22,7 +22,8 @@ function rowN1(paidInterest: number, paidCorrection: number): LoanN1Row {
 }
 
 describe('Sprint DRE Cleanup — ACHADO #2 query principal filtra parcela casada', () => {
-  const code = readFileSync(root('app/api/empresas/[id]/dre/route.ts'), 'utf-8')
+  // R146 (08/12): a régua do realizado saiu da rota pra um dono (`lib/dre/where-da-dre.ts`)
+  const code = readFileSync(root('app/api/empresas/[id]/dre/route.ts'), 'utf-8') + '\n' + readFileSync(root('lib/dre/where-da-dre.ts'), 'utf-8')
 
   it('SQL filtra loanInstallmentPaid: { is: null }', () => {
     expect(code).toMatch(/loanInstallmentPaid:\s*\{\s*is:\s*null\s*\}/)

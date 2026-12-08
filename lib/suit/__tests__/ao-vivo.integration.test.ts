@@ -110,7 +110,7 @@ describe('⛔ V8 · o DTO da tela NÃO TEM campo de cliente (nem pra ler)', () =
     const andar = (o: unknown) => { if (Array.isArray(o)) o.forEach(andar); else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { chaves.add(k); andar(v) } }
     andar(dto)
     expect([...chaves].sort()).toEqual([
-      'agora', 'alerta', 'atual', 'atualizado', 'canais', 'canal', 'cent', 'chave', 'conta', 'curva', 'dia', 'feed', 'fechado', 'hoje', 'hojeCent', 'hora', 'id', 'itens', 'linhaDoTempo', 'minutos', 'aberta', 'naCozinha', 'nome', 'num', 'pagamento', 'pedidos', 'prontos', 'q', 'regua', 'reguaCent', 'ritmoPct', 'rotulo', 'sabores', 'selo', 'semana', 'semanas', 'status', 'taxaDia', 'ticketCent', 'tipicoCent', 'tipicoDiaCent', 'tipo', 'totalCent', 'valorCent', 'vendidoCent',
+      'agora', 'alerta', 'atual', 'atualizado', 'canais', 'canal', 'cent', 'chave', 'conta', 'curva', 'dia', 'feed', 'fechado', 'hoje', 'hojeCent', 'hora', 'id', 'itens', 'linhaDoTempo', 'mesmoDiaPassado', 'minutos', 'aberta', 'naCozinha', 'nome', 'num', 'pagamento', 'pedidos', 'prontos', 'q', 'regua', 'reguaCent', 'ritmoPct', 'rotulo', 'sabores', 'selo', 'semana', 'semanas', 'status', 'taxaDia', 'ticketCent', 'tipicoCent', 'tipicoDiaCent', 'tipo', 'totalCent', 'valorCent', 'vendidoCent',
     ].sort())
   })
 })

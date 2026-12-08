@@ -28,7 +28,7 @@ import { join } from 'node:path'
 import { semComentarios } from '@/__tests__/regras-ui/_leitura-de-fonte'
 import { montarCasa } from '@/lib/margem/casa'
 import { sobrasDoPeriodo, type LinhaParaSobra } from '@/lib/margem/sobra'
-import { montarCascata } from '@/lib/margem/cascata'
+import { montarCascata, vendeuDosProdutos } from '@/lib/margem/cascata'
 import { linhaDeChegada } from '@/lib/margem/dia'
 import { montarPregao, fraseDosEmprestimos, type PregaoInput } from '../pregao-do-mes'
 
@@ -60,7 +60,7 @@ function pregaoDe(emprestimos: { total: number; parcelas: number; faturas: numbe
   return {
     rotuloDoPeriodo: 'outubro',
     casa,
-    cascata: montarCascata(casa, sobras, null),
+    cascata: montarCascata(casa, sobras, null, vendeuDosProdutos(sobras)),
     ontem: linhaDeChegada([], casa.custoFixoDiario, AGORA),
     medias: [],
     hoje: '2026-09-30',
@@ -168,7 +168,7 @@ describe('⛔⛔⛔ A REGRA DE OURO — pregão == placar AO CENTAVO (regressão
     const p = montarPregao({
       ...input,
       casa,
-      cascata: montarCascata(casa, sobras, null),
+      cascata: montarCascata(casa, sobras, null, vendeuDosProdutos(sobras)),
       ontem: linhaDeChegada([], casa.custoFixoDiario, AGORA),
     })
 
@@ -190,7 +190,7 @@ describe('⛔⛔⛔ A REGRA DE OURO — pregão == placar AO CENTAVO (regressão
     const p = montarPregao({
       ...input,
       casa,
-      cascata: montarCascata(casa, sobras, null),
+      cascata: montarCascata(casa, sobras, null, vendeuDosProdutos(sobras)),
       ontem: linhaDeChegada([], casa.custoFixoDiario, AGORA),
     })
     expect(p.valor).not.toContain('R$ 0,00')

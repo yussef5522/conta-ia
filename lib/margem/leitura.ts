@@ -11,6 +11,9 @@
  *
  * ⚠️ `agora` é PARÂMETRO em toda a cadeia: *o relógio só serve pra exibir "hoje" na tela*.
  */
+import { sobraDaVenda, cmvMedido } from '@/lib/margem/cascata'
+import { vendidoDoRecorte } from '@/lib/vendas/leitura-das-vendas'
+import { hojeBrasil } from '@/lib/periodo/mes-corrente'
 import type { PrismaClient } from '@prisma/client'
 import { prisma as defaultPrisma } from '@/lib/db'
 import { hubCardapio, custoDeUmaUnidade } from '@/lib/stock/cardapio/hub'
@@ -74,6 +77,11 @@ export interface MargemDaTela {
    * quando não há nota nenhuma, pra não afirmar CMV zero.
    */
   cmvPorCompra: number
+  /**
+   * ⭐⭐⭐ R142 (08/12) — o "Vendeu" da cascata é o da DONA ÚNICA: o mesmo número do cartão do
+   * período da tela de Vendas (P-3, ao centavo). `null` = nenhuma venda medida no recorte.
+   */
+  vendidoDaVenda: number | null
 }
 
 import { ehPizza, ehSaborDeVerdade, vereditoDoDia, PISO_DE_PIZZAS } from '@/lib/stock/vendas/razao-sabor-pizza'
@@ -205,7 +213,11 @@ export async function lerMargem(
     sobra: round2(d.sobra - (compPorDia.get(d.dia)?.custo ?? 0)),
   }))
 
+  // ⭐⭐⭐ R142 (08/12) — o Vendeu é o da DONA ÚNICA (o mesmo da tela de Vendas), e a sobra da casa
+  //     sai dele pela MESMA função da cascata — pregão e cascata nunca mostram duas sobras.
+  const vendidoDaVenda = await vendidoDoRecorte(db, companyId, janela.de, janela.ate, hojeBrasil(agora))
   const casa = montarCasa({
+    sobraLiquidaDaVenda: vendidoDaVenda == null ? undefined : sobraDaVenda(vendidoDaVenda, cmvMedido(sobras, custoComp)),
     sobras,
     custoFixo: cf.total,
     dias: janela.dias,
@@ -269,5 +281,6 @@ export async function lerMargem(
     produtos: montarProdutosDoVeredito(hub.linhas, secoes, companyId),
     canais: canaisDb,
     cmvPorCompra,
+    vendidoDaVenda,
   }
 }

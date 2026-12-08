@@ -18,7 +18,14 @@ import type { Meio, RegraRecebimento } from './perfil-recebimento'
 export interface VendaTxInput {
   id: string
   bankAccountId: string
+  /** ⭐ R144 — o meio da VENDA (categoria declarada → regra da conta): é o que a linha grava */
   meio: Meio
+  /**
+   * ⭐ R144 — o meio da REGRA da conta, que decide o PRAZO (D+N). Separado de `meio` porque o
+   * PIX da Profit cai numa conta cuja única regra é CARTAO: o prazo é o da conta, o rótulo é
+   * o da venda. Ausente = igual a `meio` (o comportamento de antes).
+   */
+  meioRegra?: Meio
   date: Date // dataEntrada (quando o dinheiro entrou)
   valorLiquido: number // CREDIT positivo; ESTORNO negativo
   tipo: 'VENDA' | 'ESTORNO'
@@ -54,7 +61,9 @@ export function computeVendasDiarias(
   // 1. Conta quantos lançamentos por (conta, meio, dia de entrada) — pro split.
   const grupoDia = new Map<string, VendaTxInput[]>()
   for (const t of txs) {
-    const k = `${t.bankAccountId}|${t.meio}|${diaUTC(t.date)}`
+    // ⚠️ o grupo do dia (ordinal do split de bloco) é pela REGRA — o mesmo de antes do R144:
+    //    re-rotular o meio NUNCA pode mudar a competência de ninguém.
+    const k = `${t.bankAccountId}|${t.meioRegra ?? t.meio}|${diaUTC(t.date)}`
     const arr = grupoDia.get(k) ?? []
     arr.push(t)
     grupoDia.set(k, arr)
@@ -64,7 +73,7 @@ export function computeVendasDiarias(
   const agg = new Map<string, VendaDiariaComputada>()
   for (const [, grupo] of grupoDia) {
     grupo.forEach((t, i) => {
-      const c = computeCompetencia(t.date, t.bankAccountId, t.meio, regras, feriados, {
+      const c = computeCompetencia(t.date, t.bankAccountId, t.meioRegra ?? t.meio, regras, feriados, {
         moduleInicio,
         ordinal: i,
         totalNoDia: grupo.length,

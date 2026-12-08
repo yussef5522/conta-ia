@@ -58,6 +58,8 @@ export type OrigemHook =
   | 'emprestimos/devolucao'
   | 'conciliacao/reconcile'
   | 'createContaPendente'
+  /** ⭐ R145 (08/12) — salvar uma regra do perfil na tela de Vendas (recompute DECLARADO antes) */
+  | 'perfil-na-tela'
   | 'desconhecida'
 
 const log = (origem: OrigemHook, companyId: string, o: string) =>

@@ -1,5 +1,6 @@
 // Sprint 5.0.4.0a (a3) — GET Análise por Categoria (Top N).
 
+import { whereDasReceitas, soReceitasDaDre } from '@/lib/relatorios/regua-da-receita'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/db'
@@ -40,8 +41,10 @@ export async function GET(request: NextRequest, { params }: Params) {
     const start = new Date(`${input.from}T00:00:00.000Z`)
     const end = new Date(`${input.to}T23:59:59.999Z`)
 
+    // ⭐⭐⭐ R146 (08/12): "Receitas" passa pela régua do REALIZADO DA DRE (lib/relatorios/regua-da-receita.ts)
+    const whereReceita = input.tipo === 'RECEITA' ? whereDasReceitas(empresaId, { start, end }, input.regime) : null
     const txs = await prisma.transaction.findMany({
-      where: {
+      where: whereReceita ?? {
         OR: [
           { bankAccount: { companyId: empresaId } },
           { supplier: { companyId: empresaId } },
@@ -78,15 +81,17 @@ export async function GET(request: NextRequest, { params }: Params) {
       dreGroup: t.category?.dreGroup ?? null,
     }))
 
+    // ⭐ R146: sem categoria → "dar nome ⚠" (não soma em silêncio); fora da DRE → fora
+    const receitas = input.tipo === 'RECEITA' ? soReceitasDaDre(inputTxs) : { txs: inputTxs, darNome: null }
     const result = computeTopCategorias({
-      txs: inputTxs,
+      txs: receitas.txs,
       start,
       end,
       tipo: input.tipo,
       topN: input.topN,
     })
 
-    return NextResponse.json(result)
+    return NextResponse.json({ ...result, darNome: receitas.darNome })
   } catch (error) {
     return handleApiError(error)
   }
