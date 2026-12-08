@@ -17,6 +17,18 @@
 
 const M = '***'
 
+/** dígito verificador de cartão (Luhn): só sequência que PASSA vira máscara — CNPJ, timestamp e id longo seguem legíveis no log */
+function passaNoLuhn(d: string): boolean {
+  if (d.length < 13 || d.length > 19) return false
+  let soma = 0
+  for (let i = 0; i < d.length; i++) {
+    let n = Number(d[d.length - 1 - i])
+    if (i % 2 === 1) { n *= 2; if (n > 9) n -= 9 }
+    soma += n
+  }
+  return soma % 10 === 0
+}
+
 const REGRAS: Array<[RegExp, string | ((...a: string[]) => string)]> = [
   // URI de banco: some INTEIRA (o host também é endereço do banco).
   [/\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|sqlserver|prisma(?:\+postgres)?):\/\/[^\s'"`<>]+/gi, M],
@@ -34,6 +46,10 @@ const REGRAS: Array<[RegExp, string | ((...a: string[]) => string)]> = [
   [/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, M],
   // Prisma P1001: "Can't reach database server at `host:5432`"
   [/(database server at\s*)`[^`]*`/gi, (_m, pre) => `${pre}\`${M}\``],
+  // ⭐ Sprint Admin v2 (08/12/2026, R134) — o Asaas ECOA o token na descrição do erro (medido: "CreditCardToken <tok> não
+  // encontrado"); e número de cartão (13–19 dígitos, com ou sem separador) nunca pode chegar a log nenhum.
+  [/\b(creditCardToken|cartaoToken|tok_[A-Za-z0-9]*)(\s+)[^\s,;)]+/gi, (_m, chave, sep) => `${chave}${sep}${M}`],
+  [/\b\d(?:[ .-]?\d){12,18}\b/g, (m) => (passaNoLuhn(m.replace(/\D/g, '')) ? '[cartão ***]' : m)],
 ]
 
 /** Mascara segredo dentro de um TEXTO qualquer. */

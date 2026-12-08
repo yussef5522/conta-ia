@@ -32,6 +32,8 @@ export interface AtivacaoPeloCheckout {
   /** cliente do Asaas DONO do token (o hosted cria o próprio) — a próxima cobrança usa ele */
   gatewayCustomerId?: string | null
   gatewaySubscriptionId?: string | null
+  /** R134 — token + o que se mostra do cartão (vem do webhook) */
+  cartaoMostravel?: Record<string, unknown> | null
 }
 
 export type ResultadoDaAtivacao = { ativou: true; periodoFim: Date; faturaId: string | null } | { ativou: false; motivo: 'JA_ATIVADO' | 'GRANTED' | 'SEM_ASSINATURA' }
@@ -41,6 +43,7 @@ export async function ativarPeloCheckout(tx: Tx, a: AtivacaoPeloCheckout): Promi
   if (!s) return { ativou: false, motivo: 'SEM_ASSINATURA' }
   // dados do cartão valem mesmo quando o pagamento já tinha ativado (o webhook traz o token depois do polling)
   const cartao = {
+    ...(a.cartaoMostravel ?? {}),
     ...(a.cartaoToken ? { cartaoToken: a.cartaoToken } : {}),
     ...(a.cartaoToken && a.gatewayCustomerId ? { gatewayCustomerId: a.gatewayCustomerId } : {}),
     ...(a.forma && !s.formaDeCobranca ? { formaDeCobranca: a.forma } : {}),

@@ -106,10 +106,15 @@ export function valorDaFatura(precoBase: number, ciclo: Ciclo, b: Beneficios, pe
  * Retry do cartão: a tentativa 0 é no dia D (vencimento); falhou a k-ésima → a próxima é D + DIAS_DO_RETRY[k].
  * Depois da 3ª re-tentativa (tentativas = 4) não há próxima: a fatura espera o pagamento ou a suspensão D+15.
  */
-export function proximaTentativa(vencimentoDia: string, tentativasFeitas: number): string | null {
+export function proximaTentativa(vencimentoDia: string, tentativasFeitas: number, dias: readonly number[] = DIAS_DO_RETRY): string | null {
   const k = tentativasFeitas - 1 // tentativasFeitas ≥ 1 depois de uma falha
-  if (k < 0 || k >= DIAS_DO_RETRY.length) return null
-  return somarDiasAoDia(vencimentoDia, DIAS_DO_RETRY[k])
+  if (k < 0 || k >= dias.length) return null
+  return somarDiasAoDia(vencimentoDia, dias[k])
+}
+
+/** R139 — o dia-base da régua: o estorno reabre e a contagem (lembrete, suspensão) recomeça DELE */
+export function diaBaseDaFatura(f: { vencimento: Date; reabertaEm: Date | null }): string {
+  return diaBR(f.reabertaEm ?? f.vencimento)
 }
 
 /** o marco de lembrete devido hoje (Pix/boleto), ou null */

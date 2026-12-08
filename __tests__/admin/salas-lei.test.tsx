@@ -33,12 +33,12 @@ function declaracao(css: string, sel: string, prop: string): string | null {
 }
 
 describe('a lei existe e é a aprovada', () => {
-  test('título EXATO e PINOS OK — 15/15 (executados, não lidos)', () => {
-    expect(LEI.match(/<title>([^<]*)<\/title>/)?.[1]).toBe('PAINEL DE ADMIN (plataforma) — referência v1 APROVADA')
+  test('título EXATO e PINOS OK — 22/22 (executados, não lidos) · v2 aprovada 08/12', () => {
+    expect(LEI.match(/<title>([^<]*)<\/title>/)?.[1]).toBe('PAINEL DE ADMIN (plataforma) — referência v2 APROVADA')
     const script = LEI.split('<script>').pop()!.split('</script>')[0]
     const saida: string[] = []
     vm.runInNewContext(script, { console: { log: (x: string) => saida.push(String(x)) } })
-    expect(saida.join('\n')).toMatch(/PINOS OK — 15\/15$/)
+    expect(saida.join('\n')).toMatch(/PINOS OK — 22\/22$/)
   })
 })
 

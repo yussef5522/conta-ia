@@ -7,7 +7,7 @@ import bcrypt from 'bcryptjs'
 import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/db'
 import { signAdminToken, ADMIN_COOKIE_NAME } from '@/lib/admin-auth/jwt'
-import { lerSalaDaCobranca } from '@/lib/cobranca/sala'
+import { lerCentral } from '@/lib/cobranca/central'
 import { instanteDoDia, SUSPENSO_POR_COBRANCA } from '@/lib/cobranca/regua'
 
 vi.hoisted(() => { process.env.JWT_SECRET_ADMIN ??= 'segredo-admin-de-teste-nao-e-de-producao-32+' })
@@ -76,11 +76,11 @@ describe('P-8 · o caminho MANUAL carimba igual (pela rota da sala)', () => {
     expect((await prisma.faturaPlataforma.findUniqueOrThrow({ where: { id: faturaId } })).pagaOrigem).toBe('MANUAL')
   })
 
-  test('a SALA lê a fatura com os marcos, sem chave de segredo no detalhe', async () => {
-    const sala = await lerSalaDaCobranca(prisma, new Date('2092-01-20T12:00:00Z'), { companyId })
-    const f = sala.faturas.find((x) => x.id === faturaId)!
-    expect(f.eventos.map((e) => e.tipo)).toEqual(expect.arrayContaining(['PAGA', 'REATIVADA']))
-    expect(JSON.stringify(f.eventos)).not.toMatch(/token/i)
+  test('a CENTRAL lê a fatura com os marcos, sem chave de segredo no detalhe', async () => {
+    const central = await lerCentral(prisma, new Date('2092-01-20T12:00:00Z'))
+    const f = central.linhas.find((x) => x.id === faturaId)!
+    expect(f.fita.map((e) => e.tipo)).toEqual(expect.arrayContaining(['PAGA', 'REATIVADA']))
+    expect(JSON.stringify(f.fita)).not.toMatch(/token/i)
   })
 })
 

@@ -34,6 +34,7 @@ export const ESCRITA_SEMPRE_LIVRE = [
   '/api/entrar-como/sair',
   '/api/client-error-report',
   '/api/empresas/select-and-redirect', // trocar de empresa é LEITURA de contexto
+  '/api/assinatura', // ⭐ R137 — a empresa suspensa PAGA por aqui (Pix agora · cartão): a volta não pode estar trancada
 ]
 
 const METODOS_DE_LEITURA = new Set(['GET', 'HEAD', 'OPTIONS'])

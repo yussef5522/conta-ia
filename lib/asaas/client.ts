@@ -10,6 +10,7 @@
 //   4. Headers são montados localmente dentro do request — nenhuma
 //      caller passa headers (impossível misturar credencial).
 
+import { mascararSegredos } from '@/lib/security/erro-seguro'
 import { loadAsaasConfig, type AsaasEnvSource } from './config'
 import { AsaasApiError, AsaasNetworkError } from './errors'
 import type { AsaasErrorBody } from './types'
@@ -130,7 +131,8 @@ export async function asaasRequest<T>(
       asaasError: firstErr?.code ?? 'unknown',
       // Em 4xx onde body PARSED existe, loga descrição (sem dado sensível
       // — Asaas só retorna code+description em errors[]).
-      asaasErrorDescription: firstErr?.description ?? null,
+      // ⛔ pelo mascarador: o Asaas ECOA o token do cartão na descrição (medido 08/12)
+      asaasErrorDescription: firstErr?.description ? mascararSegredos(firstErr.description) : null,
     })
     throw new AsaasApiError(response.status, path, body, summary)
   }

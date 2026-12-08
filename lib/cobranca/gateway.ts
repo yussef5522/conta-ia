@@ -15,7 +15,14 @@ export interface NovaCobranca {
   referencia: string // externalReference = "fatura:<id>"
 }
 
-export type ResultadoDoCartao = { ok: true; status: string } | { ok: false; motivo: string }
+/** recusa: o CÓDIGO e o TEXTO do gateway (o mapa R135 classifica; o texto nunca carrega segredo — é a mensagem do banco) */
+export type ResultadoDoCartao = { ok: true; status: string } | { ok: false; motivo: string; texto: string | null }
+
+export interface CartaoParaTokenizar {
+  numero: string; nomeNoCartao: string; mesValidade: string; anoValidade: string; cvv: string
+  titular: { nome: string; email: string; cpfCnpj: string; cep: string; numeroEndereco: string; telefone: string }
+}
+export interface CartaoGuardado { token: string; ultimos4: string | null; bandeira: string | null }
 
 export interface GatewayDeCobranca {
   /** a cobrança que já existe com esta referência (o cron pode ter caído entre o gateway e o banco) */
@@ -25,9 +32,20 @@ export interface GatewayDeCobranca {
   cobrarCartao(paymentId: string, cartaoToken: string): Promise<ResultadoDoCartao>
   /** o token do cartão de um pagamento já feito (o webhook nem sempre traz) */
   tokenDoCartao(paymentId: string): Promise<string | null>
+  /** R134 — trocar cartão SEM cobrar: o número passa só em memória, vai pro Asaas e volta o token */
+  tokenizar(customerId: string, c: CartaoParaTokenizar, ip: string): Promise<{ ok: true; cartao: CartaoGuardado } | { ok: false; motivo: string; texto: string | null }>
+  /** R137 — "pagar com Pix agora": a MESMA cobrança vira Pix (medido 08/12: mesmo id, e o cartão segue podendo pagar) */
+  pixDaFatura(paymentId: string): Promise<{ copiaECola: string; imagemBase64: string } | null>
+  /** R137 — a página da fatura no Asaas (o cliente paga com cartão digitado LÁ — o número nunca passa por nós) */
+  linkDaFatura(paymentId: string, forma: Forma): Promise<string | null>
 }
 
 const PAGO = new Set(['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH'])
+
+function textoDe(e: unknown): string | null {
+  if (e instanceof AsaasApiError) return e.body?.errors?.[0]?.description?.slice(0, 200) ?? null
+  return null
+}
 
 function motivoDe(e: unknown): string {
   if (e instanceof AsaasApiError) return `ASAAS_${e.statusCode}:${e.body?.errors?.[0]?.code ?? 'sem_codigo'}`
@@ -58,15 +76,56 @@ export const gatewayAsaas: GatewayDeCobranca = {
       const p = await asaasRequest<{ status?: string }>(`/payments/${encodeURIComponent(paymentId)}/payWithCreditCard`, {
         method: 'POST', body: { creditCardToken: cartaoToken },
       })
-      return p.status && PAGO.has(p.status) ? { ok: true, status: p.status } : { ok: false, motivo: `STATUS_${p.status ?? 'VAZIO'}` }
+      return p.status && PAGO.has(p.status) ? { ok: true, status: p.status } : { ok: false, motivo: `STATUS_${p.status ?? 'VAZIO'}`, texto: null }
     } catch (e) {
-      return { ok: false, motivo: motivoDe(e) }
+      return { ok: false, motivo: motivoDe(e), texto: textoDe(e) }
     }
   },
   async tokenDoCartao(paymentId) {
     try {
       const p = await asaasRequest<{ creditCard?: { creditCardToken?: string } }>(`/payments/${encodeURIComponent(paymentId)}`)
       return p.creditCard?.creditCardToken ?? null
+    } catch {
+      return null
+    }
+  },
+  async tokenizar(customerId, c, ip) {
+    try {
+      const r = await asaasRequest<{ creditCardToken?: string; creditCardNumber?: string; creditCardBrand?: string }>('/creditCard/tokenizeCreditCard', {
+        method: 'POST',
+        body: {
+          customer: customerId,
+          creditCard: { holderName: c.nomeNoCartao, number: c.numero, expiryMonth: c.mesValidade, expiryYear: c.anoValidade, ccv: c.cvv },
+          creditCardHolderInfo: { name: c.titular.nome, email: c.titular.email, cpfCnpj: c.titular.cpfCnpj, postalCode: c.titular.cep, addressNumber: c.titular.numeroEndereco, phone: c.titular.telefone },
+          remoteIp: ip,
+        },
+      })
+      if (!r.creditCardToken) return { ok: false, motivo: 'SEM_TOKEN', texto: null }
+      const u4 = (r.creditCardNumber ?? '').replace(/\D/g, '').slice(-4)
+      return { ok: true, cartao: { token: r.creditCardToken, ultimos4: u4.length === 4 ? u4 : null, bandeira: r.creditCardBrand ?? null } }
+    } catch (e) {
+      return { ok: false, motivo: motivoDe(e), texto: textoDe(e) }
+    }
+  },
+  async pixDaFatura(paymentId) {
+    try {
+      const atual = await asaasRequest<{ billingType?: string; value?: number; dueDate?: string }>(`/payments/${encodeURIComponent(paymentId)}`)
+      if (atual.billingType !== 'PIX') {
+        await asaasRequest(`/payments/${encodeURIComponent(paymentId)}`, { method: 'PUT', body: { billingType: 'PIX', value: atual.value, dueDate: atual.dueDate } })
+      }
+      const q = await asaasRequest<{ payload?: string; encodedImage?: string }>(`/payments/${encodeURIComponent(paymentId)}/pixQrCode`)
+      return q.payload && q.encodedImage ? { copiaECola: q.payload, imagemBase64: q.encodedImage } : null
+    } catch {
+      return null
+    }
+  },
+  async linkDaFatura(paymentId, forma) {
+    try {
+      const atual = await asaasRequest<{ billingType?: string; value?: number; dueDate?: string; invoiceUrl?: string }>(`/payments/${encodeURIComponent(paymentId)}`)
+      if (forma === 'CREDIT_CARD' && atual.billingType !== 'CREDIT_CARD') {
+        await asaasRequest(`/payments/${encodeURIComponent(paymentId)}`, { method: 'PUT', body: { billingType: 'CREDIT_CARD', value: atual.value, dueDate: atual.dueDate } })
+      }
+      return atual.invoiceUrl ?? null
     } catch {
       return null
     }

@@ -2296,10 +2296,18 @@ model Subscription {
   // ⭐⭐ R106 — A RÉGUA DA COBRANÇA (Sprint Admin 3, 07/12/2026). NÓS emitimos (decisão do dono 07/12): uma
   // cobrança AVULSA no Asaas por empresa+ciclo (tabela faturas_plataforma). A forma de pagar é a do contrato:
   // PIX | BOLETO | CREDIT_CARD (CHECK de lista). NULL = assinatura sem cobrança nossa ainda (trial/cortesia/legado).
-  formaDeCobranca String?
+  formaDeCobranca  String?
   // token do cartão devolvido pelo Asaas no 1º pagamento (creditCard.creditCardToken) — é com ele que o
   // retry cobra a MESMA fatura. ⛔ Nunca em log/rastro (o `gravarRastro` recusa chave com "token").
-  cartaoToken     String?
+  cartaoToken      String?
+  // ⭐ R134 (Sprint Admin v2, 08/12/2026) — o que se MOSTRA do cartão guardado: últimos 4 + bandeira + validade (MM/AAAA).
+  // ⛔ Número completo NUNCA fica (passa só em memória na tokenização). Validade NULL = não sabemos (o checkout do Asaas não devolve).
+  cartaoUltimos4   String?
+  cartaoBandeira   String?
+  cartaoValidade   String?
+  cartaoGuardadoEm DateTime?
+  // R134 — o gateway recusou o token como INVÁLIDO: a linha cai pro lembrete até o cliente pôr cartão novo
+  cartaoInvalidoEm DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2374,6 +2382,17 @@ model FaturaPlataforma {
   pagaOrigem         String?
   pagaPor            String? // quem: gerenciadorId · webhook:<evento> · cron · checkout:<rota>
   suspendeuEm        DateTime?
+  // ⭐ Sprint Admin v2 (08/12/2026)
+  // R140 — a régua VIGENTE na emissão, copiada pra fatura (mudança no catálogo nunca é retroativa). NULL = padrão 1,3,7 · 15.
+  diasRetry          String?
+  diaSuspensao       Int?
+  // R135 — o último motivo de recusa (código do gateway) e se ele é DEFINITIVO (sem retry, pede cartão novo)
+  ultimaRecusa       String?
+  recusaDefinitiva   Boolean   @default(false)
+  // R138 — o dono pausou o retry desta fatura (‖ pausar / ▶ retomar)
+  retryPausado       Boolean   @default(false)
+  // R139 — estorno reabriu a fatura: a régua (lembrete, suspensão D+N) conta DAQUI, não do vencimento original
+  reabertaEm         DateTime?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
@@ -2402,6 +2421,19 @@ model EventoDaFatura {
   @@unique([faturaId, tipo, marco])
   @@index([faturaId, em])
   @@map("faturas_plataforma_eventos")
+}
+
+// ⭐⭐ R140 — A RÉGUA É DO DONO (Sprint Admin v2, 08/12/2026). Versão por `validFrom`, como o catálogo: mudar = INSERIR
+// versão nova (nunca UPDATE). A fatura COPIA a régua vigente na emissão (`faturas_plataforma.diasRetry/diaSuspensao`).
+model ReguaDaCobranca {
+  id           String   @id @default(cuid())
+  diasRetry    String // "1,3,7" — crescentes, 1..30 (CHECK de forma)
+  diaSuspensao Int // > último retry, ≤ 60 (CHECK)
+  validFrom    DateTime @unique
+  criadoPor    String
+  createdAt    DateTime @default(now())
+
+  @@map("regua_da_cobranca")
 }
 
 // ⭐ Trava de concorrência dos crons (Sprint Admin 3): dois não rodam juntos. A linha vive até `ate`;

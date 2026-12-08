@@ -17,6 +17,9 @@ import { FaixaEntrarComo } from '@/components/layout/faixa-entrar-como'
 import { faixaDaSessao } from '@/lib/admin/faixa'
 import { AvisoSomenteLeitura } from '@/components/layout/aviso-somente-leitura'
 import { avisoDeSuspensao } from '@/lib/admin/suspensao'
+import { lerCobrancaDoCliente } from '@/lib/cobranca/cliente'
+import { BannerDaCobranca } from '@/components/cobranca/banner-da-cobranca'
+import { TelaDoSuspenso } from '@/components/cobranca/tela-do-suspenso'
 import { CURRENT_EMPRESA_COOKIE } from '@/lib/auth/current-empresa-cookie'
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -57,6 +60,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const tema = await lerTema(user.sub)
   const faixa = faixaDaSessao(user)
   const suspensa = await avisoDeSuspensao(user.sub, cookieStore.get(CURRENT_EMPRESA_COOKIE)?.value ?? null)
+  // ⭐ R136 · R137 (Sprint Admin v2) — o estado da cobrança: banner da falha/validade e, suspensa PELA RÉGUA, a tela própria
+  const cobranca = await lerCobrancaDoCliente(user.sub, cookieStore.get(CURRENT_EMPRESA_COOKIE)?.value ?? null)
 
   return (
     <DashboardShell
@@ -74,9 +79,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
       />
       <TemaDoDashboard tema={tema} />
       {faixa && <FaixaEntrarComo {...faixa} />}
-      {suspensa && <AvisoSomenteLeitura />}
+      {suspensa && !cobranca?.suspensaPelaRegua && <AvisoSomenteLeitura />}
+      {cobranca && !cobranca.suspensaPelaRegua && <BannerDaCobranca c={cobranca} />}
       <TrialBanner />
-      {children}
+      {cobranca?.suspensaPelaRegua ? <TelaDoSuspenso c={cobranca} /> : children}
       <Toaster />
     </DashboardShell>
   )

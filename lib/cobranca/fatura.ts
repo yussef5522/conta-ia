@@ -9,21 +9,28 @@
 // ⛔ Nenhuma função daqui chama o gateway: quem fala com o Asaas é o ciclo (lib/cobranca/ciclo.ts) e o webhook.
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { gravarRastro, type Db } from '@/lib/admin/rastro'
-import { SUSPENSO_POR_COBRANCA, DIAS_ATE_SUSPENDER, diaBR, venceuHaDias, type OrigemDoPago } from './regua'
+import { SUSPENSO_POR_COBRANCA, diaBR, diaBaseDaFatura, venceuHaDias, type OrigemDoPago } from './regua'
+import { reguaDaFatura } from './regua-do-dono'
+import { resolverAviso } from '@/lib/avisos/central'
+
+/** as origens de aviso (sininho) que nascem de UMA fatura — o alvo é sempre o id da fatura */
+export const ORIGENS_DE_AVISO_DA_FATURA = ['COBRANCA_PLATAFORMA', 'COBRANCA_PLATAFORMA_SUSPENSAO', 'COBRANCA_FALHA'] as const
 
 export type TipoDeEvento =
   | 'EMITIDA' | 'FALHOU' | 'RETRY_AGENDADO' | 'RETRY_TENTADO' | 'LEMBRETE' | 'VENCEU'
   | 'SUSPENSA' | 'PAGA' | 'REATIVADA' | 'CORTESIA' | 'PAGO_REPETIDO'
-export type OrigemDoEvento = 'CRON_EMISSOR' | 'CRON_RETRY' | 'CRON_LEMBRETE' | 'CRON_VENCIMENTO' | 'CRON_SUSPENSOR' | 'WEBHOOK' | 'ADMIN' | 'CHECKOUT'
+  | 'ESTORNADA' | 'RECUSA_DEFINITIVA' | 'CARTAO_INVALIDO' | 'AVISO' | 'RETRY_PAUSADO' | 'RETRY_RETOMADO' | 'COBRAR_AGORA' | 'PIX_GERADO' | 'REEMITIDA'
+export type OrigemDoEvento = 'CRON_EMISSOR' | 'CRON_RETRY' | 'CRON_LEMBRETE' | 'CRON_VENCIMENTO' | 'CRON_SUSPENSOR' | 'WEBHOOK' | 'ADMIN' | 'CHECKOUT' | 'CLIENTE'
 
 export const ACAO_COBRANCA = {
   PAGA: 'FATURA_PAGA',
+  ESTORNADA: 'FATURA_ESTORNADA',
   SUSPENSA: 'EMPRESA_SUSPENSA_POR_COBRANCA',
   REATIVADA: 'EMPRESA_REATIVADA_PELO_PAGAMENTO',
 } as const
 
 /** estados em que a fatura ainda deve dinheiro */
-export const EM_ABERTO = ['EMITIDA', 'FALHOU', 'VENCIDA'] as const
+export const EM_ABERTO = ['EMITIDA', 'FALHOU', 'VENCIDA', 'ESTORNADA'] as const
 
 type Tx = Prisma.TransactionClient
 
@@ -79,25 +86,35 @@ export async function pagarFatura(db: Db, p: Pagamento): Promise<ResultadoDoPaga
       data: { status: 'PAGA', pagaEm: p.em, pagaOrigem: p.origem, pagaPor: p.por, proximaTentativaEm: null },
     })
     if (r.count !== 1) throw new Error('MUDOU_NO_MEIO')
-    await registrarEvento(tx, f.id, 'PAGA', p.eventoOrigem, '', { origem: p.origem, por: p.por, ...(p.detalhe ?? {}) })
+    // R139 — depois de um estorno o pago volta a acontecer: o marco é OUTRO (o histórico do 1º fica intacto)
+    await registrarEvento(tx, f.id, 'PAGA', p.eventoOrigem, f.reabertaEm ? `pos-estorno:${diaBR(f.reabertaEm)}` : '', { origem: p.origem, por: p.por, ...(p.detalhe ?? {}) })
     await avancarAssinatura(tx, f.subscriptionId, f.periodoFim)
     await gravarRastro(tx, {
       gerenciadorId: p.gerenciadorId ?? null, acao: ACAO_COBRANCA.PAGA, entidade: { tipo: 'FaturaPlataforma', id: f.id },
       metadata: { companyId: f.companyId, valor, origem: p.origem, por: p.por, ...(p.detalhe?.motivo ? { motivo: p.detalhe.motivo } : {}), periodo: [diaBR(f.periodoInicio), diaBR(f.periodoFim)] },
     })
-    const reativou = await reativarSePagou(tx, f.companyId, f.id, p.em, p.eventoOrigem)
+    const reativou = await reativarSePagou(tx, f.companyId, f.id, p.em, p.eventoOrigem, f.reabertaEm)
+    // R136 — pagou: os avisos desta fatura somem sozinhos do sininho (o banner some porque o ESTADO mudou)
+    for (const origem of ORIGENS_DE_AVISO_DA_FATURA) await resolverAviso(f.companyId, origem, f.id, tx)
     return { ok: true as const, jaEstavaPaga: false, reativou }
   })
 }
 
-/** meses grátis / desconto de 100%: a fatura nasce CORTESIA (valor 0), carimbada, e o ciclo anda */
-export async function cortesiaNaFatura(tx: Tx, faturaId: string, por: string, em: Date, origem: OrigemDoEvento): Promise<void> {
+/**
+ * meses grátis / desconto de 100% / R140 abaixo do mínimo do gateway: a fatura vira CORTESIA (valor 0), carimbada, e o
+ * ciclo anda. `zerar` = o valor ainda não é zero (abaixo do mínimo): o desconto vira a base inteira, com o motivo dito.
+ */
+export async function cortesiaNaFatura(tx: Tx, faturaId: string, por: string, em: Date, origem: OrigemDoEvento, zerar?: { descricao: string }): Promise<void> {
   const f = await tx.faturaPlataforma.findUniqueOrThrow({ where: { id: faturaId } })
   if (f.status !== 'AGENDADA') return
   await tx.faturaPlataforma.update({
-    where: { id: f.id }, data: { status: 'CORTESIA', pagaEm: em, pagaOrigem: 'CORTESIA', pagaPor: por },
+    where: { id: f.id },
+    data: {
+      status: 'CORTESIA', pagaEm: em, pagaOrigem: 'CORTESIA', pagaPor: por,
+      ...(zerar ? { desconto: f.precoBase, valor: 0, descontoDescricao: zerar.descricao } : {}),
+    },
   })
-  await registrarEvento(tx, f.id, 'CORTESIA', origem, '', { motivo: f.descontoDescricao })
+  await registrarEvento(tx, f.id, 'CORTESIA', origem, '', { motivo: zerar?.descricao ?? f.descontoDescricao, ...(zerar ? { valorOriginal: Number(f.valor.toString()) } : {}) })
   await avancarAssinatura(tx, f.subscriptionId, f.periodoFim)
 }
 
@@ -113,20 +130,20 @@ async function avancarAssinatura(tx: Tx, subscriptionId: string, periodoFim: Dat
  * Pagou → a empresa que a RÉGUA suspendeu volta sozinha — desde que não reste OUTRA fatura vencida há D+15.
  * ⛔ Suspensão manual do dono (suspensaPor = gerenciadorId) a régua NUNCA desfaz.
  */
-async function reativarSePagou(tx: Tx, companyId: string, faturaId: string, em: Date, origem: OrigemDoEvento): Promise<boolean> {
+async function reativarSePagou(tx: Tx, companyId: string, faturaId: string, em: Date, origem: OrigemDoEvento, reabertaEm: Date | null = null): Promise<boolean> {
   const c = await tx.company.findUnique({ where: { id: companyId }, select: { suspensaEm: true, suspensaPor: true, suspensaMotivo: true } })
   if (!c?.suspensaEm || c.suspensaPor !== SUSPENSO_POR_COBRANCA) return false
   const hoje = diaBR(em)
   const outras = await tx.faturaPlataforma.findMany({
-    where: { companyId, id: { not: faturaId }, status: { in: [...EM_ABERTO] } }, select: { vencimento: true },
+    where: { companyId, id: { not: faturaId }, status: { in: [...EM_ABERTO] } }, select: { vencimento: true, reabertaEm: true, diasRetry: true, diaSuspensao: true },
   })
-  if (outras.some((o) => venceuHaDias(diaBR(o.vencimento), hoje) >= DIAS_ATE_SUSPENDER)) return false
+  if (outras.some((o) => venceuHaDias(diaBaseDaFatura(o), hoje) >= reguaDaFatura(o).diaSuspensao)) return false
   const r = await tx.company.updateMany({
     where: { id: companyId, suspensaPor: SUSPENSO_POR_COBRANCA },
     data: { suspensaEm: null, suspensaMotivo: null, suspensaPor: null },
   })
   if (r.count !== 1) return false
-  await registrarEvento(tx, faturaId, 'REATIVADA', origem, '', { suspensaDesde: c.suspensaEm.toISOString() })
+  await registrarEvento(tx, faturaId, 'REATIVADA', origem, reabertaEm ? `pos-estorno:${diaBR(reabertaEm)}` : '', { suspensaDesde: c.suspensaEm.toISOString() })
   await gravarRastro(tx, {
     gerenciadorId: null, acao: ACAO_COBRANCA.REATIVADA, entidade: { tipo: 'Company', id: companyId },
     metadata: { faturaId, suspensaDesde: c.suspensaEm.toISOString(), motivoDaSuspensao: c.suspensaMotivo, quem: 'régua da cobrança' },
@@ -137,17 +154,47 @@ async function reativarSePagou(tx: Tx, companyId: string, faturaId: string, em: 
 /** D+15 — só-leitura, dado intocado (R110). Empresa já suspensa (por quem for) não é tocada. */
 export async function suspenderPorCobranca(tx: Tx, faturaId: string, em: Date): Promise<boolean> {
   const f = await tx.faturaPlataforma.findUniqueOrThrow({ where: { id: faturaId } })
-  const motivo = `Fatura ${diaBR(f.periodoInicio)}→${diaBR(f.periodoFim)} vencida em ${diaBR(f.vencimento)}, sem pagamento há ${DIAS_ATE_SUSPENDER} dias`
+  const motivo = `Fatura ${diaBR(f.periodoInicio)}→${diaBR(f.periodoFim)} vencida em ${diaBaseDaFatura(f)}, sem pagamento há ${reguaDaFatura(f).diaSuspensao} dias`
   const r = await tx.company.updateMany({
     where: { id: f.companyId, suspensaEm: null },
     data: { suspensaEm: em, suspensaMotivo: motivo, suspensaPor: SUSPENSO_POR_COBRANCA },
   })
   if (r.count !== 1) return false
   await tx.faturaPlataforma.update({ where: { id: f.id }, data: { suspendeuEm: em } })
-  await registrarEvento(tx, f.id, 'SUSPENSA', 'CRON_SUSPENSOR', '', { modo: 'só-leitura', dadosApagados: false })
+  await registrarEvento(tx, f.id, 'SUSPENSA', 'CRON_SUSPENSOR', f.reabertaEm ? `pos-estorno:${diaBR(f.reabertaEm)}` : '', { modo: 'só-leitura', dadosApagados: false })
   await gravarRastro(tx, {
     gerenciadorId: null, acao: ACAO_COBRANCA.SUSPENSA, entidade: { tipo: 'Company', id: f.companyId },
     metadata: { faturaId: f.id, modo: 'só-leitura', motivo, dadosApagados: false, quem: 'régua da cobrança' },
+  })
+  return true
+}
+
+/**
+ * ⭐⭐ R139 — ESTORNO DESFAZ. A fatura PAGA reabre como ESTORNADA: os carimbos do pago saem da LINHA (o CHECK exige — fatura
+ * não paga não carrega carimbo de pago) e vão INTEIROS pro marco ESTORNADA; o marco PAGA de antes fica onde estava (a fita
+ * não se reescreve). A régua recomeça do estorno (`reabertaEm`): a emissão cria cobrança NOVA na mesma fatura, lembrete e
+ * suspensão contam daqui. Só estorna o pagamento QUE PAGOU (paymentId igual) — evento atrasado de cobrança velha não mexe.
+ */
+export async function estornarFatura(tx: Tx, e: { faturaId: string; paymentId: string; evento: string; por: string; em: Date }): Promise<boolean> {
+  const f = await tx.faturaPlataforma.findUnique({ where: { id: e.faturaId } })
+  if (!f || f.status !== 'PAGA' || f.gatewayPaymentId !== e.paymentId) return false
+  const r = await tx.faturaPlataforma.updateMany({
+    where: { id: f.id, status: 'PAGA', gatewayPaymentId: e.paymentId },
+    data: {
+      status: 'ESTORNADA', gatewayPaymentId: null, pagaEm: null, pagaOrigem: null, pagaPor: null,
+      tentativas: 0, proximaTentativaEm: null, ultimaRecusa: null, recusaDefinitiva: false, retryPausado: false,
+      reabertaEm: e.em, suspendeuEm: null,
+    },
+  })
+  if (r.count !== 1) return false
+  await registrarEvento(tx, f.id, 'ESTORNADA', 'WEBHOOK', e.paymentId, {
+    evento: e.evento, por: e.por, paymentId: e.paymentId,
+    pagoAntes: { em: f.pagaEm?.toISOString() ?? null, origem: f.pagaOrigem, por: f.pagaPor },
+  })
+  await tx.subscription.updateMany({ where: { id: f.subscriptionId, status: 'ACTIVE' }, data: { status: 'PAST_DUE' } })
+  await gravarRastro(tx, {
+    gerenciadorId: null, acao: ACAO_COBRANCA.ESTORNADA, entidade: { tipo: 'FaturaPlataforma', id: f.id },
+    metadata: { companyId: f.companyId, paymentId: e.paymentId, evento: e.evento, por: e.por, valor: Number(f.valor.toString()), reabertaEm: e.em.toISOString() },
   })
   return true
 }

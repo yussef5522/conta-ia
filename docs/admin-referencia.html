@@ -2,13 +2,115 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>PAINEL DE ADMIN (plataforma) — referência v1 APROVADA</title>
+<title>PAINEL DE ADMIN (plataforma) — referência v2 APROVADA</title>
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
-PAINEL DE ADMIN — ARQUIVO-LEI (referência v1) · 01/12/2026
+PAINEL DE ADMIN — ARQUIVO-LEI (referência v2) · 08/12/2026
 v1 APROVADA pelo dono em 02/12 16h46 ("ok vamos fazer") — pente sem
 emendas: escada 49 · 99 · 199 · 399 confirmada (editável na SALA 4),
 celular do admin na fase 1.
+
+v2 = A RÉGUA DOS LÍDERES, do pedido do dono de 08/12 03:31 ("vamos
+cobrar igual netflix — recorrente... todo mês o sistema cobra o cartão
+do cliente no dia dele e libera; se não paga, bloqueia") + pesquisa dos
+líderes (Netflix · Stripe Smart Retries · Recurly/Chargebee · docs do
+Asaas) + os fichados do sprint 3 (token do cartão, estorno, fatura < 5).
+Aprovação das 7 ideias pelo dono em 08/12 03:34 ("ok vamos fazer").
+Sobre a base REAL do sprint 3 no ar: fatura por empresa+ciclo
+idempotente, retry D+1/3/7 na mesma fatura (cartão), lembretes
+D−3/D0/D+3 (Pix/boleto), suspensão D+15 com reativação por webhook
+PROVADA ao vivo (PROVA-REGUA R$ 5, 07/12), carimbo de origem com CHECK
+no banco, catálogo versionado.
+Pente de 08/12 03:41 ("tela de cobrança muito muito fraca — pesquisa os
+líderes de mercado") → SALA 5 refeita como CENTRAL DE COBRANÇA (R138
+engordada com os 7 órgãos: Stripe Invoices · Chargebee Retries ·
+Recurly Analytics).
+v2 APROVADA pelo dono em 08/12 03:48 ("ok vamos fazer") — R134 + R135 +
+R136 + R137 + R138 + R139 + R140.
+
+R134 — O CARTÃO GUARDADO (a régua cobra sozinha, igual Netflix). Na 1ª
+      transação aprovada o Asaas devolve o creditCardToken: o sistema
+      guarda SÓ o token + últimos 4 + bandeira + validade (número
+      completo NUNCA passa nem fica). A fatura do ciclo cobra com o
+      token no vencimento do dia do cliente, e os retries também. Sem
+      token (cliente nunca pôs cartão) → trilho de lembrete Pix/boleto
+      que já existe. Trocar cartão usa a porta do Asaas que atualiza
+      SEM cobrar na hora. Token recusado como inválido → linha cai pro
+      trilho de lembrete + aviso ao cliente (R136).
+
+R135 — RECUSA DEFINITIVA NÃO RE-TENTA (lei do Stripe). O retorno do
+      gateway é CLASSIFICADO: recusa definitiva (cartão cancelado,
+      inválido, roubado, conta encerrada) → ZERO retries, pede cartão
+      novo NA HORA (R136); recusa passageira (sem limite, timeout,
+      indisponível) → segue a régua D+1 · D+3 · D+7. O mapa de códigos
+      é DECLARADO em arquivo próprio (como familia.ts) — código fora
+      do mapa conta como passageira e fica LISTADO no relatório.
+
+R136 — O CLIENTE SABE NA HORA. Falhou a cobrança → o DONO da empresa
+      cliente vê banner no próprio sistema ("pagamento falhou ·
+      atualizar cartão →") + sininho, no mesmo momento. Cartão que
+      vence no mês seguinte → aviso ANTES de falhar ("teu cartão vence
+      em breve — atualizar"). A porta de atualizar cartão fica a 1
+      clique dos dois avisos. E-mail de cobrança: canal FICHADO
+      (não existe infra hoje; quando nascer, pluga nestes mesmos
+      marcos).
+
+R137 — A TELA DO SUSPENSO (estilo Netflix). Suspenso não vê erro nem
+      tela quebrada: vê tela própria — "tua conta está suspensa:
+      problema com o último pagamento" — com DUAS portas: [atualizar
+      cartão] e [pagar com Pix agora] (a fatura aberta do ciclo), e a
+      promessa em letra clara: "teus dados estão guardados — tudo
+      volta na hora que o pagamento entrar". Pagou → o webhook reativa
+      sozinho (já provado ao vivo). NADA se apaga, nunca (R110).
+
+R138 — A CENTRAL DE COBRANÇA (engordada no pente de 08/12 03:41: "tela
+      de cobrança muito fraca — pesquisa os líderes"; pesquisa feita:
+      Stripe Invoices + Chargebee Retries + Recurly Analytics). A Sala
+      5 vira sala de OPERAÇÃO, com estes órgãos obrigatórios:
+      ① PLACAR: a receber no mês · pagas · EM RETRY (com o R$ em
+        risco — "at-risk MRR") · suspensas · recuperadas · taxa de
+        recuperação (= recuperadas ÷ falhas). Cada número clicável
+        FILTRA a lista (R75).
+      ② RECEBIDO POR MÊS: barras dos últimos 6 meses.
+      ③ POR QUE FALHA: ranking dos motivos de recusa (com selo
+        soft/definitiva — Recurly: decline reasons por contagem).
+      ④ SUCESSO POR TENTATIVA: em qual retry o dinheiro voltou
+        (1ª · 2ª · 3ª — Recurly: success by attempt).
+      ⑤ PRÓXIMOS 7 DIAS: o calendário da cobrança — quem vence,
+        dia a dia, com o total.
+      ⑥ A LISTA DE FATURAS (o coração — Stripe Invoices): vencimento ·
+        empresa · plano/ciclo · método (cartão ·••• / Pix / boleto) ·
+        valor · ESTADO com badge vivo (PAGA ✓ · EM RETRY 2 de 3 —
+        próxima <dia> · SUSPENSA D+N · ABERTA — vence <dia> ·
+        ESTORNADA · CORTESIA) · ação inline (cobrar agora · marcar
+        paga ⌄ com motivo · lembrar). Busca + filtros pelos chips.
+        Maiores valores primeiro no que está em risco.
+      ⑦ A FITA DA FATURA (Chargebee attempt log): a linha expandida
+        mostra tentativa a tentativa — quando · o erro do gateway
+        TRADUZIDO ("sem limite", "cartão vencido") · selo
+        passageira/definitiva (R135) · a PRÓXIMA tentativa agendada ·
+        os avisos que o cliente já viu (banner ✓ · sininho ✓) · e os
+        controles ‖ pausar retry / ▶ retomar / cobrar agora.
+      NÚMEROS: enquanto não há pagante real, a central mostra CENÁRIO
+      DE AMOSTRA declarado no selo da sala (a linha real PROVA-REGUA
+      leva "real ✓"); a aritmética da amostra FECHA entre si e os
+      pinos conferem. Com pagantes, tudo vira dado vivo.
+
+R139 — ESTORNO DESFAZ (cura do fichado grave do sprint 3). Webhook de
+      estorno → a fatura REABRE com marco ESTORNADA (carimbo de
+      origem), a régua volta a correr do ponto certo e a suspensão
+      D+15 conta do estorno. O histórico do pagamento anterior fica
+      INTACTO na fita (nada se reescreve). Nota do Asaas: o estorno
+      debita o saldo e o cancelamento no cartão leva até 10 dias.
+
+R140 — A RÉGUA É DO DONO (configurável, como o Stripe). Os dias viram
+      DADO editável no catálogo: retries (padrão D+1 · D+3 · D+7) e
+      dia da suspensão (padrão D+15 — dentro do padrão Netflix de
+      10–15 dias de graça). Mudança com rastro quem/quando/de→para e
+      NUNCA retroativa em fatura já emitida (R105). Fatura entre
+      R$ 0,01 e R$ 4,99 (abaixo do mínimo do Asaas) → vira CORTESIA
+      AUTOMÁTICA carimbada "abaixo do mínimo" — nada fica parado em
+      AGENDADA pra sempre.
 Campanha: a cabeça do sistema — cobrança, contas, suporte, catálogo, rastro.
 Base REAL (dossiê de 01/12): o Gerenciador JÁ EXISTE em admin.caixaos.com.br
 (login próprio, cupons, reset, trocar email, excluir, health Asaas, re-auth);
@@ -207,6 +309,78 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
 .mantem{font-size:12.5px;color:var(--ink2);line-height:1.8;background:var(--card);border-radius:20px;box-shadow:var(--sh);padding:16px 18px}
 .mantem .rlbl{font-size:11px;font-weight:800;letter-spacing:.1em;color:var(--ink3);margin-bottom:7px}
 .mantem b{color:var(--ver)}
+/* ── v2: placar da cobrança (R138) ── */
+.placar{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;margin-bottom:13px}
+.pc{border-radius:14px;padding:9px 12px;cursor:pointer;background:#F6F7FA;border:1.5px solid transparent}
+.pc .l{font-size:9.5px;font-weight:800;letter-spacing:.08em;color:var(--ink3)}
+.pc .v{font-size:19px;font-weight:800;margin-top:2px;letter-spacing:-.01em}
+.pc .s{font-size:9.5px;color:var(--ink3);margin-top:1px}
+.pc.on{border-color:rgba(79,70,229,.45);background:var(--indbg)}
+.pc.v-ver .v{color:var(--ver)}.pc.v-amb .v{color:#92400E}.pc.v-ros .v{color:var(--ros)}.pc.v-ind .v{color:#3730A3}
+.fx{display:flex;gap:9px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line);font-size:12.5px}
+.fx .quando{width:70px;color:var(--ink3);font-size:11px;flex:0 0 auto}
+.fx .marcos{margin-left:auto;font-size:10.5px;color:var(--ink2);white-space:nowrap}
+/* ── v2: o lado do cliente (R136 · R137) ── */
+.cliente{display:grid;grid-template-columns:1.08fr 1fr;gap:16px;align-items:start}
+.ah2{font-size:11px;font-weight:800;letter-spacing:.09em;color:var(--ink3);margin-bottom:9px}
+.banner-f{display:flex;gap:10px;align-items:center;background:linear-gradient(90deg,#B45309,#92400E);border-radius:12px;padding:11px 15px;font-size:12.5px;font-weight:800;color:#fff;box-shadow:0 6px 16px rgba(146,64,14,.35)}
+.banner-f b{margin-left:auto;background:rgba(255,255,255,.2);border-radius:999px;padding:6px 13px;cursor:pointer;white-space:nowrap}
+.banner-v{display:flex;gap:10px;align-items:center;background:var(--indbg);border:1.5px solid rgba(79,70,229,.3);border-radius:12px;padding:10px 15px;font-size:12.5px;font-weight:700;color:#3730A3;margin-top:10px}
+.banner-v b{margin-left:auto;background:#fff;border-radius:999px;padding:6px 13px;cursor:pointer;white-space:nowrap;box-shadow:var(--sh);color:var(--ink)}
+.cardc{display:flex;gap:10px;align-items:center;background:#F6F7FA;border-radius:12px;padding:10px 14px;font-size:12px;margin-top:10px;color:var(--ink2)}
+.cardc b{color:var(--ink);font-variant-numeric:tabular-nums}
+.susp{background:linear-gradient(135deg,#131A33,#1C2448);border-radius:16px;padding:24px 20px;text-align:center;color:#E8ECF8}
+.susp .si{font-size:26px}
+.susp h4{font-size:17px;margin-top:6px;letter-spacing:-.01em}
+.susp p{font-size:12px;color:#9FA9CC;margin-top:7px;line-height:1.65}
+.susp .bts{display:flex;gap:10px;justify-content:center;margin-top:15px;flex-wrap:wrap}
+.susp .b1{font-size:12.5px;font-weight:800;border-radius:11px;padding:11px 17px;background:linear-gradient(135deg,#34D399,#0E9F6E);color:#04281C;cursor:pointer;box-shadow:0 5px 16px rgba(16,185,129,.35)}
+.susp .b2{font-size:12.5px;font-weight:800;border-radius:11px;padding:11px 17px;background:rgba(255,255,255,.1);color:#fff;cursor:pointer}
+.susp .pz{font-size:10.5px;color:#7E89AE;margin-top:12px}
+/* ── v2.1: a central de cobrança (R138 engordada no pente) ── */
+.selo-am{display:inline-flex;gap:6px;align-items:center;font-size:10px;font-weight:800;background:#EEF0F6;color:var(--ink2);border-radius:999px;padding:4px 11px}
+.c2{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:12px;margin:4px 0 16px}
+.box{background:#F8F9FC;border-radius:14px;padding:12px 14px}
+.box .bl{font-size:9.5px;font-weight:800;letter-spacing:.08em;color:var(--ink3);margin-bottom:10px}
+.bars{display:flex;gap:8px;align-items:flex-end;height:78px;padding:16px 2px 15px}
+.bars .b{flex:1;background:linear-gradient(180deg,#8EA0F0,#4F46E5);border-radius:6px 6px 2px 2px;position:relative;min-width:0}
+.bars .b i{position:absolute;top:-14px;left:-6px;right:-6px;text-align:center;font-style:normal;font-size:8.5px;font-weight:800;color:var(--ink3);white-space:nowrap}
+.bars .b u{position:absolute;bottom:-15px;left:-6px;right:-6px;text-align:center;text-decoration:none;font-size:8.5px;font-weight:700;color:var(--ink3)}
+.mot{display:flex;flex-direction:column;gap:7px}
+.mot .m{display:flex;gap:8px;align-items:center;font-size:11px;font-weight:700}
+.mot .m .ml{width:128px;flex:0 0 auto;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mot .m .tr{flex:1;height:7px;border-radius:99px;background:#E9EBF1;overflow:hidden}
+.mot .m .tr i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#F59E0B,#B45309)}
+.mot .m .tr i.df{background:linear-gradient(90deg,#F43F5E,#BE123C)}
+.mot .m b{width:14px;text-align:right;flex:0 0 auto}
+.tent{display:flex;gap:8px;margin-top:10px}
+.tent span{flex:1;text-align:center;font-size:10.5px;font-weight:800;background:#fff;border-radius:10px;padding:7px 4px;box-shadow:var(--sh)}
+.tent span b{display:block;font-size:15px;color:#3730A3}
+.prox .pl2{display:flex;gap:8px;align-items:baseline;font-size:12px;padding:5px 0;border-bottom:1px solid var(--line)}
+.prox .pl2:last-child{border:0}
+.prox .pl2 .d{width:62px;color:var(--ink3);font-size:10.5px;font-weight:800;flex:0 0 auto}
+.prox .pl2 b{margin-left:auto;font-variant-numeric:tabular-nums}
+.fhead{display:grid;grid-template-columns:78px 1.25fr 150px 112px 84px 1.15fr 168px;gap:10px;font-size:10px;font-weight:800;letter-spacing:.07em;color:var(--ink3);padding:4px 10px 7px;border-bottom:1px solid var(--line)}
+.frow{display:grid;grid-template-columns:78px 1.25fr 150px 112px 84px 1.15fr 168px;gap:10px;align-items:center;padding:9px 10px;border-bottom:1px solid var(--line);font-size:12.5px;cursor:pointer}
+.frow:hover{background:#F8F9FC}
+.frow .em b{display:block;font-size:13px}
+.frow .em .amo{margin-left:0}
+.frow .vv{font-weight:800;text-align:right;font-variant-numeric:tabular-nums}
+.frow .dt{color:var(--ink3);font-size:11px}
+.frow .mt{font-size:11px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{font-size:10px;font-weight:800;border-radius:999px;padding:4px 10px;white-space:nowrap;display:inline-block}
+.b-pg{background:var(--verbg);color:var(--ver)}.b-rt{background:var(--ambbg);color:#92400E}
+.b-su{background:var(--rosbg);color:var(--ros)}.b-ab{background:var(--indbg);color:#3730A3}
+.b-ct{background:#EEF0F6;color:var(--ink2)}
+.amo{font-size:9px;font-weight:800;color:var(--ink3);background:#EEF0F6;border-radius:999px;padding:2px 7px;white-space:nowrap}
+.real2{font-size:9px;font-weight:800;color:var(--ver);background:var(--verbg);border-radius:999px;padding:2px 7px;white-space:nowrap}
+.fact{font-size:10.5px;font-weight:800;color:#6D28D9;cursor:pointer;white-space:nowrap}
+.fita{margin:4px 10px 12px;border:1.5px solid rgba(79,70,229,.3);background:linear-gradient(135deg,#FBFBFF,#F3F4FF);border-radius:14px;padding:12px 15px}
+.fita .fl2{font-size:10px;font-weight:800;letter-spacing:.08em;color:#3730A3;margin-bottom:6px}
+.fita .ft{display:flex;gap:9px;align-items:baseline;font-size:12px;padding:3px 0}
+.fita .ft .fd{width:120px;color:var(--ink3);font-size:10.5px;flex:0 0 auto}
+.fita .ctr{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center}
+.fita .cb2{font-size:11px;font-weight:800;border-radius:999px;padding:7px 13px;background:#fff;box-shadow:var(--sh);cursor:pointer}
 </style>
 </head>
 <body>
@@ -224,8 +398,9 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
 
   <div class="inner">
   <div style="display:flex;gap:10px;align-items:center;margin-bottom:4px">
-    <span class="vpill">REFERÊNCIA V1</span>
+    <span class="vpill">REFERÊNCIA V2</span>
     <span class="chip" style="background:var(--verbg);color:var(--ver)">EM CIMA DO GERENCIADOR REAL — R95: NADA SE PERDE</span>
+    <span class="chip" style="background:var(--indbg);color:#3730A3">V2: A RÉGUA DOS LÍDERES — NETFLIX · STRIPE · ASAAS</span>
   </div>
 
   <!-- VISÃO -->
@@ -337,6 +512,7 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
     <div class="catfoot">
       <span class="imp num">⚠ impacto: 7 assinaturas no plano Inteligência — a mudança vale pra NOVAS; migrar as antigas? ⌄ (aviso + data)</span>
       <span class="chip num" style="background:#EEF0F6;color:var(--ink2)">desconto anual editável: 2 meses (16,7%)</span>
+      <span class="chip num" style="background:var(--indbg);color:#3730A3">régua editável (R140): retry D+1 · D+3 · D+7 · suspende D+15 ⌄</span>
       <span class="salvar">✓ salvar com vigência — rastro de → para</span>
     </div>
     <div style="font-size:11px;font-weight:800;letter-spacing:.09em;color:var(--ink3);margin:16px 0 4px">CUPONS (do Gerenciador de hoje — ficam)</div>
@@ -344,36 +520,166 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
     <div class="cup num" style="border:0"><b>PARCEIRO50</b><span class="chip" style="background:var(--roxbg);color:#6D28D9">50% · 1º mês</span><span style="color:var(--ink3);font-size:11.5px">0 resgates</span><span class="st pill p-ver" style="font-size:9.5px">ATIVO</span></div>
   </div>
 
-  <!-- COBRANÇA + RASTRO -->
-  <div class="secl">SALA 5 — COBRANÇA (R106 · R111) · SALA 6 — RASTRO (R109)</div>
-  <div class="duo">
-    <div class="card" style="margin-bottom:0">
-      <div style="font-size:11px;font-weight:800;letter-spacing:.09em;color:var(--ink3);margin-bottom:8px">A RÉGUA DA FATURA — nasce UMA vez, por empresa+ciclo</div>
+  <!-- COBRANÇA: A CENTRAL -->
+  <div class="secl">SALA 5 — A CENTRAL DE COBRANÇA (R106 · R111 · v2: R134 · R135 · R138 · R139 · R140)</div>
+  <div class="card" id="s5">
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
+      <div style="font-size:11px;font-weight:800;letter-spacing:.09em;color:var(--ink3)">O PLACAR — cada número filtra a lista · maior dinheiro em risco primeiro</div>
+      <span class="selo-am" style="margin-left:auto">~ CENÁRIO DE AMOSTRA até o 1º pagante · real hoje: 1 paga (PROVA-REGUA · sandbox ✓)</span>
+    </div>
+    <div class="placar num" style="grid-template-columns:repeat(6,1fr)">
+      <div class="pc v-ind on"><div class="l">A RECEBER · DEZ</div><div class="v">R$ 2.236</div><div class="s">14 faturas · cada uma no dia do cliente</div></div>
+      <div class="pc v-ver"><div class="l">PAGAS</div><div class="v">9</div><div class="s">R$ 1.291 · +1 real sandbox ✓</div></div>
+      <div class="pc v-amb"><div class="l">EM RETRY</div><div class="v">2</div><div class="s">R$ 298 em risco</div></div>
+      <div class="pc v-ros"><div class="l">SUSPENSAS</div><div class="v">1</div><div class="s">R$ 399 · D+15 vencido</div></div>
+      <div class="pc v-ind"><div class="l">RECUPERADAS</div><div class="v">3</div><div class="s">pagaram após falhar</div></div>
+      <div class="pc"><div class="l">RECUPERAÇÃO</div><div class="v">50%</div><div class="s">3 de 6 falhas do mês</div></div>
+    </div>
+
+    <div class="c2">
+      <div class="box num"><div class="bl">RECEBIDO POR MÊS</div>
+        <div class="bars">
+          <div class="b" style="height:60%"><i>1.040</i><u>jul</u></div>
+          <div class="b" style="height:69%"><i>1.190</i><u>ago</u></div>
+          <div class="b" style="height:72%"><i>1.240</i><u>set</u></div>
+          <div class="b" style="height:83%"><i>1.440</i><u>out</u></div>
+          <div class="b" style="height:100%"><i>1.730</i><u>nov</u></div>
+          <div class="b" style="height:75%;background:linear-gradient(180deg,#6EE7B7,#0F766E)"><i>1.291</i><u>dez·</u></div>
+        </div>
+      </div>
+      <div class="box num"><div class="bl">POR QUE FALHA · DEZ — e em qual tentativa o dinheiro volta</div>
+        <div class="mot">
+          <div class="m"><span class="ml">sem limite</span><span class="tr"><i style="width:50%"></i></span><b>3</b></div>
+          <div class="m"><span class="ml">cartão vencido</span><span class="tr"><i style="width:33%"></i></span><b>2</b></div>
+          <div class="m"><span class="ml">cancelado — definitiva</span><span class="tr"><i class="df" style="width:17%"></i></span><b>1</b></div>
+        </div>
+        <div class="tent"><span>1ª retry<b>2</b></span><span>2ª retry<b>1</b></span><span>3ª retry<b>0</b></span></div>
+      </div>
+      <div class="box num prox"><div class="bl">PRÓXIMOS 7 DIAS — quem vence</div>
+        <div class="pl2"><span class="d">qui 11/12</span>Loja Teste <span class="amo">~</span><b>R$ 49</b></div>
+        <div class="pl2"><span class="d">sáb 13/12</span>Estúdio Demo <span class="amo">~</span><b>R$ 199</b></div>
+        <div class="pl2" style="font-weight:800"><span class="d">total</span>2 faturas<b>R$ 248</b></div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:6px">
+      <div style="font-size:11px;font-weight:800;letter-spacing:.09em;color:var(--ink3)">AS FATURAS — clicar abre a fita; busca por empresa · valor · estado</div>
+      <span class="chip num" style="margin-left:auto;background:#F3F4F8;color:var(--ink2)">/ buscar nas 14 de dezembro…</span>
+    </div>
+    <div class="fhead"><span>VENCE</span><span>EMPRESA</span><span>PLANO · CICLO</span><span>MÉTODO</span><span style="text-align:right">VALOR</span><span>ESTADO</span><span style="text-align:right">AÇÃO</span></div>
+    <div class="frow num">
+      <span class="dt">07/12</span>
+      <span class="em"><b>PROVA-REGUA <span class="real2">real ✓ sandbox</span></b></span>
+      <span class="dt">teste · dez</span><span class="dt">Pix</span><span class="vv">5,00</span>
+      <span><span class="badge b-pg">PAGA ✓ REATIVADA</span></span>
+      <span class="fact" style="text-align:right">fita →</span>
+    </div>
+    <div class="frow num" style="background:#FBFBFF">
+      <span class="dt">05/12</span>
+      <span class="em"><b>Academia Exemplo <span class="amo">~ amostra</span></b></span>
+      <span class="dt">Inteligência · dez</span><span class="dt">cartão ·••• 4921</span><span class="vv">199,00</span>
+      <span><span class="badge b-rt">EM RETRY · 2 de 3 — próxima HOJE 03:30</span></span>
+      <span class="fact" style="text-align:right">fechar fita ↑</span>
+    </div>
+    <div class="fita num">
+      <div class="fl2">A FITA DA FATURA — tentativa a tentativa, com o motivo traduzido (R135) e o que o cliente já viu (R136)</div>
+      <div class="ft"><span class="fd">05/12 03:30</span><b>emitida</b> · dia do cliente: 5 · cobrando o cartão guardado ·••• 4921</div>
+      <div class="ft"><span class="fd">05/12 03:31</span><b>tentativa 1 — recusada</b> · "sem limite" <span class="chip" style="background:var(--ambbg);color:#92400E">passageira — re-tenta</span></div>
+      <div class="ft"><span class="fd">06/12 03:30</span><b>retry D+1 — recusada</b> · "sem limite" · banner no cliente ✓ · sininho ✓</div>
+      <div class="ft"><span class="fd">HOJE 03:30</span><b>retry D+3 — agendado</b> · se falhar: D+7 sex 12/12 · suspende sáb 20/12 (D+15)</div>
+      <div class="ctr"><span class="cb2">‖ pausar retry</span><span class="cb2">cobrar agora</span><span class="cb2">marcar paga ⌄ (com motivo)</span><span class="cb2">lembrar cliente</span><span style="font-size:10.5px;color:var(--ink3);margin-left:auto">tudo com carimbo — o banco recusa paga sem origem ✓</span></div>
+    </div>
+    <div class="frow num">
+      <span class="dt">07/12</span>
+      <span class="em"><b>Mercado Modelo <span class="amo">~ amostra</span></b></span>
+      <span class="dt">Controle · dez</span><span class="dt">cartão ·••• 7305</span><span class="vv">99,00</span>
+      <span><span class="badge b-rt">EM RETRY · 1 de 3 — próxima amanhã</span> <span class="mt">"cartão vencido" · aviso de trocar enviado ✓</span></span>
+      <span class="fact" style="text-align:right">fita →</span>
+    </div>
+    <div class="frow num">
+      <span class="dt">22/11</span>
+      <span class="em"><b>Clínica Amostra <span class="amo">~ amostra</span></b></span>
+      <span class="dt">Performance · nov</span><span class="dt">cartão ·••• 0012</span><span class="vv">399,00</span>
+      <span><span class="badge b-su">SUSPENSA · D+16</span> <span class="mt">"cancelado" definitiva — sem retry (R135) · tela do suspenso vista ✓</span></span>
+      <span class="fact" style="text-align:right">fita →</span>
+    </div>
+    <div class="frow num">
+      <span class="dt">qui 11/12</span>
+      <span class="em"><b>Loja Teste <span class="amo">~ amostra</span></b></span>
+      <span class="dt">Início · dez</span><span class="dt">Pix</span><span class="vv">49,00</span>
+      <span><span class="badge b-ab">ABERTA — vence qui</span> <span class="mt">lembrete D−3 enviado hoje ✓</span></span>
+      <span class="fact" style="text-align:right">fita →</span>
+    </div>
+    <div class="frow num" style="border-bottom:0">
+      <span class="dt">05/12</span>
+      <span class="em"><b>Padaria Piloto <span class="amo">~ amostra</span></b></span>
+      <span class="dt">Inteligência · dez</span><span class="dt">cartão ·••• 1188</span><span class="vv">199,00</span>
+      <span><span class="badge b-pg">PAGA ✓ 1ª tentativa</span></span>
+      <span class="fact" style="text-align:right">fita →</span>
+    </div>
+    <div style="font-size:11.5px;font-weight:800;color:#6D28D9;padding:9px 10px 2px;cursor:pointer">▸ mais 8 de dezembro — rolagem contínua</div>
+
+    <div style="font-size:11px;font-weight:800;letter-spacing:.09em;color:var(--ink3);margin:16px 0 8px">A RÉGUA DA FATURA — nasce UMA vez, por empresa+ciclo, no DIA do cliente</div>
       <div class="regua">
         <span class="est e-g">AGENDADA</span><span class="seta">→</span>
         <span class="est e-i">EMITIDA · idempotente</span><span class="seta">→</span>
+        <span class="est e-i">COBRA O CARTÃO GUARDADO ·••• 4921</span><span class="seta">→</span>
         <span class="est e-v">PAGA ✓</span>
       </div>
       <div class="regua" style="margin-top:8px">
-        <span class="est e-a">FALHOU</span><span class="seta">→</span>
+        <span class="est e-a">FALHOU · passageira</span><span class="seta">→</span>
         <span class="est e-a">RETRY MESMA FATURA · D+1 · D+3 · D+7</span><span class="seta">→</span>
         <span class="est e-r">D+15: SUSPENSÃO SUAVE — só-leitura, dado intocado</span>
       </div>
-      <div class="rnote num">
-        <b>cartão recorrente:</b> cobra só o mês — nunca o limite do total · retry automático<br>
-        <b>Pix Automático / boleto:</b> lembrete D−3 · D0 · D+3 — sem retry de cartão<br>
-        <b>webhook:</b> dedup já existe (webhook_events @unique) — vira lei com teste · aviso repetido NUNCA duplica<br>
-        <b>relógio (R111):</b> cron diário — trial vencido vira EXPIRED (os 3 fantasmas morrem) · bloqueio sem esperar re-login
+      <div class="regua" style="margin-top:8px">
+        <span class="est e-r">FALHOU · DEFINITIVA (cartão cancelado/inválido)</span><span class="seta">→</span>
+        <span class="est e-r">SEM RETRY — pedir cartão novo NA HORA (R135)</span>
       </div>
-    </div>
-    <div class="card" style="margin-bottom:0">
+      <div class="regua" style="margin-top:8px">
+        <span class="est e-v">PAGA</span><span class="seta">→</span>
+        <span class="est e-r">ESTORNADA (webhook)</span><span class="seta">→</span>
+        <span class="est e-a">fatura REABRE · régua volta a correr (R139)</span>
+      </div>
+      <div class="rnote num">
+        <b>cartão guardado (R134):</b> só token + últimos 4 + bandeira + validade — número completo nunca fica · cobra no dia do cliente, retries com o mesmo token<br>
+        <b>sem cartão:</b> trilho de lembrete Pix/boleto D−3 · D0 · D+3 — como hoje<br>
+        <b>régua é do dono (R140):</b> dias de retry e suspensão editáveis no Catálogo · fatura &lt; R$ 5 vira cortesia automática carimbada "abaixo do mínimo"<br>
+        <b>webhook:</b> dedup vira lei com teste · aviso repetido NUNCA duplica · estorno REABRE a fatura (cancelamento no cartão: até 10 dias no Asaas)<br>
+        <b>relógio (R111):</b> cron diário — trial vencido vira EXPIRED · bloqueio sem esperar re-login
+      </div>
+  </div>
+
+  <div class="secl">SALA 6 — RASTRO DE PLATAFORMA (R109)</div>
+  <div class="card">
       <div style="font-size:11px;font-weight:800;letter-spacing:.09em;color:var(--ink3);margin-bottom:8px">RASTRO DE PLATAFORMA — toda ação grava ANTES de responder</div>
+      <div class="rl num"><span class="rd">07/12 22:01</span><b>FATURA_REATIVADA</b> · PROVA-REGUA · webhook ✓</div>
       <div class="rl num"><span class="rd">hoje 14:11</span><b>DOSSIE_LEITURA</b> · yussef</div>
       <div class="rl num"><span class="rd">30/08 19:02</span><b>GRANTED → caçula mix</b> · yussef · motivo ✓</div>
       <div class="rl num"><span class="rd">12/07 11:30</span><b>COUPON_REDEEMED</b> · BEMVINDO20</div>
       <div class="rl num"><span class="rd">28/06 10:15</span><b>ADMIN_LOGIN</b> · yussef</div>
       <div class="rl num" style="border:0"><span class="rd">28/06 10:02</span><b>ADMIN_RESET_USER_PASSWORD</b> · identidade conferida ✓</div>
-      <div class="rnote"><b>filtros:</b> por ação · por empresa · por gerenciador · por período — e o rastro de cobrança nasce aqui (emitida/paga/retry/suspensa).</div>
+      <div class="rnote"><b>filtros:</b> por ação · por empresa · por gerenciador · por período — e o rastro de cobrança nasce aqui (emitida/paga/retry/suspensa/estornada).</div>
+  </div>
+
+  <!-- v2: O LADO DO CLIENTE -->
+  <div class="secl">SALA 7 — O LADO DO CLIENTE (R136 · R137: o que a empresa cliente vê — nunca erro, sempre porta)</div>
+  <div class="cliente" id="s7">
+    <div class="card" style="margin-bottom:0">
+      <div class="ah2">DENTRO DO SISTEMA DO CLIENTE — avisos na hora, porta a 1 clique</div>
+      <div class="banner-f">⚠ O pagamento de dezembro falhou — cartão recusado<b>atualizar cartão →</b></div>
+      <div class="banner-v">Teu cartão ·••• 4921 vence em 01/27 — troca antes da próxima cobrança<b>atualizar ⌄</b></div>
+      <div class="cardc">cartão guardado: <b>VISA ·••• 4921 · válido 01/27</b><span style="margin-left:auto;font-size:11px">só o token mora aqui — número completo nunca fica (R134)</span></div>
+      <div class="rnote" style="margin-top:10px"><b>quando:</b> a falha avisa NO MOMENTO (banner + sininho) · a validade avisa no mês anterior, ANTES de falhar · recusa definitiva pula direto pro pedido de cartão novo (R135) · e-mail: canal fichado — pluga nestes mesmos marcos quando nascer.</div>
+    </div>
+    <div class="card" style="margin-bottom:0">
+      <div class="ah2">A TELA DO SUSPENSO — estilo Netflix: bloqueado, mas com a volta na mão</div>
+      <div class="susp">
+        <div class="si">⏸</div>
+        <h4>Tua conta está suspensa</h4>
+        <p>Houve um problema com o último pagamento.<br>Teus dados estão guardados — tudo volta na hora que o pagamento entrar.</p>
+        <div class="bts"><span class="b1">pagar com Pix agora — dezembro · R$ 199,00</span><span class="b2">atualizar cartão</span></div>
+        <div class="pz num">reativação automática ao pagar ✓ (webhook, provado 07/12) · nada se apaga, nunca (R110)</div>
+      </div>
     </div>
   </div>
 
@@ -439,6 +745,44 @@ function suspender(){ return {modo:'só-leitura', dadosApagados:false, voltaAoPa
 function excluirEmpresa(){ return {existe:true, duplaConfirmacao:true, reAuth:true}; }
 function cronDiario(){ return {trialVencidoVira:'EXPIRED', fantasmasHoje:3, past_dueVira:'suspensão no prazo', bloqueioSemReLogin:true, assinaturaDaEmpresa:true}; }
 
+/* ── v2: a régua dos líderes (R134–R140) ── */
+const R134 = {guarda:['creditCardToken','ultimos4','bandeira','validade'], numeroCompletoNuncaFica:true,
+ tokenNasceDa1aTransacaoAprovada:true, cobraNoDiaDoCliente:true, retriesComOMesmoToken:true,
+ semTokenCaiNoTrilho:'lembrete Pix/boleto', trocarCartaoSemCobrarNaHora:true, tokenInvalidoCaiProLembrete:true};
+const MAPA_RECUSAS = {definitivas:['cartao_cancelado','cartao_invalido','cartao_roubado','conta_encerrada'],
+ passageiras:['sem_limite','timeout','indisponivel'], foraDoMapa:'passageira + LISTADO no relatório', declaradoEmArquivoProprio:true};
+function classificaRecusa(cod){ if(MAPA_RECUSAS.definitivas.includes(cod)) return {retries:0, pedeCartaoNovoNaHora:true};
+ return {retries:3, agenda:['D+1','D+3','D+7'], pedeCartaoNovoNaHora:false}; }
+const R136 = {falhaAvisaNoMomento:['banner no sistema do cliente','sininho'], validadeAvisaMesAnterior:true,
+ portaAtualizarA1Clique:true, emailFichado:true};
+const R137 = {telaPropria:true, portas:['atualizar cartão','pagar com Pix agora'], promessa:'teus dados estão guardados',
+ reativaSozinhoAoPagar:true, provadoAoVivo:'PROVA-REGUA 07/12', nadaSeApaga:true};
+const CENTRAL = {   /* R138 engordada no pente de 08/12 03:41 — órgãos dos líderes */
+ orgaos:['placar','recebido por mês','por que falha','sucesso por tentativa','próximos 7 dias','lista de faturas','fita da fatura'],
+ amostraDeclaradaNoSelo:true, linhaRealMarcada:'PROVA-REGUA · real ✓ sandbox',
+ aReceberMes:2236,
+ pagas:{n:9, v:1291, linhas:[49,49,99,99,99,99,199,199,399]},
+ emRetry:{n:2, linhas:[199,99]},
+ suspensas:{n:1, linhas:[399]},
+ abertas:{n:2, linhas:[49,199]},
+ recuperadasMes:3, motivos:{semLimite:3, cartaoVencido:2, canceladoDefinitiva:1},
+ sucessoPorTentativa:[2,1,0],
+ proximos7dias:[{d:'qui 11/12',v:49},{d:'sáb 13/12',v:199}],
+ fita:{erroTraduzido:'sem limite', seloDaRecusa:'passageira', proximaAgendada:'HOJE 03:30',
+  avisosAoCliente:['banner ✓','sininho ✓'], controles:['‖ pausar retry','cobrar agora','marcar paga ⌄ (com motivo)','lembrar cliente'],
+  tudoComCarimbo:true},
+ numerosFiltramALista:true, maiorDinheiroEmRiscoPrimeiro:true,
+ casoReal:{nome:'PROVA-REGUA', valor:5.00, marcos:['EMITIDA','SUSPENSA','PAGA','REATIVADA']}};
+const soma = a => r2(a.reduce((x,y)=>x+y,0));
+const taxaRecuperacao = c => { const falhas = c.recuperadasMes + c.suspensas.n + c.emRetry.n;
+ return falhas===0 ? null : Math.round(100*c.recuperadasMes/falhas); };   /* recuperadas ÷ falhas */
+function estorno(fatura){ return {faturaReabre:true, marco:'ESTORNADA', carimbo:true, reguaVoltaACorrer:true,
+ suspensaoContaDoEstorno:true, historicoDoPagoIntacto:true, id:fatura.id, cancelamentoNoCartaoAteDias:10}; }
+const R140 = {diasEditaveisNoCatalogo:true, padraoRetry:['D+1','D+3','D+7'], padraoSuspensao:'D+15',
+ dentroDoPadraoNetflix:'10–15 dias de graça', mudancaComRastro:true, nuncaRetroativaEmFaturaEmitida:true,
+ minimoAsaas:5.00, abaixoDoMinimo:'cortesia automática carimbada'};
+function faturaAbaixoDoMinimo(v){ return v>0 && v<R140.minimoAsaas ? {vira:'CORTESIA', carimbo:'abaixo do mínimo', ficaParadaEmAgendada:false} : {vira:'EMITIDA'}; }
+
 /* R95 — o que fica do Gerenciador */
 const GERENCIADOR_HOJE = ['login próprio no host admin','re-auth em ação sensível','rate-limit 5/15min','cupons CRUD/pausar/retomar','reset de senha','trocar email','excluir (OWNER)','health do Asaas','dashboard de contagens'];
 const CURAS_DE_FERRO = ['senha-seed fora do código','select-and-redirect checa acesso','ASAAS_WEBHOOK_TOKEN no .env'];
@@ -499,6 +843,53 @@ function rodaPinos(){
 
  ok('P15 R95: as 9 funções do Gerenciador de hoje atravessam + 3 curas de ferro no sprint 1',
     GERENCIADOR_HOJE.length===9 && CURAS_DE_FERRO.length===3);
+
+ ok('P16 R134 o cartão guardado: só token+últimos4+bandeira+validade (número completo nunca fica), nasce da 1ª transação aprovada, cobra no DIA do cliente e os retries usam o mesmo token; sem token → trilho de lembrete; trocar cartão não cobra na hora; token inválido cai pro lembrete',
+    R134.guarda.length===4 && R134.numeroCompletoNuncaFica && R134.tokenNasceDa1aTransacaoAprovada
+    && R134.cobraNoDiaDoCliente && R134.retriesComOMesmoToken && R134.semTokenCaiNoTrilho.includes('lembrete')
+    && R134.trocarCartaoSemCobrarNaHora && R134.tokenInvalidoCaiProLembrete);
+
+ const rd=classificaRecusa('cartao_cancelado'), rp2=classificaRecusa('sem_limite'), rf=classificaRecusa('codigo_novo_desconhecido');
+ ok('P17 R135 recusa definitiva não re-tenta: cancelado/inválido/roubado → 0 retries + cartão novo NA HORA; passageira → D+1·D+3·D+7; código fora do mapa conta como passageira e fica listado; mapa declarado em arquivo próprio',
+    rd.retries===0 && rd.pedeCartaoNovoNaHora && rp2.retries===3 && rp2.agenda.join(',')==='D+1,D+3,D+7'
+    && rf.retries===3 && MAPA_RECUSAS.foraDoMapa.includes('LISTADO') && MAPA_RECUSAS.declaradoEmArquivoProprio);
+
+ ok('P18 R136 o cliente sabe na hora: falha → banner no sistema + sininho NO MOMENTO; validade → aviso no mês ANTERIOR; porta de atualizar a 1 clique; e-mail fichado (pluga nos mesmos marcos)',
+    R136.falhaAvisaNoMomento.length===2 && R136.validadeAvisaMesAnterior && R136.portaAtualizarA1Clique && R136.emailFichado);
+
+ ok('P19 R137 a tela do suspenso: tela própria com DUAS portas (atualizar cartão · pagar com Pix agora), promessa dos dados guardados, reativa sozinho ao pagar (provado ao vivo 07/12) e nada se apaga',
+    R137.telaPropria && R137.portas.length===2 && R137.promessa.includes('guardados')
+    && R137.reativaSozinhoAoPagar && R137.provadoAoVivo.includes('07/12') && R137.nadaSeApaga);
+
+ const nFat = CENTRAL.pagas.n + CENTRAL.emRetry.n + CENTRAL.suspensas.n + CENTRAL.abertas.n;
+ const vFat = r2(soma(CENTRAL.pagas.linhas) + soma(CENTRAL.emRetry.linhas) + soma(CENTRAL.suspensas.linhas) + soma(CENTRAL.abertas.linhas));
+ const nFalhas = CENTRAL.recuperadasMes + CENTRAL.emRetry.n + CENTRAL.suspensas.n;
+ ok('P20 R138 a central de cobrança: os 7 órgãos dos líderes presentes; a aritmética da amostra FECHA (14 faturas = 9+2+1+2; R$ 2.236 = 1.291+298+399+248; 6 falhas = 3 recuperadas + 2 retry + 1 suspensa = soma dos motivos; taxa 50%; risco 298 = 199+99; próximos 248 = 49+199; recuperadas 3 = sucesso por tentativa 2+1+0); fita com motivo traduzido + selo passageira/definitiva + próxima agendada + avisos ao cliente + controles com carimbo; amostra declarada no selo e a linha real PROVA-REGUA marcada; números filtram a lista, maior dinheiro em risco primeiro',
+    CENTRAL.orgaos.length===7
+    && nFat===14 && CENTRAL.aReceberMes===vFat && vFat===2236
+    && soma(CENTRAL.pagas.linhas)===CENTRAL.pagas.v && CENTRAL.pagas.v===1291
+    && soma(CENTRAL.emRetry.linhas)===298 && soma(CENTRAL.abertas.linhas)===248
+    && soma(CENTRAL.proximos7dias.map(p=>p.v))===248
+    && nFalhas===6 && (CENTRAL.motivos.semLimite+CENTRAL.motivos.cartaoVencido+CENTRAL.motivos.canceladoDefinitiva)===nFalhas
+    && taxaRecuperacao(CENTRAL)===50
+    && CENTRAL.sucessoPorTentativa.reduce((a,b)=>a+b,0)===CENTRAL.recuperadasMes
+    && CENTRAL.fita.erroTraduzido==='sem limite' && CENTRAL.fita.seloDaRecusa==='passageira'
+    && CENTRAL.fita.proximaAgendada.length>0 && CENTRAL.fita.avisosAoCliente.length===2
+    && CENTRAL.fita.controles.length===4 && CENTRAL.fita.tudoComCarimbo
+    && CENTRAL.amostraDeclaradaNoSelo && CENTRAL.linhaRealMarcada.includes('real')
+    && CENTRAL.casoReal.marcos.join('→')==='EMITIDA→SUSPENSA→PAGA→REATIVADA'
+    && CENTRAL.numerosFiltramALista && CENTRAL.maiorDinheiroEmRiscoPrimeiro);
+
+ const fat=emitirFatura('teste-estorno','2027-02').fatura, es=estorno(fat);
+ ok('P21 R139 estorno desfaz: fatura REABRE com marco ESTORNADA carimbado, régua volta a correr, suspensão conta do estorno, histórico do pago fica intacto (Asaas: cancelamento no cartão até 10 dias)',
+    es.faturaReabre && es.marco==='ESTORNADA' && es.carimbo && es.reguaVoltaACorrer
+    && es.suspensaoContaDoEstorno && es.historicoDoPagoIntacto && es.id===fat.id && es.cancelamentoNoCartaoAteDias===10);
+
+ const f1=faturaAbaixoDoMinimo(4.99), f2=faturaAbaixoDoMinimo(5.00);
+ ok('P22 R140 a régua é do dono: dias editáveis no catálogo (padrão D+1·D+3·D+7 · D+15, dentro do padrão Netflix), mudança com rastro e nunca retroativa; fatura 4,99 vira CORTESIA carimbada "abaixo do mínimo" e nunca fica parada; 5,00 emite normal',
+    R140.diasEditaveisNoCatalogo && R140.padraoRetry.join(',')==='D+1,D+3,D+7' && R140.padraoSuspensao==='D+15'
+    && R140.dentroDoPadraoNetflix.includes('10–15') && R140.mudancaComRastro && R140.nuncaRetroativaEmFaturaEmitida
+    && f1.vira==='CORTESIA' && f1.carimbo==='abaixo do mínimo' && f1.ficaParadaEmAgendada===false && f2.vira==='EMITIDA');
 
  const falhas=P.filter(p=>p.startsWith('✗'));
  return P.join('\n')+'\n'+(falhas.length?'✗ '+falhas.length+' PINO(S) FALHARAM':'PINOS OK — '+P.length+'/'+P.length);

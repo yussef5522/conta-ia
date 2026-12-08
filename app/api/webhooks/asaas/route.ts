@@ -30,7 +30,7 @@ import {
   calculateNextPeriodEnd,
   routeEvent,
 } from '@/lib/asaas/webhook'
-import { pagarFatura } from '@/lib/cobranca/fatura'
+import { pagarFatura, estornarFatura } from '@/lib/cobranca/fatura'
 import { marcarVencida, ehReferenciaDeFatura } from '@/lib/cobranca/ciclo'
 import { ativarPeloCheckout } from '@/lib/cobranca/checkout'
 import { gatewayAsaas } from '@/lib/cobranca/gateway'
@@ -231,7 +231,7 @@ export async function POST(request: NextRequest) {
         })
         if (!r.ok) throw new Error(`fatura da régua não recebeu o pagamento: ${r.erro}`)
         if (cartaoToken) {
-          await tx.subscription.update({ where: { id: identified.id }, data: { cartaoToken, ...(body.payment?.customer ? { gatewayCustomerId: body.payment.customer } : {}) } })
+          await tx.subscription.update({ where: { id: identified.id }, data: { ...dadosDoCartao(cartaoToken, body), ...(body.payment?.customer ? { gatewayCustomerId: body.payment.customer } : {}) } })
         }
       } else if (action === 'ACTIVATE') {
         // ⭐ o 1º pagamento (checkout): a MESMA porta do polling do Pix — o mesmo paymentId ativa UMA vez
@@ -241,7 +241,13 @@ export async function POST(request: NextRequest) {
           ciclo: inferCiclo(body) ?? 'MONTHLY', planId: parseExternalReference(body.payment?.externalReference)?.planId ?? null,
           origem: 'WEBHOOK', por: `webhook:${asaasEventId}`, agora: new Date(), contrato,
           cartaoToken, gatewayCustomerId: body.payment?.customer ?? null, gatewaySubscriptionId: body.payment?.subscription ?? null,
+          cartaoMostravel: cartaoToken ? dadosDoCartao(cartaoToken, body) : null,
         })
+      } else if (faturaDaRegua && paymentId && (eventType === 'PAYMENT_REFUNDED' || eventType === 'PAYMENT_CHARGEBACK_REQUESTED')) {
+        // ⭐⭐ R139 — estorno DESFAZ: a fatura reabre (marco ESTORNADA), a assinatura NÃO é cancelada
+        await estornarFatura(tx, { faturaId: faturaDaRegua, paymentId, evento: eventType, por: `webhook:${asaasEventId}`, em: new Date() })
+      } else if (faturaDaRegua && action === 'CANCEL') {
+        // cobrança da régua apagada no gateway (ex.: reemissão) — a assinatura não se cancela por isso
       } else if (action === 'PAST_DUE' && faturaDaRegua) {
         await marcarVencida(tx, faturaDaRegua, 'WEBHOOK')
         await tx.subscription.updateMany({ where: { id: identified.id, status: 'ACTIVE' }, data: { status: 'PAST_DUE' } })
@@ -383,6 +389,17 @@ async function acharFaturaDaRegua(body: AsaasWebhookEvent): Promise<string | nul
   if (!id) return null
   const f = await prisma.faturaPlataforma.findUnique({ where: { id }, select: { id: true } })
   return f?.id ?? null
+}
+
+/** R134 — o que se GUARDA do cartão: o token + o que se MOSTRA (últimos 4, bandeira). Número completo nunca vem nem fica.
+ *  Validade: o Asaas não devolve no pagamento → NULL (não sabemos; o aviso de validade só vale pra cartão tokenizado por nós). */
+function dadosDoCartao(token: string, body: AsaasWebhookEvent) {
+  const cc = body.payment?.creditCard
+  const u4 = (cc?.creditCardNumber ?? '').replace(/\D/g, '').slice(-4)
+  return {
+    cartaoToken: token, cartaoUltimos4: u4.length === 4 ? u4 : null, cartaoBandeira: cc?.creditCardBrand ?? null,
+    cartaoValidade: null, cartaoGuardadoEm: new Date(), cartaoInvalidoEm: null,
+  }
 }
 
 function formaDoPagamento(b: string | null | undefined): Forma | null {

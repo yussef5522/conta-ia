@@ -34,8 +34,11 @@ function gatewayFalso(roteiroDoCartao: boolean[] = []) {
   const g: GatewayDeCobranca = {
     async buscarPorReferencia(ref) { const id = ids.get(ref); return id ? { id } : null },
     async criarCobranca(c) { criadas.push(c); const id = `pay_${P}_${++seqDoGateway}`; ids.set(c.referencia, id); return { id } },
-    async cobrarCartao(paymentId) { cobrancasDoCartao.push(paymentId); const ok = roteiroDoCartao.shift() ?? false; return ok ? { ok: true, status: 'CONFIRMED' } : { ok: false, motivo: 'ASAAS_400:card_declined' } },
+    async cobrarCartao(paymentId) { cobrancasDoCartao.push(paymentId); const ok = roteiroDoCartao.shift() ?? false; return ok ? { ok: true, status: 'CONFIRMED' } : { ok: false, motivo: 'ASAAS_400:invalid_creditCard', texto: 'Transação não autorizada: saldo insuficiente' } },
     async tokenDoCartao() { return null },
+    async tokenizar() { return { ok: false, motivo: 'NAO_USADO', texto: null } },
+    async pixDaFatura() { return null },
+    async linkDaFatura() { return null },
   }
   return { g, criadas, cobrancasDoCartao }
 }
