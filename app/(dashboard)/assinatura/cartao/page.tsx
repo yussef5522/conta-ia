@@ -29,7 +29,7 @@ export default async function CartaoDaAssinaturaPage() {
             <div className={s.cardc} data-testid="cartao-guardado">
               {c.cartao ? (
                 <>cartão guardado: <b>{c.cartao.bandeira ?? 'cartão'} ·••• {c.cartao.ultimos4 ?? '????'}{c.cartao.validade ? ` · válido ${c.cartao.validade}` : ''}</b>
-                  {c.cartao.invalido && <b style={{ color: '#BE123C' }}> · recusado — troque</b>}</>
+                  {c.cartao.invalido && <b className={s.erroClaro}> · recusado — troque</b>}</>
               ) : <>nenhum cartão guardado</>}
             </div>
           </div>
