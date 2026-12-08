@@ -161,6 +161,8 @@ página; grupo e "todas do filtro" pedem pela MESMA porta (`paramsDoGrupo` em `l
 (`lib/planos/contrato.ts`). Cookie de empresa só com `VinculoProvado`. Trial/suspensão/sessão AO VIVO no proxy, nunca só no JWT.
 Salas: guarda `exigirOwner`; rastro SÓ por `gravarRastro` (await, na tx; recusa chave de segredo). Detalhe: `sprints-historico.md`.
 
+**VITEST EM SÉRIE (07/12)** — 2 rodadas simultâneas se apagam (o teardown global remove as empresas da OUTRA): vermelho de integração com rodada concorrente não é atribuível. Faxina: `sprints-historico.md` (07/12).
+
 **REGRA 1** teste que falha antes e passa depois · **REGRA 2** feature só está pronta se o
 dono VÊ na tela (o clique é dele) · **REGRA 3** teste EXECUTA o comportamento, nunca grep de
 string (*grep não distingue "refatorei" de "quebrei"*) · **REGRA 6** o caso NEGATIVO

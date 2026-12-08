@@ -206,3 +206,11 @@ Entra **depois** que o dono validar o cartão PF em prod (importar a fatura + ca
 - Diff puro em `lib/stock/producao/diff-de-fichas.ts` (custo de LEITURA de ficha; fora de `vendas/` por causa do guard "um dono pro custo da baixa"). Invariante: Σ linhas + arredondamento == custoLote A − B ao centavo; `fecha=false` acende aviso na tela.
 - "editar esta ficha" monta o `FichaEditor` existente num modal; `aoSalvar` relê o comparador. ⚠️ o "cancelar" do editor é um `<a href>` → volta pra Vendas (fecha o comparador); o "voltar sem salvar" do modal mantém.
 - Com 3+ fichas no conflito não há diff (só a lista de ingredientes).
+
+## 🧹 FICHADO NA FAXINA FASE 1 (07/12/2026) — ficou, com o motivo
+
+- **Protegidos por decisão:** Gerenciador velho e `/api/admin/{clientes,me}` (morre no sprint 3 do admin, depois de 09/12) · vendor-discovery inteiro · counterparty-suggestions · `classificar-com-aprendizado` + `transacoes/[id]/similares` (gatilho guardado em 02/12).
+- **Dúvida → fica:** `perfis/*` (7 rotas PF: URL montada por concatenação, uso esporádico, janela de 7 dias curta) · `pluggy/*` (FASE 10) · `auth/me/pdf-cache` (LGPD, PDF gated) · `alerts/send-now` (o que fazia "mora no painel administrativo") · `contas-pagar/aging` ("o motor fica", decisão escrita na tela) · `import-warnings` e `monitor-alerts` (as telas morreram na fase 0, os crons seguem escrevendo — motor sem maçaneta, decisão do dono) · `pontes/sugestoes` (privacidade D do Bridge) · `rules/suggest-similar` · `vendas/dia` (3 testes, lei de Vendas) · `subscription/me` (assinatura, admin em curso).
+- **Código que ficou sem chamador vivo** (não tocado): ramo `allowMultiReconcile` de `lib/conciliacao/reconcile.ts` · `estadoDoSeletorDoLote` (`lib/conciliacao/categoria-antes-do-gesto.ts`) · `components/conciliacao/mock-tokens.ts` · talvez `secoesDeFatura` · tabelas órfãs NÃO se dropam nesta fase.
+- **Sondas históricas que batem em rota morta:** `scripts/prova-cards-na-tela.ts`, `prova-lote-pelas-rotas.ts`, `prova-nm-no-chassi.ts`.
+- **Guards da tela antiga que saíram sem par conferido na mesa:** "o botão espera as duas respostas (diferença + atraso)" e "o lote pede categoria antes do clique" — conferir se a mesa tem guard equivalente.
