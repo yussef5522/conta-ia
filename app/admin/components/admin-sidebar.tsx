@@ -27,7 +27,8 @@ const ITEMS: SidebarItem[] = [
   { href: '/admin/visao', label: 'Painel novo (salas)', icon: LayoutDashboard },
   { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/admin/clientes', label: 'Clientes', icon: UsersIcon },
-  { href: '/admin/cupons', label: 'Cupons', icon: Ticket },
+  // R141⑤ (08/12): a entrada de Cupons é a Sala 8 — a tela velha /admin/cupons fica viva sem link até o mini de quinta
+  { href: '/admin/sala-de-cupons', label: 'Cupons', icon: Ticket },
   { href: '/admin/metricas', label: 'Métricas', icon: BarChart3, comingSoon: true },
 ]
 

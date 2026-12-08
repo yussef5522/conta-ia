@@ -109,6 +109,8 @@ export interface Ficha {
     precoContratado: number | null; cicloContratado: string | null; precoContratadoEm: Date | null
     descontoTipo: string | null; descontoValor: number | null; descontoAte: Date | null
     mesesGratisAte: Date | null; companyIdDireto: boolean
+    /** R141 — o benefício que veio de cupom: carimbo, plano e duração ainda sem data */
+    descontoOrigem: string | null; descontoPlano: string | null; descontoAncorar: string | null
   }
   cortesia: null | { quem: string; em: Date; motivo: string | null }
   usuarios: UsuarioDaFicha[]
@@ -165,6 +167,7 @@ export async function lerFicha(db: Db, companyId: string, agora: Date = new Date
       precoContratado: n(sub.precoContratado), cicloContratado: sub.cicloContratado, precoContratadoEm: sub.precoContratadoEm,
       descontoTipo: sub.descontoTipo, descontoValor: n(sub.descontoValor), descontoAte: sub.descontoAte,
       mesesGratisAte: sub.mesesGratisAte, companyIdDireto: sub.companyId === companyId,
+      descontoOrigem: sub.descontoOrigem, descontoPlano: sub.descontoPlano, descontoAncorar: sub.descontoAncorar,
     },
     cortesia,
     usuarios: [...porId.values()].sort((a, b) => a.nome.localeCompare(b.nome)),

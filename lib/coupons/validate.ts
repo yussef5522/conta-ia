@@ -4,6 +4,7 @@
 // validateCoupon (lê do Prisma e delega).
 
 import { prisma } from '@/lib/db'
+import type { Prisma, PrismaClient } from '@prisma/client'
 import { normalizeCouponCode, type CouponInvalidReason } from './types'
 
 export type CouponValidationResult =
@@ -20,6 +21,9 @@ export type CouponValidationResult =
         currentUses: number
         maxUsesPerUser: number
         validUntil: Date | null
+        duracao: string
+        duracaoMeses: number | null
+        planoCodigo: string | null
       }
     }
   | { valid: false; reason: CouponInvalidReason }
@@ -41,12 +45,11 @@ export function decideCouponValidity(
 ): CouponInvalidReason | null {
   if (coupon.status === 'DEACTIVATED') return 'DEACTIVATED'
   if (coupon.status === 'PAUSED') return 'PAUSED'
-  if (coupon.status === 'EXHAUSTED') return 'EXHAUSTED'
+  // ⭐ R141② — esgotado/vencido são CALCULADOS (o gravado pode estar velho: o dono alargou o limite ou a
+  // validade pelo EDITAR). Esgotado = usos ≥ limite — o rótulo EXHAUSTED antigo sozinho não recusa mais.
+  if (coupon.maxUses !== null && coupon.currentUses >= coupon.maxUses) return 'EXHAUSTED'
   if (coupon.validFrom > now) return 'NOT_YET_VALID'
   if (coupon.validUntil && coupon.validUntil < now) return 'EXPIRED'
-  if (coupon.maxUses !== null && coupon.currentUses >= coupon.maxUses) {
-    return 'EXHAUSTED'
-  }
   return null
 }
 
@@ -55,13 +58,14 @@ export async function validateCoupon(
   rawCode: string,
   userId?: string,
   now: Date = new Date(),
+  db: Prisma.TransactionClient | PrismaClient = prisma,
 ): Promise<CouponValidationResult> {
   const code = normalizeCouponCode(rawCode)
   if (!code) {
     return { valid: false, reason: 'NOT_FOUND' }
   }
 
-  const coupon = await prisma.coupon.findUnique({
+  const coupon = await db.coupon.findUnique({
     where: { code },
   })
 
@@ -75,7 +79,7 @@ export async function validateCoupon(
   // Se userId fornecido, checa redemption prévia (maxUsesPerUser=1 enforce
   // via @@unique no schema; aqui só pra UX antecipada)
   if (userId) {
-    const existing = await prisma.couponRedemption.findUnique({
+    const existing = await db.couponRedemption.findUnique({
       where: { couponId_userId: { couponId: coupon.id, userId } },
     })
     if (existing) {
@@ -96,6 +100,9 @@ export async function validateCoupon(
       currentUses: coupon.currentUses,
       maxUsesPerUser: coupon.maxUsesPerUser,
       validUntil: coupon.validUntil,
+      duracao: coupon.duracao,
+      duracaoMeses: coupon.duracaoMeses,
+      planoCodigo: coupon.planoCodigo,
     },
   }
 }

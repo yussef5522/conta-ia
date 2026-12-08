@@ -18,14 +18,14 @@ export default async function VisaoPage() {
   const st = v.webhook.porStatus
   return (
     <Cockpit ativa="Visão" dono={dono.name}>
-      <div className={s.secl}>Sala 1 — Visão · ao vivo do banco</div>
+      <div className={s.secl}>Sala 1 — Visão</div>
       <div className={`${s.kpis} ${s.num}`}>
         <div className={`${s.kpi} ${s.mrr}`} data-testid="kpi-mrr">
           <div className={s.kl}>MRR — RECEITA RECORRENTE <Info regua={v.mrr.regua} /></div>
           <div className={s.kv}>{brl(v.mrr.valor)}</div>
           <div className={s.ks}>
             {v.pagantes.valor} pagante(s) · {v.cortesias.valor} cortesia(s) · {v.trialsVencidos.valor} trial(s) vencido(s)
-            {v.pagantesSemPreco.valor > 0 && <span className={s.warn}> · {v.pagantesSemPreco.valor} pagante(s) SEM preço guardado (fora do MRR)</span>}
+            {v.pagantesSemPreco.valor > 0 && <span className={s.warn}> · {v.pagantesSemPreco.valor} sem preço guardado</span>}
           </div>
         </div>
         <div className={`${s.kpi} ${s.emp}`} data-testid="kpi-empresas">
@@ -41,7 +41,7 @@ export default async function VisaoPage() {
         <div className={`${s.kpi} ${s.chu}`} data-testid="kpi-churn">
           <div className={s.kl}>CHURN 30D <Info regua={v.churn.regua} /></div>
           <div className={s.kv}>{v.churn.valor === null ? '—' : `${v.churn.valor.toLocaleString('pt-BR')}%`}</div>
-          <div className={s.ks}>{v.churn.valor === null ? 'nasce com o 1º pagante' : ''} · cancelamentos em 30d: {v.cancelados30d.valor}</div>
+          <div className={s.ks}>cancelamentos em 30d: {v.cancelados30d.valor}</div>
         </div>
       </div>
 
@@ -64,7 +64,7 @@ export default async function VisaoPage() {
         })}
       </div>
 
-      <div className={s.secl} id="saude">Saúde — cobrança e gateway</div>
+      <div className={s.secl} id="saude">Saúde</div>
       <div className={s.card}>
         <div className={s.kl}>WEBHOOK DO ASAAS — EVENTOS RECEBIDOS <Info regua={v.webhook.regua} /></div>
         <div className={`${s.kv} ${s.num}`} data-testid="webhook-eventos">{v.webhook.valor}</div>

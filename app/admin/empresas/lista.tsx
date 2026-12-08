@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import s from '../_salas/salas.module.css'
-import { PilulaDoEstado, NOME_DO_PLANO, brl, dia, relativo } from '../_salas/ui'
+import { PilulaDoEstado, NOME_DO_PLANO, brl, dia, relativo, Info } from '../_salas/ui'
 import { postar } from '../_salas/post'
 import type { EstadoDaEmpresa, LinhaEmpresa, AssinaturaSemDona } from '@/lib/admin/salas'
 
@@ -61,7 +61,7 @@ export function ListaDeEmpresas({ empresas, semDona, todas, appUrl }: { empresas
 
       {semDona.length > 0 && (
         <>
-          <div className={s.secl} id="sem-dona">Assinaturas sem dona · {semDona.length} (R111: a assinatura é DA EMPRESA)</div>
+          <div className={s.secl} id="sem-dona">Assinaturas sem dona · {semDona.length}</div>
           <div className={s.card}>
             {semDona.map((x) => <LinhaSemDona key={x.id} x={x} todas={todas} />)}
           </div>
@@ -120,23 +120,21 @@ function LinhaDaEmpresa({ e, appUrl }: { e: Linha; appUrl: string }) {
 
       {aberto === 'cobrar' && (
         <div className={s.painel} style={{ gridColumn: '1 / -1' }}>
-          <div className={s.rnote} style={{ marginTop: 0 }}>
-            <b>Cobrar:</b> link de assinatura do cliente
-          </div>
+          <div className={s.kl}>COBRAR — LINK DE ASSINATURA</div>
           <div className={s.linha}>
             <input readOnly value={`${appUrl}/assinar`} onFocus={(ev) => ev.currentTarget.select()} aria-label="link de assinatura" />
             <button className={s.abt} onClick={() => navigator.clipboard?.writeText(`${appUrl}/assinar`).then(() => setMsg({ ok: true, t: 'link copiado' }), () => setMsg({ ok: false, t: 'copie à mão (o navegador bloqueou)' }))}>copiar link</button>
           </div>
-          <label>OU ENCERRAR — motivo (fica no rastro)<input value={motivo} onChange={(ev) => setMotivo(ev.target.value)} placeholder="ex.: cliente desistiu por telefone" /></label>
+          <label>OU ENCERRAR — MOTIVO <Info regua="Encerrar o trial deixa a assinatura CANCELADA; o motivo fica no rastro." /><input value={motivo} onChange={(ev) => setMotivo(ev.target.value)} placeholder="ex.: cliente desistiu por telefone" /></label>
           <div className={s.linha}>
-            <button className={`${s.abt} ${s.ros}`} disabled={indo || motivo.trim().length < 5} onClick={encerrar}>encerrar trial (vira CANCELADA)</button>
+            <button className={`${s.abt} ${s.ros}`} disabled={indo || motivo.trim().length < 5} onClick={encerrar}>encerrar trial</button>
             {msg && <span className={msg.ok ? s.ok : s.erro}>{msg.t}</span>}
           </div>
         </div>
       )}
       {aberto === 'excluir' && (
         <div className={s.painel} style={{ gridColumn: '1 / -1' }} data-testid="painel-excluir">
-          <div className={s.rnote} style={{ marginTop: 0 }}>Excluir <b>{e.nome}</b> de vez. Só sai empresa com 0 usuários, 0 transações e sem assinatura — o servidor confere de novo.</div>
+          <div className={s.kl}>EXCLUIR {e.nome} <Info regua="Só sai empresa com 0 usuários, 0 transações e sem assinatura — o servidor confere de novo." /></div>
           <label>1ª CONFIRMAÇÃO — digite o nome da empresa<input value={nome} onChange={(ev) => setNome(ev.target.value)} placeholder={e.nome} /></label>
           <label>MOTIVO<input value={motivo} onChange={(ev) => setMotivo(ev.target.value)} placeholder="ex.: empresa de teste de 08/08" /></label>
           <label>2ª CONFIRMAÇÃO — sua senha do painel<input type="password" value={senha} onChange={(ev) => setSenha(ev.target.value)} autoComplete="current-password" /></label>
@@ -177,7 +175,7 @@ function LinhaSemDona({ x, todas }: { x: SemDona; todas: Array<{ id: string; nom
       {modo && (
         <div className={s.painel} style={{ width: '100%' }}>
           {modo === 'ligar' && (
-            <label>EMPRESA (só as sem assinatura)
+            <label>EMPRESA SEM ASSINATURA
               <select value={alvo} onChange={(e) => setAlvo(e.target.value)}>
                 <option value="">— escolha —</option>
                 {livres.map((e) => <option key={e.id} value={e.id}>{e.nome}{sugeridas.includes(e.id) ? ' · do titular' : ''}</option>)}

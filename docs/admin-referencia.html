@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>PAINEL DE ADMIN (plataforma) — referência v2 APROVADA</title>
+<title>PAINEL DE ADMIN (plataforma) — referência v3 APROVADA</title>
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
 PAINEL DE ADMIN — ARQUIVO-LEI (referência v2) · 08/12/2026
@@ -27,6 +27,70 @@ engordada com os 7 órgãos: Stripe Invoices · Chargebee Retries ·
 Recurly Analytics).
 v2 APROVADA pelo dono em 08/12 03:48 ("ok vamos fazer") — R134 + R135 +
 R136 + R137 + R138 + R139 + R140.
+
+v3 = A SALA DE CUPONS, do achado do dono de 08/12 15:09 ("quando clica
+na cupons ele abre tela antiga... só isso que temos construir novo e se
+livrar de tela antiga já") + mini-dossiê de 15:16. O dossiê provou
+3 coisas: ① Cupons é a ÚLTIMA tela presa no Gerenciador antigo (3 links
+apontam pra lá; o resto é lib compartilhada, que fica); ② a tela velha
+não tem EDITAR (o PATCH existe na API, sem botão), o filtro "Expirado"
+nunca acha cupom vencido (o status EXPIRED não é gravado sozinho), e o
+desativar usa confirm() nativo; ③ O GRAVE: o cupom NÃO CHEGA NA FATURA
+— a régua lê descontoTipo/descontoValor/descontoAte/mesesGratisAte da
+Subscription, que só a cortesia da ficha grava; PERCENTAGE e
+FIXED_AMOUNT param na redemption e ninguém lê originCouponId. O
+FUNDADOR100 (100% vitalício, ativo, 0/100 usos) cobraria CHEIO no 1º
+ciclo. Só FREE_MONTHS age, e só esticando o trial.
+Pente de 08/12 15:25 ("tá feio, todas as telas de admin cheias de
+conversa sem sentido... nenhum sistema gigante faz isso — texto vazio
+na tela") → VARRIDA GERAL DA PROSA no admin inteiro: dentro de card só
+RÓTULO CURTO, DADO e ⓘ. Notas de lei, réguas didáticas e frases de
+changelog saem da TELA e moram SÓ aqui no header (o CC lê aqui; o ⓘ é
+a única casa de explicação na tela — lei antiga do dono, vale pra TODA
+tela do sistema, e eu a tinha deixado vazar no admin). Os conteúdos
+das notas varridas seguem LEI: expirado calculado na leitura; cupons
+antigos herdam pra-sempre/todos; editar nasce; confirmação inline;
+rastro por gravarRastro; menu da R141⑤; placar filtra a lista; fita
+com carimbo pela porta única; rastro com filtros por ação · empresa ·
+gerenciador · período.
+v3 APROVADA pelo dono em 08/12 15:30 ("ok vamos fazer") — R141 completa
++ a varrida da prosa como lei de tela pro admin inteiro.
+
+R141 — CUPOM É PROMESSA CUMPRIDA (a Sala 8 + o casamento com a régua).
+      ① A SALA (R95 — tudo da tela velha atravessa): lista com busca
+        por código, filtros de status e tipo, colunas Código ·
+        Descrição · Tipo · Valor · Duração · Plano · Uso · Validade ·
+        Status; criar INLINE com os campos da velha (código imutável
+        4–20 maiúsculas, descrição, % · valor fixo · meses grátis,
+        validade "vazio = sem prazo", limite total e por usuário,
+        prévia viva) MAIS os dois campos que o modelo não tinha:
+        DURAÇÃO do desconto (1º ciclo · N meses · pra sempre) e
+        PLANO (todos · um plano do catálogo); EDITAR nasce (descrição,
+        validade, limites — o PATCH que já existia ganha botão);
+        pausar · reativar · desativar inline com confirmação INLINE
+        (confirm() nativo morre); detalhe expandido com os resgates
+        (quando · quem · snapshot · IP). Cupons existentes herdam
+        duração "pra sempre" (fiel à promessa original do FUNDADOR100)
+        e plano "todos".
+      ② EXPIRADO DE VERDADE: status vencido/exaurido é CALCULADO na
+        leitura (validUntil < hoje → EXPIRADO na lista e no filtro,
+        gravado quando tocado) — o filtro furado morre.
+      ③ O CASAMENTO COM A RÉGUA (a cura do grave): resgatar cupom
+        grava o desconto NA ASSINATURA, nos campos que a régua JÁ lê
+        (descontoTipo/descontoValor/descontoAte conforme a DURAÇÃO;
+        FREE_MONTHS além do bônus de trial vira mesesGratisAte →
+        faturas CORTESIA carimbadas), com carimbo de origem
+        CUPOM:CÓDIGO no rastro e na fatura. FUNDADOR100 passa a valer
+        o que promete. Resgate continua por usuário (quem cadastra);
+        o EFEITO mora na assinatura da empresa que ele cria.
+      ④ RASTRO DE FERRO: todo COUPON_* passa por gravarRastro (morre o
+        caminho que grava direto com gerenciadorId nulo); resgates
+        preservados por snapshot mesmo se o usuário sumir.
+      ⑤ O MENU: "Cupons" das salas passa a abrir a Sala 8; o atalho
+        "Cupons do Gerenciador →" do Catálogo morre; o link
+        "Gerenciador antigo" morre QUINTA junto com as telas velhas
+        (mini de 10/12 — a régua dupla do nginx já está medida:
+        navegações reais quase zero, só o dono conferindo).
 
 R134 — O CARTÃO GUARDADO (a régua cobra sozinha, igual Netflix). Na 1ª
       transação aprovada o Asaas devolve o creditCardToken: o sistema
@@ -338,6 +402,7 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
 .susp .b2{font-size:12.5px;font-weight:800;border-radius:11px;padding:11px 17px;background:rgba(255,255,255,.1);color:#fff;cursor:pointer}
 .susp .pz{font-size:10.5px;color:#7E89AE;margin-top:12px}
 /* ── v2.1: a central de cobrança (R138 engordada no pente) ── */
+.inf{display:inline-flex;width:15px;height:15px;border-radius:50%;background:#EEF0F6;color:var(--ink3);font-size:9.5px;font-weight:800;align-items:center;justify-content:center;cursor:help;flex:0 0 auto}
 .selo-am{display:inline-flex;gap:6px;align-items:center;font-size:10px;font-weight:800;background:#EEF0F6;color:var(--ink2);border-radius:999px;padding:4px 11px}
 .c2{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:12px;margin:4px 0 16px}
 .box{background:#F8F9FC;border-radius:14px;padding:12px 14px}
@@ -381,6 +446,22 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
 .fita .ft .fd{width:120px;color:var(--ink3);font-size:10.5px;flex:0 0 auto}
 .fita .ctr{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center}
 .fita .cb2{font-size:11px;font-weight:800;border-radius:999px;padding:7px 13px;background:#fff;box-shadow:var(--sh);cursor:pointer}
+/* ── v3: sala de cupons (R141) ── */
+.cupcriar{background:#F8F9FC;border-radius:14px;padding:13px 15px;margin-bottom:15px}
+.cupgrid{display:flex;gap:11px;align-items:flex-end;flex-wrap:wrap}
+.fld{display:flex;flex-direction:column;gap:5px}
+.fld label{font-size:9px;font-weight:800;letter-spacing:.07em;color:var(--ink3)}
+.fld .inp{background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:8px 11px;font-size:12.5px;font-weight:700;min-width:0}
+.tchips{display:flex;gap:5px}
+.tchip{font-size:10.5px;font-weight:800;border-radius:999px;padding:8px 12px;background:#fff;border:1.5px solid var(--line);cursor:pointer;white-space:nowrap}
+.tchip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chead{display:grid;grid-template-columns:126px 1fr 112px 102px 112px 74px 104px 100px 170px;gap:10px;font-size:10px;font-weight:800;letter-spacing:.07em;color:var(--ink3);padding:4px 10px 7px;border-bottom:1px solid var(--line)}
+.crow{display:grid;grid-template-columns:126px 1fr 112px 102px 112px 74px 104px 100px 170px;gap:10px;align-items:center;padding:10px;border-bottom:1px solid var(--line);font-size:12.5px;cursor:pointer}
+.crow:hover{background:#F8F9FC}
+.crow .cod{font-weight:800;letter-spacing:.02em}
+.crow .dsc{color:var(--ink2);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.confirm-in{display:inline-flex;gap:7px;align-items:center;background:var(--rosbg);border-radius:999px;padding:4px 6px 4px 12px;font-size:10.5px;font-weight:800;color:var(--ros);white-space:nowrap}
+.confirm-in .cb2{padding:5px 10px;font-size:10px}
 </style>
 </head>
 <body>
@@ -398,13 +479,12 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
 
   <div class="inner">
   <div style="display:flex;gap:10px;align-items:center;margin-bottom:4px">
-    <span class="vpill">REFERÊNCIA V2</span>
-    <span class="chip" style="background:var(--verbg);color:var(--ver)">EM CIMA DO GERENCIADOR REAL — R95: NADA SE PERDE</span>
-    <span class="chip" style="background:var(--indbg);color:#3730A3">V2: A RÉGUA DOS LÍDERES — NETFLIX · STRIPE · ASAAS</span>
+    <span class="vpill">REFERÊNCIA V3</span>
+    
   </div>
 
   <!-- VISÃO -->
-  <div class="secl">SALA 1 — VISÃO · números do dossiê de 01/12, ao vivo</div>
+  <div class="secl">SALA 1 — VISÃO</div>
   <div class="kpis num">
     <div class="kpi mrr"><div class="kl">MRR — RECEITA RECORRENTE</div><div class="kv">R$ 0,00</div><div class="ks">0 pagantes · 4 cortesias · 3 trials vencidos · <span class="warn">catálogo destrava a 1ª venda</span></div></div>
     <div class="kpi emp"><div class="kl">EMPRESAS</div><div class="kv">5</div><div class="ks">1 ativa em 30d · 2 paradas · 2 órfãs de teste</div></div>
@@ -413,7 +493,7 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
   </div>
 
   <!-- EMPRESAS -->
-  <div class="secl">SALA 2 — EMPRESAS (R104: a lista-mãe é de empresas, não de logins)</div>
+  <div class="secl">SALA 2 — EMPRESAS (R104)</div>
   <div class="card">
     <div class="ehead"><span>EMPRESA</span><span>ASSINATURA</span><span>PLANO</span><span style="text-align:right">USUÁRIOS</span><span style="text-align:right">ÚLT. ATIVIDADE</span><span style="text-align:right">MRR</span><span style="text-align:right">AÇÕES</span></div>
     <div class="erow">
@@ -464,7 +544,7 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
   </div>
 
   <!-- FICHA -->
-  <div class="secl">SALA 3 — A FICHA DA EMPRESA (o coração: tudo se resolve aqui — R107 · R108)</div>
+  <div class="secl">SALA 3 — A FICHA DA EMPRESA (R107 · R108)</div>
   <div class="fgrid">
     <div class="card fc" style="margin-bottom:0">
       <h3>caçula mix <span class="chip" style="background:var(--verbg);color:var(--ver);margin-left:6px">ATIVA</span></h3>
@@ -496,12 +576,12 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
         <span class="td">15/06 09:40</span><b>trial criado</b> — 14 dias · plano Inteligência<br>
         <span class="td">05/06 08:12</span><b>empresa criada</b> · self-service · onboarding: não concluído
       </div>
-      <div class="rnote" style="margin-top:12px"><b>cobranças desta conta:</b> nenhuma ainda — a primeira fatura nasce quando um plano PAGO ativar. Régua completa na Sala 4.</div>
+      <div style="margin-top:12px"><span class="chip num" style="background:#F3F4F8;color:var(--ink2)">cobranças · 0</span> <span class="inf">ⓘ</span></div>
     </div>
   </div>
 
   <!-- CATÁLOGO -->
-  <div class="secl">SALA 4 — CATÁLOGO · planos & preços (R105: preço é DADO — edita aqui, nunca no código)</div>
+  <div class="secl">SALA 4 — CATÁLOGO (R105)</div>
   <div class="card">
     <div class="cat num">
       <div class="plan"><span class="vig">VIGENTE DESDE 01/12</span><div class="pn">INÍCIO</div><div class="pr"><span style="font-size:14px;color:var(--ink3)">R$</span><input value="49" readonly><span class="mo">/mês</span></div><div class="anu">anual <b>R$ 490</b> — 2 meses grátis</div><ul><li><b>1</b> empresa</li><li>financeiro completo</li><li>IA: —</li></ul></div>
@@ -521,19 +601,19 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
   </div>
 
   <!-- COBRANÇA: A CENTRAL -->
-  <div class="secl">SALA 5 — A CENTRAL DE COBRANÇA (R106 · R111 · v2: R134 · R135 · R138 · R139 · R140)</div>
+  <div class="secl">SALA 5 — COBRANÇA (R106 · R111 · R134–R140)</div>
   <div class="card" id="s5">
     <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
-      <div style="font-size:11px;font-weight:800;letter-spacing:.09em;color:var(--ink3)">O PLACAR — cada número filtra a lista · maior dinheiro em risco primeiro</div>
-      <span class="selo-am" style="margin-left:auto">~ CENÁRIO DE AMOSTRA até o 1º pagante · real hoje: 1 paga (PROVA-REGUA · sandbox ✓)</span>
+      <span class="tchip on num">dezembro ⌄</span><span class="inf">ⓘ</span>
+      <span class="selo-am" style="margin-left:auto">~ amostra até o 1º pagante · real: 1 paga ✓</span>
     </div>
     <div class="placar num" style="grid-template-columns:repeat(6,1fr)">
-      <div class="pc v-ind on"><div class="l">A RECEBER · DEZ</div><div class="v">R$ 2.236</div><div class="s">14 faturas · cada uma no dia do cliente</div></div>
+      <div class="pc v-ind on"><div class="l">A RECEBER · DEZ</div><div class="v">R$ 2.236</div><div class="s">14 faturas</div></div>
       <div class="pc v-ver"><div class="l">PAGAS</div><div class="v">9</div><div class="s">R$ 1.291 · +1 real sandbox ✓</div></div>
       <div class="pc v-amb"><div class="l">EM RETRY</div><div class="v">2</div><div class="s">R$ 298 em risco</div></div>
       <div class="pc v-ros"><div class="l">SUSPENSAS</div><div class="v">1</div><div class="s">R$ 399 · D+15 vencido</div></div>
-      <div class="pc v-ind"><div class="l">RECUPERADAS</div><div class="v">3</div><div class="s">pagaram após falhar</div></div>
-      <div class="pc"><div class="l">RECUPERAÇÃO</div><div class="v">50%</div><div class="s">3 de 6 falhas do mês</div></div>
+      <div class="pc v-ind"><div class="l">RECUPERADAS</div><div class="v">3</div><div class="s">após falha</div></div>
+      <div class="pc"><div class="l">RECUPERAÇÃO</div><div class="v">50%</div><div class="s">3 de 6</div></div>
     </div>
 
     <div class="c2">
@@ -547,7 +627,7 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
           <div class="b" style="height:75%;background:linear-gradient(180deg,#6EE7B7,#0F766E)"><i>1.291</i><u>dez·</u></div>
         </div>
       </div>
-      <div class="box num"><div class="bl">POR QUE FALHA · DEZ — e em qual tentativa o dinheiro volta</div>
+      <div class="box num"><div class="bl">POR QUE FALHA · DEZ</div>
         <div class="mot">
           <div class="m"><span class="ml">sem limite</span><span class="tr"><i style="width:50%"></i></span><b>3</b></div>
           <div class="m"><span class="ml">cartão vencido</span><span class="tr"><i style="width:33%"></i></span><b>2</b></div>
@@ -555,7 +635,7 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
         </div>
         <div class="tent"><span>1ª retry<b>2</b></span><span>2ª retry<b>1</b></span><span>3ª retry<b>0</b></span></div>
       </div>
-      <div class="box num prox"><div class="bl">PRÓXIMOS 7 DIAS — quem vence</div>
+      <div class="box num prox"><div class="bl">PRÓXIMOS 7 DIAS</div>
         <div class="pl2"><span class="d">qui 11/12</span>Loja Teste <span class="amo">~</span><b>R$ 49</b></div>
         <div class="pl2"><span class="d">sáb 13/12</span>Estúdio Demo <span class="amo">~</span><b>R$ 199</b></div>
         <div class="pl2" style="font-weight:800"><span class="d">total</span>2 faturas<b>R$ 248</b></div>
@@ -563,7 +643,7 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
     </div>
 
     <div style="display:flex;gap:10px;align-items:center;margin-bottom:6px">
-      <div style="font-size:11px;font-weight:800;letter-spacing:.09em;color:var(--ink3)">AS FATURAS — clicar abre a fita; busca por empresa · valor · estado</div>
+      <div style="font-size:11px;font-weight:800;letter-spacing:.09em;color:var(--ink3)">FATURAS · 14</div>
       <span class="chip num" style="margin-left:auto;background:#F3F4F8;color:var(--ink2)">/ buscar nas 14 de dezembro…</span>
     </div>
     <div class="fhead"><span>VENCE</span><span>EMPRESA</span><span>PLANO · CICLO</span><span>MÉTODO</span><span style="text-align:right">VALOR</span><span>ESTADO</span><span style="text-align:right">AÇÃO</span></div>
@@ -582,12 +662,12 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
       <span class="fact" style="text-align:right">fechar fita ↑</span>
     </div>
     <div class="fita num">
-      <div class="fl2">A FITA DA FATURA — tentativa a tentativa, com o motivo traduzido (R135) e o que o cliente já viu (R136)</div>
-      <div class="ft"><span class="fd">05/12 03:30</span><b>emitida</b> · dia do cliente: 5 · cobrando o cartão guardado ·••• 4921</div>
+      <div class="fl2">FITA · Academia Exemplo · dezembro</div>
+      <div class="ft"><span class="fd">05/12 03:30</span><b>emitida</b> · dia 5 · cartão ·••• 4921</div>
       <div class="ft"><span class="fd">05/12 03:31</span><b>tentativa 1 — recusada</b> · "sem limite" <span class="chip" style="background:var(--ambbg);color:#92400E">passageira — re-tenta</span></div>
       <div class="ft"><span class="fd">06/12 03:30</span><b>retry D+1 — recusada</b> · "sem limite" · banner no cliente ✓ · sininho ✓</div>
       <div class="ft"><span class="fd">HOJE 03:30</span><b>retry D+3 — agendado</b> · se falhar: D+7 sex 12/12 · suspende sáb 20/12 (D+15)</div>
-      <div class="ctr"><span class="cb2">‖ pausar retry</span><span class="cb2">cobrar agora</span><span class="cb2">marcar paga ⌄ (com motivo)</span><span class="cb2">lembrar cliente</span><span style="font-size:10.5px;color:var(--ink3);margin-left:auto">tudo com carimbo — o banco recusa paga sem origem ✓</span></div>
+      <div class="ctr"><span class="cb2">‖ pausar retry</span><span class="cb2">cobrar agora</span><span class="cb2">marcar paga ⌄ (com motivo)</span><span class="cb2">lembrar cliente</span><span class="inf" style="margin-left:auto">ⓘ</span></div>
     </div>
     <div class="frow num">
       <span class="dt">07/12</span>
@@ -600,7 +680,7 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
       <span class="dt">22/11</span>
       <span class="em"><b>Clínica Amostra <span class="amo">~ amostra</span></b></span>
       <span class="dt">Performance · nov</span><span class="dt">cartão ·••• 0012</span><span class="vv">399,00</span>
-      <span><span class="badge b-su">SUSPENSA · D+16</span> <span class="mt">"cancelado" definitiva — sem retry (R135) · tela do suspenso vista ✓</span></span>
+      <span><span class="badge b-su">SUSPENSA · D+16</span> <span class="mt">"cancelado" definitiva — sem retry · tela do suspenso vista ✓</span></span>
       <span class="fact" style="text-align:right">fita →</span>
     </div>
     <div class="frow num">
@@ -617,39 +697,11 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
       <span><span class="badge b-pg">PAGA ✓ 1ª tentativa</span></span>
       <span class="fact" style="text-align:right">fita →</span>
     </div>
-    <div style="font-size:11.5px;font-weight:800;color:#6D28D9;padding:9px 10px 2px;cursor:pointer">▸ mais 8 de dezembro — rolagem contínua</div>
+    <div style="font-size:11.5px;font-weight:800;color:#6D28D9;padding:9px 10px 2px;cursor:pointer">▸ mais 8</div>
 
-    <div style="font-size:11px;font-weight:800;letter-spacing:.09em;color:var(--ink3);margin:16px 0 8px">A RÉGUA DA FATURA — nasce UMA vez, por empresa+ciclo, no DIA do cliente</div>
-      <div class="regua">
-        <span class="est e-g">AGENDADA</span><span class="seta">→</span>
-        <span class="est e-i">EMITIDA · idempotente</span><span class="seta">→</span>
-        <span class="est e-i">COBRA O CARTÃO GUARDADO ·••• 4921</span><span class="seta">→</span>
-        <span class="est e-v">PAGA ✓</span>
       </div>
-      <div class="regua" style="margin-top:8px">
-        <span class="est e-a">FALHOU · passageira</span><span class="seta">→</span>
-        <span class="est e-a">RETRY MESMA FATURA · D+1 · D+3 · D+7</span><span class="seta">→</span>
-        <span class="est e-r">D+15: SUSPENSÃO SUAVE — só-leitura, dado intocado</span>
-      </div>
-      <div class="regua" style="margin-top:8px">
-        <span class="est e-r">FALHOU · DEFINITIVA (cartão cancelado/inválido)</span><span class="seta">→</span>
-        <span class="est e-r">SEM RETRY — pedir cartão novo NA HORA (R135)</span>
-      </div>
-      <div class="regua" style="margin-top:8px">
-        <span class="est e-v">PAGA</span><span class="seta">→</span>
-        <span class="est e-r">ESTORNADA (webhook)</span><span class="seta">→</span>
-        <span class="est e-a">fatura REABRE · régua volta a correr (R139)</span>
-      </div>
-      <div class="rnote num">
-        <b>cartão guardado (R134):</b> só token + últimos 4 + bandeira + validade — número completo nunca fica · cobra no dia do cliente, retries com o mesmo token<br>
-        <b>sem cartão:</b> trilho de lembrete Pix/boleto D−3 · D0 · D+3 — como hoje<br>
-        <b>régua é do dono (R140):</b> dias de retry e suspensão editáveis no Catálogo · fatura &lt; R$ 5 vira cortesia automática carimbada "abaixo do mínimo"<br>
-        <b>webhook:</b> dedup vira lei com teste · aviso repetido NUNCA duplica · estorno REABRE a fatura (cancelamento no cartão: até 10 dias no Asaas)<br>
-        <b>relógio (R111):</b> cron diário — trial vencido vira EXPIRED · bloqueio sem esperar re-login
-      </div>
-  </div>
 
-  <div class="secl">SALA 6 — RASTRO DE PLATAFORMA (R109)</div>
+  <div class="secl">SALA 6 — RASTRO (R109)</div>
   <div class="card">
       <div style="font-size:11px;font-weight:800;letter-spacing:.09em;color:var(--ink3);margin-bottom:8px">RASTRO DE PLATAFORMA — toda ação grava ANTES de responder</div>
       <div class="rl num"><span class="rd">07/12 22:01</span><b>FATURA_REATIVADA</b> · PROVA-REGUA · webhook ✓</div>
@@ -658,30 +710,94 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
       <div class="rl num"><span class="rd">12/07 11:30</span><b>COUPON_REDEEMED</b> · BEMVINDO20</div>
       <div class="rl num"><span class="rd">28/06 10:15</span><b>ADMIN_LOGIN</b> · yussef</div>
       <div class="rl num" style="border:0"><span class="rd">28/06 10:02</span><b>ADMIN_RESET_USER_PASSWORD</b> · identidade conferida ✓</div>
-      <div class="rnote"><b>filtros:</b> por ação · por empresa · por gerenciador · por período — e o rastro de cobrança nasce aqui (emitida/paga/retry/suspensa/estornada).</div>
+      <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><span class="tchip">ação ⌄</span><span class="tchip">empresa ⌄</span><span class="tchip">gerenciador ⌄</span><span class="tchip">período ⌄</span></div>
   </div>
 
   <!-- v2: O LADO DO CLIENTE -->
-  <div class="secl">SALA 7 — O LADO DO CLIENTE (R136 · R137: o que a empresa cliente vê — nunca erro, sempre porta)</div>
+  <div class="secl">SALA 7 — O LADO DO CLIENTE (R136 · R137)</div>
   <div class="cliente" id="s7">
     <div class="card" style="margin-bottom:0">
-      <div class="ah2">DENTRO DO SISTEMA DO CLIENTE — avisos na hora, porta a 1 clique</div>
+      <div class="ah2">NO SISTEMA DO CLIENTE</div>
       <div class="banner-f">⚠ O pagamento de dezembro falhou — cartão recusado<b>atualizar cartão →</b></div>
       <div class="banner-v">Teu cartão ·••• 4921 vence em 01/27 — troca antes da próxima cobrança<b>atualizar ⌄</b></div>
-      <div class="cardc">cartão guardado: <b>VISA ·••• 4921 · válido 01/27</b><span style="margin-left:auto;font-size:11px">só o token mora aqui — número completo nunca fica (R134)</span></div>
-      <div class="rnote" style="margin-top:10px"><b>quando:</b> a falha avisa NO MOMENTO (banner + sininho) · a validade avisa no mês anterior, ANTES de falhar · recusa definitiva pula direto pro pedido de cartão novo (R135) · e-mail: canal fichado — pluga nestes mesmos marcos quando nascer.</div>
+      <div class="cardc"><b>VISA ·••• 4921 · válido 01/27</b><span class="inf">ⓘ</span><span class="fact" style="margin-left:auto">atualizar →</span></div>
+      
     </div>
     <div class="card" style="margin-bottom:0">
-      <div class="ah2">A TELA DO SUSPENSO — estilo Netflix: bloqueado, mas com a volta na mão</div>
+      <div class="ah2">QUANDO SUSPENSA</div>
       <div class="susp">
         <div class="si">⏸</div>
         <h4>Tua conta está suspensa</h4>
         <p>Houve um problema com o último pagamento.<br>Teus dados estão guardados — tudo volta na hora que o pagamento entrar.</p>
         <div class="bts"><span class="b1">pagar com Pix agora — dezembro · R$ 199,00</span><span class="b2">atualizar cartão</span></div>
-        <div class="pz num">reativação automática ao pagar ✓ (webhook, provado 07/12) · nada se apaga, nunca (R110)</div>
+        <div class="pz num">reativa na hora do pagamento ✓</div>
       </div>
     </div>
   </div>
+
+  <!-- v3: SALA 8 — CUPONS -->
+  <div class="secl">SALA 8 — CUPONS (R141)</div>
+  <div class="card" id="s8">
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:13px;flex-wrap:wrap">
+      <span class="chip num" style="background:#F3F4F8;color:var(--ink2)">/ buscar código…</span>
+      <span class="tchip on">todos · 3</span><span class="tchip">ativos · 3</span><span class="tchip">pausados · 0</span><span class="tchip">expirados · 0</span><span class="tchip">desativados · 0</span>
+      <span style="flex:1"></span>
+      <span class="tchip" style="background:var(--ink);color:#fff;border-color:var(--ink)">+ novo cupom ▴</span>
+    </div>
+
+    <div class="cupcriar">
+      <div class="cupgrid num">
+        <div class="fld"><label>CÓDIGO <span class="inf">ⓘ</span></label><span class="inp">BEMVINDO20</span></div>
+        <div class="fld"><label>TIPO</label><div class="tchips"><span class="tchip on">% </span><span class="tchip">R$ fixo</span><span class="tchip">meses grátis</span></div></div>
+        <div class="fld"><label>VALOR</label><span class="inp">20 %</span></div>
+        <div class="fld"><label>DURAÇÃO DO DESCONTO</label><div class="tchips"><span class="tchip">1º ciclo</span><span class="tchip on">3 meses</span><span class="tchip">pra sempre</span></div></div>
+        <div class="fld"><label>PLANO</label><span class="inp">Controle ⌄</span></div>
+        <div class="fld"><label>VÁLIDO ATÉ</label><span class="inp">31/01/27</span></div>
+        <div class="fld"><label>LIMITE</label><span class="inp">50</span></div>
+        <div class="fld"><label>POR USUÁRIO</label><span class="inp">1</span></div>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;margin-top:11px">
+        <span class="chip num" style="background:var(--indbg);color:#3730A3">BEMVINDO20 → 20% por 3 meses · só plano Controle · até 31/01/27</span>
+        <span style="flex:1"></span>
+        <span class="tchip" style="background:linear-gradient(135deg,#34D399,#0E9F6E);color:#04281C;border-color:transparent">criar cupom</span>
+        <span class="tchip">cancelar</span>
+      </div>
+    </div>
+
+    <div class="chead"><span>CÓDIGO</span><span>DESCRIÇÃO</span><span>TIPO · VALOR</span><span>DURAÇÃO</span><span>PLANO</span><span>USO</span><span>VALIDADE</span><span>STATUS</span><span style="text-align:right">AÇÃO</span></div>
+    <div class="crow num">
+      <span class="cod">FUNDADOR100 <span class="real2">real ✓</span></span>
+      <span class="dsc">100% off vitalício para os 100 primeiros fundadores</span>
+      <span>100%</span><span>pra sempre</span><span>todos</span><span>0/100</span><span>sem prazo</span>
+      <span><span class="badge b-pg">ATIVO</span></span>
+      <span class="fact" style="text-align:right">editar ⌄ · pausar · detalhe →</span>
+    </div>
+    <div class="crow num" style="background:#FBFBFF">
+      <span class="cod">NURA100 <span class="real2">real ✓</span></span>
+      <span class="dsc">—</span>
+      <span>100%</span><span>pra sempre</span><span>todos</span><span>1/∞</span><span>30/04/27</span>
+      <span><span class="badge b-pg">ATIVO</span></span>
+      <span class="fact" style="text-align:right">fechar ↑</span>
+    </div>
+    <div class="fita num">
+      <div class="fl2">RESGATES · 1</div>
+      <div class="ft"><span class="fd">20/05/26 18:22</span><b>n***@gmail.com</b> · NURA100 · 100% · IP 189.···</div>
+      <div class="ft"><span class="fd">assinatura</span><b>desconto 100% · pra sempre</b> · origem CUPOM:NURA100 ✓</div>
+      <div class="ft"><span class="fd">fatura</span><b>CORTESIA ✓</b> · na Central</div>
+      <div class="ctr">
+        <span class="cb2">editar ⌄</span>
+        <span class="cb2">pausar</span>
+        <span class="confirm-in">desativar? resgates ficam<span class="cb2">sim, desativar</span><span class="cb2">voltar</span></span>
+      </div>
+    </div>
+    <div class="crow num" style="border-bottom:0">
+      <span class="cod">BEMVINDO20 <span class="amo">~ amostra</span></span>
+      <span class="dsc">20% por 3 meses pra campanha de janeiro</span>
+      <span>20%</span><span>3 meses</span><span>Controle</span><span>0/50</span><span>31/01/27</span>
+      <span><span class="badge b-pg">ATIVO</span></span>
+      <span class="fact" style="text-align:right">editar ⌄ · pausar · detalhe →</span>
+    </div>
+      </div>
 
   <div class="mantem" style="margin-top:16px">
     <div class="rlbl">O QUE FICA DO GERENCIADOR DE HOJE — R95, NADA SE PERDE</div>
@@ -782,6 +898,26 @@ const R140 = {diasEditaveisNoCatalogo:true, padraoRetry:['D+1','D+3','D+7'], pad
  dentroDoPadraoNetflix:'10–15 dias de graça', mudancaComRastro:true, nuncaRetroativaEmFaturaEmitida:true,
  minimoAsaas:5.00, abaixoDoMinimo:'cortesia automática carimbada'};
 function faturaAbaixoDoMinimo(v){ return v>0 && v<R140.minimoAsaas ? {vira:'CORTESIA', carimbo:'abaixo do mínimo', ficaParadaEmAgendada:false} : {vira:'EMITIDA'}; }
+
+/* ── v3: sala de cupons (R141) — do mini-dossiê de 08/12 15:16 ── */
+const TELA_VELHA_CUPONS = {
+ lista:['busca por código','filtro de status','filtro de tipo','contador','colunas Código·Descrição·Tipo·Valor·Uso·Validade·Status'],
+ criar:['código imutável 4–20 maiúsculas','descrição 500','tipos % · R$ fixo · meses grátis','valor/meses','válido até (vazio = sem prazo)','limite total','por usuário (padrão 1)','prévia'],
+ acoes:['pausar','reativar','desativar lógico (resgates preservados)'],
+ detalhe:['cartões','resgates últimos 50 com snapshot e IP'],
+ naoTinha:['editar (PATCH sem botão)','duração do desconto','vínculo com plano','EXPIRED calculado (filtro furado)']};
+const R141 = {salaNova:'Sala 8', tudoDaVelhaAtravessa:true,
+ camposNovos:['duração (1º ciclo · N meses · pra sempre)','plano (todos · um do catálogo)'],
+ editarNasce:true, confirmNativoMorre:true, expiradoCalculadoNaLeitura:true,
+ herdamDuracao:'pra sempre', herdamPlano:'todos',
+ casamento:{gravaNaAssinatura:['descontoTipo','descontoValor','descontoAte','mesesGratisAte'],
+  saoOsCamposQueAReguaJaLe:true, carimbo:'CUPOM:CÓDIGO', freeMonthsViraCortesias:true,
+  fundador100PassaAValer:true, resgatePorUsuario:true, efeitoNaAssinaturaDaEmpresa:true},
+ rastroPorGravarRastro:true, resgatesPreservadosPorSnapshot:true,
+ menu:{cuponsAbreSala8:true, atalhoCatalogoMorre:true, linkGerenciadorMorre:'quinta 10/12'}};
+const CUPONS_REAIS = [
+ {code:'FUNDADOR100', tipo:'PERCENTAGE', valor:100, usos:0, max:100, validade:'sem prazo', status:'ACTIVE'},
+ {code:'NURA100', tipo:'PERCENTAGE', valor:100, usos:1, max:null, validade:'30/04/27', status:'ACTIVE'}];
 
 /* R95 — o que fica do Gerenciador */
 const GERENCIADOR_HOJE = ['login próprio no host admin','re-auth em ação sensível','rate-limit 5/15min','cupons CRUD/pausar/retomar','reset de senha','trocar email','excluir (OWNER)','health do Asaas','dashboard de contagens'];
@@ -890,6 +1026,27 @@ function rodaPinos(){
     R140.diasEditaveisNoCatalogo && R140.padraoRetry.join(',')==='D+1,D+3,D+7' && R140.padraoSuspensao==='D+15'
     && R140.dentroDoPadraoNetflix.includes('10–15') && R140.mudancaComRastro && R140.nuncaRetroativaEmFaturaEmitida
     && f1.vira==='CORTESIA' && f1.carimbo==='abaixo do mínimo' && f1.ficaParadaEmAgendada===false && f2.vira==='EMITIDA');
+
+ ok('P23 R141 a sala de cupons completa (R95): tudo da tela velha atravessa (lista 5 · criar 8 · ações 3 · detalhe 2) + os 2 campos novos (duração · plano) + EDITAR nasce + EXPIRADO calculado na leitura + confirmação inline (confirm() morre) + cupons antigos herdam "pra sempre"/"todos"; os 2 cupons reais na lei (FUNDADOR100 0/100 sem prazo · NURA100 1 uso até 30/04/27, ambos 100% ativos)',
+    TELA_VELHA_CUPONS.lista.length===5 && TELA_VELHA_CUPONS.criar.length===8
+    && TELA_VELHA_CUPONS.acoes.length===3 && TELA_VELHA_CUPONS.detalhe.length===2
+    && TELA_VELHA_CUPONS.naoTinha.length===4
+    && R141.tudoDaVelhaAtravessa && R141.camposNovos.length===2 && R141.editarNasce
+    && R141.confirmNativoMorre && R141.expiradoCalculadoNaLeitura
+    && R141.herdamDuracao==='pra sempre' && R141.herdamPlano==='todos'
+    && CUPONS_REAIS.length===2
+    && CUPONS_REAIS[0].code==='FUNDADOR100' && CUPONS_REAIS[0].usos===0 && CUPONS_REAIS[0].max===100
+    && CUPONS_REAIS[1].code==='NURA100' && CUPONS_REAIS[1].usos===1 && CUPONS_REAIS[1].max===null
+    && CUPONS_REAIS.every(c=>c.valor===100 && c.status==='ACTIVE'));
+
+ ok('P24 R141 o casamento com a régua (a cura do grave): o resgate grava EXATAMENTE os campos que a régua já lê (descontoTipo·descontoValor·descontoAte·mesesGratisAte), com carimbo CUPOM:CÓDIGO; FREE_MONTHS vira faturas cortesia; FUNDADOR100 passa a valer o que promete; resgate por usuário com efeito na assinatura da empresa; rastro por gravarRastro; resgates preservados por snapshot; menu: Cupons abre a Sala 8, atalho do Catálogo morre, Gerenciador antigo morre quinta',
+    R141.casamento.gravaNaAssinatura.join(',')==='descontoTipo,descontoValor,descontoAte,mesesGratisAte'
+    && R141.casamento.saoOsCamposQueAReguaJaLe && R141.casamento.carimbo.startsWith('CUPOM:')
+    && R141.casamento.freeMonthsViraCortesias && R141.casamento.fundador100PassaAValer
+    && R141.casamento.resgatePorUsuario && R141.casamento.efeitoNaAssinaturaDaEmpresa
+    && R141.rastroPorGravarRastro && R141.resgatesPreservadosPorSnapshot
+    && R141.menu.cuponsAbreSala8 && R141.menu.atalhoCatalogoMorre
+    && R141.menu.linkGerenciadorMorre.includes('10/12'));
 
  const falhas=P.filter(p=>p.startsWith('✗'));
  return P.join('\n')+'\n'+(falhas.length?'✗ '+falhas.length+' PINO(S) FALHARAM':'PINOS OK — '+P.length+'/'+P.length);

@@ -13,7 +13,7 @@ import { getAuthUser } from '@/lib/auth'
 import { prisma } from '@/lib/db'
 import { ehPlanoId, type PlanoId } from '@/lib/planos/config'
 import { planoVigente } from '@/lib/planos/catalogo'
-import { precoParaCobrar } from '@/lib/planos/contrato'
+import { decidirCheckout } from '@/lib/cobranca/checkout'
 import { isValidCpfCnpj, onlyDigits } from '@/lib/validation/cpf-cnpj'
 import { createOrGetCustomerForUser } from '@/lib/asaas/customers'
 import { createPixCharge, getPixQrCode } from '@/lib/asaas/pix'
@@ -100,7 +100,6 @@ export async function POST(request: NextRequest) {
 
   // Valor + dias de acesso conforme ciclo
   // ⭐ grandfathering: quem já tem contrato neste plano+ciclo paga o GUARDADO, não o de hoje
-  const { valor } = precoParaCobrar(sub, plano, parsed.data.ciclo)
   const diasAcesso = parsed.data.ciclo === 'YEARLY' ? 365 : 30
 
   // Persiste cpfCnpj se faltava (User não tem ainda)
@@ -126,6 +125,15 @@ export async function POST(request: NextRequest) {
     cpfCnpj: cpfCnpjDigits,
   })
 
+  // ⭐ R141 — o preço com o benefício da assinatura (cupom/cortesia), pela MESMA decisão do cartão.
+  // Zerou (ou ficou abaixo do mínimo do gateway) → ativa como CORTESIA, sem cobrança.
+  const decisao = await decidirCheckout(prisma, sub, plano, parsed.data.ciclo, 'checkout:pix', new Date())
+  if (decisao.vai === 'RECUSADO') return NextResponse.json({ erro: 'Assinatura mudou durante o pedido — recarregue.', code: decisao.motivo }, { status: 409 })
+  if (decisao.vai === 'ATIVADO_SEM_GATEWAY') {
+    return NextResponse.json({ ativadoSemCobranca: true, valor: decisao.valor, cheio: decisao.cheio, beneficio: decisao.beneficio, currentPeriodEnd: decisao.periodoFim.toISOString() })
+  }
+  const valor = decisao.valor
+
   // dueDate = hoje + 1 dia (Asaas exige future)
   const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000)
   const dueDate = tomorrow.toISOString().slice(0, 10)
@@ -140,7 +148,7 @@ export async function POST(request: NextRequest) {
     value: Math.round(valor * 100) / 100,
     dueDate,
     description: desc,
-    externalReference: `user:${user.id}|plan:${planId}|ciclo:${parsed.data.ciclo}|dias:${diasAcesso}`,
+    externalReference: `user:${user.id}|plan:${planId}|ciclo:${parsed.data.ciclo}|dias:${diasAcesso}${decisao.cheio > valor ? `|cheio:${decisao.cheio.toFixed(2)}` : ''}`,
   })
 
   const qr = await getPixQrCode(payment.id)

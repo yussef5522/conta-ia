@@ -8,6 +8,17 @@ import { motion } from 'framer-motion'
 import type { PlanoId } from '@/lib/planos/config'
 import { mesesGratisNoAnual, type PlanoDaVitrine } from '@/lib/planos/vitrine'
 import { precoParaCobrar, type ContratoGuardado } from '@/lib/planos/contrato'
+import { valorDoCheckout } from '@/lib/cobranca/regua'
+
+export interface BeneficioSerializado {
+  descontoTipo: string | null
+  descontoValor: number | null
+  descontoAte: string | null
+  mesesGratisAte: string | null
+  descontoOrigem: string | null
+  descontoPlano: string | null
+}
+const dataOuNull = (iso: string | null) => (iso ? new Date(iso) : null)
 
 type Ciclo = 'MONTHLY' | 'YEARLY'
 type Method = null | 'PIX' | 'CARTAO'
@@ -18,6 +29,8 @@ interface Props {
   planos: PlanoDaVitrine[]
   /** O contrato GUARDADO na assinatura (grandfathering) — null sem contrato. */
   contrato: ContratoGuardado | null
+  /** ⭐ R141 — o benefício guardado na assinatura (cupom/cortesia), datas em ISO; null = nenhum */
+  beneficio?: BeneficioSerializado | null
   userName: string
   userEmail: string
   cpfCnpjExistente: string | null
@@ -42,7 +55,7 @@ function maskCpfCnpj(value: string): string {
     .replace(/(\d{4})(\d{1,2})$/, '$1-$2')
 }
 
-export function AssinarClient({ planos, contrato, cpfCnpjExistente }: Props) {
+export function AssinarClient({ planos, contrato, beneficio = null, cpfCnpjExistente }: Props) {
   const [step, setStep] = useState<Step>('plano')
   const [planoId, setPlanoId] = useState<PlanoId>('inteligencia')
   const [ciclo, setCiclo] = useState<Ciclo>('MONTHLY')
@@ -61,12 +74,22 @@ export function AssinarClient({ planos, contrato, cpfCnpjExistente }: Props) {
   } | null>(null)
   const [pixStatus, setPixStatus] = useState<'pending' | 'confirmed' | 'expired'>('pending')
   const [copied, setCopied] = useState(false)
+  const [ativadoSemCobranca, setAtivadoSemCobranca] = useState(false)
   const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   // ⚠️ a página só monta este cliente com catálogo NÃO vazio (app/assinar/page.tsx)
   const plano = planos.find((p) => p.codigo === planoId) ?? planos[0]!
   // ⭐ o valor mostrado é o MESMO que o checkout cobra (mesma função, mesmo contrato guardado)
-  const valor = precoParaCobrar(contrato, plano, ciclo).valor
+  /** o MESMO valor que o checkout cobra: preço (grandfathering) → benefício da assinatura (R141) */
+  const comBeneficio = (p: PlanoDaVitrine) => {
+    const cheio = precoParaCobrar(contrato, p, ciclo).valor
+    if (!beneficio) return { cheio, valor: cheio, descricao: null as string | null }
+    const b = { ...beneficio, descontoAte: dataOuNull(beneficio.descontoAte), mesesGratisAte: dataOuNull(beneficio.mesesGratisAte) }
+    const v = valorDoCheckout(b, p.codigo, ciclo, cheio, new Date())
+    return { cheio, valor: v.cortesia || v.abaixoDoMinimo ? 0 : v.valor, descricao: v.descricao }
+  }
+  const preco = comBeneficio(plano)
+  const valor = preco.valor
   const mesesGratis = mesesGratisNoAnual(plano)
 
   // ===== Pix polling =====
@@ -129,6 +152,7 @@ export function AssinarClient({ planos, contrato, cpfCnpjExistente }: Props) {
         return
       }
       const data = await r.json()
+      if (data.ativadoSemCobranca) { setAtivadoSemCobranca(true); setTimeout(() => { window.location.href = '/dashboard' }, 2000); return }
       setPixData(data)
       setStep('pix')
     } catch {
@@ -154,6 +178,7 @@ export function AssinarClient({ planos, contrato, cpfCnpjExistente }: Props) {
         return
       }
       const data = await r.json()
+      if (data.ativadoSemCobranca) { setAtivadoSemCobranca(true); setTimeout(() => { window.location.href = '/dashboard' }, 2000); return }
       window.location.href = data.checkoutUrl
     } catch {
       setErro(
@@ -201,6 +226,16 @@ export function AssinarClient({ planos, contrato, cpfCnpjExistente }: Props) {
   ) : null
 
   // ============ Step PLANO ============
+  // ⭐ R141 — o benefício cobriu o ciclo (cupom 100% / meses grátis): ativou sem cobrança
+  if (ativadoSemCobranca) {
+    return (
+      <div className="max-w-md mx-auto text-center" data-testid="ativado-sem-cobranca">
+        <h2 className="text-3xl font-bold text-white">Assinatura ativa</h2>
+        <p className="mt-3 text-slate-300 tabular-nums">{formatBRL(0)} · {preco.descricao ?? 'cortesia'}</p>
+      </div>
+    )
+  }
+
   if (step === 'plano') {
     return (
       <div className="space-y-6">
@@ -233,7 +268,8 @@ export function AssinarClient({ planos, contrato, cpfCnpjExistente }: Props) {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {planos.map((p) => {
             const selected = planoId === p.codigo
-            const preco = precoParaCobrar(contrato, p, ciclo).valor
+            const doPlano = comBeneficio(p)
+            const preco = doPlano.valor
             return (
               <button
                 key={p.codigo}
@@ -267,6 +303,11 @@ export function AssinarClient({ planos, contrato, cpfCnpjExistente }: Props) {
                   {p.publico}
                 </p>
                 <div className="mt-4 flex items-baseline gap-1">
+                  {doPlano.cheio > preco && (
+                    <span className={selected ? 'text-sm text-slate-400 line-through' : 'text-sm text-slate-500 line-through'}>
+                      {formatBRL(doPlano.cheio)}
+                    </span>
+                  )}
                   <span className={selected ? 'text-2xl font-bold' : 'text-2xl font-bold text-white'}>
                     {formatBRL(preco)}
                   </span>
@@ -324,6 +365,11 @@ export function AssinarClient({ planos, contrato, cpfCnpjExistente }: Props) {
               {ciclo === 'YEARLY' ? ' / ano' : ' / mês'}
             </span>
           </p>
+          {preco.cheio > valor && (
+            <p className="mt-1 text-xs text-slate-400 tabular-nums" data-testid="beneficio-no-resumo">
+              <span className="line-through">{formatBRL(preco.cheio)}</span> · {preco.descricao}
+            </p>
+          )}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

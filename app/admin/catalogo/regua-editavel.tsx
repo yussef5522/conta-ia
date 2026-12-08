@@ -28,7 +28,7 @@ export function ReguaEditavel({ diasRetry, diaSuspensao, desde }: { diasRetry: n
     <div className={s.catfoot} id="regua" data-testid="regua">
       <span className={`${s.chip} ${s.num}`}>retry D+ <input type="text" aria-label="dias de retry" value={dias} onChange={(e) => { setDias(e.target.value); setMsg(null) }} style={{ width: 90 }} /></span>
       <span className={`${s.chip} ${s.num}`}>suspensão D+ <input type="number" min={1} max={60} aria-label="dia da suspensão" value={susp} onChange={(e) => { setSusp(e.target.value); setMsg(null) }} /></span>
-      <span className={`${s.chip} ${s.num}`}>{desde ? `vigente desde ${dia(desde)}` : 'padrão da lei'} <Info regua="Retry só no cartão, na MESMA fatura. A fatura copia a régua no dia em que nasce: mudar aqui nunca mexe em fatura já emitida." /></span>
+      <span className={`${s.chip} ${s.num}`}>{desde ? `vigente desde ${dia(desde)}` : 'padrão'} <Info regua="Retry só no cartão, na MESMA fatura. A fatura copia a régua no dia em que nasce: mudar aqui nunca mexe em fatura já emitida." /></span>
       <button type="button" className={s.salvar} disabled={!mudou || ocupado || lidos.length === 0} onClick={salvar}>{ocupado ? 'gravando…' : '✓ salvar régua com vigência'}</button>
       {msg && <span className={msg.ok ? s.ok : s.erro}>{msg.t}</span>}
     </div>

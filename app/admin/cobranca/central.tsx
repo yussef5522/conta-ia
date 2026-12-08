@@ -62,10 +62,10 @@ export function CentralDeCobranca({ central, empresaInicial }: { central: Centra
   return (
     <>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
-        <div className={s.kl}>O PLACAR — cada número filtra a lista · maior dinheiro em risco primeiro</div>
+        <div className={s.kl}>O PLACAR <Info regua="Cada número filtra a lista. Na lista, o maior dinheiro em risco vem primeiro." /></div>
       </div>
       <div className={`${s.placar} ${s.num}`} data-testid="placar">
-        {pc('receber', `A RECEBER · ${central.mes.toUpperCase()}`, brl(p.receber.valor), `${p.receber.n} fatura(s) · cada uma no dia do cliente`, s.pcInd)}
+        {pc('receber', `A RECEBER · ${central.mes.toUpperCase()}`, brl(p.receber.valor), `${p.receber.n} fatura(s)`, s.pcInd)}
         {pc('pagas', 'PAGAS', String(p.pagas.n), brl(p.pagas.valor), s.pcVer)}
         {pc('retry', 'EM RETRY', String(p.retry.n), `${brl(p.retry.valor)} em risco`, s.pcAmb)}
         {pc('suspensas', 'SUSPENSAS', String(p.suspensas.n), brl(p.suspensas.valor), s.pcRos)}
@@ -103,7 +103,7 @@ export function CentralDeCobranca({ central, empresaInicial }: { central: Centra
           {central.foraDoMapa.length > 0 && <div className={s.rnote}>fora do mapa: {central.foraDoMapa.join(' · ')}</div>}
         </div>
         <div className={`${s.box} ${s.num} ${s.prox}`}>
-          <div className={s.bl}>PRÓXIMOS 7 DIAS — quem vence</div>
+          <div className={s.bl}>PRÓXIMOS 7 DIAS</div>
           {central.proximos7.dias.length === 0 && <div className={s.pl2}>ninguém vence nos próximos 7 dias</div>}
           {central.proximos7.dias.map((d, i) => (
             <div key={i} className={s.pl2}><span className={s.d}>{d.rotulo}</span>{d.empresa}{d.prevista && <span className={s.chip}>~ prevista</span>}<b>{brl(d.valor)}</b></div>
@@ -113,7 +113,7 @@ export function CentralDeCobranca({ central, empresaInicial }: { central: Centra
       </div>
 
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 6, flexWrap: 'wrap' }}>
-        <div className={s.kl}>AS FATURAS — clicar abre a fita{chip ? ` · filtro: ${chip}` : ''}{empresaInicial ? ' · uma empresa' : ''}</div>
+        <div className={s.kl}>AS FATURAS{chip ? ` · filtro: ${chip}` : ''}{empresaInicial ? ' · uma empresa' : ''} <Info regua="Clicar na linha abre a fita da fatura, tentativa a tentativa." /></div>
         {(chip || empresaInicial) && <Link className={s.lnk} href="/admin/cobranca" onClick={() => setChip(null)}>limpar</Link>}
         <input className={s.buscaFat} style={{ marginLeft: 'auto' }} placeholder={`/ buscar nas ${central.linhas.length}…`} value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="buscar faturas" />
       </div>
@@ -142,7 +142,7 @@ export function CentralDeCobranca({ central, empresaInicial }: { central: Centra
                     {e.tipo === 'RETRY_AGENDADO' && typeof e.detalhe?.em === 'string' && <span>· {String(e.detalhe.em).split('-').reverse().join('/')}</span>}
                   </div>
                 ))}
-                {l.proxima && !l.retryPausado && <div className={`${s.ft} ${s.num}`}><span className={s.fd}>próxima</span><b>{diaHora(l.proxima)} · se falhar segue a régua D+{l.diasRetry.join(' · D+')} · suspende D+{l.diaSuspensao}</b></div>}
+                {l.proxima && !l.retryPausado && <div className={`${s.ft} ${s.num}`}><span className={s.fd}>próxima</span><b>{diaHora(l.proxima)} · régua D+{l.diasRetry.join(' · D+')} · suspende D+{l.diaSuspensao}</b></div>}
                 <div className={`${s.ft} ${s.num}`}><span className={s.fd}>o cliente viu</span>banner {l.avisos.banner ? '✓' : '—'} · sininho {l.avisos.sininho ? '✓' : '—'} · tela do suspenso {l.avisos.telaDoSuspenso ? '✓' : '—'}</div>
                 {l.pagaPor && <div className={`${s.ft} ${s.num}`}><span className={s.fd}>carimbo</span>{l.pagaOrigem} · {l.pagaPor} · {diaHora(l.pagaEm!)}</div>}
                 {l.aberta && (
@@ -157,7 +157,7 @@ export function CentralDeCobranca({ central, empresaInicial }: { central: Centra
                 )}
                 {painel?.id === l.id && (
                   <div className={s.painel}>
-                    <label>motivo (recebido fora do Asaas) <input value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={300} /></label>
+                    <label>MOTIVO <Info regua="Pagamento recebido fora do Asaas: o motivo fica no carimbo." /> <input value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={300} /></label>
                     <div className={s.linha}>
                       <button type="button" className={s.abt} disabled={ocupado || motivo.trim().length < 5} onClick={() => agir(l, 'PAGAR')}>{ocupado ? 'gravando…' : `confirmar ${brl(l.valor)} paga`}</button>
                       <button type="button" className={s.abt} disabled={ocupado} onClick={() => setPainel(null)}>voltar</button>

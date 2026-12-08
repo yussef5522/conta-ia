@@ -51,8 +51,8 @@ export async function POST(request: NextRequest) {
     // Sprint Engine de Assinatura FATIA 1 (31/05/2026) — cria Subscription
     // TRIAL no cadastro. Se o user trouxe cupom FREE_MONTHS, valida síncrono
     // pra esticar o trialEndsAt em freeMonths*30 dias antes de criar a sub.
-    // O redeem REAL do cupom (gravar CouponRedemption + bumpar contador)
-    // continua fire-and-forget abaixo — não precisa bloquear o signup.
+    // O redeem REAL do cupom (resgate + contador + EFEITO na assinatura + rastro) vem logo depois da
+    // assinatura nascer, AWAITADO (R141 · R109) — falha do cupom não derruba o cadastro.
     let bonusDays = 0
     let originCouponId: string | null = null
     if (data.couponCode) {
@@ -92,6 +92,21 @@ export async function POST(request: NextRequest) {
       originCouponId,
     })
 
+    // ⭐ R141 — o resgate é a PORTA ÚNICA (lib/coupons/apply.ts): numa transação, o resgate, o contador, o
+    // desconto NA ASSINATURA (o que a régua lê) e o rastro COUPON_REDEEMED por gravarRastro. AWAITADO: o
+    // fire-and-forget morreu (R109). Cupom recusado → cadastro segue, sem desconto (log por código, sem e-mail).
+    if (data.couponCode) {
+      const ipAddress =
+        request.headers.get('x-forwarded-for')?.split(',')[0].trim() ??
+        request.headers.get('x-real-ip') ??
+        null
+      const userAgent = request.headers.get('user-agent') ?? null
+      const result = await redeemCoupon(data.couponCode, user.id, { ipAddress, userAgent })
+      if (!result.success) {
+        console.warn('[cadastro coupon]', `code=${data.couponCode} userId=${user.id} reason=${result.reason}`)
+      }
+    }
+
     const token = await signToken({
       sub: user.id,
       email: user.email,
@@ -105,28 +120,6 @@ export async function POST(request: NextRequest) {
     )
 
     response.cookies.set(COOKIE_NAME, token, COOKIE_OPTIONS)
-
-    // Sprint 1.7 — Resgate de cupom fire-and-forget (não bloqueia signup).
-    // Falha silenciosamente (cupom inválido → user cadastra mas sem desconto).
-    // UI já validou antes via /api/coupons/validate, mas re-validamos aqui (defesa).
-    if (data.couponCode) {
-      const ipAddress =
-        request.headers.get('x-forwarded-for')?.split(',')[0].trim() ??
-        request.headers.get('x-real-ip') ??
-        null
-      const userAgent = request.headers.get('user-agent') ?? null
-      void redeemCoupon(data.couponCode, user.id, {
-        ipAddress,
-        userAgent,
-      }).then((result) => {
-        if (!result.success) {
-          console.warn(
-            '[cadastro coupon]',
-            `code=${data.couponCode} userId=${user.id} reason=${result.reason}`,
-          )
-        }
-      })
-    }
 
     // Sprint 1.5 — Welcome email fire-and-forget (não bloqueia signup).
     // Capturamos host dos headers ANTES de retornar (request scope termina depois).

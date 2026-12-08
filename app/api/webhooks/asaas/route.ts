@@ -30,6 +30,7 @@ import {
   calculateNextPeriodEnd,
   routeEvent,
 } from '@/lib/asaas/webhook'
+import { beneficiosDaAssinatura } from '@/lib/cobranca/regua'
 import { pagarFatura, estornarFatura } from '@/lib/cobranca/fatura'
 import { marcarVencida, ehReferenciaDeFatura } from '@/lib/cobranca/ciclo'
 import { ativarPeloCheckout } from '@/lib/cobranca/checkout'
@@ -52,6 +53,13 @@ interface IdentifiedSubscription {
   planId: string
   precoContratado: Prisma.Decimal | null
   cicloContratado: string | null
+  // ⭐ R141 — o benefício (cupom/cortesia) com que o checkout cobrou: o contrato guarda o CHEIO
+  descontoTipo: string | null
+  descontoValor: Prisma.Decimal | null
+  descontoAte: Date | null
+  mesesGratisAte: Date | null
+  descontoOrigem: string | null
+  descontoPlano: string | null
 }
 
 const SELECT_IDENTIFICADA = {
@@ -63,6 +71,12 @@ const SELECT_IDENTIFICADA = {
   planId: true,
   precoContratado: true,
   cicloContratado: true,
+  descontoTipo: true,
+  descontoValor: true,
+  descontoAte: true,
+  mesesGratisAte: true,
+  descontoOrigem: true,
+  descontoPlano: true,
 } as const
 
 export async function POST(request: NextRequest) {
@@ -195,6 +209,8 @@ export async function POST(request: NextRequest) {
         body.payment?.value,
         await versoesDoPlano(ref.planId),
         new Date(),
+        beneficiosDaAssinatura(identified, ref.planId), // R141 — o checkout cobrou COM o benefício
+        ref.cheio ?? null, // R141 — o cheio declarado pelo checkout
       )
     }
   }

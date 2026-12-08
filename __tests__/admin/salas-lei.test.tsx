@@ -33,12 +33,12 @@ function declaracao(css: string, sel: string, prop: string): string | null {
 }
 
 describe('a lei existe e é a aprovada', () => {
-  test('título EXATO e PINOS OK — 22/22 (executados, não lidos) · v2 aprovada 08/12', () => {
-    expect(LEI.match(/<title>([^<]*)<\/title>/)?.[1]).toBe('PAINEL DE ADMIN (plataforma) — referência v2 APROVADA')
+  test('título EXATO e PINOS OK — 24/24 (executados, não lidos) · v3 aprovada 08/12', () => {
+    expect(LEI.match(/<title>([^<]*)<\/title>/)?.[1]).toBe('PAINEL DE ADMIN (plataforma) — referência v3 APROVADA')
     const script = LEI.split('<script>').pop()!.split('</script>')[0]
     const saida: string[] = []
     vm.runInNewContext(script, { console: { log: (x: string) => saida.push(String(x)) } })
-    expect(saida.join('\n')).toMatch(/PINOS OK — 22\/22$/)
+    expect(saida.join('\n')).toMatch(/PINOS OK — 24\/24$/)
   })
 })
 
@@ -114,7 +114,7 @@ describe('4.1 — R95: as 9 funções do Gerenciador atravessam VIVAS (endereço
     'login próprio no host admin': ['app/api/admin/login/route.ts', 'app/admin/login/page.tsx'],
     're-auth em ação sensível': ['lib/admin-clientes/re-auth.ts', 'app/api/admin/salas/usuarios/[id]/socorro/route.ts', 'app/api/admin/salas/empresas/[id]/excluir/route.ts'],
     'rate-limit 5/15min': ['lib/admin-auth/rate-limit.ts'],
-    'cupons CRUD/pausar/retomar': ['app/admin/cupons/page.tsx', 'app/api/admin/coupons/[id]/pause/route.ts', 'app/api/admin/coupons/[id]/resume/route.ts'],
+    'cupons CRUD/pausar/retomar': ['app/admin/sala-de-cupons/page.tsx', 'app/api/admin/salas/cupons/route.ts', 'app/api/admin/salas/cupons/[id]/editar/route.ts', 'app/api/admin/salas/cupons/[id]/status/route.ts'],
     'reset de senha': ['app/api/admin/salas/usuarios/[id]/socorro/route.ts', 'app/api/admin/clientes/[userId]/reset-password/route.ts'],
     'trocar email': ['app/api/admin/salas/usuarios/[id]/socorro/route.ts', 'app/api/admin/clientes/[userId]/email/route.ts'],
     'excluir (OWNER)': ['app/api/admin/salas/empresas/[id]/excluir/route.ts', 'app/api/admin/clientes/[userId]/route.ts'],

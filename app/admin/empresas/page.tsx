@@ -18,7 +18,7 @@ export default async function EmpresasPage() {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '') ?? `https://${(h.get('host') ?? '').replace(/^admin\./, '')}`
   return (
     <Cockpit ativa="Empresas" dono={dono.name}>
-      <div className={s.secl}>Sala 2 — Empresas (R104: a lista-mãe é de empresas, não de logins)</div>
+      <div className={s.secl}>Sala 2 — Empresas</div>
       <ListaDeEmpresas
         empresas={JSON.parse(JSON.stringify(empresas))}
         semDona={JSON.parse(JSON.stringify(semDona))}

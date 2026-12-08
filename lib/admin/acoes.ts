@@ -78,7 +78,8 @@ export async function darDesconto(
   await naTransacao(db, async (tx) => {
     await tx.subscription.update({
       where: { id: sub.id },
-      data: { descontoTipo: e.tipo, descontoValor: e.valor, descontoAte },
+      // R141 — a cortesia da ficha TOMA o benefício: sai o carimbo/plano/duração pendente de um cupom anterior
+      data: { descontoTipo: e.tipo, descontoValor: e.valor, descontoAte, descontoOrigem: null, descontoPlano: null, descontoAncorar: null },
     })
     await gravarRastro(tx, {
       gerenciadorId: autor.gerenciadorId, acao: ACAO.DESCONTO, entidade: { tipo: 'Subscription', id: sub.id },
@@ -110,7 +111,8 @@ export async function darMesesGratis(
   await naTransacao(db, async (tx) => {
     const r = await tx.subscription.updateMany({
       where: { id: sub.id, status: sub.status },
-      data: { mesesGratisAte: ate, ...(emTrial ? { status: 'TRIAL', trialEndsAt: ate } : {}) },
+      // R141 — meses grátis da ficha valem em QUALQUER plano: o vínculo de plano de um cupom anterior sai junto
+      data: { mesesGratisAte: ate, descontoOrigem: null, descontoPlano: null, ...(emTrial ? { status: 'TRIAL', trialEndsAt: ate } : {}) },
     })
     if (r.count !== 1) throw new Error(MUDOU)
     await gravarRastro(tx, {

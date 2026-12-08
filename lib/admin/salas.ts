@@ -265,7 +265,7 @@ export async function lerVisao(db: Db, agora: Date = new Date()): Promise<Visao>
   return {
     mrr: {
       valor: r2(comPreco.reduce<number>((a, v) => a + (v ?? 0), 0)),
-      regua: 'Σ do preço CONTRATADO (anual ÷ 12) das assinaturas ACTIVE. Cortesia, trial e vencida não somam. Desconto registrado entra na FATURA emitida (Sala Cobrança), não aqui.',
+      regua: 'Σ do preço CONTRATADO (anual ÷ 12) das assinaturas ACTIVE. Cortesia, trial e vencida não somam. Desconto registrado entra na FATURA emitida (Sala Cobrança), não aqui. ACTIVE sem preço guardado fica FORA (o aviso ao lado conta quantas).',
     },
     pagantes: { valor: ativas.length, regua: 'assinaturas com status efetivo ACTIVE' },
     pagantesSemPreco: { valor: comPreco.filter((v) => v === null).length, regua: 'ACTIVE sem preço guardado — fora do MRR (ausência ≠ zero)' },
@@ -279,7 +279,7 @@ export async function lerVisao(db: Db, agora: Date = new Date()): Promise<Visao>
     inadimplentes: { valor: atraso.length, regua: 'assinaturas PAST_DUE' },
     churn: {
       valor: baseChurn === 0 ? null : r2((cancel30.length / baseChurn) * 100),
-      regua: 'canceladas nos últimos 30 dias ÷ (pagantes de hoje + essas canceladas). Sem base = "—" (nunca 0%).',
+      regua: 'canceladas nos últimos 30 dias ÷ (pagantes de hoje + essas canceladas). Sem base = "—" — nasce com o 1º pagante (nunca 0%).',
     },
     cancelados30d: { valor: cancel30.length, regua: 'CANCELED com canceledAt nos últimos 30 dias' },
     empresas: { valor: empresas.length, regua: 'todas as linhas de empresa no banco' },

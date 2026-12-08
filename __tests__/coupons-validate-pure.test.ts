@@ -44,10 +44,16 @@ describe('decideCouponValidity — status', () => {
     )
   })
 
-  it('EXHAUSTED → reason=EXHAUSTED', () => {
+  // ⭐ R141② (Sprint Admin v3, 08/12/2026): esgotado é CALCULADO (usos ≥ limite). O rótulo EXHAUSTED gravado
+  // sozinho não recusa mais — o dono pode ter alargado o limite pelo EDITAR (era assim que o filtro mentia).
+  it('rótulo EXHAUSTED gravado mas usos < limite (limite alargado) → válido', () => {
     expect(
-      decideCouponValidity({ ...base(), status: 'EXHAUSTED' }, NOW),
-    ).toBe('EXHAUSTED')
+      decideCouponValidity({ ...base(), status: 'EXHAUSTED', maxUses: 10, currentUses: 3 }, NOW),
+    ).toBeNull()
+  })
+  it('usos ≥ limite → reason=EXHAUSTED (com ou sem o rótulo gravado)', () => {
+    expect(decideCouponValidity({ ...base(), status: 'EXHAUSTED', maxUses: 3, currentUses: 3 }, NOW)).toBe('EXHAUSTED')
+    expect(decideCouponValidity({ ...base(), status: 'ACTIVE', maxUses: 3, currentUses: 3 }, NOW)).toBe('EXHAUSTED')
   })
 
   it('DEACTIVATED → reason=DEACTIVATED', () => {

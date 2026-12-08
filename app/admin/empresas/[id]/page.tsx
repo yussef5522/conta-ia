@@ -18,7 +18,7 @@ export default async function FichaPage({ params }: { params: Promise<{ id: stri
   if (!ficha) notFound()
   return (
     <Cockpit ativa="Empresas" dono={dono.name}>
-      <div className={s.secl}>Sala 3 — a ficha da empresa (tudo se resolve aqui — R107 · R108)</div>
+      <div className={s.secl}>Sala 3 — Ficha da empresa</div>
       <FichaDaEmpresa ficha={JSON.parse(JSON.stringify(ficha))} />
     </Cockpit>
   )

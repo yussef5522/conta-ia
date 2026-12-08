@@ -4,7 +4,7 @@
 //   ⑤ próximos 7 dias · ⑥ a lista (risco primeiro) · ⑦ a fita (os marcos de cada fatura).
 // Mês = mês do BRASIL; "a receber" é por vencimento (o dia do cliente); "recebido" é por data do pagamento.
 import type { PrismaClient } from '@prisma/client'
-import { diaBR, diaBaseDaFatura, instanteDoDia, somarDiasAoDia, venceuHaDias, valorDaFatura, type Ciclo } from './regua'
+import { diaBR, diaBaseDaFatura, instanteDoDia, somarDiasAoDia, venceuHaDias, valorDaFatura, beneficiosDaAssinatura, type Ciclo } from './regua'
 import { reguaDaFatura } from './regua-do-dono'
 import { rotuloDaRecusa } from './recusas'
 
@@ -62,7 +62,7 @@ export async function lerCentral(db: PrismaClient, agora: Date): Promise<Central
   const ids = [...new Set(faturas.map((f) => f.companyId))]
   const [empresas, subs] = await Promise.all([
     db.company.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, suspensaPor: true, suspensaEm: true } }),
-    db.subscription.findMany({ where: { companyId: { not: null } }, select: { id: true, companyId: true, status: true, planId: true, precoContratado: true, cicloContratado: true, formaDeCobranca: true, currentPeriodEnd: true, cartaoToken: true, cartaoInvalidoEm: true, cartaoUltimos4: true, cartaoBandeira: true, descontoTipo: true, descontoValor: true, descontoAte: true, mesesGratisAte: true } }),
+    db.subscription.findMany({ where: { companyId: { not: null } }, select: { id: true, companyId: true, status: true, planId: true, precoContratado: true, cicloContratado: true, formaDeCobranca: true, currentPeriodEnd: true, cartaoToken: true, cartaoInvalidoEm: true, cartaoUltimos4: true, cartaoBandeira: true, descontoTipo: true, descontoValor: true, descontoAte: true, mesesGratisAte: true, descontoOrigem: true, descontoPlano: true } }),
   ])
   const nomeDe = new Map(empresas.map((e) => [e.id, e.name]))
   const subDe = new Map(subs.map((s) => [s.id, s]))
@@ -171,7 +171,7 @@ export async function lerCentral(db: PrismaClient, agora: Date): Promise<Central
     if (!s.currentPeriodEnd || !s.precoContratado || !s.cicloContratado || !s.formaDeCobranca || !['ACTIVE', 'PAST_DUE'].includes(s.status)) continue
     const v = diaBR(s.currentPeriodEnd)
     if (v < hoje || v > fim || jaTem.has(`${s.companyId}|${s.currentPeriodEnd.toISOString()}`)) continue
-    const val = valorDaFatura(num(s.precoContratado), s.cicloContratado as Ciclo, { descontoTipo: s.descontoTipo, descontoValor: s.descontoValor ? num(s.descontoValor) : null, descontoAte: s.descontoAte, mesesGratisAte: s.mesesGratisAte }, s.currentPeriodEnd)
+    const val = valorDaFatura(num(s.precoContratado), s.cicloContratado as Ciclo, beneficiosDaAssinatura(s, s.planId), s.currentPeriodEnd)
     if (val.valor > 0) dias.push({ dia: v, rotulo: '', empresa: (await db.company.findUnique({ where: { id: s.companyId! }, select: { name: true } }))?.name ?? '—', valor: val.valor, prevista: true })
   }
   dias.sort((a, b) => a.dia.localeCompare(b.dia))

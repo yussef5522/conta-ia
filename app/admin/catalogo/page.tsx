@@ -8,7 +8,6 @@ import { Cockpit, s } from '../_salas/ui'
 import { CatalogoEditavel } from './catalogo-editavel'
 import { ReguaEditavel } from './regua-editavel'
 import { lerReguaVigente } from '@/lib/cobranca/regua-do-dono'
-import Link from 'next/link'
 
 export const dynamic = 'force-dynamic'
 
@@ -31,11 +30,8 @@ export default async function CatalogoPage() {
         <CatalogoEditavel planos={planos} impacto={impacto} historico={hist} mesesGratisNoAnual={meses} />
       </div>
       <div className={s.card}>
-        <div className={s.kl}>A RÉGUA DA COBRANÇA — dias do retry e da suspensão</div>
+        <div className={s.kl}>A RÉGUA DA COBRANÇA</div>
         <ReguaEditavel diasRetry={regua.diasRetry} diaSuspensao={regua.diaSuspensao} desde={regua.desde} />
-      </div>
-      <div className={s.card}>
-        <Link href="/admin/cupons" className={s.lnk}>Cupons do Gerenciador →</Link>
       </div>
     </Cockpit>
   )

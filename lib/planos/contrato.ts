@@ -14,6 +14,7 @@
 
 import type { CicloDeCobranca, PlanoVigente } from './vitrine'
 import { valorDoCiclo } from './vitrine'
+import { valorDaFatura, type Beneficios } from '@/lib/cobranca/regua'
 
 export interface ContratoGuardado {
   planId: string
@@ -59,15 +60,33 @@ export function contratoNaAtivacao(
   valorCobrado: number | null | undefined,
   versoesDoPlano: Array<Pick<PlanoVigente, 'versaoId' | 'precoMensal' | 'precoAnual'>>,
   agora: Date,
+  /** R141 — o benefício da assinatura (cupom/cortesia) que o checkout aplicou; sem ele, o cobrado é o cheio */
+  beneficios?: Beneficios | null,
+  /** R141 — o preço CHEIO que o checkout DECLAROU na referência (`|cheio:`) — o dado vence a dedução */
+  cheioDeclarado?: number | null,
 ): DadosDoContrato | null {
   // ausência ≠ zero: sem valor cobrado, não se inventa preço
   if (valorCobrado === null || valorCobrado === undefined || !(valorCobrado > 0)) return null
   if (temContratoNoMesmoPlano(sub, ref.planId, ref.ciclo)) return null // renovação: nasce uma vez
   const cobrado = num(valorCobrado)
-  const versao = versoesDoPlano.find((v) => Math.abs(valorDoCiclo(v, ref.ciclo) - cobrado) < 0.005)
+  const bate = (a: number, b: number) => Math.abs(a - b) < 0.005
+  if (cheioDeclarado && cheioDeclarado > cobrado) {
+    const cheio = num(cheioDeclarado)
+    const v = versoesDoPlano.find((x) => bate(valorDoCiclo(x, ref.ciclo), cheio))
+    return { planId: ref.planId, precoContratado: cheio, cicloContratado: ref.ciclo, planoCatalogoId: v?.versaoId ?? null, precoContratadoEm: agora }
+  }
+  // ⭐ R141 — com benefício, a versão é a cujo valor COM o benefício bate com o cobrado, e o contrato guarda o
+  // preço CHEIO dela (a régua desconta em cima; guardar o cobrado descontaria DUAS vezes).
+  const comBeneficio = beneficios
+    ? versoesDoPlano.find((v) => {
+        const r = valorDaFatura(valorDoCiclo(v, ref.ciclo), ref.ciclo, beneficios, agora)
+        return r.desconto > 0 && bate(r.valor, cobrado)
+      })
+    : undefined
+  const versao = comBeneficio ?? versoesDoPlano.find((v) => bate(valorDoCiclo(v, ref.ciclo), cobrado))
   return {
     planId: ref.planId,
-    precoContratado: cobrado,
+    precoContratado: comBeneficio ? num(valorDoCiclo(comBeneficio, ref.ciclo)) : cobrado,
     cicloContratado: ref.ciclo,
     planoCatalogoId: versao?.versaoId ?? null,
     precoContratadoEm: agora,

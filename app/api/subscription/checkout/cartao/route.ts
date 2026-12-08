@@ -11,7 +11,7 @@ import { getAuthUser } from '@/lib/auth'
 import { prisma } from '@/lib/db'
 import { COPY_DOS_PLANOS, ehPlanoId, type PlanoId } from '@/lib/planos/config'
 import { planoVigente } from '@/lib/planos/catalogo'
-import { precoParaCobrar } from '@/lib/planos/contrato'
+import { decidirCheckout } from '@/lib/cobranca/checkout'
 import { isValidCpfCnpj, onlyDigits } from '@/lib/validation/cpf-cnpj'
 import { createOrGetCustomerForUser } from '@/lib/asaas/customers'
 import {
@@ -128,8 +128,14 @@ export async function POST(request: NextRequest) {
 
   // Cria checkout hosted
   const ciclo = parsed.data.ciclo
-  // ⭐ grandfathering: quem já tem contrato neste plano+ciclo paga o GUARDADO, não o de hoje
-  const { valor } = precoParaCobrar(sub, plano, ciclo)
+  // ⭐ grandfathering (o guardado) + ⭐ R141 o benefício da assinatura — a MESMA decisão do Pix.
+  // Zerou (ou ficou abaixo do mínimo do gateway) → ativa como CORTESIA, sem hosted.
+  const decisao = await decidirCheckout(prisma, sub, plano, ciclo, 'checkout:cartao', new Date())
+  if (decisao.vai === 'RECUSADO') return NextResponse.json({ erro: 'Assinatura mudou durante o pedido — recarregue.', code: decisao.motivo }, { status: 409 })
+  if (decisao.vai === 'ATIVADO_SEM_GATEWAY') {
+    return NextResponse.json({ ativadoSemCobranca: true, valor: decisao.valor, cheio: decisao.cheio, beneficio: decisao.beneficio, currentPeriodEnd: decisao.periodoFim.toISOString() })
+  }
+  const valor = decisao.valor
 
   const appUrl = appUrlFromRequest(request)
   const checkout = await createHostedCheckout({
@@ -155,7 +161,7 @@ export async function POST(request: NextRequest) {
     },
     // ⚠️ CRÍTICO: o externalReference é como o webhook (3C) vai
     // identificar quem pagou. NÃO remover.
-    externalReference: `user:${user.id}|plan:${planId}|ciclo:${ciclo}`,
+    externalReference: `user:${user.id}|plan:${planId}|ciclo:${ciclo}${decisao.cheio > valor ? `|cheio:${decisao.cheio.toFixed(2)}` : ''}`,
     minutesToExpire: 30,
   })
 

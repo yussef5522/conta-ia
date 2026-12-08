@@ -15,6 +15,7 @@ import { versoesDoPlano } from '@/lib/planos/catalogo'
 import { contratoNaAtivacao } from '@/lib/planos/contrato'
 import { parseExternalReference } from '@/lib/asaas/webhook'
 import { ativarPeloCheckout } from '@/lib/cobranca/checkout'
+import { beneficiosDaAssinatura } from '@/lib/cobranca/regua'
 
 const querySchema = z.object({
   paymentId: z.string().min(5),
@@ -57,12 +58,12 @@ export async function GET(request: NextRequest) {
     const refParsed = parseExternalReference(payment.externalReference)
     const atual = await prisma.subscription.findUnique({
       where: { userId: sessionUser.sub },
-      select: { id: true, planId: true, precoContratado: true, cicloContratado: true, status: true },
+      select: { id: true, planId: true, precoContratado: true, cicloContratado: true, status: true, descontoTipo: true, descontoValor: true, descontoAte: true, mesesGratisAte: true, descontoOrigem: true, descontoPlano: true },
     })
     if (!atual) return NextResponse.json({ erro: 'assinatura não encontrada' }, { status: 404 })
     let contrato: ReturnType<typeof contratoNaAtivacao> = null
     if (atual.status !== 'GRANTED' && refParsed && ehPlanoId(refParsed.planId)) {
-      contrato = contratoNaAtivacao(atual, { planId: refParsed.planId, ciclo: refParsed.ciclo }, payment.value, await versoesDoPlano(refParsed.planId), new Date())
+      contrato = contratoNaAtivacao(atual, { planId: refParsed.planId, ciclo: refParsed.ciclo }, payment.value, await versoesDoPlano(refParsed.planId), new Date(), beneficiosDaAssinatura(atual, refParsed.planId), refParsed.cheio ?? null)
     }
     const planId: PlanoId | null = refParsed && ehPlanoId(refParsed.planId) ? refParsed.planId : null
     const r = await prisma.$transaction((tx) => ativarPeloCheckout(tx, {

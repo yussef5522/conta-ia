@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import s from '../../_salas/salas.module.css'
-import { PilulaDoEstado, NOME_DO_PLANO, brl, dia, diaHora, relativo } from '../../_salas/ui'
+import { PilulaDoEstado, NOME_DO_PLANO, brl, dia, diaHora, relativo, Info } from '../../_salas/ui'
 import { postar } from '../../_salas/post'
 import type { Ficha } from '@/lib/admin/ficha'
 import { formatarContagem } from '@/lib/format/duracao'
@@ -82,15 +82,16 @@ export function FichaDaEmpresa({ ficha }: { ficha: F }) {
             </div>
             <div className={s.asub}>
               {ficha.cortesia && <>cortesia dada por {ficha.cortesia.quem} · {dia(ficha.cortesia.em)}{ficha.cortesia.motivo && <> · motivo: “{ficha.cortesia.motivo}”</>} · rastro ✓</>}
-              {!granted && a.precoContratado != null && <>preço CONTRATADO em {a.precoContratadoEm ? dia(a.precoContratadoEm) : '—'} ({a.cicloContratado === 'YEARLY' ? 'anual' : 'mensal'}) — mudança de catálogo não o alcança (grandfathering)</>}
+              {!granted && a.precoContratado != null && <>contratado em {a.precoContratadoEm ? dia(a.precoContratadoEm) : '—'} · {a.cicloContratado === 'YEARLY' ? 'anual' : 'mensal'} <Info regua="Preço contratado: mudança de catálogo não o alcança (grandfathering)." /></>}
               {!granted && a.precoContratado == null && a.trialEndsAt && <>trial até {dia(a.trialEndsAt)}</>}
-              {!a.companyIdDireto && <> · ⚠ assinatura achada pelo DONO (sem companyId) — ganha a empresa na próxima ação</>}
+              {!a.companyIdDireto && <> · ⚠ sem companyId <Info regua="Assinatura achada pelo dono; ganha a empresa na próxima ação." /></>}
             </div>
             {(a.descontoTipo || a.mesesGratisAte) && (
               <div className={s.asub} data-testid="beneficios">
-                {a.descontoTipo && <>desconto {a.descontoTipo === 'PERCENT' ? `${a.descontoValor}%` : `${brl(a.descontoValor ?? 0)}/mês`} {a.descontoAte ? `até ${dia(a.descontoAte)}` : 'pra sempre'} · </>}
-                {a.mesesGratisAte && <>grátis até {dia(a.mesesGratisAte)} · </>}
-                <b>aplica na próxima fatura</b>
+                {a.descontoTipo && <>desconto {a.descontoTipo === 'PERCENT' ? `${a.descontoValor}%` : `${brl(a.descontoValor ?? 0)}/mês`} {a.descontoAncorar ? (a.descontoAncorar === 'PRIMEIRO_CICLO' ? '· 1º ciclo pago' : `· ${a.descontoAncorar.slice(6)} meses do 1º pago`) : a.descontoAte ? `até ${dia(a.descontoAte)}` : 'pra sempre'}</>}
+                {a.mesesGratisAte && <>{a.descontoTipo ? ' · ' : ''}grátis até {dia(a.mesesGratisAte)}</>}
+                {a.descontoOrigem && <> · <b data-testid="origem-do-beneficio">{a.descontoOrigem}</b>{a.descontoPlano ? ` · só ${NOME_DO_PLANO[a.descontoPlano] ?? a.descontoPlano}` : ''}</>}
+                {' '}<Info regua="Benefício guardado na assinatura: a régua aplica na próxima fatura emitida." />
               </div>
             )}
             <div className={s.acoes}>
@@ -143,9 +144,9 @@ export function FichaDaEmpresa({ ficha }: { ficha: F }) {
                 <select value={meses} onChange={(e) => setMeses(e.target.value)}>{[1, 2, 3, 6, 12].map((n) => <option key={n} value={n}>{n}</option>)}</select>
               </label>
             )}
-            {painel === 'granted' && <div className={s.rnote} style={{ marginTop: 0 }}>A empresa fica <b>GRANTED — grátis pra sempre</b>. Se estava bloqueada, o acesso volta na hora, sem o cliente re-logar.</div>}
-            {painel === 'suspender' && <div className={s.rnote} style={{ marginTop: 0 }}>A empresa vira <b>SÓ-LEITURA</b>: o cliente vê tudo, não grava nada, e vê o aviso na tela. Nada se apaga; reativar devolve.</div>}
-            <label>MOTIVO (obrigatório — fica no rastro)<input value={motivo} onChange={(e) => setMotivo(e.target.value)} data-testid="motivo" /></label>
+            {painel === 'granted' && <div className={s.kl}>GRANTED — GRÁTIS PRA SEMPRE <Info regua="Se estava bloqueada, o acesso volta na hora, sem o cliente re-logar." /></div>}
+            {painel === 'suspender' && <div className={s.kl}>SUSPENDER — SÓ-LEITURA <Info regua="O cliente vê tudo, não grava nada e vê o aviso na tela. Nada se apaga; reativar devolve." /></div>}
+            <label>MOTIVO<input value={motivo} onChange={(e) => setMotivo(e.target.value)} data-testid="motivo" /></label>
             <div className={s.linha}>
               <button
                 className={`${s.abt} ${painel === 'suspender' ? s.ros : s.ver}`}
@@ -172,8 +173,7 @@ export function FichaDaEmpresa({ ficha }: { ficha: F }) {
       </div>
 
       <div className={`${s.card} ${s.fc}`} style={{ marginBottom: 0 }}>
-        <h3>Linha do tempo da conta</h3>
-        <div className={s.fsub}>assinatura, cobrança, socorro e admin — numa fita só, lida do rastro real (R109)</div>
+        <h3>Linha do tempo da conta <Info regua="Assinatura, cobrança, socorro e admin numa fita só, lida do rastro." /></h3>
         <div className={`${s.tl} ${s.num}`} data-testid="timeline">
           {ficha.timeline.map((ev, i) => (
             <div key={i}>
@@ -184,7 +184,7 @@ export function FichaDaEmpresa({ ficha }: { ficha: F }) {
           ))}
         </div>
         <div className={s.rnote}>
-          <b>faturas desta conta:</b> <Link className={s.lnk} href={`/admin/cobranca?empresa=${ficha.linha.id}`}>ver na Cobrança →</Link>
+          <b>faturas:</b> <Link className={s.lnk} href={`/admin/cobranca?empresa=${ficha.linha.id}`}>ver na Cobrança →</Link>
         </div>
         <div className={s.rnote}><Link className={s.lnk} href="/admin/empresas">← voltar pra lista</Link></div>
       </div>
@@ -223,11 +223,11 @@ function LinhaDoUsuario({ u, companyId }: { u: Ficha['usuarios'][number]; compan
     if (f === 'entrar' && r.dados.link) {
       setAberta(new Date(r.dados.expiraEm!).getTime())
       window.open(r.dados.link, '_blank', 'noopener')
-      setMsg({ ok: true, t: 'sessão aberta numa aba nova (o link vale 2 min e uma vez) · rastro ✓' })
+      setMsg({ ok: true, t: 'sessão aberta numa aba nova · rastro ✓' })
       setF(null)
     } else if (f === 'reset' && r.dados.senhaTemporaria) {
       setTemporaria(r.dados.senhaTemporaria)
-      setMsg({ ok: true, t: 'senha antiga morreu · sessões encerradas · rastro ✓ (a senha NÃO está no rastro)' })
+      setMsg({ ok: true, t: 'senha antiga morreu · sessões encerradas · rastro ✓' })
     } else if (f === 'email') {
       setMsg({ ok: true, t: `email trocado · aviso ao antigo: ${r.dados.avisoAoAntigo} · rastro ✓` }); setF(null)
     } else {
@@ -255,11 +255,11 @@ function LinhaDoUsuario({ u, companyId }: { u: Ficha['usuarios'][number]; compan
 
       {f && (
         <div className={s.painel} style={{ width: '100%' }}>
-          {f === 'entrar' && <div className={s.rnote} style={{ marginTop: 0 }}>Abre o sistema <b>como {u.nome}</b> por 30 min, numa aba nova, com a faixa roxa no topo. O poder é o DELE — não o seu. Não troca senha/perfil, não paga, não resgata cupom.</div>}
-          {f === 'reset' && <div className={s.rnote} style={{ marginTop: 0 }}>Gera uma senha temporária de <b>uso único</b>, mostrada UMA vez aqui. A senha atual morre, as sessões abertas morrem, e no 1º login ele é obrigado a trocar.</div>}
+          {f === 'entrar' && <div className={s.kl}>ENTRAR COMO {u.nome} · 30 MIN <Info regua="Aba nova com a faixa roxa no topo. O poder é o dele, não o seu: não troca senha/perfil, não paga, não resgata cupom. O link vale 2 min e uma vez." /></div>}
+          {f === 'reset' && <div className={s.kl}>SENHA DE USO ÚNICO <Info regua="Mostrada uma vez aqui. A senha atual e as sessões abertas morrem; no 1º login ele é obrigado a trocar. A senha nunca vai pro rastro." /></div>}
           {f === 'email' && <label>EMAIL NOVO (atual: {u.email})<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" /></label>}
-          <label>{f === 'reset' ? 'COMO VOCÊ CONFERIU QUE É A PESSOA (fica no rastro)' : 'MOTIVO (fica no rastro)'}<input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder={f === 'reset' ? 'ex.: ligou do celular cadastrado e confirmou o CPF' : ''} /></label>
-          {(f === 'reset' || f === 'email') && <label>SUA SENHA DO PAINEL (re-auth)<input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="current-password" /></label>}
+          <label>{f === 'reset' ? 'COMO VOCÊ CONFERIU QUE É A PESSOA' : 'MOTIVO'}<input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder={f === 'reset' ? 'ex.: ligou do celular cadastrado e confirmou o CPF' : ''} /></label>
+          {(f === 'reset' || f === 'email') && <label>SUA SENHA DO PAINEL<input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="current-password" /></label>}
           {temporaria && (
             <div>
               <div className={s.kl}>SENHA TEMPORÁRIA — copie agora, ela não aparece de novo</div>

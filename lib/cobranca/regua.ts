@@ -62,6 +62,29 @@ export interface Beneficios {
   descontoValor: number | null
   descontoAte: Date | null
   mesesGratisAte: Date | null
+  /** R141 — o carimbo do benefício ("CUPOM:<CÓDIGO>"); vai junto na descrição da fatura */
+  origem?: string | null
+}
+
+export interface BeneficiosGuardados {
+  descontoTipo: string | null
+  descontoValor: { toString(): string } | number | null
+  descontoAte: Date | null
+  mesesGratisAte: Date | null
+  descontoOrigem?: string | null
+  descontoPlano?: string | null
+}
+
+/**
+ * ⭐ R141 — a PORTA ÚNICA do benefício que entra numa fatura (emissão da régua, checkout, previsão da Central).
+ * Benefício de CUPOM com plano vinculado só vale se o plano da fatura casar; fora dele, nada (a cortesia da
+ * ficha não tem plano e vale sempre).
+ */
+export function beneficiosDaAssinatura(s: BeneficiosGuardados, planId: string | null): Beneficios {
+  const fora = !!s.descontoOrigem && !!s.descontoPlano && s.descontoPlano !== planId
+  if (fora) return { descontoTipo: null, descontoValor: null, descontoAte: null, mesesGratisAte: null, origem: null }
+  const v = s.descontoValor === null || s.descontoValor === undefined ? null : Math.round(Number(s.descontoValor.toString()) * 100) / 100
+  return { descontoTipo: s.descontoTipo, descontoValor: v, descontoAte: s.descontoAte, mesesGratisAte: s.mesesGratisAte, origem: s.descontoOrigem ?? null }
 }
 
 export interface ValorDaFatura {
@@ -74,6 +97,8 @@ export interface ValorDaFatura {
   abaixoDoMinimo: boolean
 }
 
+const comOrigem = (d: string | null, origem: string | null | undefined) => (d && origem ? `${d} · ${origem}` : d)
+
 /**
  * ⭐ P-4 — o valor emitido, ao centavo. Base = o CONTRATADO da assinatura (nunca o catálogo de hoje).
  * Meses grátis cobrem o ciclo que COMEÇA antes de `mesesGratisAte`; o desconto vale pro ciclo que começa
@@ -82,7 +107,7 @@ export interface ValorDaFatura {
 export function valorDaFatura(precoBase: number, ciclo: Ciclo, b: Beneficios, periodoInicio: Date): ValorDaFatura {
   const base = r2(precoBase)
   if (b.mesesGratisAte && periodoInicio.getTime() < b.mesesGratisAte.getTime()) {
-    return { precoBase: base, desconto: base, valor: 0, descricao: `meses grátis até ${diaBR(b.mesesGratisAte)}`, cortesia: true, abaixoDoMinimo: false }
+    return { precoBase: base, desconto: base, valor: 0, descricao: comOrigem(`meses grátis até ${diaBR(b.mesesGratisAte)}`, b.origem), cortesia: true, abaixoDoMinimo: false }
   }
   let desconto = 0
   let descricao: string | null = null
@@ -97,9 +122,19 @@ export function valorDaFatura(precoBase: number, ciclo: Ciclo, b: Beneficios, pe
       descricao = `desconto R$ ${b.descontoValor!.toFixed(2).replace('.', ',')}/mês${ate}`
     }
     desconto = Math.min(desconto, base)
+    descricao = comOrigem(descricao, b.origem)
   }
   const valor = r2(base - desconto)
   return { precoBase: base, desconto, valor, descricao, cortesia: valor === 0, abaixoDoMinimo: valor > 0 && valor < MINIMO_DO_GATEWAY }
+}
+
+/**
+ * ⭐ R141 — o valor do 1º pagamento (checkout Pix e cartão, e o que a tela /assinar MOSTRA): o preço do plano
+ * com o benefício da assinatura pela MESMA porta da régua. Cupom com plano vinculado só vale se o plano
+ * escolhido casar. Duração ainda pendente = vale (ela ancora neste ciclo).
+ */
+export function valorDoCheckout(sub: BeneficiosGuardados, planId: string, ciclo: Ciclo, base: number, agora: Date): ValorDaFatura {
+  return valorDaFatura(base, ciclo, beneficiosDaAssinatura(sub, planId), agora)
 }
 
 /**

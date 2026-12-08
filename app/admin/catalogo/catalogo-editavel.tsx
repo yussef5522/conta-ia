@@ -105,7 +105,7 @@ export function CatalogoEditavel({ planos, impacto, historico, mesesGratisNoAnua
           </button>
         ) : (
           <div className={s.painel} style={{ marginLeft: 'auto' }}>
-            <span>{mudou.length} plano(s) ganham versão nova, vigente agora. {alcance} assinatura(s) seguem no preço contratado.</span>
+            <span className={s.num}>{mudou.length} plano(s) → versão nova · {alcance} assinatura(s) no preço contratado</span>
             <label>motivo (opcional) <input value={motivo} onChange={(x) => setMotivo(x.target.value)} maxLength={300} /></label>
             <div className={s.linha}>
               <button type="button" className={s.salvar} disabled={ocupado} onClick={salvar}>{ocupado ? 'gravando…' : 'confirmar e gravar'}</button>

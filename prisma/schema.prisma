@@ -1450,6 +1450,12 @@ model Coupon {
   maxUsesPerUser Int  @default(1)
   currentUses    Int  @default(0)
 
+  // ⭐ R141 (Sprint Admin v3, 08/12/2026) — quanto tempo o desconto vale e pra qual plano.
+  // duracao: PRIMEIRO_CICLO | MESES | PRA_SEMPRE (cupons antigos herdam PRA_SEMPRE pelo default).
+  duracao      String  @default("PRA_SEMPRE")
+  duracaoMeses Int? // só com duracao=MESES
+  planoCodigo  String? // NULL = todos os planos
+
   // Status (string + comment, igual demais models)
   // ACTIVE | PAUSED | EXPIRED | EXHAUSTED | DEACTIVATED
   status String @default("ACTIVE")
@@ -1476,7 +1482,11 @@ model Coupon {
 model CouponRedemption {
   id         String   @id @default(cuid())
   couponId   String
-  userId     String
+  // ⭐ R141④ — o resgate SOBREVIVE ao usuário (SetNull): o snapshot carrega o resto. Antes era Cascade
+  // e o resgate do FUNDADOR100 sumiu junto com quem resgatou.
+  userId     String?
+  // a assinatura que recebeu o EFEITO (não-FK: o histórico fica mesmo se ela sumir)
+  subscriptionId String?
   redeemedAt DateTime @default(now())
 
   // Snapshot (audit): code/type/value no momento da redemption.
@@ -1489,7 +1499,7 @@ model CouponRedemption {
   userAgent String?
 
   coupon Coupon @relation(fields: [couponId], references: [id], onDelete: Restrict)
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user   User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@unique([couponId, userId])
   @@index([userId])
@@ -2292,6 +2302,13 @@ model Subscription {
   descontoAte    DateTime?
   // Meses grátis: a cobrança não corre até esta data. NULL = nenhum.
   mesesGratisAte DateTime?
+  // ⭐ R141 — o benefício que veio de CUPOM (Sprint Admin v3, 08/12/2026). `descontoOrigem` = carimbo
+  // "CUPOM:<CÓDIGO>" (NULL = cortesia da ficha ou nenhum); `descontoPlano` = plano ao qual o cupom se
+  // restringe (NULL = todos); `descontoAncorar` = duração ainda não ancorada ("PRIMEIRO_CICLO" | "MESES:<n>"),
+  // fixada no 1º ciclo PAGO (o trial não sabe quando ele começa).
+  descontoOrigem  String?
+  descontoPlano   String?
+  descontoAncorar String?
 
   // ⭐⭐ R106 — A RÉGUA DA COBRANÇA (Sprint Admin 3, 07/12/2026). NÓS emitimos (decisão do dono 07/12): uma
   // cobrança AVULSA no Asaas por empresa+ciclo (tabela faturas_plataforma). A forma de pagar é a do contrato:

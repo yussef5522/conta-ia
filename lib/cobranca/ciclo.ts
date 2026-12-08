@@ -18,8 +18,10 @@ import { registrarAviso } from '@/lib/avisos/central'
 import type { GatewayDeCobranca } from './gateway'
 import {
   ANTECEDENCIA_DA_EMISSAO, MINIMO_DO_GATEWAY, diaBR, diaBaseDaFatura, fimDoPeriodo, instanteDoDia, lembreteDeHoje,
-  proximaTentativa, somarDiasAoDia, valorDaFatura, venceuHaDias, type Ciclo, type Forma,
+  proximaTentativa, somarDiasAoDia, valorDaFatura, venceuHaDias, beneficiosDaAssinatura, type Ciclo, type Forma,
 } from './regua'
+import { descontoAteAncorado } from '@/lib/coupons/efeito'
+import { ancorarDuracaoSePendente } from '@/lib/coupons/ancorar'
 import { lerReguaVigente, reguaDaFatura } from './regua-do-dono'
 import { classificarRecusa } from './recusas'
 import { cortesiaNaFatura, pagarFatura, registrarEvento, suspenderPorCobranca, naTransacao, EM_ABERTO } from './fatura'
@@ -41,7 +43,11 @@ async function tokenValido(db: Db, subscriptionId: string): Promise<string | nul
 
 // ─────────────────────────────────────────────────────────────── 1. EMITIR
 
-export async function emitir(db: PrismaClient, gateway: GatewayDeCobranca, agora: Date): Promise<Contagem> {
+/**
+ * `escopo` (opcional, SÓ teste): limita a varredura às assinaturas dadas — os arquivos de teste rodam em paralelo
+ * no mesmo banco e o emissor é global. O cron nunca passa escopo: a régua de produção segue varrendo tudo.
+ */
+export async function emitir(db: PrismaClient, gateway: GatewayDeCobranca, agora: Date, escopo?: { subscriptionIds: string[] }): Promise<Contagem> {
   const c: Contagem = { agendadas: 0, jaExistiam: 0, cortesias: 0, abaixoDoMinimo: 0, emitidas: 0, reemitidas: 0, semCliente: 0, falhaGateway: 0, semEmpresa: 0 }
   const hoje = diaBR(agora)
   const limite = instanteDoDia(somarDiasAoDia(hoje, ANTECEDENCIA_DA_EMISSAO))
@@ -50,15 +56,16 @@ export async function emitir(db: PrismaClient, gateway: GatewayDeCobranca, agora
     where: {
       status: { in: ['ACTIVE', 'PAST_DUE'] }, precoContratado: { not: null }, cicloContratado: { not: null },
       formaDeCobranca: { not: null }, currentPeriodEnd: { not: null, lte: limite },
+      ...(escopo ? { id: { in: escopo.subscriptionIds } } : {}),
     },
   })
   for (const s of subs) {
     if (!s.companyId) { c.semEmpresa++; continue }
     const inicio = s.currentPeriodEnd!
     const ciclo = s.cicloContratado as Ciclo
-    const v = valorDaFatura(num(s.precoContratado)!, ciclo, {
-      descontoTipo: s.descontoTipo, descontoValor: num(s.descontoValor), descontoAte: s.descontoAte, mesesGratisAte: s.mesesGratisAte,
-    }, inicio)
+    // R141 — duração de cupom ainda sem data (ativado por um caminho que não ancorou): ancora neste ciclo
+    const descontoAte = s.descontoAncorar ? descontoAteAncorado(s.descontoAncorar, inicio, ciclo) : s.descontoAte
+    const v = valorDaFatura(num(s.precoContratado)!, ciclo, beneficiosDaAssinatura({ ...s, descontoAte }, s.planId), inicio)
     const existe = await db.faturaPlataforma.findUnique({ where: { companyId_periodoInicio: { companyId: s.companyId, periodoInicio: inicio } }, select: { id: true } })
     if (existe) { c.jaExistiam++; continue }
     try {
@@ -72,6 +79,7 @@ export async function emitir(db: PrismaClient, gateway: GatewayDeCobranca, agora
             diasRetry: regua.diasRetry.join(','), diaSuspensao: regua.diaSuspensao,
           },
         })
+        if (s.descontoAncorar) await ancorarDuracaoSePendente(tx, s.id, inicio, ciclo)
         if (v.cortesia) await cortesiaNaFatura(tx, f.id, 'cron:emissor', agora, 'CRON_EMISSOR')
       })
       if (v.cortesia) c.cortesias++
@@ -83,7 +91,7 @@ export async function emitir(db: PrismaClient, gateway: GatewayDeCobranca, agora
     }
   }
   // AGENDADA → gateway (inclui as que caíram antes de chegar ao Asaas) · ESTORNADA → cobrança NOVA na mesma fatura (R139)
-  const pendentes = await db.faturaPlataforma.findMany({ where: { status: { in: ['AGENDADA', 'ESTORNADA'] }, gatewayPaymentId: null } })
+  const pendentes = await db.faturaPlataforma.findMany({ where: { status: { in: ['AGENDADA', 'ESTORNADA'] }, gatewayPaymentId: null, ...(escopo ? { subscriptionId: { in: escopo.subscriptionIds } } : {}) } })
   for (const f of pendentes) {
     const valor = num(f.valor)!
     // ⭐ R140 — abaixo do mínimo do gateway: CORTESIA automática carimbada (nada fica parado em AGENDADA)

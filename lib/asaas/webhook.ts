@@ -46,6 +46,8 @@ export interface ParsedExternalReference {
   ciclo: 'MONTHLY' | 'YEARLY'
   // Dias de acesso pra Pix one-off (não recorrente).
   dias?: number
+  /** R141 — o preço CHEIO por trás do cobrado com benefício (cupom/cortesia): o contrato guarda ESTE */
+  cheio?: number
 }
 
 /**
@@ -82,6 +84,11 @@ export function parseExternalReference(
     const n = Number(segments.dias)
     if (!Number.isInteger(n) || n <= 0) return null
     parsed.dias = n
+  }
+  if (segments.cheio) {
+    const v = Number(segments.cheio)
+    if (!Number.isFinite(v) || v <= 0) return null
+    parsed.cheio = Math.round(v * 100) / 100
   }
   return parsed
 }

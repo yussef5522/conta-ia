@@ -61,7 +61,7 @@ export function TelaDoSuspenso({ c }: { c: CobrancaDoCliente }) {
           </div>
         )}
         {erro && <div className={s.erro}>{erro}</div>}
-        <div className={s.pz}>reativação automática ao pagar · nada se apaga, nunca</div>
+        <div className={s.pz}>reativa na hora do pagamento ✓</div>
       </div>
     </div>
   )
