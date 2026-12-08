@@ -161,7 +161,9 @@ página; grupo e "todas do filtro" pedem pela MESMA porta (`paramsDoGrupo` em `l
 versão por `mudarCatalogo`, nunca UPDATE); assinatura GUARDA o contratado. Cookie de empresa só com `VinculoProvado`. Salas: guarda
 `exigirOwnerNaPagina` em TODA página (o proxy não as protege); rastro SÓ por `gravarRastro`. **Cobrança (R106):** NÓS emitimos —
 `faturas_plataforma` única por empresa+ciclo; ⛔ "PAGA" só por `pagarFatura`/`ativarPeloCheckout`/`cortesiaNaFatura` (CHECK carimbo);
-retry só cartão, na MESMA fatura; D+15 suspende `sistema:cobranca` e só isso o pago desfaz. ASAAS = SANDBOX. Detalhe: `sprints-historico.md`.
+retry só cartão, na MESMA fatura; D+15 suspende `sistema:cobranca` e só isso o pago desfaz. ASAAS = SANDBOX.
+**v2 (08/12):** cartão = token+últimos 4+bandeira; recusa classificada (`recusas.ts`, definitiva = 0 retry); régua é DADO
+(a fatura copia); estorno REABRE, nunca cancela; cliente lê `lerCobrancaDoCliente` (tela do suspenso paga a que SUSPENDEU).
 
 **VITEST EM SÉRIE (07/12)** — 2 rodadas simultâneas se apagam (o teardown global remove as empresas da OUTRA): vermelho de integração com rodada concorrente não é atribuível. Faxina: `sprints-historico.md` (07/12).
 

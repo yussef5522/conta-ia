@@ -225,3 +225,12 @@ Entra **depois** que o dono validar o cartão PF em prod (importar a fatura + ca
 - **`/assinar/sucesso`** segue ativando "provisório" sem período (agora carimbado); o período vem pelo webhook.
 - **Log do Prisma (`prisma:error`)** nas sondas imprime a linha recusada (sem URI) — fora do mascarador.
 - Ficha da empresa (SALA 3) só LINKA a Cobrança; faturas dentro da ficha = emenda se o dono pedir.
+
+## 📌 FICHADO NO SPRINT ADMIN v2 (08/12/2026)
+- **Parte 8 — faxina do Gerenciador velho:** trava de data (servidor 08/12 < 10/12). Régua dupla (nginx desde 02/12 + chamadores) no próximo mini.
+- **Medição do token no checkout AVULSO hospedado:** o link de sonda (`e017cf84…`, sandbox) não foi pago até o fim do sprint. O caminho que VALEU: o webhook de cobrança de cartão traz o token (medido na API direta); tokenização dedicada pra trocar sem cobrar.
+- **Validade do cartão** só é conhecida quando o cartão entra pela NOSSA tokenização (o Asaas não devolve no pagamento) → aviso de validade não dispara pra cartão vindo do checkout/página do Asaas.
+- **`suit/ao-vivo` "fechar o dia"**: vermelho novo perene desde 08/12 (igual antes do sprint) — investigar bomba de calendário.
+- **Sala 6 (rastro) como tela própria com filtros** não existe ainda: os eventos novos (ESTORNADA · RETRY · AVISO) aparecem no rastro de cobrança da Sala 5 e no `gerenciador_audit_log`.
+- **Recusa real de cartão no sandbox:** a conta não simula; R135 provada com gateway falso. Na 1ª recusa real, conferir o texto contra o mapa (código fora do mapa aparece listado na central).
+- E-mail de cobrança · migração de assinaturas entre versões do catálogo · sala de alertas · texto "R$49" da home (fichados do bloco).
