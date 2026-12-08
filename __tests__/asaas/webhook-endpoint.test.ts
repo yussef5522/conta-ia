@@ -181,7 +181,7 @@ describe('idempotência', () => {
       id: eventId,
       event: 'PAYMENT_CONFIRMED',
       payment: {
-        id: 'pay_idem',
+        id: `pay_idem_${TEST_PREFIX}`,
         customer: 'cus_x',
         subscription: null,
         value: 149.99,
@@ -224,7 +224,7 @@ describe('PAYMENT_CONFIRMED / PAYMENT_RECEIVED', () => {
       id: eventId,
       event: 'PAYMENT_CONFIRMED',
       payment: {
-        id: 'pay_001',
+        id: `pay_001_${TEST_PREFIX}`,
         customer: 'cus_001',
         subscription: 'sub_001',
         value: 149.99,
@@ -254,7 +254,7 @@ describe('PAYMENT_CONFIRMED / PAYMENT_RECEIVED', () => {
       id: genEventId('recv1'),
       event: 'PAYMENT_RECEIVED',
       payment: {
-        id: 'pay_y1',
+        id: `pay_y1_${TEST_PREFIX}`,
         customer: 'cus_y1',
         subscription: null, // Pix
         value: 1499.99,
@@ -287,7 +287,7 @@ describe('PAYMENT_CONFIRMED / PAYMENT_RECEIVED', () => {
       id: genEventId('renew1'),
       event: 'PAYMENT_CONFIRMED',
       payment: {
-        id: 'pay_renew',
+        id: `pay_renew_${TEST_PREFIX}`,
         customer: 'cus_renew',
         subscription: 'sub_renew',
         value: 149.99,
@@ -315,7 +315,7 @@ describe('PAYMENT_CONFIRMED / PAYMENT_RECEIVED', () => {
       id: genEventId('gw1'),
       event: 'PAYMENT_CONFIRMED',
       payment: {
-        id: 'pay_gw1',
+        id: `pay_gw1_${TEST_PREFIX}`,
         customer: 'cus_gw1',
         subscription: 'sub_gw_xxx',
         value: 149.99,
@@ -339,7 +339,7 @@ describe('PAYMENT_CONFIRMED / PAYMENT_RECEIVED', () => {
       id: genEventId('cust1'),
       event: 'PAYMENT_RECEIVED',
       payment: {
-        id: 'pay_pix1',
+        id: `pay_pix1_${TEST_PREFIX}`,
         customer: 'cus_pix_xxx',
         subscription: null,
         value: 149.99,
@@ -367,7 +367,7 @@ describe('PAYMENT_CONFIRMED / PAYMENT_RECEIVED', () => {
       id: genEventId('reativ1'),
       event: 'PAYMENT_CONFIRMED',
       payment: {
-        id: 'pay_reativ',
+        id: `pay_reativ_${TEST_PREFIX}`,
         customer: 'cus_r',
         subscription: null,
         value: 149.99,
@@ -390,7 +390,7 @@ describe('PAYMENT_CONFIRMED / PAYMENT_RECEIVED', () => {
       id: genEventId('lazy1'),
       event: 'PAYMENT_CONFIRMED',
       payment: {
-        id: 'pay_lazy',
+        id: `pay_lazy_${TEST_PREFIX}`,
         customer: 'cus_x',
         subscription: 'sub_NEW', // tenta sobrescrever
         value: 149.99,
@@ -415,7 +415,7 @@ describe('PAYMENT_OVERDUE → PAST_DUE', () => {
       id: genEventId('over1'),
       event: 'PAYMENT_OVERDUE',
       payment: {
-        id: 'pay_over',
+        id: `pay_over_${TEST_PREFIX}`,
         customer: 'cus_o',
         subscription: null,
         value: 149.99,
@@ -442,7 +442,7 @@ describe('CANCEL events', () => {
       id: genEventId('ref1'),
       event: 'PAYMENT_REFUNDED',
       payment: {
-        id: 'pay_ref',
+        id: `pay_ref_${TEST_PREFIX}`,
         customer: 'cus_r',
         subscription: null,
         value: 149.99,
@@ -463,7 +463,7 @@ describe('CANCEL events', () => {
       id: genEventId('del1'),
       event: 'PAYMENT_DELETED',
       payment: {
-        id: 'pay_del',
+        id: `pay_del_${TEST_PREFIX}`,
         customer: 'cus_d',
         subscription: null,
         value: 149.99,
@@ -488,7 +488,7 @@ describe('chargeback', () => {
       id: genEventId('cbk1'),
       event: 'PAYMENT_CHARGEBACK_REQUESTED',
       payment: {
-        id: 'pay_cbk',
+        id: `pay_cbk_${TEST_PREFIX}`,
         customer: 'cus_c',
         subscription: null,
         value: 149.99,
@@ -514,7 +514,7 @@ describe('IGNORED events', () => {
       id: eventId,
       event: 'PAYMENT_CREATED',
       payment: {
-        id: 'pay_ign',
+        id: `pay_ign_${TEST_PREFIX}`,
         customer: 'cus_ign',
         subscription: null,
         value: 149.99,
@@ -567,7 +567,7 @@ describe('subscription não localizada', () => {
       id: eventId,
       event: 'PAYMENT_CONFIRMED',
       payment: {
-        id: 'pay_orphan',
+        id: `pay_orphan_${TEST_PREFIX}`,
         customer: 'cus_inexistente',
         subscription: 'sub_inexistente',
         value: 149.99,
@@ -593,7 +593,7 @@ describe('subscription não localizada', () => {
       id: eventId,
       event: 'PAYMENT_RECEIVED',
       payment: {
-        id: 'pay_bad',
+        id: `pay_bad_${TEST_PREFIX}`,
         customer: 'cus_nada',
         subscription: null,
         value: 99,

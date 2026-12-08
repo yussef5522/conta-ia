@@ -11,6 +11,7 @@ import Link from 'next/link'
 import type { Metadata } from 'next'
 import { verifyToken, COOKIE_NAME } from '@/lib/auth'
 import { prisma } from '@/lib/db'
+import { gravarRastro } from '@/lib/admin/rastro'
 import { getCheckoutSession } from '@/lib/asaas/checkout-hosted'
 
 export const metadata: Metadata = {
@@ -56,12 +57,13 @@ export default async function SucessoPage({ searchParams }: Props) {
       const session = await getCheckoutSession(checkoutId)
       asaasStatus = session.status
       if (session.status === 'PAID' || session.subscription?.id) {
-        // Marca Subscription ACTIVE provisório (3C webhook confirma)
-        await prisma.subscription.updateMany({
+        // Marca Subscription ACTIVE provisório (o webhook confirma, com período, pela porta `ativarPeloCheckout`).
+        // ⭐ Sprint Admin 3 (07/12): só quem ainda NÃO está ativo muda, e a mudança é CARIMBADA no rastro.
+        const r = await prisma.subscription.updateMany({
           where: {
             userId: payload.sub,
             checkoutSessionId: checkoutId,
-            status: { not: 'GRANTED' },
+            status: { notIn: ['GRANTED', 'ACTIVE'] },
           },
           data: {
             status: 'ACTIVE',
@@ -69,6 +71,12 @@ export default async function SucessoPage({ searchParams }: Props) {
             gatewaySubscriptionId: session.subscription?.id ?? undefined,
           },
         })
+        if (r.count > 0) {
+          await gravarRastro(prisma, {
+            gerenciadorId: null, acao: 'ASSINATURA_ATIVADA_PROVISORIA', entidade: { tipo: 'CHECKOUT', id: checkoutId },
+            metadata: { userId: payload.sub, origem: 'CHECKOUT_CARTAO', por: 'checkout:assinar-sucesso', provisoria: true },
+          })
+        }
         confirmedProvisorio = true
       }
     } catch {

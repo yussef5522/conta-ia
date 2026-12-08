@@ -32,7 +32,7 @@ model User {
   sessoesValidasDesde DateTime?
   // `senhaUsoUnico`: NULL (senha normal) | PENDENTE (temporária do admin, ainda não usada) |
   // CONSUMIDA (já entrou 1 vez — 2º login com ela é recusado até trocar). CHECK de lista.
-  senhaUsoUnico String?
+  senhaUsoUnico       String?
 
   // Sprint Asaas 3B (31/05/2026) — CPF (11 dígitos) ou CNPJ (14).
   // SÓ dígitos. Coletado no checkout 1ª vez. Não-unique pois cônjuges
@@ -2287,11 +2287,19 @@ model Subscription {
   // ⭐ R107 — CORTESIA É BOTÃO COM RASTRO (Sprint Admin 2, 02/12/2026). O benefício MORA no registro;
   // quem aplica na fatura é a régua (sprint 3) — até lá a ficha diz isso na cara.
   // Desconto: PERCENT (0 < v ≤ 100) | FIXO (v > 0, em R$/mês). `descontoAte` NULL = pra sempre.
-  descontoTipo  String?
-  descontoValor Decimal?
-  descontoAte   DateTime?
+  descontoTipo   String?
+  descontoValor  Decimal?
+  descontoAte    DateTime?
   // Meses grátis: a cobrança não corre até esta data. NULL = nenhum.
   mesesGratisAte DateTime?
+
+  // ⭐⭐ R106 — A RÉGUA DA COBRANÇA (Sprint Admin 3, 07/12/2026). NÓS emitimos (decisão do dono 07/12): uma
+  // cobrança AVULSA no Asaas por empresa+ciclo (tabela faturas_plataforma). A forma de pagar é a do contrato:
+  // PIX | BOLETO | CREDIT_CARD (CHECK de lista). NULL = assinatura sem cobrança nossa ainda (trial/cortesia/legado).
+  formaDeCobranca String?
+  // token do cartão devolvido pelo Asaas no 1º pagamento (creditCard.creditCardToken) — é com ele que o
+  // retry cobra a MESMA fatura. ⛔ Nunca em log/rastro (o `gravarRastro` recusa chave com "token").
+  cartaoToken     String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2336,6 +2344,77 @@ model PlanoCatalogo {
 /// Uma linha por sessão de socorro: o admin vê o sistema COMO o usuário por no máximo 30 min.
 /// O token de passagem (admin → app) é de USO ÚNICO e só o hash mora aqui. A sessão no app é um
 /// auth_token COMUM do usuário (nunca herda poder de admin) com `imp` = id desta linha e exp = expiraEm.
+// ⭐⭐ R106 — FATURA DA PLATAFORMA (Sprint Admin 3, 07/12/2026; lei docs/admin-referencia.html, SALA 5).
+// A cobrança nasce UMA vez por empresa+ciclo: a chave de idempotência mora NO BANCO (@@unique companyId+periodoInicio),
+// não só no gateway. Retry é na MESMA linha (mesmo gatewayPaymentId) — nunca nasce fatura nova pra dívida velha.
+// ⛔ Fatura emitida é IMUTÁVEL no valor. ⛔ Todo "paga" CARIMBA a origem (CHECK chk_faturas_plataforma_paga_carimbada).
+// companyId/subscriptionId sem @relation: valor indexado, histórico preservado (REGRA 8).
+model FaturaPlataforma {
+  id                 String    @id @default(cuid())
+  companyId          String
+  subscriptionId     String
+  planId             String
+  planoCatalogoId    String?
+  ciclo              String // MONTHLY | YEARLY
+  periodoInicio      DateTime
+  periodoFim         DateTime
+  precoBase          Decimal // o CONTRATADO da assinatura (nunca o catálogo de hoje)
+  desconto           Decimal   @default(0)
+  descontoDescricao  String?
+  valor              Decimal // = precoBase − desconto (CHECK)
+  formaDeCobranca    String // PIX | BOLETO | CREDIT_CARD
+  vencimento         DateTime
+  // AGENDADA | EMITIDA | FALHOU | VENCIDA | PAGA | CORTESIA | CANCELADA
+  status             String    @default("AGENDADA")
+  gatewayPaymentId   String?   @unique
+  tentativas         Int       @default(0)
+  proximaTentativaEm DateTime?
+  pagaEm             DateTime?
+  // WEBHOOK | RETRY | COBRANCA_CARTAO | MANUAL | CORTESIA | CHECKOUT_PIX | CHECKOUT_CARTAO
+  pagaOrigem         String?
+  pagaPor            String? // quem: gerenciadorId · webhook:<evento> · cron · checkout:<rota>
+  suspendeuEm        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  eventos EventoDaFatura[]
+
+  @@unique([companyId, periodoInicio])
+  @@index([status, vencimento])
+  @@index([status, proximaTentativaEm])
+  @@index([subscriptionId, periodoInicio(sort: Desc)])
+  @@map("faturas_plataforma")
+}
+
+// ⭐ R106/R109 — cada marco da régua (emitida · falhou · re-tentando · lembrete · venceu · suspensa · paga · reativada)
+// é um EVENTO registrado na fatura. Append-only. (faturaId, tipo, marco) é ÚNICO: re-rodar o cron não duplica marco.
+model EventoDaFatura {
+  id       String   @id @default(cuid())
+  faturaId String
+  tipo     String // EMITIDA | FALHOU | RETRY_AGENDADO | RETRY_TENTADO | LEMBRETE | VENCEU | SUSPENSA | PAGA | REATIVADA | CORTESIA | PAGO_REPETIDO
+  marco    String   @default("") // ex.: "D-3", "tentativa-2" — "" quando o marco é único
+  origem   String // CRON_EMISSOR | CRON_RETRY | CRON_LEMBRETE | CRON_VENCIMENTO | CRON_SUSPENSOR | WEBHOOK | ADMIN | CHECKOUT
+  detalhe  String? // JSON curto (nunca token/segredo)
+  em       DateTime @default(now())
+
+  fatura FaturaPlataforma @relation(fields: [faturaId], references: [id], onDelete: Restrict)
+
+  @@unique([faturaId, tipo, marco])
+  @@index([faturaId, em])
+  @@map("faturas_plataforma_eventos")
+}
+
+// ⭐ Trava de concorrência dos crons (Sprint Admin 3): dois não rodam juntos. A linha vive até `ate`;
+// vencida, o próximo toma a vez (processo morto não trava pra sempre).
+model TravaDeCron {
+  nome     String   @id
+  dono     String
+  ate      DateTime
+  criadaEm DateTime @default(now())
+
+  @@map("travas_de_cron")
+}
+
 model SessaoEntrarComo {
   id            String    @id @default(cuid())
   gerenciadorId String

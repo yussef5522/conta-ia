@@ -130,11 +130,6 @@ export async function POST(request: NextRequest) {
   const ciclo = parsed.data.ciclo
   // ⭐ grandfathering: quem já tem contrato neste plano+ciclo paga o GUARDADO, não o de hoje
   const { valor } = precoParaCobrar(sub, plano, ciclo)
-  const today = new Date()
-  const nextDueDate = today.toISOString().slice(0, 10)
-  const endDate = new Date(today.getTime() + 5 * 365 * 24 * 60 * 60 * 1000)
-    .toISOString()
-    .slice(0, 10)
 
   const appUrl = appUrlFromRequest(request)
   const checkout = await createHostedCheckout({
@@ -157,11 +152,6 @@ export async function POST(request: NextRequest) {
       successUrl: `${appUrl}/assinar/sucesso`,
       cancelUrl: `${appUrl}/assinar?cancel=1`,
       expiredUrl: `${appUrl}/assinar?expired=1`,
-    },
-    subscription: {
-      cycle: ciclo,
-      nextDueDate,
-      endDate,
     },
     // ⚠️ CRÍTICO: o externalReference é como o webhook (3C) vai
     // identificar quem pagou. NÃO remover.

@@ -71,6 +71,8 @@ export interface AsaasWebhookPayment {
   dueDate?: string
   paymentDate?: string | null
   externalReference: string | null
+  // ⭐ Sprint Admin 3 — o token do cartão (cobrança da régua e retry na MESMA fatura). ⛔ Nunca em log.
+  creditCard?: { creditCardToken?: string | null; creditCardBrand?: string; creditCardNumber?: string } | null
 }
 
 /** Payload completo de um webhook event do Asaas. */

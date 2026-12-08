@@ -30,6 +30,11 @@ import {
   calculateNextPeriodEnd,
   routeEvent,
 } from '@/lib/asaas/webhook'
+import { pagarFatura } from '@/lib/cobranca/fatura'
+import { marcarVencida, ehReferenciaDeFatura } from '@/lib/cobranca/ciclo'
+import { ativarPeloCheckout } from '@/lib/cobranca/checkout'
+import { gatewayAsaas } from '@/lib/cobranca/gateway'
+import type { Forma } from '@/lib/cobranca/regua'
 import type {
   AsaasWebhookEvent,
   WebhookEventStatus,
@@ -194,6 +199,15 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  // ⭐⭐ Sprint Admin 3 — a fatura da RÉGUA (emitida por nós) é achada pelo paymentId ou pela referência
+  // "fatura:<id>". Pix, boleto e cartão passam pelo MESMO caminho (billingType não muda a porta, só o carimbo).
+  const faturaDaRegua = await acharFaturaDaRegua(body)
+  const forma = formaDoPagamento(body.payment?.billingType)
+  let cartaoToken = body.payment?.creditCard?.creditCardToken ?? null
+  if (action === 'ACTIVATE' && forma === 'CREDIT_CARD' && !cartaoToken && paymentId) {
+    cartaoToken = await gatewayAsaas.tokenDoCartao(paymentId) // o webhook nem sempre traz; fora da transação (rede)
+  }
+
   // Aplica efeito + grava WebhookEvent no MESMO atomic
   try {
     await prisma.$transaction(async (tx) => {
@@ -210,29 +224,27 @@ export async function POST(request: NextRequest) {
         },
       })
 
-      if (action === 'ACTIVATE') {
-        const ciclo = inferCiclo(body) ?? 'MONTHLY'
-        const now = new Date()
-        const newPeriodEnd = calculateNextPeriodEnd(
-          identified.currentPeriodEnd,
-          ciclo,
-          now,
-        )
-        // Set gatewaySubscriptionId lazy: só se ainda não setado e veio
-        // no payload (cartão recorrente). Pix não tem.
-        const newGwSubId =
-          identified.gatewaySubscriptionId ?? body.payment?.subscription ?? null
-
-        await tx.subscription.update({
-          where: { id: identified.id },
-          data: {
-            status: 'ACTIVE',
-            currentPeriodEnd: newPeriodEnd,
-            gatewaySubscriptionId: newGwSubId,
-            canceledAt: null, // limpa cancel anterior se for reativação
-            ...(contrato ?? {}),
-          },
+      if (action === 'ACTIVATE' && faturaDaRegua) {
+        const r = await pagarFatura(tx, {
+          faturaId: faturaDaRegua, origem: 'WEBHOOK', por: `webhook:${asaasEventId}`, em: new Date(),
+          eventoOrigem: 'WEBHOOK', detalhe: { billingType: body.payment?.billingType ?? null, paymentId },
         })
+        if (!r.ok) throw new Error(`fatura da régua não recebeu o pagamento: ${r.erro}`)
+        if (cartaoToken) {
+          await tx.subscription.update({ where: { id: identified.id }, data: { cartaoToken, ...(body.payment?.customer ? { gatewayCustomerId: body.payment.customer } : {}) } })
+        }
+      } else if (action === 'ACTIVATE') {
+        // ⭐ o 1º pagamento (checkout): a MESMA porta do polling do Pix — o mesmo paymentId ativa UMA vez
+        if (!paymentId) throw new Error('pagamento sem id')
+        await ativarPeloCheckout(tx, {
+          subscriptionId: identified.id, paymentId, valor: Number(body.payment?.value ?? 0), forma,
+          ciclo: inferCiclo(body) ?? 'MONTHLY', planId: parseExternalReference(body.payment?.externalReference)?.planId ?? null,
+          origem: 'WEBHOOK', por: `webhook:${asaasEventId}`, agora: new Date(), contrato,
+          cartaoToken, gatewayCustomerId: body.payment?.customer ?? null, gatewaySubscriptionId: body.payment?.subscription ?? null,
+        })
+      } else if (action === 'PAST_DUE' && faturaDaRegua) {
+        await marcarVencida(tx, faturaDaRegua, 'WEBHOOK')
+        await tx.subscription.updateMany({ where: { id: identified.id, status: 'ACTIVE' }, data: { status: 'PAST_DUE' } })
       } else if (action === 'PAST_DUE') {
         await tx.subscription.update({
           where: { id: identified.id },
@@ -321,6 +333,14 @@ async function identifySubscription(
   const payment = body.payment
   if (!payment) return null
 
+  // Camada 0 (Sprint Admin 3): a fatura da régua — a assinatura é a dela
+  const faturaId = await acharFaturaDaRegua(body)
+  if (faturaId) {
+    const f = await prisma.faturaPlataforma.findUnique({ where: { id: faturaId }, select: { subscriptionId: true } })
+    const sub = f && (await prisma.subscription.findUnique({ where: { id: f.subscriptionId }, select: SELECT_IDENTIFICADA }))
+    if (sub) return sub
+  }
+
   // Camada 1: externalReference
   const parsed = parseExternalReference(payment.externalReference)
   if (parsed) {
@@ -350,6 +370,23 @@ async function identifySubscription(
   }
 
   return null
+}
+
+/** a fatura da régua deste pagamento: pelo paymentId (emitida por nós) ou pela referência "fatura:<id>" */
+async function acharFaturaDaRegua(body: AsaasWebhookEvent): Promise<string | null> {
+  const p = body.payment
+  if (!p) return null
+  // já paga (pela régua OU pelo checkout) → a porta do pago devolve PAGO_REPETIDO: nada estende 2×
+  const porPagamento = p.id ? await prisma.faturaPlataforma.findUnique({ where: { gatewayPaymentId: p.id }, select: { id: true } }) : null
+  if (porPagamento) return porPagamento.id
+  const id = ehReferenciaDeFatura(p.externalReference)
+  if (!id) return null
+  const f = await prisma.faturaPlataforma.findUnique({ where: { id }, select: { id: true } })
+  return f?.id ?? null
+}
+
+function formaDoPagamento(b: string | null | undefined): Forma | null {
+  return b === 'PIX' || b === 'BOLETO' || b === 'CREDIT_CARD' ? b : null
 }
 
 /** Infere ciclo do externalReference, com fallback MONTHLY. */

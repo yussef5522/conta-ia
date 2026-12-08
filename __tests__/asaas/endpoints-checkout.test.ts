@@ -271,7 +271,9 @@ describe('Fluxo Pix end-to-end (mock fetch)', () => {
  * Polling pix/status — confirma RECEIVED → marca ACTIVE
  * ============================================================ */
 describe('Polling Pix status', () => {
-  test('RECEIVED → marca Subscription ACTIVE + currentPeriodEnd +30d', async () => {
+  // ⭐ Sprint Admin 3 (07/12): polling e webhook passam pela MESMA porta (`ativarPeloCheckout`) — 1 mês de CALENDÁRIO
+  // (antes: polling +30 dias, webhook +1 mês, e os dois somavam).
+  test('RECEIVED → marca Subscription ACTIVE + currentPeriodEnd +1 mês de calendário', async () => {
     const u = await makeUserWithSub({
       email: `${TEST_PREFIX}-poll-ok@t.dev`,
       subStatus: 'TRIAL',
@@ -288,7 +290,7 @@ describe('Polling Pix status', () => {
       {
         status: 200,
         body: {
-          id: 'pay_poll_001',
+          id: `pay_poll_001_${TEST_PREFIX}`,
           customer: 'cus_p',
           billingType: 'PIX',
           value: 149.99,
@@ -301,7 +303,7 @@ describe('Polling Pix status', () => {
     ])
 
     const req = new NextRequest(
-      'http://localhost/api/subscription/checkout/pix/status?paymentId=pay_poll_001',
+      `http://localhost/api/subscription/checkout/pix/status?paymentId=pay_poll_001_${TEST_PREFIX}`,
     )
     const res = await getPixStatus(req)
     expect(res.status).toBe(200)
@@ -311,6 +313,9 @@ describe('Polling Pix status', () => {
     const sub = await prisma.subscription.findUnique({ where: { userId: u.id } })
     expect(sub?.status).toBe('ACTIVE')
     expect(sub?.currentPeriodEnd).not.toBeNull()
+    const dias = (sub!.currentPeriodEnd!.getTime() - Date.now()) / 86_400_000
+    expect(dias).toBeGreaterThan(27.9)
+    expect(dias).toBeLessThan(31.1)
     // ⭐ R105 (Sprint Admin 1): o 2º caminho de ativação também GUARDA o contrato — o valor COBRADO
     // (149,99 é um valor fora do catálogo → versão null declarada, preço guardado = o real).
     expect([Number(sub?.precoContratado), sub?.cicloContratado, sub?.planoCatalogoId]).toEqual([149.99, 'MONTHLY', null])

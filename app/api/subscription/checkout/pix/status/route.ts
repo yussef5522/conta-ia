@@ -14,6 +14,7 @@ import { ehPlanoId, type PlanoId } from '@/lib/planos/config'
 import { versoesDoPlano } from '@/lib/planos/catalogo'
 import { contratoNaAtivacao } from '@/lib/planos/contrato'
 import { parseExternalReference } from '@/lib/asaas/webhook'
+import { ativarPeloCheckout } from '@/lib/cobranca/checkout'
 
 const querySchema = z.object({
   paymentId: z.string().min(5),
@@ -50,46 +51,26 @@ export async function GET(request: NextRequest) {
 
   // Confirmado: ativa subscription
   if (isPaymentConfirmed(payment.status)) {
-    // Decode externalReference pra pegar plan/ciclo/dias
-    const ref = payment.externalReference ?? ''
-    const matchPlan = ref.match(/plan:([^|]+)/)
-    const matchCiclo = ref.match(/ciclo:([^|]+)/)
-    const matchDias = ref.match(/dias:(\d+)/)
-    const planId = (matchPlan?.[1] ?? 'inteligencia') as PlanoId
-    const dias = matchDias ? parseInt(matchDias[1], 10) : 30
-    const currentPeriodEnd = new Date(Date.now() + dias * 24 * 60 * 60 * 1000)
-
-    // ⭐⭐ R105 — GRANDFATHERING (Sprint Admin 1, 02/12/2026). Este é o 2º caminho de ATIVAÇÃO (o 1º é
-    // o webhook): os dois gravam o contrato pela MESMA decisão (`contratoNaAtivacao`). Sem isto, o
-    // polling trocava o `planId` e deixava o preço do plano VELHO no registro — e o webhook, vendo
-    // "mesmo plano com preço", não corrigia mais.
+    // ⭐⭐ Sprint Admin 3 (07/12/2026) — a MESMA porta do webhook (`ativarPeloCheckout`): o mesmo paymentId
+    // ativa UMA vez. Antes o polling dava 30 dias e o webhook somava +1 mês em cima (dois ciclos por um Pix).
+    // ⭐ R105 — o contrato (grandfathering) segue pela MESMA decisão (`contratoNaAtivacao`).
     const refParsed = parseExternalReference(payment.externalReference)
-    let contrato: ReturnType<typeof contratoNaAtivacao> = null
     const atual = await prisma.subscription.findUnique({
       where: { userId: sessionUser.sub },
-      select: { planId: true, precoContratado: true, cicloContratado: true, status: true },
+      select: { id: true, planId: true, precoContratado: true, cicloContratado: true, status: true },
     })
-    if (atual && atual.status !== 'GRANTED' && refParsed && ehPlanoId(refParsed.planId)) {
-      contrato = contratoNaAtivacao(
-        atual,
-        { planId: refParsed.planId, ciclo: refParsed.ciclo },
-        payment.value,
-        await versoesDoPlano(refParsed.planId),
-        new Date(),
-      )
+    if (!atual) return NextResponse.json({ erro: 'assinatura não encontrada' }, { status: 404 })
+    let contrato: ReturnType<typeof contratoNaAtivacao> = null
+    if (atual.status !== 'GRANTED' && refParsed && ehPlanoId(refParsed.planId)) {
+      contrato = contratoNaAtivacao(atual, { planId: refParsed.planId, ciclo: refParsed.ciclo }, payment.value, await versoesDoPlano(refParsed.planId), new Date())
     }
-
-    await prisma.subscription.updateMany({
-      where: { userId: sessionUser.sub, status: { not: 'GRANTED' } },
-      data: {
-        status: 'ACTIVE',
-        planId,
-        trialEndsAt: null,
-        currentPeriodEnd,
-        // ciclo registrado via reference no Asaas (3C webhook usará)
-        ...(contrato ?? {}),
-      },
-    })
+    const planId: PlanoId | null = refParsed && ehPlanoId(refParsed.planId) ? refParsed.planId : null
+    const r = await prisma.$transaction((tx) => ativarPeloCheckout(tx, {
+      subscriptionId: atual.id, paymentId: parsed.data.paymentId, valor: Number(payment.value ?? 0), forma: 'PIX',
+      ciclo: refParsed?.ciclo ?? 'MONTHLY', planId, origem: 'CHECKOUT_PIX', por: 'checkout:pix-status', agora: new Date(), contrato,
+    }))
+    const sub = await prisma.subscription.findUnique({ where: { id: atual.id }, select: { currentPeriodEnd: true } })
+    const currentPeriodEnd = r.ativou ? r.periodoFim : sub?.currentPeriodEnd ?? new Date()
 
     return NextResponse.json({
       status: 'CONFIRMED',

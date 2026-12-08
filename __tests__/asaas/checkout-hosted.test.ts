@@ -45,16 +45,13 @@ describe('createHostedCheckout', () => {
         cancelUrl: 'https://app.caixaos.com.br/assinar?cancel=1',
         expiredUrl: 'https://app.caixaos.com.br/assinar?expired=1',
       },
-      subscription: {
-        cycle,
-        nextDueDate: '2026-05-31',
-        endDate: '2031-05-31',
-      },
-      externalReference: 'user:abc|plan:inteligencia|ciclo:MONTHLY',
+      externalReference: `user:abc|plan:inteligencia|ciclo:${cycle}`,
     }
   }
 
-  test('payload sempre tem chargeTypes:RECURRENT + billingTypes:CREDIT_CARD', async () => {
+  // ⭐ Sprint Admin 3 (07/12/2026): AVULSO (DETACHED) — o próximo ciclo é emitido pela NOSSA régua; se o
+  // Asaas também cobrasse (RECURRENT), seria cobrança em dobro.
+  test('payload sempre tem chargeTypes:DETACHED + billingTypes:CREDIT_CARD, sem assinatura no Asaas', async () => {
     const fetchSpy = mockFetch({ id: 'chk_001' })
     await createHostedCheckout(buildInput('MONTHLY'), {
       env: ENV_SANDBOX,
@@ -64,11 +61,11 @@ describe('createHostedCheckout', () => {
     expect(call[0]).toBe('https://api-sandbox.asaas.com/v3/checkouts')
     const reqBody = JSON.parse(call[1].body as string)
     expect(reqBody.billingTypes).toEqual(['CREDIT_CARD'])
-    expect(reqBody.chargeTypes).toEqual(['RECURRENT'])
-    expect(reqBody.subscription.cycle).toBe('MONTHLY')
+    expect(reqBody.chargeTypes).toEqual(['DETACHED'])
+    expect(reqBody.subscription).toBeUndefined()
   })
 
-  test('ciclo YEARLY → subscription.cycle YEARLY', async () => {
+  test('ciclo YEARLY viaja SÓ no externalReference (é ele que o webhook lê)', async () => {
     const fetchSpy = mockFetch({ id: 'chk_002' })
     await createHostedCheckout(buildInput('YEARLY'), {
       env: ENV_SANDBOX,
@@ -76,7 +73,8 @@ describe('createHostedCheckout', () => {
     })
     const call = (fetchSpy as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls[0]
     const reqBody = JSON.parse(call[1].body as string)
-    expect(reqBody.subscription.cycle).toBe('YEARLY')
+    expect(reqBody.subscription).toBeUndefined()
+    expect(reqBody.externalReference).toContain('ciclo:YEARLY')
   })
 
   test('🛡️ NENHUM campo de cartão no payload', async () => {

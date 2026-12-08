@@ -49,11 +49,8 @@ export interface CreateHostedCheckoutInput {
   customerData?: CheckoutCustomerData
   items: CheckoutItem[]
   callback: CheckoutCallback
-  subscription: {
-    cycle: CheckoutCycle
-    nextDueDate: string // YYYY-MM-DD
-    endDate: string // YYYY-MM-DD
-  }
+  // ⛔ Sprint Admin 3 (07/12/2026): sem `subscription` — o checkout é AVULSO (DETACHED). O ciclo seguinte
+  // é emitido pela NOSSA régua (lib/cobranca/ciclo.ts), com o token do cartão deste 1º pagamento.
   minutesToExpire?: number // 10..1440, default 30
   /**
    * ⚠️ CRÍTICO: o externalReference é como o webhook (3C) vai
@@ -91,11 +88,12 @@ export async function createHostedCheckout(
   // backends — por segurança, só inclui a chave se tiver valor.
   const body: Record<string, unknown> = {
     billingTypes: ['CREDIT_CARD'],
-    chargeTypes: ['RECURRENT'],
+    // ⭐ DETACHED (07/12): o Asaas NÃO cobra sozinho todo mês — se cobrasse, a régua emitiria em cima
+    // (cobrança em dobro). Sandbox mediu: DETACHED sem customerData → 200.
+    chargeTypes: ['DETACHED'],
     minutesToExpire: input.minutesToExpire ?? 30,
     callback: input.callback,
     items: input.items,
-    subscription: input.subscription,
     externalReference: input.externalReference,
   }
   if (input.customerData) {
