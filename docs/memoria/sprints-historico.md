@@ -6813,3 +6813,29 @@ Lei v1.2/v1.3/v1.4 (md5 4ffb6f18…, PINOS 14/14). Só tela; gate 5/5 EXIT=0.
   alteração + DRE nov/dez por grupo) md5 IDÊNTICO. Gate 5/5 ×2. Defeitos repostos: motor 4, leitor 6, tela 4 → vermelho.
 - ⚠️ "fundo do mês" na lei (−84.671 no dia 07) veio do print do dono; a série recalculada hoje dá −84.531,49 no dia 07 (porta antiga,
   não tocada).
+
+## FLUXO DE CAIXA v1.1 — R150 PAGO NÃO É VENCIDO + PELE v1.1 (09/12/2026) · commit 24fdb464 · build cUNI_OxvMpPHfFLIBok4f
+- **Lei:** `docs/fluxo-referencia-v1-1.html` (md5 b6d623af…, PINOS 12/12); a v1 saiu do repo (fica no git). Hero 30px (a PELE manda;
+  o CSS da lei diz 28px — divergência declarada).
+- **R150 = baixa SÓ NO RADAR.** Tabela nova `baixas_do_radar` (migration aditiva `20261209180000_fluxo_v1_1_baixas`, 215→216 tabelas).
+  Alvo `cartao:<card>:<YYYY-MM>` | `parcela:<id>`; origem EXTRATO (1 débito exato na janela −5/+45, automático) · CASADA (dono escolhe
+  o débito, exato ou ±3%) · DONO ("paguei ✓", só data ≤ hoje, sem débito). Únicos `ativa`/`txAtiva` = 1 viva por alvo e por débito;
+  desfazer carimba `desfeitaEm` (o rastro fica). CHECK `chk_baixas_do_radar_lei` (alvo, origem, valor>0, prova×origem, viva⇔chaves).
+  ⛔ Por que NÃO usar as pontes existentes (`isCardPayment`/`LoanInstallmentPayment`): o `whereDaDre` exclui a tx com ponte → a baixa
+  mudaria o DRE. A baixa nunca cria/edita transaction (perene: foto md5 + DRE out/nov/dez + fluxo realizado idênticos depois de
+  auto+casar+paguei+desfazer). Porta única `lib/fluxo-caixa/baixa.ts`; rota `/api/empresas/[id]/fluxo-caixa/baixas`.
+- **Tela:** painel VENCIDO com 2 portas por linha (`casar com débito →` / `paguei ✓`), conta a pagar vencida leva ao Contas a Pagar;
+  chip "baixas · N" com ⓘ do rastro e desfazer; coluna/pílula/legenda do vencido somem quando o total zera. Resto de cartão vira
+  painel "RESTO VENCIDO" com as mesmas portas. PELE: faixa índigo + céu, 5 cards régua 118px, prosa morta (subtítulo no ⓘ do título;
+  "amortização X" vira chip).
+- **Provas em prod (09/12 ~19h30):** gate 5/5 lido do log, EXIT=0. pg_dump `pre-fluxo-v1-1-baixas-20261209-152105.dump` 18.850.794 B,
+  215=215. CHECK (REGRA 13) em BEGIN/ROLLBACK: 15/15 tortos recusados, 3/3 bons, 2ª viva recusada pelo único, resíduo 0.
+  **Baixas gravadas: 0** — as 4 da Caçula sem débito exato (fat set 5.106,99 e out 8.823,71 do banco caixa: nenhum extrato
+  importado; sicredi nov 3.968,34: só fornecedor/PIX do dono ±3%; Caixa 35/37 7.093,19 (pós-fixado ~): candidato 19/11 Stone
+  7.125,46 "CAIXA ECONOMICA FEDERAL" + linha gêmea "fgts", fica pro CASAR do dono). Profit: resto 4.692,67 (ago/set/out) 0 candidatos.
+- ⚠️ **Hero da Caçula 173.159,12 → 170.163,06 no mesmo dia:** empréstimo/cartão/consórcio idênticos ao centavo; −2.996,06 só em
+  CONTAS (porta `whereContaAbertaDoRadar`, não tocada no sprint — git diff). O dono conciliou 14 contas e importou 32 linhas entre
+  17:55 e 19:26; nenhum subconjunto das 14 soma 2.996,06 → saída por outro caminho (casar/apagar) e o "antes" por id não existe.
+  Lição: foto de controle de sprint com dono ativo guarda os IDS das contas abertas, não só somas.
+- Controle antes×depois: só Caçula dez mudou (md5 6f11e8d0… → 5b89fa10…); Δ DRE dez por grupo = Σ das 28 tx novas ao centavo;
+  parcelas, faturas, pontes (81) e Profit idênticos.
