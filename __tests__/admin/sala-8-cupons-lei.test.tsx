@@ -7,6 +7,7 @@
 import { describe, expect, test, vi } from 'vitest'
 import { readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { destinoDaRotaMorta } from '@/lib/admin/rotas-mortas'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh() {}, push() {} }) }))
@@ -118,13 +119,19 @@ describe('P-8 · os links: as entradas do velho fecham', () => {
     const arquivos = [
       'app/admin/catalogo/page.tsx', 'app/admin/_salas/ui.tsx', 'app/admin/components/admin-sidebar.tsx', 'app/admin/visao/page.tsx',
       'app/admin/empresas/page.tsx', 'app/admin/empresas/lista.tsx', 'app/admin/empresas/[id]/ficha-cliente.tsx', 'app/admin/cobranca/page.tsx',
-      'app/admin/cobranca/central.tsx', 'app/admin/sala-de-cupons/sala-cupons.tsx', 'app/admin/dashboard/page.tsx', 'app/admin/clientes/page.tsx',
+      'app/admin/cobranca/central.tsx', 'app/admin/sala-de-cupons/sala-cupons.tsx', 'app/admin/clientes/page.tsx',
+      'app/admin/clientes/[userId]/page.tsx',
     ]
     const comLink = arquivos.filter((f) => /['"`]\/admin\/cupons(['"`/?#])/.test(semComentario(readFileSync(join(R, f), 'utf8'))))
     expect(comLink).toEqual([])
     expect(semComentario(readFileSync(join(R, 'app/admin/catalogo/page.tsx'), 'utf8'))).not.toMatch(/Cupons do Gerenciador/)
   })
-  test('a rota velha segue VIVA até o mini de quinta (o arquivo existe)', () => {
-    expect(existsSync(join(R, 'app/admin/cupons/page.tsx'))).toBe(true)
+  // mini 08/12 (dono dispensou o prazo de quinta): a tela velha MORREU — o pino agora cobra a morte + o destino
+  test('a rota velha morreu (git rm) e o endereço dela cai na Sala 8', () => {
+    expect(existsSync(join(R, 'app/admin/cupons'))).toBe(false)
+    expect(existsSync(join(R, 'app/api/admin/coupons'))).toBe(false)
+    for (const p of ['/admin/cupons', '/admin/cupons/novo', '/admin/cupons/cmpd1m77m00004wq4q28vx0pp']) {
+      expect(destinoDaRotaMorta(p)).toBe('/admin/sala-de-cupons')
+    }
   })
 })

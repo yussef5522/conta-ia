@@ -26,6 +26,7 @@ import { sessaoMorta } from '@/lib/auth/sessao-viva'
 import { escritaEmEmpresaSuspensa } from '@/lib/admin/suspensao'
 import { CURRENT_EMPRESA_COOKIE } from '@/lib/auth/current-empresa-cookie'
 import { gravarRastro, ACAO, origemDoPedido } from '@/lib/admin/rastro'
+import { destinoDaRotaMorta } from '@/lib/admin/rotas-mortas'
 import { prisma } from '@/lib/db'
 
 /**
@@ -128,6 +129,14 @@ export async function proxy(request: NextRequest) {
   // 1. Subdomain routing (admin.* → /admin/* + bloqueio /admin via app)
   // ============================================================
   const subAction = resolveSubdomainAction(host, pathname)
+
+  // ⛔ rotas mortas do Gerenciador antigo (mini 08/12): redirect PERMANENTE, anônimo ou logado, decidido
+  // ANTES do rewrite (o rewrite não reentra no proxy). Fora do host do admin o block-admin segue mandando.
+  if (admin && subAction.kind !== 'block-admin') {
+    const alvo = subAction.kind === 'rewrite-to-admin' ? subAction.newPathname : pathname
+    const destino = destinoDaRotaMorta(alvo)
+    if (destino) return NextResponse.redirect(new URL(destino, request.url), 308)
+  }
 
   if (subAction.kind === 'rewrite-to-admin') {
     const url = request.nextUrl.clone()

@@ -118,14 +118,6 @@ const DIVIDA_DE_HEX = new Set<string>([
   'app/admin/clientes/[userId]/page.tsx',
   'app/admin/clientes/page.tsx',
   'app/admin/components/admin-sidebar.tsx',
-  'app/admin/components/stat-card.tsx',
-  'app/admin/cupons/[id]/coupon-actions.tsx',
-  'app/admin/cupons/[id]/page.tsx',
-  'app/admin/cupons/components/new-coupon-button.tsx',
-  'app/admin/cupons/novo/coupon-form.tsx',
-  'app/admin/cupons/novo/page.tsx',
-  'app/admin/cupons/page.tsx',
-  'app/admin/dashboard/page.tsx',
   'app/admin/layout.tsx',
   'app/admin/login/login-form.tsx',
   'app/admin/login/page.tsx',
@@ -230,8 +222,8 @@ describe('⭐⭐⭐ a catraca do hex cravado', () => {
   it('⭐ a dívida de 14/10 tem o tamanho que foi medido', () => {
     expect(
       DIVIDA_DE_HEX.size,
-      'medida em 113 (14/10) → 112 (sininho) → 109 (produção, 15/10) → 107 (componentes da contagem) → 106 (painel de produção, lei v9, 13/11) → 101 (13/11, lei R1: Por pessoa, Relatórios, placar, ações do gerente e redesignar morreram com as telas velhas) → 102 (30/11: a tela de contas de hoje mudou pra /antiga, MESMO código, sai em 07/12 e a conta volta a 101) → 101 (02/12, faxina fase 0: a tela morta /estoque/contas-a-pagar saiu do repo; a /antiga de 07/12 leva a 100) → 93 (02/12, faxina fase 0B: os 8 componentes do dashboard e do PF antigos saíram do repo; a /antiga de 07/12 leva a 92) → 84 (07/12, faxina fase 1: as 9 da tela antiga da conciliação e do contas a pagar morreram com elas — página, caixa, chassi, cards, fila, lote, menu do chip e stats)',
-    ).toBe(84)
+      'medida em 113 (14/10) → 112 (sininho) → 109 (produção, 15/10) → 107 (componentes da contagem) → 106 (painel de produção, lei v9, 13/11) → 101 (13/11, lei R1: Por pessoa, Relatórios, placar, ações do gerente e redesignar morreram com as telas velhas) → 102 (30/11: a tela de contas de hoje mudou pra /antiga, MESMO código, sai em 07/12 e a conta volta a 101) → 101 (02/12, faxina fase 0: a tela morta /estoque/contas-a-pagar saiu do repo; a /antiga de 07/12 leva a 100) → 93 (02/12, faxina fase 0B: os 8 componentes do dashboard e do PF antigos saíram do repo; a /antiga de 07/12 leva a 92) → 84 (07/12, faxina fase 1: as 9 da tela antiga da conciliação e do contas a pagar morreram com elas — página, caixa, chassi, cards, fila, lote, menu do chip e stats) → 76 (mini 08/12: o Gerenciador antigo morreu — dashboard, cupons e stat-card saíram por git rm)',
+    ).toBe(76)
     expect(TELAS.length, 'o universo varrido').toBeGreaterThan(400)
   })
 })

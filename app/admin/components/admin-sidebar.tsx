@@ -23,11 +23,10 @@ interface SidebarItem {
 }
 
 const ITEMS: SidebarItem[] = [
-  // Sprint Admin 2 (02/12): o painel novo (salas) é a porta; este Gerenciador fica 7 dias (R87)
+  // mini 08/12: o Gerenciador antigo morreu; esta barra sobrevive SÓ nas telas de usuários (/admin/clientes),
+  // a única casa de achar usuário por email e excluir usuário (LGPD) — fichadas no relatório do mini
   { href: '/admin/visao', label: 'Painel novo (salas)', icon: LayoutDashboard },
-  { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/admin/clientes', label: 'Clientes', icon: UsersIcon },
-  // R141⑤ (08/12): a entrada de Cupons é a Sala 8 — a tela velha /admin/cupons fica viva sem link até o mini de quinta
   { href: '/admin/sala-de-cupons', label: 'Cupons', icon: Ticket },
   { href: '/admin/metricas', label: 'Métricas', icon: BarChart3, comingSoon: true },
 ]
@@ -78,9 +77,7 @@ export function AdminSidebar({ gerenciadorName }: { gerenciadorName: string }) {
       <nav className="flex-1 px-2 py-3">
         {ITEMS.map((item) => {
           const active =
-            pathname === item.href ||
-            (item.href !== '/admin/dashboard' &&
-              pathname.startsWith(item.href + '/'))
+            pathname === item.href || pathname.startsWith(item.href + '/')
           return (
             <Link
               key={item.href}

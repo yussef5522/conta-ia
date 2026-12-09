@@ -119,7 +119,7 @@ describe('4.1 — R95: as 9 funções do Gerenciador atravessam VIVAS (endereço
     'trocar email': ['app/api/admin/salas/usuarios/[id]/socorro/route.ts', 'app/api/admin/clientes/[userId]/email/route.ts'],
     'excluir (OWNER)': ['app/api/admin/salas/empresas/[id]/excluir/route.ts', 'app/api/admin/clientes/[userId]/route.ts'],
     'health do Asaas': ['app/api/admin/asaas/health/route.ts', 'app/admin/_salas/saude.tsx'],
-    'dashboard de contagens': ['app/admin/visao/page.tsx', 'app/admin/dashboard/page.tsx'],
+    'dashboard de contagens': ['app/admin/visao/page.tsx'],
   }
   test('toda função da lei tem endereço, e todo endereço existe', () => {
     const script = LEI.split('<script>').pop()!

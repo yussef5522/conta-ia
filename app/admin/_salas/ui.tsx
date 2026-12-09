@@ -32,7 +32,7 @@ export function Cockpit({ ativa, dono, children }: { ativa: 'Visão' | 'Empresas
           )}
         </nav>
         <span className={s.who}>
-          logado: <b>{dono} · OWNER</b> · <Link href="/admin/dashboard" className={s.velho}>Gerenciador antigo</Link>
+          logado: <b>{dono} · OWNER</b> · <Link href="/admin/clientes" className={s.velho}>Usuários (tela antiga)</Link>
         </span>
       </div>
       <div className={s.inner}>{children}</div>
