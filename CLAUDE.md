@@ -166,6 +166,12 @@ retry só cartão, na MESMA fatura; D+15 suspende `sistema:cobranca` e só isso 
 **v3 (R141, 08/12):** Cupons = Sala 8 `/admin/sala-de-cupons`. Resgate = UMA porta (`redeemCoupon`: resgate+efeito na assinatura+rastro, 1 tx, awaitado; sem TRIAL não gasta). Benefício entra em fatura SÓ por `beneficiosDaAssinatura` (cupom com plano só no plano); duração ancora no 1º ciclo PAGO; checkout = `decidirCheckout` (0 → `ativarSemGateway`, CORTESIA); contrato guarda o CHEIO (`|cheio:`).
 (a fatura copia); estorno REABRE, nunca cancela; cliente lê `lerCobrancaDoCliente` (tela do suspenso paga a que SUSPENDEU).
 
+**VENDAS 1 (R142–R146, 08/12)** — lei `docs/vendas-referencia-v1.html`. A DONA ÚNICA é a `VendaDiaria`: o PDV grava por UMA porta
+(`lib/vendas/venda-do-pdv.ts`, origem PDV, dentro do `gravarVenda`; Suit = meio do pagamento, XLS = OUTRO); recompute só recria EXTRATO_INFERIDO;
+leitura por `lerDiasDeVenda` (vendido = PDV > extrato~ + MANUAL; recebido = extrato; bloco conta 1× no mês em que começa) — tela, Mesa e margem.
+Meio = categoria → regra da conta (`lib/vendas/meio.ts`, prazo segue a regra). Perfil na tela: PRÉVIA declarada e conferida no servidor + rastro.
+"Receitas" dos relatórios = `whereDaDre` + grupos de receita; sem categoria → "dar nome ⚠". ⛔ Unique de VendaDiaria FICHADA (6 dup bloco×dia).
+
 **VITEST EM SÉRIE (07/12)** — 2 rodadas simultâneas se apagam (o teardown global remove as empresas da OUTRA): vermelho de integração com rodada concorrente não é atribuível. Faxina: `sprints-historico.md` (07/12).
 
 **REGRA 1** teste que falha antes e passa depois · **REGRA 2** feature só está pronta se o

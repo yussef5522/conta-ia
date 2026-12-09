@@ -6725,3 +6725,25 @@ categoria e o `PEDE_CATEGORIA` morria sem porta (beco desde a v5).
 
 ### realocado do CLAUDE.md (08/12/2026 — era história, não regra viva)
 - **Recente (30/06-01/07):** Redesign Sócios Mercury/Ramp (nomenclatura "Retirada" nunca "Ponte") · Fluxo unificado retirada (aba "Retiradas pendentes" + convite pós-categorização) · CategoryCombobox unificado 14/16 telas · UI parear transferências (`/transferencias/parear` expõe `POST /api/transferencias/pair-pendentes` Sprint 1.7) · dashboard-summary aceita `?mes=` + fallback auto-detect último mês com dados · placeholder Fase B.3 conciliação vira link útil.
+
+## Sprint VENDAS 1 — R142–R146 (08/12/2026) · commits 3dd3d299 + 0b5a8cc8
+
+Lei `docs/vendas-referencia-v1.html` (md5 5705346a…, pinos 13/13). Deploy 2× gate 5/5 EXIT=0. pg_dump
+`/var/backups/conta-ia/pre-vendas1-20261208-205406.dump` 18.725.388 bytes · 215 tabelas → 215 (sem migration).
+
+- **Provas em prod (read-only, funções reais):** Caçula nov VENDEU 522.387,73 · caiu 565.397,92 · −11,98% vs out 593.475,12 ·
+  PIX 260.373,14 / cartão 183.371,91 / dinheiro 78.642,68 · ponte PDV 556.268,27 −33.880,54 = 522.387,73 +59.318,05 −16.307,86 = 565.397,92.
+  Margem "Vendeu" = tela nos 4 recortes. Hoje ao vivo = Suit (6.346,11 · 118 pedidos · por hora idêntico).
+  R146: Caçula nov Receitas 1.184.081,06 → 564.790,92 (= DRE compet.; 608.600 fora); Profit 208.455,58 → 130.730,59 + "dar nome ⚠" 1×129,90.
+- **Backfill Profit (autorizado pelo dono, via recompute):** as linhas com PIX eram TODAS mistas (nov 3, jul 20) — "só o campo meio" era
+  impossível. 40 → 63 linhas; nov 130.730,59 = cartão 127.235,23 + PIX 3.495,36; jul 93.921,13 + 20.081,65; 770 vínculos com o mesmo
+  dia/valor/origem/tipo (diff fora do meio = 0); outras empresas intocadas (362 linhas, soma e max(updatedAt) iguais).
+- **Achado na prova:** Profit (sem PDV) tinha 19 "importar ⚠" falsos → `empresaTemPdv` no `montarDias` (0b5a8cc8).
+- **Decisões:** XLS sem meio = 1 linha OUTRO; Suit reparte o valor do pedido na proporção dos pagamentos DELE (142 pedidos de 05/12
+  têm pagamento > pedido — o tipo vale, o valor não); bloco do fds entra no vendido 1× no mês em que começa; casa e cascata da margem
+  usam a mesma `sobraDaVenda`; selo banco×PDV = BATE só ao centavo, senão "difere N%".
+- **Fichados:** unique (companyId,dataCompetencia,meio,tipo) — 6 grupos dup em prod (bloco × dia único, Caçula PIX); dias de PDV
+  anteriores a 09/12 sem linha PDV (passado não se reprocessa → tela mostra o extrato ~ neles); linha de chegada diária da margem ainda
+  soma PDV-produtos; Categorias DESPESA/TODOS ainda crus; taxa esperada por meio; PDV Profit; feriados municipais.
+  Vermelhos PRÉ-EXISTENTES (vermelhos com o stash): laco "dia que já tem arquivo", contas-bate R98, cartao-encerrado-quitacao (4).
+  ⛔ SEGURANÇA: `scripts/sprint13-smoke-pos-fix.mjs` tem a senha do dono em texto puro, versionada.
