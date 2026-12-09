@@ -6794,3 +6794,22 @@ Lei v1.2/v1.3/v1.4 (md5 4ffb6f18…, PINOS 14/14). Só tela; gate 5/5 EXIT=0.
   as salas 307→login · bundle: 0 ref no static, 0 rota morta no manifesto, a única ref no server é a tabela do proxy ·
   suíte 11 vermelhos = 7 perenes (idênticos no HEAD limpo) + 4 tremidos de dado (verdes isolados, nenhum toca o mini) · tsc 0 ·
   defeito reposto: D1 (sem redirect) 12 vermelhos, D2 (prefixo guloso) 1, D4 (admin vaza no app) 1, pino Sala 8 1.
+
+## FLUXO DE CAIXA v1 — O RADAR DE TUDO QUE VEM (R147–R149, 08→09/12/2026) · commits 8df9a860 + 08437fed
+- **Origem:** campanha do dono 08/12 23:03 ("a visão de TUDO que tem pra pagar"), dossiê 23:13, lei aprovada 23:24
+  (`docs/fluxo-referencia-v1.html`, md5 c45cc522…, PINOS 10/10).
+- **Motor** `lib/fluxo-caixa/radar-de-tudo.ts`: as 4 fontes, cada uma pela porta dona — contas por `whereContaAbertaDoRadar`
+  (EXTRAÍDO de `lib/contas-pagar/radar.ts`: os dois radares leem pelo mesmo where; teste de equivalência nos 7 dias), empréstimo
+  payment − paidTotal com status ≠ PAID (a PAGA legada 1:1 não tem paidTotal — só o status a tira), cartão por `lerCarteira`,
+  consórcio pela regra pulando o mês com aporte. Soma em CENTAVOS. ★ = semana do MAIOR compromisso isolado (não a de maior total:
+  14–20/12 tem 81k, a bomba é 11–17/01 pelo 33.771,47 do 608k).
+- ⛔ **CICATRIZ medida em prod 6 min após o 1º deploy:** futura de cartão com vencimento passado caía no VENCIDO. A Profit tem 1
+  fatura antiga registrada → a carteira chama as parcelas ago–out sem baixa de "futuras pelo ciclo". Futura é PISO, não fato: a
+  vencida vira o AVISO "resto de cartão" (4.692,67). A fixture de teste não tinha fatura nenhuma — não reproduzia o formato real.
+- **R149:** chips saem de `contasDeCaixaComSaldo` (ganhou name/isActive); inativa só com saldo; INVESTMENT em chip "bolso" fora da soma.
+- **Provas em prod** (sonda tsx read-only: `options=-c default_transaction_read_only=on`, SHOW=on, UPDATE…WHERE false recusado):
+  Caçula = todos os números de ouro ao centavo (173.159,12 · 96.326,96 · vencido 24.992,23 · ter 15 28.589,57 · semanas Σ 269.486,08 ·
+  ★ 11–17/01 · se nada −214.709,04/−245.974,31 · 11 de 15 ~ · Σ chips = −72.815,19). Controle antes×depois (contagens + última
+  alteração + DRE nov/dez por grupo) md5 IDÊNTICO. Gate 5/5 ×2. Defeitos repostos: motor 4, leitor 6, tela 4 → vermelho.
+- ⚠️ "fundo do mês" na lei (−84.671 no dia 07) veio do print do dono; a série recalculada hoje dá −84.531,49 no dia 07 (porta antiga,
+  não tocada).
