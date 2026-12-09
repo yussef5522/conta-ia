@@ -1,5 +1,5 @@
 /**
- * ⭐⭐⭐ R147/R148 — O RADAR DE TUDO contra a LEI (`docs/fluxo-referencia-v1.html`).
+ * ⭐⭐⭐ R147/R148 — O RADAR DE TUDO contra a LEI (`docs/fluxo-referencia-v1-1.html`).
  *
  * ⛔ ARQUIVO DE REFERÊNCIA = LEI: este guard ABRE o arquivo-lei, tira o objeto `OURO` do <script> dele e
  * confere o motor número a número. A fixture são os itens REAIS do dossiê (prod read-only, 08/12 23:13),
@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { montarRadarDeTudo, rotuloDaSemana, fimDaJanela, nomeCurto, type ItemDoRadar, type Fonte } from '../radar-de-tudo'
 
-const LEI = readFileSync(join(process.cwd(), 'docs/fluxo-referencia-v1.html'), 'utf8')
+const LEI = readFileSync(join(process.cwd(), 'docs/fluxo-referencia-v1-1.html'), 'utf8')
 const script = LEI.slice(LEI.lastIndexOf('<script>'))
 const OURO = new Function(`return ${script.match(/const OURO = (\{[\s\S]*?\});\n/)![1]}`)() as {
   saldoHoje: number

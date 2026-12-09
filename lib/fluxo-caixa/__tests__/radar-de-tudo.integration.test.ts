@@ -166,11 +166,15 @@ describe('⭐ R149 — os chips e o SALDO HOJE na mesma régua', () => {
 
 describe('os avisos de estado', () => {
   it('A: extrato de dezembro presente e cartão com fatura → nenhum aviso', async () => {
-    expect((await lerTelaDoFluxo(A, {}, AGORA, db)).avisos).toEqual({ restoDeCartaoVencido: null, extratoAte: null })
+    expect((await lerTelaDoFluxo(A, {}, AGORA, db)).avisos).toEqual({ restoDeCartaoVencido: null, extratoAte: null, resto: [] })
   })
   it('B: extrato parado em 30/11 + resto de cartão 390 (os dois caminhos; a cancelada fora) — NUNCA no VENCIDO; só a conta DELA (999) no radar', async () => {
     const t = await lerTelaDoFluxo(B, {}, AGORA, db)
-    expect(t.avisos).toEqual({ restoDeCartaoVencido: 390, extratoAte: '2026-11-30' })
+    expect({ restoDeCartaoVencido: t.avisos.restoDeCartaoVencido, extratoAte: t.avisos.extratoAte }).toEqual({ restoDeCartaoVencido: 390, extratoAte: '2026-11-30' })
+    // R150 — o mesmo resto, POR cartão+mês (cada pedaço baixável): Σ = o aviso, ao centavo
+    expect(t.avisos.resto.map((i) => [i.quem, i.vence, i.valor])).toEqual([
+      ['fatura nubank · ago', '2026-08-08', 40], ['fatura caixa · set', '2026-09-15', 200], ['fatura caixa · out', '2026-10-15', 150],
+    ])
     expect(t.radar.vencido.porFonte.cartao).toBe(0)
     expect(t.radar.esteMes.porFonte).toEqual({ conta: 999, emprestimo: 0, cartao: 0, consorcio: 0 })
   })

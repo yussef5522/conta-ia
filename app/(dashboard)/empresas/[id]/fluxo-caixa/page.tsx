@@ -76,6 +76,19 @@ export default function FluxoDeCaixaPage({ params }: { params: Promise<{ id: str
     return rotulo
   }, [id, carregar])
 
+  // ⭐ R150② — o CASAMENTO AUTOMÁTICO: a leitura só MEDE (prova única e exata); a gravação é aqui, pela porta
+  // da baixa, uma vez por leitura que achou prova. Vários ou nenhum exato → candidato pro clique do dono.
+  const reler = useCallback(() => { void carregar(true) }, [carregar])
+  const provaUnica = data?.baixas?.comProvaUnica ?? 0
+  useEffect(() => {
+    if (provaUnica <= 0) return
+    let vivo = true
+    postar(`/api/empresas/${id}/fluxo-caixa/baixas`, { acao: 'AUTOMATICO' })
+      .then((r) => { if (vivo && r?.baixadas?.length) void carregar(true) })
+      .catch(() => {})
+    return () => { vivo = false }
+  }, [provaUnica, id, carregar])
+
   const exportar = useCallback(() => {
     if (!data) return
     const linhas: unknown[][] = []
@@ -87,5 +100,5 @@ export default function FluxoDeCaixaPage({ params }: { params: Promise<{ id: str
   if (erro) return <p className="text-sm" style={{ color: 'var(--emp-ros)' }}>{erro}</p>
   if (!data) return <p className="flex items-center gap-2 py-16 text-[14px]" style={{ color: 'var(--emp-ink2)' }}><Loader2 className="h-4 w-4 animate-spin" /> lendo o dinheiro do mês…</p>
 
-  return <TelaDoFluxoV1 d={data} mesesOpcoes={mesesOpcoes} onMes={setMes} onConta={setConta} onExportar={exportar} resolver={resolver} />
+  return <TelaDoFluxoV1 d={data} empresaId={id} onMudou={reler} mesesOpcoes={mesesOpcoes} onMes={setMes} onConta={setConta} onExportar={exportar} resolver={resolver} />
 }

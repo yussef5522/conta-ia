@@ -19,6 +19,7 @@ import {
 import { serieDeSaldo, contasDeCaixaComSaldo } from '@/lib/balance/serie-de-saldo'
 import { lerItensDoRadar, lerEntraPorDiaDaSemana, montarRadarDeTudo, fimDaJanela, type RadarDeTudo, type AvisosDoRadar, type EntraDoDia } from './radar-de-tudo'
 import { montarFila, type CategoriaDaCasa } from './fila'
+import { casarComProvaUnica, lerBaixas, type BaixaDoRastro } from './baixa'
 import {
   fundoEHoje, r2, textoForaDaConta,
   type ForaDaConta, type ItemDaFila, type PontoDaCurva,
@@ -60,6 +61,8 @@ export interface TelaDoFluxo {
   /** R147/R148 — o radar de tudo que vem (sempre a empresa inteira, a partir de hoje) */
   radar: RadarDeTudo
   avisos: AvisosDoRadar
+  /** R150 — o rastro das baixas (vivas primeiro; o ⓘ e o DESFAZER leem daqui) + quantas têm prova única */
+  baixas: { lista: BaixaDoRastro[]; comProvaUnica: number }
   /** R148③ — o "entra ~": média por dia da semana (null = não deu pra ler; [] = sem amostra) */
   entra: EntraDoDia[] | null
   fila: ItemDaFila[]
@@ -178,6 +181,12 @@ export async function lerTelaDoFluxo(
     lerEntraPorDiaDaSemana(companyId, hoje, db).catch(() => null),
   ])
   const radar = montarRadarDeTudo(doRadar.itens, hoje, caixa.saldoAgora)
+  // R150 — as baixas (rastro + desfazer) e quantas têm PROVA ÚNICA esperando o casamento automático (só mede aqui:
+  // a leitura nunca grava — a tela chama a porta de gravar)
+  const [baixasLidas, medida] = await Promise.all([
+    lerBaixas(companyId, db),
+    casarComProvaUnica(companyId, hoje, db, { gravar: false }),
+  ])
   const daReceita = doMes.filter((l) => conta(l) && l.type === 'CREDIT' && l.dreGroup === 'RECEITA_BRUTA')
 
   return {
@@ -199,6 +208,7 @@ export async function lerTelaDoFluxo(
     serie: serieMensal(linhas, meses, agora),
     saidas: fluxo.saidas, entradas: fluxo.entradas,
     radar, avisos: doRadar.avisos, entra,
+    baixas: { lista: baixasLidas, comProvaUnica: medida.baixadas.length },
     fila,
     categorias: catsDb.map((c) => ({ id: c.id, nome: c.name, tipo: c.type })),
   }

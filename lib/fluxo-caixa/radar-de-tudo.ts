@@ -1,5 +1,5 @@
 /**
- * ⭐⭐⭐ R147/R148 — O RADAR DE TUDO QUE VEM (08/12/2026, lei `docs/fluxo-referencia-v1.html`).
+ * ⭐⭐⭐ R147/R148 — O RADAR DE TUDO QUE VEM (08/12/2026, lei `docs/fluxo-referencia-v1-1.html`).
  *
  * A visão única do que tem pra pagar: as 4 FONTES lidas direto, cada uma pela porta dona dela —
  *   ⓐ contas → `whereContaAbertaDoRadar` (o MESMO where do radar do Contas a Pagar);
@@ -23,6 +23,8 @@ import { lerCarteira } from '@/lib/credit-card-pj/carteira'
 import { datasDoCiclo, INICIO_DO_MODULO } from '@/lib/credit-card-pj/ciclo'
 import { lerDiasDeVenda } from '@/lib/vendas/leitura-das-vendas'
 import { mediaPorDiaDaSemana, MIN_AMOSTRAS_DO_DIA } from '@/lib/vendas/dia-a-dia'
+import { baixasAtivas } from './baixa'
+import { alvoDoItem, sobraDepoisDaBaixa } from './alvo-da-baixa'
 
 export const RADAR_LE_E_NUNCA_GRAVA = true as const
 export const DIAS_DO_RADAR = 14
@@ -171,6 +173,8 @@ const primeira = (s: string) => s.trim().split(/\s+/)[0] ?? s
 export interface AvisosDoRadar {
   /** parcelas de cartão de meses que já passaram, sem fatura importada e sem baixa (a Profit: 4.692,67) */
   restoDeCartaoVencido: number | null
+  /** R150 — o mesmo resto, por cartão+mês (cada pedaço é baixável na MESMA régua do vencido) */
+  resto: ItemDoRadar[]
   /** a última data de extrato das contas de banco — null quando o mês corrente já tem extrato */
   extratoAte: string | null
 }
@@ -188,7 +192,7 @@ export async function lerItensDoRadar(
   db: PrismaClient = prismaPadrao,
 ): Promise<{ itens: ItemDoRadar[]; avisos: AvisosDoRadar }> {
   const ateDt = new Date(`${ate}T23:59:59.999Z`)
-  const [contas, parcelas, carteira, contratos, ultimoExtrato] = await Promise.all([
+  const [contas, parcelas, carteira, contratos, ultimoExtrato, baixas] = await Promise.all([
     // ⓐ contas: o where do radar do Contas a Pagar (porta única)
     db.transaction.findMany({
       where: { AND: [whereContaAbertaDoRadar(companyId), { dueDate: { not: null, lte: ateDt } }] },
@@ -211,7 +215,14 @@ export async function lerItensDoRadar(
       where: { bankAccount: { companyId, accountType: { notIn: ['CASH', 'INVESTMENT'] } }, lifecycle: 'EFFECTED' },
       _max: { date: true },
     }),
+    // R150 — as baixas vivas (PAGO NÃO É VENCIDO): a sobra é o que o radar ainda mostra
+    baixasAtivas(companyId, db),
   ])
+  /** o valor do item depois da baixa viva do alvo dele (0 = pago, some) */
+  const vivo = (id: string, valor: number) => {
+    const alvo = alvoDoItem(id)
+    return alvo ? sobraDepoisDaBaixa(valor, baixas.get(alvo)) : valor
+  }
 
   const itens: ItemDoRadar[] = []
   for (const t of contas) {
@@ -222,7 +233,7 @@ export async function lerItensDoRadar(
     })
   }
   for (const p of parcelas) {
-    const valor = r2(Math.max(0, p.payment - (p.paidTotal ?? 0)))
+    const valor = vivo(`parcela:${p.id}`, r2(Math.max(0, p.payment - (p.paidTotal ?? 0))))
     if (valor <= 0.005) continue
     const k = p.loan.principal >= 1000 ? ` ${Math.floor(p.loan.principal / 1000)}k` : ''
     itens.push({
@@ -241,27 +252,35 @@ export async function lerItensDoRadar(
     })
     for (const p of previstas) previstasPorCartao.set(p.cardId, [...(previstasPorCartao.get(p.cardId) ?? []), p])
   }
-  let restoCents = 0
+  const restoPor = new Map<string, ItemDoRadar>()
+  const noResto = (cartao: { id: string; name: string }, mes: string, vence: string, valor: number, href: string) => {
+    const id = `futura:${cartao.id}:${mes}`
+    const cur = restoPor.get(id)
+    if (cur) cur.valor = r2(cur.valor + valor)
+    else restoPor.set(id, { id, fonte: 'cartao', vence, valor: r2(valor), quem: `fatura ${cartao.name.trim()} · ${mesCurto(mes)}`, curto: `fatura ${primeira(cartao.name)}`, estimado: false, href })
+  }
   for (const cartao of carteira.cartoes) {
     const href = `/empresas/${companyId}/cartoes/${cartao.id}`
     for (const f of cartao.faturas) {
       // a régua do `fechadasNaoPagas` da carteira: desde o marco, fechada ou parcial, com saldo devedor
       if (f.mes < INICIO_DO_MODULO || (f.estado !== 'fechada' && f.estado !== 'parcial') || f.falta <= 0.005) continue
-      itens.push({ id: `fatura:${cartao.id}:${f.mes}`, fonte: 'cartao', vence: f.vencimento, valor: r2(f.falta), quem: `fatura ${cartao.name.trim()} · ${mesCurto(f.mes)}`, curto: `fatura ${primeira(cartao.name)}`, estimado: false, href })
+      const falta = vivo(`fatura:${cartao.id}:${f.mes}`, r2(f.falta))
+      if (falta <= 0.005) continue
+      itens.push({ id: `fatura:${cartao.id}:${f.mes}`, fonte: 'cartao', vence: f.vencimento, valor: falta, quem: `fatura ${cartao.name.trim()} · ${mesCurto(f.mes)}`, curto: `fatura ${primeira(cartao.name)}`, estimado: false, href })
     }
     for (const fut of cartao.futurasPorMes) {
       if (fut.valor <= 0.005) continue
       const vence = datasDoCiclo(fut.mes, cartao.closingDay, cartao.dueDay).vencimento
       // ⛔ futura é PISO, não fato: a que já passou do vencimento sem fatura importada é RESTO PARADO (aviso de
       // estado), nunca VENCIDO — medido na Profit em 08/12 (1 fatura antiga + parcelas de ago–out sem baixa)
-      if (vence < hoje) { restoCents += c(fut.valor); continue }
+      if (vence < hoje) { noResto(cartao, fut.mes, vence, fut.valor, href); continue }
       if (vence > ate) continue
       itens.push({ id: `futura:${cartao.id}:${fut.mes}`, fonte: 'cartao', vence, valor: r2(fut.valor), quem: `fatura ${cartao.name.trim()} · ${mesCurto(fut.mes)}`, curto: `fatura ${primeira(cartao.name)}`, estimado: false, href })
     }
     // o resto parado: parcela de mês que já passou, sem fatura importada nem baixa — a carteira não a vê
     const comFatura = new Set(cartao.faturas.map((f) => f.mes))
     for (const p of previstasPorCartao.get(cartao.id) ?? []) {
-      if (p.mes < cartao.aberta.mes && !comFatura.has(p.mes)) restoCents += c(p.valor)
+      if (p.mes < cartao.aberta.mes && !comFatura.has(p.mes)) noResto(cartao, p.mes, datasDoCiclo(p.mes, cartao.closingDay, cartao.dueDay).vencimento, p.valor, href)
     }
   }
   for (const k of contratos) {
@@ -278,11 +297,18 @@ export async function lerItensDoRadar(
     }
   }
 
+  // R150 — o resto também desconta a baixa viva (a MESMA régua do vencido)
+  const resto = [...restoPor.values()]
+    .map((i) => ({ ...i, valor: vivo(i.id, i.valor) }))
+    .filter((i) => i.valor > 0.005)
+    .sort((a, b) => (a.vence < b.vence ? -1 : 1))
+  const restoCents = resto.reduce((s, i) => s + c(i.valor), 0)
   const ultimo = ultimoExtrato._max.date ? ultimoExtrato._max.date.toISOString().slice(0, 10) : null
   return {
     itens,
     avisos: {
       restoDeCartaoVencido: restoCents > 0 ? r(restoCents) : null,
+      resto,
       extratoAte: ultimo && ultimo < `${hoje.slice(0, 7)}-01` ? ultimo : null,
     },
   }

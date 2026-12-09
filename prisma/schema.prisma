@@ -126,6 +126,7 @@ model SavedView {
 }
 
 model Company {
+  baixasDoRadar        BaixaDoRadar[]
   chequeEspecialRegras ChequeEspecialRegra[]
   id                   String                @id @default(cuid())
   cnpj                 String                @unique
@@ -6368,4 +6369,39 @@ model ChequeEspecialRegra {
   @@unique([bankAccountId, padrao])
   @@index([companyId])
   @@map("cheque_especial_regras")
+}
+
+// ⭐⭐ R150 (09/12/2026, lei docs/fluxo-referencia-v1-1.html) — PAGO NÃO É VENCIDO: a BAIXA do radar.
+// Declara que um vencido (fatura de cartão ou parcela de empréstimo) foi PAGO — com PROVA (a linha do
+// extrato) ou pelo dono (pago por fora, com data). ⛔ NUNCA cria nem edita transaction, NUNCA entra em
+// DRE/caixa (R147④: o débito que pagou já saiu no mês em que saiu). Por isso NÃO usa as pontes do
+// cartão (`paidInvoiceMonth`) nem a do empréstimo (`loan_installment_payments`): as duas RECLASSIFICAM
+// a transaction no DRE e no fluxo (where-da-dre: `loanInstallmentPayments: none`). O vínculo contábil
+// (encargos, ponte da fatura) continua nas portas do Cartão e dos Empréstimos.
+// Desfazer = carimbo `desfeitaEm` (a linha fica: é o rastro). UMA viva por alvo e UMA por débito é
+// IMPOSSIBILIDADE, não disciplina: `ativa`/`txAtiva` = a chave enquanto viva, NULL quando desfeita.
+model BaixaDoRadar {
+  id          String    @id @default(cuid())
+  companyId   String
+  /// 'cartao:<cardId>:<YYYY-MM>' | 'parcela:<installmentId>'
+  alvo        String
+  /// o que estava em aberto no momento da baixa (o que cresceu depois volta a aparecer)
+  valor       Float
+  /// o dia do débito (EXTRATO/CASADA) ou o que o dono disse (DONO)
+  pagoEm      DateTime
+  /// EXTRATO = prova única automática · CASADA = o dono escolheu o débito · DONO = pago por fora
+  origem      String
+  /// a linha do extrato que prova — sem FK de propósito: a transaction nunca é tocada
+  txId        String?
+  porUserId   String?
+  criadaEm    DateTime  @default(now())
+  desfeitaEm  DateTime?
+  desfeitaPor String?
+  ativa       String?   @unique
+  txAtiva     String?   @unique
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@map("baixas_do_radar")
 }

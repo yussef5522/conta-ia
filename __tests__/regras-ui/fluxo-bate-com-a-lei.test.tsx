@@ -122,7 +122,7 @@ describe('⭐ os 18 pinos da lei contra a LIB REAL', () => {
     expect(r2(L.RENOVACAO.e + vendaPeloMotor() + 9221.24 + 6290.64)).toBe(L.TELA.in)
   })
   // P11/P12 (R69, "as próximas 4 semanas — só registro") morreram com a lib delas em 08/12: a lei v1
-  // (`docs/fluxo-referencia-v1.html`, R147) as SUBSTITUIU pelo radar. O que elas protegiam — o vencido
+  // (`docs/fluxo-referencia-v1-1.html`, R147) as SUBSTITUIU pelo radar. O que elas protegiam — o vencido
   // nunca soma numa semana, a estimada leva "~" — é cobrado em `lib/fluxo-caixa/__tests__/radar-de-tudo.test.ts`.
   it('P13 o destino desconhecido grita', () => {
     const fila = L.FILA.map(itemDaLei)
@@ -206,11 +206,12 @@ const DADOS: DadosDaTela = {
     { id: 'v', fonte: 'conta', vence: '2026-11-20', valor: 42258.59, quem: 'vencida', curto: 'vencida', estimado: false, href: null },
     { id: 'p', fonte: 'emprestimo', vence: '2026-12-01', valor: 5239.92, quem: 'parcela', curto: 'parcela', estimado: true, href: null },
   ], '2026-11-28', -65759.49),
-  avisos: { restoDeCartaoVencido: null, extratoAte: null }, entra: null,
+  avisos: { restoDeCartaoVencido: null, extratoAte: null, resto: [] }, entra: null,
+  baixas: { lista: [], comProvaUnica: 0 },
   fila: FILA_REAL, categorias: [{ id: 'e', nome: 'Embalagens - Delivery', tipo: 'EXPENSE' }],
 }
 const noop = () => {}
-const HTML = renderToStaticMarkup(<TelaDoFluxoV1 d={DADOS} mesesOpcoes={['2026-11']} onMes={noop} onConta={noop} onExportar={noop} resolver={async () => 'ok'} />)
+const HTML = renderToStaticMarkup(<TelaDoFluxoV1 d={DADOS} empresaId="emp1" onMudou={noop} mesesOpcoes={['2026-11']} onMes={noop} onConta={noop} onExportar={noop} resolver={async () => 'ok'} />)
 
 describe('a tela segue a lei', () => {
   it('as seções da lei, na ordem da lei', () => {
@@ -225,7 +226,9 @@ describe('a tela segue a lei', () => {
     expect(HTML).not.toContain('As próximas 4 semanas')
     expect(HTML).toContain('R$ 505.681,91')
     expect(HTML).toContain('−18.036,26')
-    expect(HTML).toContain('61,7k viraram dívida a menos')
+    // PELE v1.1 (P12): a frase morreu — o dado vira chip "amortização 61,7k" + ⓘ
+    expect(HTML).toContain('amortização 61,7k')
+    expect(HTML).not.toContain('viraram dívida a menos')
   })
   it('R74 — a linha muda: só números e ✓ (a explicação mora no ⓘ)', () => {
     const linhaMuda = /data-fora-texto="true">([^<]*)</.exec(HTML)?.[1] ?? /data-fora-texto[^>]*>([^<]*)</.exec(HTML)?.[1]

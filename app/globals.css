@@ -870,7 +870,7 @@
    escuro #22A06B × #D45A9E. */
 :root { --flx-in: #178A5C; --flx-out: #C2418B; }
 .dark { --flx-in: #22A06B; --flx-out: #D45A9E; }
-/* ⭐⭐ --flx-* do RADAR DE TUDO — FLUXO v1 (08/12/2026, docs/fluxo-referencia-v1.html R147–R149). Claro POR VALOR
+/* ⭐⭐ --flx-* do RADAR DE TUDO — FLUXO v1 (08/12/2026, docs/fluxo-referencia-v1-1.html R147–R149). Claro POR VALOR
    da lei (o guard fluxo-v1-bate-com-a-lei abre o HTML e compara cada um); escuro = a família --emp-* do .dark.
    Cor por FONTE: contas índigo · empréstimo violeta · cartão âmbar · consórcio/cap. teal · vencido rose listrado. */
 :root {
@@ -883,7 +883,7 @@
   --flx-hero: linear-gradient(135deg,#4F46E5,#7C3AED); --flx-hero-sh: 0 10px 30px rgba(79,70,229,.35);
   --flx-hero-kl: #C7CCF4; --flx-hero-ks: #D8DCF9; --flx-hero-pill: #FFD7DF;
   --flx-escuro: linear-gradient(135deg,#10131C,#232A44); --flx-escuro-kl: #9AA3C0; --flx-escuro-ks: #A9B2CC; --flx-escuro-kv: #FCA5A5;
-  --flx-verde: linear-gradient(135deg,#E9F9F1,#D4F2E3); --flx-verde-borda: #BFE8D4; --flx-verde-kv: #0B7A55;
+  --flx-verde: linear-gradient(135deg,#E7F9F0,#CFF0DF); --flx-verde-borda: #B9E6CE; --flx-verde-kv: #0B7A55;
   --flx-sem: linear-gradient(90deg,#8EA0F0,#4F46E5); --flx-sem-bomba: linear-gradient(90deg,#FB7185,#BE123C);
   --flx-dia-aberto: linear-gradient(135deg,#FBFBFF,#F3F4FF); --flx-dia-borda: rgba(79,70,229,.3);
 }
@@ -901,6 +901,41 @@
   --flx-hero-kl: #C7CCF4; --flx-hero-ks: #D8DCF9; --flx-hero-pill: #FFD7DF;
   --flx-escuro: linear-gradient(135deg,#10131C,#232A44); --flx-escuro-kl: #9AA3C0; --flx-escuro-ks: #A9B2CC; --flx-escuro-kv: #FCA5A5;
   --flx-sem: linear-gradient(90deg,#4F46E5,#818CF8); --flx-sem-bomba: linear-gradient(90deg,#BE123C,#FB7185);
+}
+/* ⭐⭐ PELE v1.1 + R150 — FLUXO v1.1 (09/12/2026, docs/fluxo-referencia-v1-1.html). Claro POR VALOR da lei (o guard
+   abre o HTML e compara): BAND índigo no topo (--band-*), wash vivo na base (--sky-*), cards rosa do SAIU/FALTOU (fio
+   rose no FALTOU), o painel VENCIDO e as 2 portas inline (casar com débito → · paguei ✓). Escuro: a mesma família. */
+:root {
+  --band-a: #14182B; --band-b: #1F2650; --band-c: #392F6B;
+  --flx-band: linear-gradient(115deg,var(--band-a) 0%,var(--band-b) 52%,var(--band-c) 100%);
+  --flx-band-titulo: #fff; --flx-band-pill: rgba(255,255,255,.16); --flx-band-pill-borda: rgba(255,255,255,.22);
+  --flx-band-amo: rgba(255,255,255,.10); --flx-band-amo-ink: #C3C9E4;
+  --sky-a: rgba(79,70,229,.10); --sky-b: rgba(124,58,237,.08); --sky-base: #EDEFF7;
+  --flx-sky: radial-gradient(1000px 420px at 12% 120px,var(--sky-a),transparent 60%),radial-gradient(900px 400px at 88% 160px,var(--sky-b),transparent 58%),linear-gradient(180deg,#E9EBF6 0%,var(--sky-base) 430px,#EDEFF6 100%);
+  --flx-sh: 0 1px 2px rgba(16,19,28,.05),0 10px 28px rgba(37,42,80,.11);
+  --flx-verde-ks: #1F7A58;
+  --flx-rosa: linear-gradient(135deg,#FDF3F6,#FAE4EB); --flx-rosa-borda: #F3CFDA; --flx-rosa-kv: #BE123C; --flx-rosa-ks: #A8325A;
+  --flx-fio: #E11D48;
+  --flx-escuro-borda: rgba(255,255,255,.14);
+  --flx-venc-painel: linear-gradient(135deg,#FFF7F9,#FDEFF4); --flx-venc-painel-borda: rgba(190,18,60,.35);
+  --flx-casar-bg: #EEF0FD; --flx-casar-ink: #3730A3; --flx-casar-borda: #D4D9F7;
+  --flx-pago-bg: #E7F6EF; --flx-pago-ink: #0B7A55; --flx-pago-borda: #BFE8D4;
+}
+.dark {
+  --band-a: #0B0E1A; --band-b: #151A38; --band-c: #2A2352;
+  --flx-band: linear-gradient(115deg,var(--band-a) 0%,var(--band-b) 52%,var(--band-c) 100%);
+  --flx-band-titulo: #fff; --flx-band-pill: rgba(255,255,255,.12); --flx-band-pill-borda: rgba(255,255,255,.18);
+  --flx-band-amo: rgba(255,255,255,.08); --flx-band-amo-ink: #AEB6D6;
+  --sky-a: rgba(129,140,248,.10); --sky-b: rgba(167,139,250,.08); --sky-base: #0F1220;
+  --flx-sky: radial-gradient(1000px 420px at 12% 120px,var(--sky-a),transparent 60%),radial-gradient(900px 400px at 88% 160px,var(--sky-b),transparent 58%),linear-gradient(180deg,#121628 0%,var(--sky-base) 430px,#0F1220 100%);
+  --flx-sh: 0 1px 2px rgba(0,0,0,.3),0 10px 28px rgba(0,0,0,.35);
+  --flx-verde-ks: #6EE7B7;
+  --flx-rosa: linear-gradient(135deg,#2a1520,#33182a); --flx-rosa-borda: #4a2333; --flx-rosa-kv: #FB7185; --flx-rosa-ks: #F9A8C0;
+  --flx-fio: #FB7185;
+  --flx-escuro-borda: rgba(255,255,255,.14);
+  --flx-venc-painel: linear-gradient(135deg,#2a141c,#321722); --flx-venc-painel-borda: rgba(251,113,133,.35);
+  --flx-casar-bg: #1f2347; --flx-casar-ink: #C7CCF4; --flx-casar-borda: #2f356a;
+  --flx-pago-bg: #0f2e24; --flx-pago-ink: #6EE7B7; --flx-pago-borda: #1d4a3a;
 }
 .emp-hk::after { content: ""; position: absolute; right: -34px; top: -34px; width: 150px; height: 150px; border-radius: 50%; pointer-events: none }
 .emp-hk.t-ind::after { background: radial-gradient(closest-side,rgba(79,70,229,.13),transparent) }
