@@ -95,11 +95,16 @@ beforeAll(async () => {
   const pagoDez = await db.transaction.create({ data: { bankAccountId: conta.banrisul, type: 'DEBIT', amount: 500, date: dia('2026-12-02'), description: 'CONSORCIO', lifecycle: 'EFFECTED', status: 'RECONCILED', origin: 'OFX' } as never })
   await db.investmentContribution.create({ data: { contractId: cons.id, transactionId: pagoDez.id, competencia: '2026-12', valor: 500 } })
 
-  // B: cartão sem fatura importada, parcelas de set/out sem baixa (resto 350) + 1 cancelada (fora)
+  // B (o formato MEDIDO na Profit em 08/12): UMA fatura antiga registrada (jul) + parcelas de set/out sem baixa —
+  // a carteira as trata como "futuras pelo ciclo" já vencidas: resto parado 350 (a cancelada fora), nunca VENCIDO.
+  // E um 2º cartão SEM fatura nenhuma, com parcela de ago sem baixa: resto 40 pelo outro caminho.
   const cardB = await db.businessCreditCard.create({ data: { companyId: B, name: 'caixa', creditLimit: 10000, closingDay: 5, dueDay: 15 } })
+  await db.faturaCartaoPJ.create({ data: { companyId: B, cardId: cardB.id, mes: '2026-07', origem: 'IMPORT', totalDeclarado: 0 } })
   await pf(cardB.id, B, '2026-09', 200)
   await pf(cardB.id, B, '2026-10', 150)
   await pf(cardB.id, B, '2026-10', 99, { canceladaEm: dia('2026-10-20') })
+  const cardB2 = await db.businessCreditCard.create({ data: { companyId: B, name: 'nubank', creditLimit: 1000, closingDay: 1, dueDay: 8 } })
+  await pf(cardB2.id, B, '2026-08', 40)
 })
 
 afterAll(async () => {
@@ -163,9 +168,10 @@ describe('os avisos de estado', () => {
   it('A: extrato de dezembro presente e cartão com fatura → nenhum aviso', async () => {
     expect((await lerTelaDoFluxo(A, {}, AGORA, db)).avisos).toEqual({ restoDeCartaoVencido: null, extratoAte: null })
   })
-  it('B: extrato parado em 30/11 + resto de cartão 350 (a cancelada fora) — e só a conta DELA (999) no radar', async () => {
+  it('B: extrato parado em 30/11 + resto de cartão 390 (os dois caminhos; a cancelada fora) — NUNCA no VENCIDO; só a conta DELA (999) no radar', async () => {
     const t = await lerTelaDoFluxo(B, {}, AGORA, db)
-    expect(t.avisos).toEqual({ restoDeCartaoVencido: 350, extratoAte: '2026-11-30' })
+    expect(t.avisos).toEqual({ restoDeCartaoVencido: 390, extratoAte: '2026-11-30' })
+    expect(t.radar.vencido.porFonte.cartao).toBe(0)
     expect(t.radar.esteMes.porFonte).toEqual({ conta: 999, emprestimo: 0, cartao: 0, consorcio: 0 })
   })
 })

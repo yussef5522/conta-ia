@@ -252,6 +252,9 @@ export async function lerItensDoRadar(
     for (const fut of cartao.futurasPorMes) {
       if (fut.valor <= 0.005) continue
       const vence = datasDoCiclo(fut.mes, cartao.closingDay, cartao.dueDay).vencimento
+      // ⛔ futura é PISO, não fato: a que já passou do vencimento sem fatura importada é RESTO PARADO (aviso de
+      // estado), nunca VENCIDO — medido na Profit em 08/12 (1 fatura antiga + parcelas de ago–out sem baixa)
+      if (vence < hoje) { restoCents += c(fut.valor); continue }
       if (vence > ate) continue
       itens.push({ id: `futura:${cartao.id}:${fut.mes}`, fonte: 'cartao', vence, valor: r2(fut.valor), quem: `fatura ${cartao.name.trim()} · ${mesCurto(fut.mes)}`, curto: `fatura ${primeira(cartao.name)}`, estimado: false, href })
     }
