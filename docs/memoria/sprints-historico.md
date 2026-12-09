@@ -6747,3 +6747,18 @@ Lei `docs/vendas-referencia-v1.html` (md5 5705346a…, pinos 13/13). Deploy 2× 
   soma PDV-produtos; Categorias DESPESA/TODOS ainda crus; taxa esperada por meio; PDV Profit; feriados municipais.
   Vermelhos PRÉ-EXISTENTES (vermelhos com o stash): laco "dia que já tem arquivo", contas-bate R98, cartao-encerrado-quitacao (4).
   ⛔ SEGURANÇA: `scripts/sprint13-smoke-pos-fix.mjs` tem a senha do dono em texto puro, versionada.
+
+## Sprint VENDAS 1.1 — emenda do pente da tela real (08/12/2026 21:24) · commit 9e786ce4
+
+Lei v1.1 (md5 7add7872…, PINOS 14/14). Só tela/apresentação; zero escrita em banco; gate 5/5 EXIT=0.
+- **Defeito da altura (medido):** a barra somava o BLOCO sex–dom INTEIRO no 1º dia, e o balão mostrava só o dia —
+  06/11 desenhava 38.050,80 com balão 10.314,16 (e o 08/11, 16.370,89, saía menor). Idem 13/11 (60.037,85),
+  19/11 (72.746,87), 27/11 (65.929,36). Cura: rateio em centavos pelos dias do bloco (`rateioEmCentavos`,
+  `noGrafico`); altura linear base zero sem piso (`alturaDaBarra`); balão = o mesmo número.
+- **Prova em prod (read-only):** VENDEU 522.387,73 = Σ barras 522.387,73; 0 dias divergentes dos vínculos;
+  depois: 06/11 19.559,71 · 08/11 25.616,43 · 13/11 21.147,30 · 19/11 42.238,62 · 27/11 42.511,62 (★ e melhor dia).
+  Cartão do banco: +59.318,05 de out · −16.307,86 pra dez (da ponte), seta % removida.
+- Prova de pixel em Chromium (`__tests__/vendas/barras-pixel.test.ts`, componente `components/vendas/barras-do-periodo.tsx`).
+- ⚠️ "Melhor dia ★" mudou de régua: agora é a barra mais alta (com a parte do bloco, ~) — antes era só o dia único.
+- Lei com divergência interna: cabeçalho escreve os deltas compactos (59,3k), P14 e o sprint ao centavo — segui o P14.
+- Vermelhos pré-existentes (confirmados no stash): + `cupons-v3` (bomba de relógio após 21h BRT: 2093-02-21 × 22).
