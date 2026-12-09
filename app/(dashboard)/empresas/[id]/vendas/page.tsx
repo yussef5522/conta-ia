@@ -82,7 +82,6 @@ export default function VendasPage({ params }: { params: Promise<{ id: string }>
   const [erro, setErro] = useState('')
   const [dados, setDados] = useState<TelaDeVendas | null>(null)
   const [diaAberto, setDiaAberto] = useState<string | null>(null)
-  const [ponteAberta, setPonteAberta] = useState(false)
 
   const carregar = useCallback(async () => {
     setEstado('CARREGANDO')
@@ -123,7 +122,7 @@ export default function VendasPage({ params }: { params: Promise<{ id: string }>
               <input type="date" aria-label="até" className={s.tchip} value={ate} onChange={(e) => setAte(e.target.value)} />
             </span>
           )}
-          <Info>{'Vendido = o que o PDV registrou no dia (sem PDV: o extrato, com ~). Recebido = o que o extrato já pagou. Caiu no banco = crédito de receita pela data do banco (a régua do fluxo).'}</Info>
+          <Info>{'Vendido = o que o PDV registrou no dia (sem PDV: o extrato conciliado, pelo prazo do perfil). Recebido = o que o extrato já pagou. Caiu no banco = crédito de receita pela data do banco (a régua do fluxo).'}</Info>
           {d && <HojeAoVivo d={d} id={id} />}
         </div>
       </div>
@@ -135,8 +134,7 @@ export default function VendasPage({ params }: { params: Promise<{ id: string }>
       {d && (
         <>
           <EstadosDaEmpresa d={d} id={id} />
-          <OsQuatroCartoes d={d} rotulo={rotuloDoPeriodo} onPonte={() => setPonteAberta((v) => !v)} ponteAberta={ponteAberta} />
-          {ponteAberta && <PonteDoBalcao d={d} onFechar={() => setPonteAberta(false)} />}
+          <OsQuatroCartoes d={d} rotulo={rotuloDoPeriodo} />
           <Calendario d={d} rotulo={rotuloDoPeriodo} aberto={diaAberto} onAbrir={(dia) => setDiaAberto((x) => (x === dia ? null : dia))} />
           {diaAberto && <DiaAberto id={id} dia={diaAberto} d={d} onFechar={() => setDiaAberto(null)} onMudou={() => void carregar()} />}
           <div className={s.p3}>
@@ -205,17 +203,19 @@ function EstadosDaEmpresa({ d, id }: { d: TelaDeVendas; id: string }) {
 }
 
 /* ═══════════════ ② OS QUATRO CARTÕES (nunca uma fileira toda branca) ═══════════════ */
-function OsQuatroCartoes({ d, rotulo, onPonte, ponteAberta }: { d: TelaDeVendas; rotulo: string; onPonte: () => void; ponteAberta: boolean }) {
+function OsQuatroCartoes({ d, rotulo }: { d: TelaDeVendas; rotulo: string }) {
   const periodo = d.cartoes.find((c) => c.qual === 'periodo')
   const proj = d.cartoes.find((c) => c.qual === 'projecao')
   const melhor = d.cartoes.find((c) => c.qual === 'melhorDia')
+  // ⛔ LEI DO FATO (v1.3): o "melhor dia" só leva ~ quando a barra dele tem parte de bloco rateado
+  const diaDoMelhor = d.dias.find((x) => x.recorde)
+  const melhorTil = diaDoMelhor?.rateioDoBloco != null ? ' ~' : ''
   const pV = d.anterior.pctVendido
-  // ⭐⭐ v1.1 ① — o cartão do banco explica a si mesmo pelos DOIS deltas do calendário, tirados da
-  //     MESMA conta da ponte (nunca cravados): o que entrou e era venda de antes · o que cai depois
-  const deAntes = d.ponte.find((p) => p.qual === 'deAntes')?.valor ?? null
-  const praDepois = d.ponte.find((p) => p.qual === 'praDepois')?.valor ?? null
+  // ⭐ v1.1 ① + v1.3 — o sub do banco são os deltas QUE EXISTEM no recibo (fato; no mês corrente não há "pra depois")
   const MES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
   const vizinho = (passo: -1 | 1) => (d.recorte.mes ? MES3[Number(mesVizinho(d.recorte.mes, passo).slice(5, 7)) - 1] : passo < 0 ? 'antes' : 'depois')
+  const deAntes = d.recibo?.linhas.find((l) => l.qual === 'deAntes')
+  const praDepois = d.recibo?.linhas.find((l) => l.qual === 'praDepois')
   return (
     <div className={s.kgrid} data-testid="os-quatro-cartoes">
       <div className={`${s.k} ${s.hero}`} data-orgao="mes-ate-agora">
@@ -223,18 +223,19 @@ function OsQuatroCartoes({ d, rotulo, onPonte, ponteAberta }: { d: TelaDeVendas;
         <div className={`${s.kv} ${s.big}`} data-testid="vendeu">{periodo?.valor == null ? '—' : `R$ ${cent(periodo.valor)}`}</div>
         <div className={s.ks}>{pV != null && <span className={s.pill}>{sinal(pV)} vs {d.anterior.rotulo}</span>} {d.anterior.vendido != null && <>· {cent(d.anterior.vendido)}</>}{' '}<span title={periodo?.sub}>· {periodo?.sub}</span></div>
       </div>
-      <button type="button" className={`${s.k} ${s.verde}`} data-testid="caiu-no-banco" onClick={onPonte} aria-expanded={ponteAberta}>
+      <div className={`${s.k} ${s.verde}`} data-testid="caiu-no-banco">
         <div className={s.kl}>caiu no banco · {rotulo}</div>
         <div className={s.kv}>{cent(d.caiu)}</div>
         <div className={s.ks} data-testid="deltas-do-banco">
-          {deAntes != null && praDepois != null
-            ? <>+{cent(deAntes)} de {vizinho(-1)} · −{cent(Math.abs(praDepois))} pra {vizinho(1)} <span className={s.inf} aria-label="abre a ponte do balcão ao banco">ⓘ</span></>
-            : <span className={s.fact}>do balcão ao banco →</span>}
+          {deAntes && <>{deAntes.sinal}{cent(deAntes.valor)} de {vizinho(-1)}</>}
+          {deAntes && praDepois && ' · '}
+          {praDepois && <>−{cent(praDepois.valor)} pra {vizinho(1)}</>}
+          {' '}{d.recibo && <ReciboDoBanco r={d.recibo} />}
         </div>
-      </button>
+      </div>
       <div className={`${s.k} ${s.ouro}`} data-orgao="melhor-dia">
         <div className={s.kl}>melhor dia ★</div>
-        <div className={s.kv}>{melhor?.valor == null ? '—' : cent(melhor.valor)}</div>
+        <div className={s.kv}>{melhor?.valor == null ? '—' : `${cent(melhor.valor)}${melhorTil}`}</div>
         <div className={s.ks}>{melhor?.sub}</div>
       </div>
       <div className={`${s.k} ${s.ritmo}`} data-orgao="no-ritmo">
@@ -246,26 +247,28 @@ function OsQuatroCartoes({ d, rotulo, onPonte, ponteAberta }: { d: TelaDeVendas;
   )
 }
 
-/* ═══════════════ ⑦ A PONTE DO BALCÃO AO BANCO — NO CLIQUE, nunca fixa ═══════════════ */
-function PonteDoBalcao({ d, onFechar }: { d: TelaDeVendas; onFechar: () => void }) {
-  const cls = (q: string) => (q === 'pdv' ? s.src : q === 'taxas' ? s.taxa : q === 'banco' ? s.ok : q === 'venda' ? s.src : s.prazo)
+/**
+ * ⭐⭐ v1.2 + v1.3 — O RECIBO no ⓘ do "caiu no banco" (a ponte em equação MORREU da tela).
+ * Rótulo à esquerda, valor à direita, tracejado entre linhas, total na faixa verde com ✓.
+ * `<details>`: o toque abre e fecha no celular. As linhas vêm prontas da lib (`montarRecibo`).
+ */
+function ReciboDoBanco({ r }: { r: NonNullable<TelaDeVendas['recibo']> }) {
   return (
-    <div className={s.card} data-testid="ponte">
-      <div className={s.cab}><span className={s.dot} style={{ background: 'var(--vnd-sobe)' }} /><span className={s.bl}>do balcão ao banco</span>
-        <Info>{'PDV = o que o caixa registrou (produtos). Taxas = a diferença até a venda gravada. De antes = crédito do período que era venda anterior; pra depois = venda do período que cai depois. Banco = crédito de receita pela data do banco. Cada degrau é a diferença dos vizinhos: fecha ao centavo.'}</Info>
-        <span className={s.mola} /><button type="button" className={s.fact} onClick={onFechar}>fechar ×</button></div>
-      <div className={s.ponte}>
-        {d.ponte.map((p, i) => (
-          <span key={p.qual} style={{ display: 'contents' }}>
-            {i > 0 && <span className={s.px}>{p.total ? '=' : p.valor >= 0 ? '+' : '−'}</span>}
-            <span className={`${s.pn} ${cls(p.qual)}`} data-degrau={p.qual}>
-              <span className={s.pl}>{p.rotulo}</span>
-              <b>{p.total ? cent(p.valor) : cent(Math.abs(p.valor))}</b>
-            </span>
+    <details className={s.infd} data-testid="recibo">
+      <summary className={s.inf} aria-label="de onde veio este número">ⓘ</summary>
+      <span className={`${s.infPop} ${s.recibo}`}>
+        {r.linhas.map((l) => (
+          <span key={l.qual} className={s.rlinha} data-linha={l.qual}>
+            <span className={s.rrot}>{l.rotulo}{l.nota && <small>{l.nota}</small>}</span>
+            <b className={s.num}>{l.sinal ? `${l.sinal} ` : ''}{cent(l.valor)}</b>
           </span>
         ))}
-      </div>
-    </div>
+        <span className={s.rtotal} data-linha="total">
+          <span className={s.rrot}>{r.total.rotulo}</span>
+          <b className={s.num}>= {cent(r.total.valor)}{r.fecha ? ' ✓' : ''}</b>
+        </span>
+      </span>
+    </details>
   )
 }
 
@@ -294,8 +297,8 @@ function LinhaDaFonte({ d }: { d: TelaDeVendas }) {
   const c = d.cobertura
   return (
     <details style={{ display: 'inline-block' }}>
-      <summary className={s.amo} style={{ cursor: 'pointer', listStyle: 'none' }}>PDV {c.comPdv} · extrato ~{c.peloExtrato}{c.pedemImport > 0 ? ` · importar ⚠ ${c.pedemImport}` : ''}</summary>
-      <span className={s.infPop}>de onde vem o número: PDV = o caixa registrou · ~ = o extrato estimou pelo perfil · listras = bloco do sábado/domingo</span>
+      <summary className={s.amo} style={{ cursor: 'pointer', listStyle: 'none' }}>PDV {c.comPdv} · extrato {c.peloExtrato}{c.pedemImport > 0 ? ` · importar ⚠ ${c.pedemImport}` : ''}</summary>
+      <span className={s.infPop}>de onde vem o número: PDV = o caixa registrou · extrato = o dinheiro conciliado, no dia pelo prazo do perfil · ~ = parte de um bloco de sábado/domingo rateada</span>
     </details>
   )
 }
@@ -592,7 +595,7 @@ function DiaAberto({ id, dia, d, onFechar, onMudou }: { id: string; dia: string;
   return (
     <div className={`${s.card} ${s.diaAberto}`} data-testid="dia-aberto">
       <div className={s.cab}><span className={s.dot} style={{ background: 'var(--vnd-venda)' }} /><span className={s.bl}>{diaCurto(dia)}{fimDoBloco ? ` → ${ddmm(fimDoBloco)}` : ''}</span>
-        {x?.total != null && <span className={s.tag}>vendido {cent(x.total)}{x.estimado ? ' ~' : ''}</span>}
+        {x?.noGrafico != null && <span className={s.tag}>vendido {cent(x.noGrafico)}{x.rateioDoBloco != null ? ' ~' : ''}</span>}
         {x?.pedeImport && <Link className={`${s.badge} ${s.bAt}`} href={`/empresas/${id}/estoque/vendas?aba=processados#dia-${dia}`}>importar ⚠</Link>}
         <span className={s.mola} /><button type="button" className={s.fact} onClick={onFechar}>fechar ×</button></div>
       {erro && <span className={s.dn}>{erro}</span>}
@@ -618,7 +621,7 @@ function DiaAberto({ id, dia, d, onFechar, onMudou }: { id: string; dia: string;
                 ))}
               </div>
             ))}
-            {det.aguardando.map((a) => <div key={a.meio + a.contaNome} className={s.lanc}><span>{rotuloDoMeio(a.meio)} · {a.contaNome}</span><span className={s.amo}>chega {ddmm(a.chegaEm)}</span></div>)}
+            {/* ⛔ LEI DO FATO (v1.3): o "chega DD/MM" pela regra é futuro — não se mostra */}
           </div>
         </div>
       )}

@@ -51,13 +51,13 @@
 .ritmo { border: 1.5px dashed var(--vnd-hero-rotulo); }
 
 /* o gráfico do período — emenda v1.1 (pente da tela real 08/12 21:24):
-   ② barra VIVA (nenhum tom lavado): comum = índigo pleno · fds = mais forte · recorde = dourado · hoje = pulso
+   ② barra VIVA (nenhum tom lavado): comum = índigo pleno · fds = violeta mais forte (v1.4) · recorde = dourado · hoje = pulso
    ④ a altura vem do componente (linear, base zero) — aqui NÃO há piso nem min-height
    ③ o gráfico NÃO corta: sem overflow (era o `overflow-x: auto` que decepava o balão) */
 .mbars { display: flex; gap: 3px; align-items: flex-end; height: 150px; padding: 26px 2px 18px; overflow: visible; }
 .mb { flex: 1; min-width: 0; border-radius: 4px 4px 1px 1px; position: relative; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
-.mb.comum { background: var(--vnd-venda); }
-.mb.fds { background: linear-gradient(180deg, var(--vnd-venda), var(--vnd-venda-ink)); }
+.mb.comum { background: linear-gradient(180deg, var(--vnd-barra-fds), var(--vnd-venda)); }
+.mb.fds { background: linear-gradient(180deg, var(--vnd-fds-de), var(--vnd-fds-ate)); }
 .mb.best { background: linear-gradient(180deg, var(--vnd-recorde), var(--vnd-prazo)); }
 .mb.hojeb { animation: pu 1.6s infinite; background: linear-gradient(180deg, var(--vnd-pulso), var(--vnd-sobe)); }
 .mb.hov, .mb.aberto { background: linear-gradient(180deg, var(--vnd-barra-hov-de), var(--vnd-barra-hov-ate)); }
@@ -95,17 +95,15 @@
 .est b { margin-left: auto; }
 .estAt { background: var(--vnd-prazo-bg); color: var(--vnd-ouro-ink); }
 
-/* a ponte do balcão ao banco (no clique) */
-.ponte { display: flex; gap: 0; align-items: stretch; margin-top: 6px; flex-wrap: wrap; row-gap: 8px; }
-.pn { flex: 1; min-width: 88px; text-align: center; padding: 10px 6px; border-radius: 12px; background: var(--vnd-pn); }
-.pn b { display: block; font-size: 16px; letter-spacing: -.01em; }
-.pn .pl { font-size: 9px; font-weight: 800; letter-spacing: .06em; color: var(--vnd-tinta3); margin-bottom: 3px; text-transform: uppercase; }
-.pn.ok { background: var(--vnd-sobe-bg); }
-.pn.ok b { color: var(--vnd-sobe); }
-.pn.src b { color: var(--vnd-venda-ink); }
-.pn.taxa b { color: var(--vnd-queda); }
-.pn.prazo b { color: var(--vnd-prazo); }
-.px { display: flex; flex-direction: column; justify-content: center; padding: 0 7px; color: var(--vnd-tinta3); font-size: 14px; }
+/* ⭐ v1.2/v1.3 — o RECIBO do "caiu no banco" (a ponte em equação morreu): rótulo à esquerda, valor à
+   direita, tracejado entre linhas, total na faixa verde com ✓ */
+.recibo { left: auto; right: -8px; width: min(360px, 86vw); display: flex; flex-direction: column; gap: 0; padding: 10px 12px; background: var(--vnd-cartao); color: var(--vnd-tinta); border: 1px solid var(--vnd-linha); }
+.rlinha, .rtotal { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 7px 0; }
+.rlinha { border-bottom: 1px dashed var(--vnd-linha); }
+.rrot { display: flex; flex-direction: column; font-weight: 700; text-align: left; }
+.rrot small { font-size: 10px; font-weight: 700; color: var(--vnd-tinta3); }
+.rlinha b, .rtotal b { white-space: nowrap; font-weight: 800; }
+.rtotal { margin-top: 6px; padding: 8px 10px; border-radius: 10px; background: var(--vnd-sobe-bg); color: var(--vnd-banco-ink); }
 
 /* listas */
 .lrow { display: grid; grid-template-columns: 86px 1fr 110px 92px; gap: 10px; align-items: center; padding: 8px 6px; border-bottom: 1px solid var(--vnd-linha); font-size: 12.5px; }

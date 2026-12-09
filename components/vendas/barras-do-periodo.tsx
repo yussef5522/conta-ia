@@ -36,14 +36,21 @@ export function alturaDaBarra(valor: number | null, maximo: number): number {
 export function ladoDoBalao(indice: number, total: number, alturaPct: number): { vertical: 'cima' | 'baixo'; horizontal: 'centro' | 'esquerda' | 'direita' } {
   return {
     vertical: alturaPct > 62 ? 'baixo' : 'cima',
-    horizontal: indice < 2 ? 'esquerda' : indice > total - 3 ? 'direita' : 'centro',
+    // v1.4: com o nome do dia o balão alarga — em TERÇOS (medido: no celular o 27 cortava 13px à direita)
+    horizontal: indice < total / 3 ? 'esquerda' : indice >= (total * 2) / 3 ? 'direita' : 'centro',
   }
 }
 
-/** ③ só o valor (a data já está no eixo); `~` quando o número é estimado ou tem parte de bloco */
-export function textoDoBalao(b: Pick<BarraDoDia, 'noGrafico' | 'estimado' | 'rateioDoBloco'>, cent: (n: number) => string): string | null {
+const DIA_POR_EXTENSO = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
+
+/**
+ * ③ + v1.4 — o NOME DO DIA por extenso + o valor ("sábado · R$ 10.314,16 ~"), sem data numérica (o
+ * número do dia está no eixo). ⛔ LEI DO FATO (v1.3): o `~` só existe na parte de BLOCO rateada —
+ * o dia do extrato é dinheiro conciliado, fato.
+ */
+export function textoDoBalao(b: Pick<BarraDoDia, 'diaDaSemana' | 'noGrafico' | 'rateioDoBloco'>, cent: (n: number) => string): string | null {
   if (b.noGrafico == null) return null
-  return `R$ ${cent(b.noGrafico)}${b.estimado || b.rateioDoBloco != null ? ' ~' : ''}`
+  return `${DIA_POR_EXTENSO[b.diaDaSemana]} · R$ ${cent(b.noGrafico)}${b.rateioDoBloco != null ? ' ~' : ''}`
 }
 
 export function BarrasDoPeriodo({ dias, s, hov, aberto, onHover, onAbrir, cent, k }: {

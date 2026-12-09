@@ -1312,7 +1312,7 @@
   --vnd-banco-de: #E9F9F1; --vnd-banco-ate: #D4F2E3; --vnd-banco-borda: #BFE8D4; --vnd-banco-ink: #0B7A55;
   --vnd-ouro-de: #FFF7E0; --vnd-ouro-ate: #FDE9C2; --vnd-ouro-borda: #F3DCA4; --vnd-ouro-ink: #92400E;
   --vnd-hoje-de: #10131C; --vnd-hoje-ate: #232A44; --vnd-hoje-rotulo: #9AA3C0; --vnd-hoje-m: #C7CDE2; --vnd-pulso: #34D399;
-  --vnd-barra-fds: #8EA0F0; --vnd-barra-hov-de: #6366F1; --vnd-barra-hov-ate: #312E81; --vnd-recorde: #FBBF24;
+  --vnd-barra-fds: #8EA0F0; --vnd-fds-de: #7C3AED; --vnd-fds-ate: #4C1D95; --vnd-barra-hov-de: #6366F1; --vnd-barra-hov-ate: #312E81; --vnd-recorde: #FBBF24;
   --vnd-trilho: #EDEFF5; --vnd-d7: #E3E7F4; --vnd-pn: #F8F9FC; --vnd-inf: #EEF0F6; --vnd-fato: #6D28D9; --vnd-tipico: #7C3AED;
   --vnd-sombra: 0 1px 2px rgba(16,19,28,.06), 0 4px 14px rgba(16,19,28,.05);
   --vnd-hero-sombra: 0 10px 30px rgba(79,70,229,.35);
@@ -1327,7 +1327,7 @@
   --vnd-banco-de: #0C2E24; --vnd-banco-ate: #0A3A2B; --vnd-banco-borda: #155E45; --vnd-banco-ink: #6EE7B7;
   --vnd-ouro-de: #352508; --vnd-ouro-ate: #45300A; --vnd-ouro-borda: #6B4A10; --vnd-ouro-ink: #FCD38D;
   --vnd-hoje-de: #0B0E16; --vnd-hoje-ate: #1A2036; --vnd-hoje-rotulo: #9AA3C0; --vnd-hoje-m: #C7CDE2; --vnd-pulso: #34D399;
-  --vnd-barra-fds: #6F7FE0; --vnd-barra-hov-de: #818CF8; --vnd-barra-hov-ate: #4338CA; --vnd-recorde: #FBBF24;
+  --vnd-barra-fds: #6F7FE0; --vnd-fds-de: #A78BFA; --vnd-fds-ate: #6D28D9; --vnd-barra-hov-de: #818CF8; --vnd-barra-hov-ate: #4338CA; --vnd-recorde: #FBBF24;
   --vnd-trilho: #262C3B; --vnd-d7: #2A3044; --vnd-pn: #1C2130; --vnd-inf: #262C3B; --vnd-fato: #C4B5FD; --vnd-tipico: #A78BFA;
   --vnd-sombra: 0 1px 2px rgba(0,0,0,.4), 0 4px 14px rgba(0,0,0,.3);
   --vnd-hero-sombra: 0 10px 30px rgba(67,56,202,.45);

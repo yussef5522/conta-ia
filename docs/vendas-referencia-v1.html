@@ -60,6 +60,47 @@ EMENDA v1.1, cinco curas:
   gigante" falso ao lado de "dia zerado" falso). A soma do mês não
   muda; cada valor de dia confere com os vínculos ao centavo.
 
+EMENDA v1.2, pente 08/12 21:51 ("nada explicável desses números — não
+dá pra entender", sobre o painel da ponte aberto em prod). TRÊS
+desenhos da ponte reprovados (texto → cascata → equação em blocos):
+o painel "DO BALCÃO AO BANCO" MORRE DA TELA, de vez, em qualquer
+forma de equação. A resposta vira HISTÓRIA NO ⓘ do cartão "CAIU NO
+BANCO" (o ⓘ é o único lugar onde frase é permitida): popover de
+texto simples, gerado com os números do mês, NESTE formato canônico
+(nov como exemplo):
+  "De onde veio o 565.397,92?
+   O balcão vendeu 522.387,73 em novembro (líquido de taxas).
+   O banco recebeu também 59.318,05 de vendas de outubro — o cartão
+   paga com atraso.
+   E 16.307,86 vendidos no fim de novembro só caíram em dezembro.
+   522.387,73 + 59.318,05 − 16.307,86 = 565.397,92 ✓"
+Quando o mês tiver PDV escrito, o popover ganha a linha do balcão.
+A conta tem que FECHAR ao centavo (teste). O sub do cartão segue só
+com os dois deltas + ⓘ.
+
+EMENDA v1.3, pente 08/12 21:59 ("faz de jeito melhor ainda" + "como o
+sistema vai saber o futuro? a tela tem que dar FATOS, não inventar"):
+① O popover é um RECIBO, não parágrafos: cada linha = rótulo curto à
+  esquerda + valor alinhado à direita, separadas por tracejado, e o
+  total na faixa verde com ✓. Novembro:
+    vendas de novembro (líquido de taxas)          522.387,73
+    vendas de outubro que caíram em novembro     + 59.318,05
+      (o cartão paga com atraso)
+    vendas de novembro que caíram em dezembro    − 16.307,86
+    caiu no banco em novembro                  = 565.397,92 ✓
+② A LEI DO FATO: a tela só mostra o que JÁ ACONTECEU e está
+  conciliado. No MÊS CORRENTE, a linha "vendas que caíram no mês
+  seguinte" NÃO EXISTE (o futuro não tem número — nem zero, nem
+  estimativa), e o total do recibo vira "caiu no banco até hoje".
+  As ÚNICAS estimativas permitidas na tela inteira: a projeção
+  (sempre rotulada "projeção viva" com ~) e o rateio de bloco
+  (sempre com ~). Qualquer outro número é fato conciliado.
+
+EMENDA v1.4, pente 08/12 22:03: o balão do dia a dia mostra o NOME DO
+DIA DA SEMANA por extenso + o valor — "sábado · R$ 10.314,16 ~" — sem
+a data numérica (o número do dia já está no eixo). O dono quer saber
+na hora se aquele pico era sábado ou terça.
+
 R142 — UM NÚMERO SÓ (a dona única). VendaDiaria responde "quanto vendi
       por dia" para TODAS as telas.
       ① O PDV passa a ESCREVER nela: materializarDia/baixa do XLS fazem
@@ -89,8 +130,9 @@ R143 — A TELA VIVA (nível mundial; R95: os 8 órgãos atuais atravessam
         (verde/vermelho) — padrão Shopify, em todo cartão.
       ③ Gráfico do período dia a dia (barras; fim de semana aceso;
         hoje pulsando). MOUSE EM CIMA = balão SÓ COM O VALOR (a data
-        já está no eixo; ~ quando estimado), balão nunca corta (flip
-        na borda); CLIQUE = o dia abre embaixo; celular: segurar =
+        já está no eixo; ~ quando estimado) e com o NOME DO DIA por
+        extenso ("sábado · R$ 10.314,16 ~" — v1.4), balão nunca corta
+        (flip na borda); CLIQUE = o dia abre embaixo; celular: segurar =
         balão, tocar = abre. TODA barra viva (tokens — barra lavada
         é proibida); ALTURA ∝ VALOR, linear, base zero (provado por
         teste de pixel); bloco sex–dom RATEADO nos dias, marcado ~.
@@ -98,9 +140,10 @@ R143 — A TELA VIVA (nível mundial; R95: os 8 órgãos atuais atravessam
         VENDA (R144), nunca da conta.
       ⑤ O DIA TÍPICO (média seg→dom) + MELHOR DIA ★ + SEMANA.
       ⑥ NO RITMO FECHA EM (projeção) — cartão atual, mantido.
-      ⑦ A PONTE NO CLIQUE: "CAIU NO BANCO" leva "do balcão ao banco →"
-        — abre painel com PDV → taxas → VENDA → prazo → BANCO (os
-        números provados ao centavo). NUNCA fixo na tela principal.
+      ⑦ A HISTÓRIA NO ⓘ (v1.2): o ⓘ do cartão "CAIU NO BANCO" abre o
+        popover de TEXTO SIMPLES do header (formato canônico, números
+        vivos do mês, conta fechando ao centavo). NENHUM painel de
+        equação existe na tela, fixo ou no clique.
       ⑦b HOJE POR HORA: barras por hora (SuitAPI tem a hora de cada
         pedido), pico aceso — "que horas a casa enche" num olhar.
       ⑧ TOP PRODUTOS do período (stock_venda_linha, Caçula já tem).
@@ -225,8 +268,8 @@ body{font-family:ui-sans-serif,-apple-system,'Segoe UI',Roboto,Inter,sans-serif;
 .k .ks{font-size:11px;color:var(--ink3);font-weight:700;margin-top:2px}
 /* gráfico mês */
 .mbars{display:flex;gap:3px;align-items:flex-end;height:120px;padding:18px 2px 16px}
-.mb{flex:1;background:#C9D2F2;border-radius:4px 4px 1px 1px;position:relative;min-width:0}
-.mb.fds{background:linear-gradient(180deg,#8EA0F0,#4F46E5)}
+.mb{flex:1;background:linear-gradient(180deg,#8EA0F0,#4F46E5);border-radius:4px 4px 1px 1px;position:relative;min-width:0}
+.mb.fds{background:linear-gradient(180deg,#7C3AED,#4C1D95)}
 .mb.best{background:linear-gradient(180deg,#FBBF24,#B45309)}
 .mb u{position:absolute;bottom:-14px;left:-4px;right:-4px;text-align:center;text-decoration:none;font-size:7.5px;font-weight:700;color:var(--ink3)}
 .mb i{position:absolute;top:-14px;left:-14px;right:-14px;text-align:center;font-style:normal;font-size:8px;font-weight:800;color:var(--ink2);display:none}
@@ -297,7 +340,7 @@ body{font-family:ui-sans-serif,-apple-system,'Segoe UI',Roboto,Inter,sans-serif;
 <!-- cartões do período -->
 <div class="kgrid num">
   <div class="k hero"><div class="kl">VENDEU · NOVEMBRO</div><div class="kv big">R$ 522.387,73</div><div class="ks"><span class="pill">↓ 12,0% vs outubro</span> · 593.475,12</div></div>
-  <div class="k verde"><div class="kl">CAIU NO BANCO · NOV</div><div class="kv">565.397,92</div><div class="ks num">+59,3k de out · −16,3k pra dez · <span class="fact">ponte →</span></div></div>
+  <div class="k verde"><div class="kl">CAIU NO BANCO · NOV</div><div class="kv">565.397,92</div><div class="ks num">+59,3k de out · −16,3k pra dez <span class="inf">ⓘ</span></div></div>
   <div class="k ouro"><div class="kl">MELHOR DIA ★</div><div class="kv">31.240 <span class="amo">~</span></div><div class="ks">sáb 29/11</div></div>
   <div class="k ritmo"><div class="kl">NO RITMO FECHA EM</div><div class="kv">—</div><div class="ks">mês fechado · em dez: projeção viva</div></div>
 </div>
@@ -306,7 +349,7 @@ body{font-family:ui-sans-serif,-apple-system,'Segoe UI',Roboto,Inter,sans-serif;
 <div class="card">
   <div style="display:flex;gap:8px;align-items:center"><span class="dot" style="background:#4F46E5"></span><span class="bl">NOVEMBRO · DIA A DIA</span><span class="amo">~ alturas de amostra</span><span style="flex:1"></span><span class="bl">SEMANA ATUAL <b style="color:var(--ink)">128.4xx ~</b> · VENDIDO <b style="color:var(--ink)">522.387,73</b> · RECEBIDO <b style="color:var(--ink)">548.1xx ~</b> · A CAMINHO <b style="color:var(--ink)">17.2xx ~</b></span></div>
   <div class="mbars">
-    <div class="mb" style="height:42%"><u>1</u></div><div class="mb fds" style="height:74%"><u>2</u></div><div class="mb" style="height:38%"><u>3</u></div><div class="mb" style="height:35%"><u>4</u></div><div class="mb" style="height:40%"><u>5</u></div><div class="mb" style="height:47%"><u>6</u></div><div class="mb" style="height:52%"><u>7</u></div><div class="mb fds" style="height:78%"><u>8</u></div><div class="mb fds" style="height:85%"><u>9</u></div><div class="mb" style="height:36%"><u>10</u></div><div class="mb" style="height:39%"><u>11</u></div><div class="mb" style="height:43%"><u>12</u></div><div class="mb" style="height:41%"><u>13</u></div><div class="mb" style="height:50%"><u>14</u></div><div class="mb fds" style="height:80%"><u>15</u></div><div class="mb fds hov" style="height:88%"><div class="tip num">R$ 24.1xx ~</div><u>16</u></div><div class="mb" style="height:37%"><u>17</u></div><div class="mb" style="height:42%"><u>18</u></div><div class="mb" style="height:44%"><u>19</u></div><div class="mb" style="height:40%"><u>20</u></div><div class="mb" style="height:49%"><u>21</u></div><div class="mb fds" style="height:83%"><u>22</u></div><div class="mb fds" style="height:86%"><u>23</u></div><div class="mb" style="height:38%"><u>24</u></div><div class="mb" style="height:41%"><u>25</u></div><div class="mb" style="height:45%"><u>26</u></div><div class="mb" style="height:43%"><u>27</u></div><div class="mb" style="height:55%"><u>28</u></div><div class="mb fds best" style="height:100%"><i>31.240 ★</i><u>29</u></div><div class="mb fds" style="height:76%"><u>30</u></div>
+    <div class="mb" style="height:42%"><u>1</u></div><div class="mb fds" style="height:74%"><u>2</u></div><div class="mb" style="height:38%"><u>3</u></div><div class="mb" style="height:35%"><u>4</u></div><div class="mb" style="height:40%"><u>5</u></div><div class="mb" style="height:47%"><u>6</u></div><div class="mb" style="height:52%"><u>7</u></div><div class="mb fds" style="height:78%"><u>8</u></div><div class="mb fds" style="height:85%"><u>9</u></div><div class="mb" style="height:36%"><u>10</u></div><div class="mb" style="height:39%"><u>11</u></div><div class="mb" style="height:43%"><u>12</u></div><div class="mb" style="height:41%"><u>13</u></div><div class="mb" style="height:50%"><u>14</u></div><div class="mb fds" style="height:80%"><u>15</u></div><div class="mb fds hov" style="height:88%"><div class="tip num">domingo · R$ 24.1xx ~</div><u>16</u></div><div class="mb" style="height:37%"><u>17</u></div><div class="mb" style="height:42%"><u>18</u></div><div class="mb" style="height:44%"><u>19</u></div><div class="mb" style="height:40%"><u>20</u></div><div class="mb" style="height:49%"><u>21</u></div><div class="mb fds" style="height:83%"><u>22</u></div><div class="mb fds" style="height:86%"><u>23</u></div><div class="mb" style="height:38%"><u>24</u></div><div class="mb" style="height:41%"><u>25</u></div><div class="mb" style="height:45%"><u>26</u></div><div class="mb" style="height:43%"><u>27</u></div><div class="mb" style="height:55%"><u>28</u></div><div class="mb fds best" style="height:100%"><i>31.240 ★</i><u>29</u></div><div class="mb fds" style="height:76%"><u>30</u></div>
   </div>
 </div>
 
@@ -414,9 +457,16 @@ const ORGAOS_NOVOS = ['hoje ao vivo (SuitAPI 2min · Profit extrato D+0)','% vs 
 const R143 = {zeroProsa:true, zeroDeserto:true, explicacaoSoNoInfo:true, atuaisAtravessam:true,
  peleViva:{heroGradiente:true, nuncaFileiraTodaBranca:true,
   corPorSignificado:{indigo:'venda', verde:'dinheiro no banco', ambar:'atenção/prazo', dourado:'recorde', rosa:'queda/taxa'}}};
-const PONTE_NO_CLIQUE = {abrePeloCartao:'CAIU NO BANCO', textoDaPorta:'do balcão ao banco →',
- foraDaTelaPrincipal:true, numerosProvados:['PDV','taxas','VENDA','prazo','BANCO'], aoCentavo:true};
-const TOOLTIP_DO_MES = {mouseEmCima:'SÓ o valor (a data já está no eixo)', clique:'o dia abre embaixo',
+const HISTORIA_NO_INFO = {ondeMora:'ⓘ do cartão CAIU NO BANCO', painelDeEquacaoExiste:false,
+ formato:'RECIBO (rótulo à esquerda, valor alinhado à direita, total na faixa verde com ✓)',
+ linhasDoRecibo:['vendas de <mês> (líquido de taxas)','vendas de <mês anterior> que caíram em <mês> (+)',
+  'vendas de <mês> que caíram em <mês seguinte> (−)','caiu no banco em <mês> (total ✓)'],
+ linhaDoPdvQuandoHouver:'o balcão registrou X · taxas e ajustes levaram Y',
+ contaFechaAoCentavo:true};
+const LEI_DO_FATO = {soMostraOQueJaAconteceuEConciliado:true,
+ mesCorrente:{linhaDeFuturoExiste:false, nemZeroNemEstimativa:true, tituloDoTotal:'caiu no banco até hoje'},
+ unicasEstimativas:['projeção (sempre "projeção viva" com ~)','rateio de bloco (sempre ~)']};
+const TOOLTIP_DO_MES = {mouseEmCima:'nome do dia por extenso + valor ("sábado · R$ …") — sem data numérica', clique:'o dia abre embaixo',
  celular:{segurar:'balão', tocar:'abre'}, desenhadoAbertoNoDia:16, nuncaCorta:'flip na borda'};
 const GRAFICO_HONESTO = {barraLavadaProibida:true, tokensVivos:true, alturaProporcionalLinearBaseZero:true,
  provaDePixel:true, blocoRateadoNosDias:true, somaDoMesInalterada:522387.73,
@@ -495,10 +545,13 @@ ok('P8 R146 relatório não mente: Categorias passa pela régua da DRE; as menti
 ok('P9 estado nunca é buraco: Profit mostra a porta do PDV (o que acende ao ligar) e o aviso "extrato até 30/11 — importar dezembro ⚠" (dez = 0 em tudo até o clique do dono)',
  ORGAOS_NOVOS.some(o=>o.includes('estado nunca é buraco')) && OURO.profitDez===0);
 
-ok('P11 a ponte NO CLIQUE (pente 20:05, 2 strikes): fora da tela principal, abre pelo cartão CAIU NO BANCO, com os 5 números provados — e as equações continuam fechando ao centavo',
- PONTE_NO_CLIQUE.foraDaTelaPrincipal && PONTE_NO_CLIQUE.abrePeloCartao==='CAIU NO BANCO'
- && PONTE_NO_CLIQUE.numerosProvados.length===5 && PONTE_NO_CLIQUE.aoCentavo
- && r2(OURO.vendaNov + OURO.praFrente - OURO.deVolta)===OURO.bancoNov);
+ok('P11 v1.2+v1.3: o painel de equação não existe em forma nenhuma; a resposta é o RECIBO no ⓘ (4 linhas, total verde ✓, conta fechando ao centavo); e a LEI DO FATO: mês corrente NUNCA mostra linha de futuro (nem zero, nem estimativa; total vira "até hoje") — só a projeção (~) e o rateio de bloco (~) podem estimar',
+ HISTORIA_NO_INFO.painelDeEquacaoExiste===false && HISTORIA_NO_INFO.formato.includes('RECIBO')
+ && HISTORIA_NO_INFO.linhasDoRecibo.length===4 && HISTORIA_NO_INFO.contaFechaAoCentavo
+ && r2(OURO.vendaNov + OURO.praFrente - OURO.deVolta)===OURO.bancoNov
+ && LEI_DO_FATO.soMostraOQueJaAconteceuEConciliado && LEI_DO_FATO.mesCorrente.linhaDeFuturoExiste===false
+ && LEI_DO_FATO.mesCorrente.nemZeroNemEstimativa && LEI_DO_FATO.mesCorrente.tituloDoTotal.includes('até hoje')
+ && LEI_DO_FATO.unicasEstimativas.length===2);
 
 ok('P13 o gráfico fala no toque (pente 20:05): mouse em cima = valor do dia, clique = abre o dia, celular segura/toca — desenhado aberto no dia 16; e HOJE POR HORA entra no lugar da cascata (a SuitAPI já tem a hora)',
  TOOLTIP_DO_MES.mouseEmCima.includes('valor') && TOOLTIP_DO_MES.clique.includes('abre')
@@ -513,7 +566,7 @@ ok('P10 hoje ao vivo: Caçula pela SuitAPI que JÁ chega a cada 2 min com hora e
  ORGAOS_NOVOS[0].includes('SuitAPI') && ORGAOS_NOVOS[0].includes('2min'));
 
 ok('P14 emenda v1.1 (pente da tela real 21:24): tooltip SÓ valor e nunca corta; barra lavada proibida (tokens vivos, guard cobre o gráfico); altura ∝ valor linear base zero com prova de pixel; bloco sex–dom rateado (soma do mês intacta: 522.387,73); o cartão do banco troca a seta % pelos DOIS deltas do calendário (+59.318,05 de out · −16.307,86 pra dez)',
- TOOLTIP_DO_MES.mouseEmCima.includes('SÓ') && TOOLTIP_DO_MES.nuncaCorta.includes('flip')
+ TOOLTIP_DO_MES.mouseEmCima.includes('nome do dia') && TOOLTIP_DO_MES.nuncaCorta.includes('flip')
  && GRAFICO_HONESTO.barraLavadaProibida && GRAFICO_HONESTO.alturaProporcionalLinearBaseZero
  && GRAFICO_HONESTO.provaDePixel && GRAFICO_HONESTO.blocoRateadoNosDias
  && GRAFICO_HONESTO.somaDoMesInalterada===522387.73

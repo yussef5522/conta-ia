@@ -89,7 +89,12 @@ describe('P-3 — o balão: só o valor, inteiro, nos dias 1, 15 e no mais alto'
       it(`${largura}px · ${dia}`, async () => {
         const { balao } = await medir(dias, dia, largura, `balao-${largura}-${dia}.png`)
         expect(balao, 'o balão existe').not.toBeNull()
-        expect(balao!.texto, 'só o valor, sem data').toMatch(/^R\$ [\d.]+,\d{2}( ~)?$/)
+        // v1.4: o NOME DO DIA por extenso + o valor, sem data numérica; ~ só com parte de bloco (LEI DO FATO)
+        const DIA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'][new Date(`${dia}T12:00:00Z`).getUTCDay()]
+        expect(balao!.texto, 'o nome do dia + o valor, sem data').toMatch(new RegExp(`^${DIA} · R\\$ [\\d.]+,\\d{2}( ~)?$`))
+        expect(balao!.texto).not.toMatch(/\d{2}\/\d{2}/)
+        const x = dias.find((y) => y.dia === dia)!
+        expect(balao!.texto!.endsWith(' ~'), '~ ⇔ parte de bloco').toBe(x.rateioDoBloco != null)
         expect(balao!.top, 'não corta em cima').toBeGreaterThanOrEqual(0)
         expect(balao!.left, 'não corta à esquerda').toBeGreaterThanOrEqual(balao!.cardLeft - 0.5)
         expect(balao!.right, 'não corta à direita').toBeLessThanOrEqual(balao!.cardRight + 0.5)

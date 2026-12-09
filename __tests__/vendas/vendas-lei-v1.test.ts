@@ -61,7 +61,9 @@ describe('⭐⭐ R143 — a pele viva POR VALOR (tokens = a lei, verbatim)', () 
     ['--vnd-hoje-rotulo', () => hexes(regraDaLei('.hoje .hl'))[0]], ['--vnd-hoje-m', () => hexes(regraDaLei('.hoje .m'))[0]],
     ['--vnd-pulso', () => hexes(regraDaLei('.pulse'))[0]],
     // v1.1 (08/12 21:24): o `.mb` #C9D2F2 do mock é a barra LAVADA que a emenda proibiu — o token morreu
-    ['--vnd-barra-fds', () => hexes(regraDaLei('.mb.fds'))[0]],
+    // v1.4: o dia COMUM é o gradiente #8EA0F0→#4F46E5 e o fds virou violeta #7C3AED→#4C1D95
+    ['--vnd-barra-fds', () => hexes(regraDaLei('.mb'))[0]],
+    ['--vnd-fds-de', () => hexes(regraDaLei('.mb.fds'))[0]], ['--vnd-fds-ate', () => hexes(regraDaLei('.mb.fds'))[1]],
     ['--vnd-recorde', () => hexes(regraDaLei('.mb.best'))[0]],
     ['--vnd-barra-hov-de', () => hexes(regraDaLei('.mb.hov'))[0]], ['--vnd-barra-hov-ate', () => hexes(regraDaLei('.mb.hov'))[1]],
     ['--vnd-fato', () => hexes(regraDaLei('.fact'))[0]],
@@ -110,7 +112,7 @@ describe('⭐⭐ R95 — os 8 órgãos atuais atravessam, e os novos existem', (
     'órgão atual: %s', (o) => expect(TELA).toContain(`data-orgao="${o}"`),
   )
   it.each(['hoje-por-hora', 'top-produtos', 'banco-x-pdv', 'perfil'])('órgão novo: %s', (o) => expect(TELA).toContain(`data-orgao="${o}"`))
-  it.each(['hoje-ao-vivo', 'caiu-no-banco', 'ponte', 'dia-aberto', 'porta-pdv', 'extrato-atrasado', 'form-regra', 'form-lancar', 'excluir-lancamento'])(
+  it.each(['hoje-ao-vivo', 'caiu-no-banco', 'recibo', 'dia-aberto', 'porta-pdv', 'extrato-atrasado', 'form-regra', 'form-lancar', 'excluir-lancamento'])(
     'peça nova: %s', (t) => expect(TELA).toContain(`data-testid="${t}"`),
   )
 
@@ -121,9 +123,12 @@ describe('⭐⭐ R95 — os 8 órgãos atuais atravessam, e os novos existem', (
     expect(existsSync(R('app/(dashboard)/empresas/[id]/estoque/vendas/suit/page.tsx'))).toBe(true)
   })
 
-  it('⛔⛔ ⑦ a ponte do balcão ao banco mora NO CLIQUE — nunca fixa na tela', () => {
-    expect(TELA).toMatch(/\{ponteAberta && <PonteDoBalcao /)
-    expect((TELA.match(/<PonteDoBalcao /g) ?? []).length).toBe(1)
+  /** ⛔⛔ v1.2 (08/12 21:51): três desenhos da ponte reprovados — o painel MORRE da tela, em QUALQUER forma */
+  it('⛔⛔ a ponte em equação MORREU: nem fixa, nem no clique, nem o CSS dela', () => {
+    for (const morta of ['PonteDoBalcao', 'data-testid="ponte"', 'ponteAberta', 's.ponte', 's.pn', 'do balcão ao banco']) {
+      expect(TELA, `a ponte voltou: ${morta}`).not.toContain(morta)
+    }
+    expect(MODULO).not.toMatch(/\.ponte \{|\.pn \{|\.px \{/)
   })
 
   it('⭐ o dia aberto usa o detalhe-dia que nenhuma tela chamava', () => {
@@ -152,7 +157,7 @@ describe('⛔⛔ R144 — UM mapa de rótulo do meio', () => {
 
 describe('⛔⛔ v1.1 ② — BARRA LAVADA É PROIBIDA (o guard de cor cobre o gráfico)', () => {
   /** os tokens VIVOS que uma barra pode usar — cor por significado (venda · fds · recorde · hoje · foco) */
-  const VIVOS = new Set(['--vnd-venda', '--vnd-venda-ink', '--vnd-recorde', '--vnd-prazo', '--vnd-pulso', '--vnd-sobe', '--vnd-barra-hov-de', '--vnd-barra-hov-ate'])
+  const VIVOS = new Set(['--vnd-venda', '--vnd-venda-ink', '--vnd-barra-fds', '--vnd-fds-de', '--vnd-fds-ate', '--vnd-recorde', '--vnd-prazo', '--vnd-pulso', '--vnd-sobe', '--vnd-barra-hov-de', '--vnd-barra-hov-ate'])
   const regrasDaBarra = [...MODULO.matchAll(/(^|\n)(\.mb[^{]*)\{([^}]*)\}/g)].map((m) => ({ sel: m[2].trim(), corpo: m[3] }))
 
   it('toda cor de FUNDO de barra é token vivo (nenhum lavado, trilho, cinza ou hex)', () => {
@@ -175,12 +180,13 @@ describe('⛔⛔ v1.1 ② — BARRA LAVADA É PROIBIDA (o guard de cor cobre o g
   })
 })
 
-describe('⭐ v1.1 ① — o cartão do banco: os DOIS deltas (da mesma conta da ponte), sem seta %', () => {
-  it('o sub lê `deAntes`/`praDepois` da ponte; a seta do % do banco morreu', () => {
+describe('⭐ v1.1 ① + v1.3 — o cartão do banco: os deltas QUE EXISTEM (do recibo), sem seta %', () => {
+  it('o sub lê `deAntes`/`praDepois` do RECIBO (no mês corrente o "pra depois" não existe); a seta morreu', () => {
     const i = TELA.indexOf('function OsQuatroCartoes(')
     const c = TELA.slice(i, TELA.indexOf('\nfunction ', i + 1))
-    expect(c).toContain("d.ponte.find((p) => p.qual === 'deAntes')")
-    expect(c).toContain("d.ponte.find((p) => p.qual === 'praDepois')")
+    expect(c).toContain("d.recibo?.linhas.find((l) => l.qual === 'deAntes')")
+    expect(c).toContain("d.recibo?.linhas.find((l) => l.qual === 'praDepois')")
+    expect(c).toContain('<ReciboDoBanco r={d.recibo} />')
     expect(c).toContain('data-testid="deltas-do-banco"')
     expect(c, 'a % do banco (pctCaiu) não volta').not.toContain('pctCaiu')
   })

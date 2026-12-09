@@ -230,7 +230,9 @@ describe('⛔⛔⛔ 3. OS VERMELHOS DA TELA (os outros três que o dono nomeou)'
     // v1.1 (08/12 21:24): o balão mora no componente das barras — o `~` sai dos campos da LIB
     //    (`estimado` e, desde a emenda, `rateioDoBloco`), nunca de régua da tela
     const barras = semComentarios(ler('components/vendas/barras-do-periodo.tsx'))
-    expect(barras).toContain("b.estimado || b.rateioDoBloco != null ? ' ~' : ''")
+    // ⛔ v1.3 LEI DO FATO: o dia do extrato é dinheiro conciliado (fato) — o ~ só na parte de BLOCO rateada
+    expect(barras).toContain("b.rateioDoBloco != null ? ' ~' : ''")
+    expect(barras, 'o estimado do extrato não acende ~ no balão').not.toMatch(/b\.estimado/)
     expect(TELA, 'a tela entrega as barras ao componente').toContain('<BarrasDoPeriodo dias={d.dias}')
     expect(TELA, 'a tela não pode decidir a fonte por conta própria').not.toMatch(/fonte\s*===\s*'PDV'\s*\?\s*''/)
   })

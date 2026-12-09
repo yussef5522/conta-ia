@@ -20,6 +20,7 @@ import { montarAoVivo } from '@/lib/suit/ao-vivo'
 import { totaisDoPdvPorDia } from '@/lib/stock/vendas/total-do-pdv'
 import { ORIGEM_EXTRATO, ORIGEM_MANUAL } from './venda-do-pdv'
 import { rotuloDoMeio } from './meio'
+import { montarRecibo } from './recibo-do-banco'
 
 const DIA_MS = 86_400_000
 const dia = (d: Date) => d.toISOString().slice(0, 10)
@@ -169,6 +170,8 @@ export async function lerTelaDeVendas(db: PrismaClient, companyId: string, r: Re
     diaTipico: diaTipico(dias),
     semanaTipica: diaTipicoDaSemana(dias),
     ponte,
+    /** ⭐ v1.2/v1.3 — o RECIBO do ⓘ do "caiu no banco" (a ponte em equação morreu da tela) */
+    recibo: montarRecibo({ ponte, vendido, caiu: caiu.total, recorte: r, hoje, comPdvEscrito: dias.some((x) => x.fonte === 'PDV') }),
     conferencia,
     topProdutos: topProdutos.slice(0, 5), produtosNoPeriodo: topProdutos.length,
     pedidosDoPeriodo,
