@@ -6775,3 +6775,22 @@ Lei v1.2/v1.3/v1.4 (md5 4ffb6f18…, PINOS 14/14). Só tela; gate 5/5 EXIT=0.
   "extrato ~N" da cobertura virou "extrato N"; o sub do banco mostra só os deltas que existem.
 - Balão "sexta · R$ 42.511,62 ~" — a prova de pixel achou o 27 cortando 13px no celular → lado em terços.
 - Barras com as cores da v1.4: comum #8EA0F0→#4F46E5, fds violeta #7C3AED→#4C1D95 (tokens --vnd-fds-de/ate).
+
+## MINI — O GERENCIADOR ANTIGO MORRE (08/12/2026, 22h29→23h) · commit f816e11b · build 3vSVIlAXunXs8GIqzQYIx
+- **Origem:** o dono dispensou a convivência até 09/12 ("resolve hoje", 22:29). Nginx de hoje: só o IP do dono nas telas
+  velhas (conferência às 19:28 e o 307 das 16:16). ⚠️ O log não grava o host, e o APP DO CLIENTE tem `/dashboard` e `/clientes`
+  próprios. A separação foi feita pelo referer e pelo caminho.
+- **Morreram (git rm, 13 arquivos, 1.825 linhas):** /admin/dashboard, /admin/cupons (lista·novo·[id]+componentes),
+  /api/admin/coupons/* (4 rotas), app/admin/components/stat-card.tsx.
+- **Redirects 308 por UMA porta** (`lib/admin/rotas-mortas.ts`, `destinoDaRotaMorta`), decididos no proxy ANTES do rewrite
+  do host do admin (o rewrite não reentra no proxy, e o next.config redirect roda antes do middleware, então não alcança
+  o atalho). /admin/dashboard·/dashboard → /admin/visao; /admin/cupons/*·/cupons → Sala 8 (o id velho não abre o
+  detalhe: a sala abre por `?cupom=<CÓDIGO>` e o middleware não lê o banco).
+- **FICOU (regra de ouro, medido):** /admin/clientes (+[userId]) e /api/admin/clientes/*. Ali está a casa ÚNICA de "excluir USUÁRIO
+  (cascata LGPD)" (o excluir da Sala 2 é de EMPRESA órfã, R110 — objeto diferente, embora o R95 da lei os casasse) e de "achar
+  usuário por email" (prod: **7 dos 10 usuários sem empresa**, que a Sala 2 não alcança). A AdminSidebar sobrevive só ali.
+  O link das salas "Gerenciador antigo" virou "Usuários (tela antiga)" → /admin/clientes.
+- **Provas:** gate 5/5 + EXIT=0 · prod anônimo: 6×308 certos, app /dashboard·/clientes intocados (307 login), app /admin/* 404,
+  as salas 307→login · bundle: 0 ref no static, 0 rota morta no manifesto, a única ref no server é a tabela do proxy ·
+  suíte 11 vermelhos = 7 perenes (idênticos no HEAD limpo) + 4 tremidos de dado (verdes isolados, nenhum toca o mini) · tsc 0 ·
+  defeito reposto: D1 (sem redirect) 12 vermelhos, D2 (prefixo guloso) 1, D4 (admin vaza no app) 1, pino Sala 8 1.

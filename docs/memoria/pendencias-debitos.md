@@ -244,3 +244,11 @@ Entra **depois** que o dono validar o cartão PF em prod (importar a fatura + ca
 - **Cortesia da ficha TOMA o benefício** (`darDesconto`/`darMesesGratis` apagam carimbo e plano do cupom): cupom de desconto + meses grátis da ficha perdem o vínculo de plano do cupom.
 - **2 cobranças EMITIDA (79,20 e 99,00) da prova viva** seguem abertas no sandbox do Asaas (as faturas locais foram apagadas).
 - E-mail de cobrança · migração de assinaturas entre versões do catálogo · sala de alertas · home "R$49" — seguem fichados (fora do bloco).
+
+## 📌 FICHADO NO MINI "GERENCIADOR MORRE" (08/12/2026)
+- **USUÁRIOS no admin novo (bloqueia a morte de /admin/clientes):** a Sala 2 precisa de (a) busca por nome/email de USUÁRIO,
+  inclusive os sem empresa (7/10 em prod), e (b) excluir usuário com cascata LGPD (`deleteUserCascade` + re-auth + confirmar
+  email + rastro). Quando existirem: /admin/clientes entra em `lib/admin/rotas-mortas.ts`, e a AdminSidebar, as 4 APIs
+  /api/admin/clientes/* e o link "Usuários (tela antiga)" morrem. ⚠️ O R95 da lei casa "excluir (OWNER)" com excluir
+  EMPRESA, e isso não é a mesma função.
+- Reset/trocar email na tela velha de clientes DUPLICAM o socorro da Sala 3, porque são portas paralelas. Morrem junto com a de cima.
