@@ -1,5 +1,5 @@
 /**
- * ⭐⭐⭐ R147/R148 — O RADAR DE TUDO QUE VEM (08/12/2026, lei `docs/fluxo-referencia-v1-1.html`).
+ * ⭐⭐⭐ R147/R148 — O RADAR DE TUDO QUE VEM (08/12/2026, lei `docs/fluxo-referencia-v1-2.html`).
  *
  * A visão única do que tem pra pagar: as 4 FONTES lidas direto, cada uma pela porta dona dela —
  *   ⓐ contas → `whereContaAbertaDoRadar` (o MESMO where do radar do Contas a Pagar);
@@ -23,7 +23,7 @@ import { lerCarteira } from '@/lib/credit-card-pj/carteira'
 import { datasDoCiclo, INICIO_DO_MODULO } from '@/lib/credit-card-pj/ciclo'
 import { lerDiasDeVenda } from '@/lib/vendas/leitura-das-vendas'
 import { mediaPorDiaDaSemana, MIN_AMOSTRAS_DO_DIA } from '@/lib/vendas/dia-a-dia'
-import { baixasAtivas } from './baixa'
+import { baixasAtivas, rolagensPorDestino } from './baixa'
 import { alvoDoItem, sobraDepoisDaBaixa } from './alvo-da-baixa'
 
 export const RADAR_LE_E_NUNCA_GRAVA = true as const
@@ -49,6 +49,8 @@ export interface ItemDoRadar {
   /** R148① — parcela pós-fixada: valor estimado, SEMPRE com "~" */
   estimado: boolean
   href: string | null
+  /** R151 — esta fatura RECEBEU rolagem (o ⓘ "inclui rolagem X de <mês>" só lê o vínculo; nada se soma) */
+  rolagens?: Array<{ valor: number; de: string }>
 }
 
 export interface DiaDoRadarDeTudo { dia: string; porFonte: PorFonte; total: number; itens: ItemDoRadar[] }
@@ -296,6 +298,13 @@ export async function lerItensDoRadar(
       restantes--
     }
   }
+
+  // R151 — a destino de uma rolagem ganha o rastro (LEITURA do vínculo). ⛔ O valor dela NÃO muda: o
+  // banco já soma a rolagem quando a fatura fecha — somar aqui seria encargo inventado / dívida 2×.
+  const recebeu = rolagensPorDestino(baixas)
+  const marcar = (i: ItemDoRadar) => { const r = recebeu.get(alvoDoItem(i.id) ?? ''); if (r) i.rolagens = r }
+  for (const i of itens) marcar(i)
+  for (const i of restoPor.values()) marcar(i)
 
   // R150 — o resto também desconta a baixa viva (a MESMA régua do vencido)
   const resto = [...restoPor.values()]

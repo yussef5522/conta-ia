@@ -1,8 +1,11 @@
 /**
  * ⭐⭐⭐ ARQUIVO DE REFERÊNCIA = LEI — o RADAR DE TUDO (fluxo v1, R147–R149) + a EMENDA v1.1 (R150 + PELE v1.1) bate
- * com `docs/fluxo-referencia-v1-1.html`.
+ * com `docs/fluxo-referencia-v1-2.html`.
  *
- * O guard ABRE a lei: o título v1.1 APROVADA, os 12 pinos dela rodando, os tokens --flx-* do radar por VALOR, e a tela
+ * ⭐ EMENDA v1.2 (R151, a FATURA QUE ROLA): 3ª porta só no cartão, o menu dos 3 sabores, o ⓘ dos dois lados e o chip
+ * "baixas · N ✓" do mês.
+ *
+ * O guard ABRE a lei: o título v1.2 APROVADA, os 13 pinos dela rodando, os tokens --flx-* do radar por VALOR, e a tela
  * renderizada com os itens REAIS do dossiê (fixture sem nome nenhum) mostrando os números de ouro: o hero, a legenda,
  * as 15 colunas (VENCIDO à esquerda), o dia aberto (ter 15), as 8 semanas com a ★, a pontilhada com os marcos, o
  * "entra ~", os avisos da Profit e os 10 mantidos do R95.
@@ -14,6 +17,7 @@ import vm from 'node:vm'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { TelaDoFluxoV1, type DadosDaTela } from '@/components/fluxo-caixa/tela-v1'
 import { CartaoDoRadar, FaixaDosMantidos, VENCIDO } from '@/components/fluxo-caixa/radar'
+import { PainelVencido, ListaDeBaixas } from '@/components/fluxo-caixa/painel-vencido'
 import type { BaixaDoRastro } from '@/lib/fluxo-caixa/baixa'
 import { textoDoBalao } from '@/components/vendas/barras-do-periodo'
 import { montarRadarDeTudo, type ItemDoRadar, type Fonte } from '@/lib/fluxo-caixa/radar-de-tudo'
@@ -21,7 +25,7 @@ import { fmt } from '@/lib/fluxo-caixa/regua-da-tela'
 import { ultimosMeses as ultimosMesesMotor } from '@/lib/fluxo-caixa/motor'
 
 const RAIZ = join(__dirname, '..', '..')
-const LEI = readFileSync(join(RAIZ, 'docs', 'fluxo-referencia-v1-1.html'), 'utf8')
+const LEI = readFileSync(join(RAIZ, 'docs', 'fluxo-referencia-v1-2.html'), 'utf8')
 const SCRIPT = LEI.slice(LEI.lastIndexOf('<script>') + 8, LEI.lastIndexOf('</script>'))
 const CSS = readFileSync(join(RAIZ, 'app', 'globals.css'), 'utf8')
 
@@ -67,9 +71,9 @@ const HTML = tela(DADOS)
 const sem = (h: string) => h.replace(/<!-- -->/g, '')
 
 describe('a lei v1.1 é a aprovada e roda', () => {
-  it('título exato com v1.1 APROVADA', () => expect(LEI).toContain('<title>FLUXO DE CAIXA (tudo que vem) — referência v1.1 APROVADA</title>'))
-  it('o script da lei imprime "PINOS OK — 12/12"', () => {
-    expect(saida.at(-1)).toBe('PINOS OK — 12/12')
+  it('título exato com v1.2 APROVADA', () => expect(LEI).toContain('<title>FLUXO DE CAIXA (tudo que vem) — referência v1.2 APROVADA</title>'))
+  it('o script da lei imprime "PINOS OK — 13/13"', () => {
+    expect(saida.at(-1)).toBe('PINOS OK — 13/13')
     expect(saida.filter((x) => x.startsWith('✗'))).toEqual([])
   })
 })
@@ -218,6 +222,8 @@ describe('⭐ R150 · PAGO NÃO É VENCIDO — o painel resolve na tela', () => 
       expect(corpo.includes('data-porta="casar"') && corpo.includes('casar com débito →'), id).toBe(baixavel)
       expect(corpo.includes('data-porta="paguei"') && corpo.includes('paguei ✓'), id).toBe(baixavel)
       expect(corpo.includes('data-porta="contas"'), id).toBe(!baixavel)
+      // R151 — a 3ª porta é SÓ do cartão (empréstimo e conta seguem com as deles)
+      expect(corpo.includes('data-porta="rolou"'), id).toBe(id.startsWith('fatura:') || id.startsWith('futura:'))
     }
     // a aritmética do painel (P11): Σ das linhas = o total do VENCIDO, ao centavo
     expect(Math.round(radar.vencido.itens.reduce((s, i) => s + i.valor * 100, 0))).toBe(Math.round(OURO.vencido.caixa * 100 + OURO.vencido.faturas * 100))
@@ -245,9 +251,9 @@ describe('⭐ R150 · PAGO NÃO É VENCIDO — o painel resolve na tela', () => 
     expect(sem(h)).toContain('R$ 173.159,12')
   })
   it('o rastro: "baixas · N" abre a lista com ⓘ e DESFAZER', () => {
-    const b: BaixaDoRastro = { id: 'b1', alvo: 'parcela:p1', valor: 7093.19, pagoEm: '2026-11-19', origem: 'CASADA', txId: 't1', criadaEm: '2026-12-09T18:00:00.000Z', desfeitaEm: null, quem: 'Caixa · parcela 35/37', prova: { data: '2026-11-19', descricao: 'CAIXA', valor: 7125.46, conta: 'stone' } }
+    const b: BaixaDoRastro = { id: 'b1', alvo: 'parcela:p1', valor: 7093.19, pagoEm: '2026-11-19', origem: 'CASADA', txId: 't1', criadaEm: '2026-12-09T18:00:00.000Z', desfeitaEm: null, quem: 'Caixa · parcela 35/37', prova: { data: '2026-11-19', descricao: 'CAIXA', valor: 7125.46, conta: 'stone' }, tipo: null, destino: null, valorRolado: null, destinoMes: null, plano: null }
     const h = sem(renderToStaticMarkup(<CartaoDoRadar radar={radar} aberto={null} onAbrir={noop} vencidoAberto={false} onVencido={noop} baixas={[b, { ...b, id: 'b2', desfeitaEm: '2026-12-09T19:00:00.000Z' }]} baixando={BX} />))
-    expect(h).toContain('baixas · 1')
+    expect(h).toContain('baixas · 1 ✓')
   })
   it('o resto parado (Profit) entra na MESMA régua: o aviso abre as linhas com as 2 portas', () => {
     const resto: ItemDoRadar[] = [{ id: 'futura:c1:2026-09', fonte: 'cartao', vence: '2026-09-15', valor: 4692.67, quem: 'fatura caixa · set', curto: 'fatura caixa', estimado: false, href: null }]
@@ -310,5 +316,85 @@ describe('⭐ P12 · PROSA MORTA — zero fora do ⓘ', () => {
   })
   it('os sub-títulos em prosa dos cards viraram ⓘ', () => {
     for (const f of ['clique num dia pra abrir', 'o mesmo motor da tela', 'nada agrupado em', 'de onde o dinheiro vem', 'não soma no Entrou', 'saldo somado']) expect(visivel(sem(HTML)), f).not.toContain(f)
+  })
+})
+
+// ═══════════════════════════ EMENDA v1.2 — R151 ═══════════════════════════
+
+describe('⭐ R151 · A FATURA QUE ROLA — a 3ª porta e os 3 sabores, na tela', () => {
+  const SICREDI: ItemDoRadar = { id: 'fatura:cardS:2026-11', fonte: 'cartao', vence: '2026-11-13', valor: 3968.34, quem: 'fatura sicredi · nov', curto: 'fatura sicredi', estimado: false, href: null }
+  const CAIXA: ItemDoRadar = { id: 'parcela:p35', fonte: 'emprestimo', vence: '2026-11-24', valor: 7093.19, quem: 'Caixa · parcela 35/37', curto: 'Caixa #35', estimado: true, href: null }
+  const painel = (inicial?: { id: string; modo: 'rolou' }) => sem(renderToStaticMarkup(
+    <PainelVencido itens={[SICREDI, CAIXA]} total={11061.53} empresaId="emp1" hoje="2026-12-09" onFechar={noop} onMudou={noop} inicial={inicial} />))
+  const linha = (h: string, id: string) => h.slice(h.indexOf(`data-vencido-linha="${id}"`)).split('data-vencido-linha=')[1] ?? ''
+  it('cartão vencido: 3 portas, a 3ª "rolou p/ dez →" (a PRÓXIMA do MESMO cartão); empréstimo: 2', () => {
+    const h = painel()
+    const s = linha(h, SICREDI.id), c = linha(h, CAIXA.id)
+    expect(s).toContain('data-porta="casar"'); expect(s).toContain('data-porta="paguei"')
+    expect(s).toMatch(/data-porta="rolou">rolou p\/ dez →</)
+    expect(c).toContain('data-porta="casar"'); expect(c).toContain('data-porta="paguei"')
+    expect(c).not.toContain('data-porta="rolou"')
+  })
+  it('clicou → o menu inline "rolou como:" com os 3 sabores do gabarito + a destino (3 do mesmo cartão, dez default)', () => {
+    const h = painel({ id: SICREDI.id, modo: 'rolou' })
+    const m = h.slice(h.indexOf('data-rolou-menu'))
+    expect(m).toContain('rolou como:')
+    expect(m).toMatch(/data-sabor="TUDO">tudo p\/ fatura dez ✓</)
+    expect(m).toMatch(/data-sabor="PARTE">paguei parte · casar \+ rolar resto</)
+    expect(m).toMatch(/data-sabor="PARCELEI">parcelei com o banco · N× → radar</)
+    expect([...m.matchAll(/<option value="(cartao:[^"]+)"/g)].map((x) => x[1])).toEqual(['cartao:cardS:2026-12', 'cartao:cardS:2027-01', 'cartao:cardS:2027-02'])
+    expect(m).toMatch(/<option value="cartao:cardS:2026-12" selected/)
+    expect(m).toContain('aria-label="sobre: A fatura que rola"')
+    // o empréstimo NUNCA ganha o menu
+    expect(painel({ id: CAIXA.id, modo: 'rolou' })).not.toContain('data-rolou-menu')
+  })
+  it('o resto vencido da Profit ganha as MESMAS 3 portas (é o mesmo bicho)', () => {
+    const resto: ItemDoRadar = { id: 'futura:cP:2026-08', fonte: 'cartao', vence: '2026-08-15', valor: 1568.39, quem: 'fatura profit · ago', curto: 'fatura profit', estimado: false, href: null }
+    const h = sem(renderToStaticMarkup(<PainelVencido titulo="RESTO VENCIDO" itens={[resto]} total={1568.39} empresaId="emp1" hoje="2026-12-09" onFechar={noop} onMudou={noop} />))
+    expect(h).toContain('data-porta="casar"'); expect(h).toContain('data-porta="paguei"')
+    expect(h).toMatch(/data-porta="rolou">rolou p\/ set →</)
+  })
+  it('ⓘ do lado NOVO: a destino lê o vínculo — "inclui rolagem 3.968,34 de nov" (e o valor dela NÃO muda)', () => {
+    const dez: ItemDoRadar = { id: 'futura:cardS:2026-12', fonte: 'cartao', vence: '2026-12-13', valor: 5210.55, quem: 'fatura sicredi · dez', curto: 'fatura sicredi', estimado: false, href: null, rolagens: [{ valor: 3968.34, de: '2026-11' }] }
+    const r = montarRadarDeTudo([...itens, dez], FIX.hoje, FIX.saldoHoje)
+    const h = sem(renderToStaticMarkup(<CartaoDoRadar radar={r} aberto="2026-12-13" onAbrir={noop} vencidoAberto={false} onVencido={noop} baixas={[]} baixando={BX} />))
+    expect(h).toContain('data-inclui-rolagem="3.968,34 de nov"')
+    expect(h).toContain('aria-label="sobre: Fatura que recebeu rolagem"')
+    expect(h).toContain('5.210,55')
+  })
+  const base: BaixaDoRastro = { id: 'r1', alvo: 'cartao:cardS:2026-11', valor: 3968.34, pagoEm: '2026-12-09', origem: 'DONO', txId: null, criadaEm: '2026-12-09T22:00:00.000Z', desfeitaEm: null, quem: 'fatura sicredi · nov', prova: null, tipo: 'ROLOU', destino: 'cartao:cardS:2026-12', valorRolado: 3968.34, destinoMes: 'dez', plano: null }
+  it('ⓘ do lado VELHO + rastro distinto: "rolou p/ dez" ≠ "pago"; parcial e parcelada com selo próprio; desfazer em cada', () => {
+    const lista = [
+      base,
+      { ...base, id: 'r2', alvo: 'cartao:cardB:2026-10', origem: 'CASADA' as const, txId: 't9', tipo: 'PARCIAL' as const, valor: 1000, valorRolado: 600, quem: 'fatura banco caixa · out', prova: { data: '2026-10-20', descricao: 'PAG PARCIAL', valor: 400, conta: 'stone' } },
+      { ...base, id: 'r3', alvo: 'futura:cP:2026-08'.replace('futura', 'cartao'), tipo: 'PARCELOU' as const, destino: null, valorRolado: null, destinoMes: null, plano: { n: 6, total: 5100, de: '2027-01', ate: '2027-06' }, quem: 'fatura profit · ago' },
+      { ...base, id: 'b1', alvo: 'parcela:p35', tipo: null, destino: null, valorRolado: null, destinoMes: null, origem: 'CASADA' as const, txId: 't1', pagoEm: '2026-11-19', quem: 'Caixa · parcela 35/37' },
+    ]
+    const h = sem(renderToStaticMarkup(<ListaDeBaixas baixas={lista} empresaId="emp1" hoje="2026-12-09" onMudou={noop} />))
+    expect(h).toContain('BAIXAS · 4 ✓')
+    expect(h).toMatch(/data-tipo="ROLOU"[\s\S]*?>rolou p\/ dez</)
+    expect(h).toMatch(/data-tipo="PARCIAL"[\s\S]*?>parte \+ rolou p\/ dez</)
+    expect(h).toMatch(/data-tipo="PARCELOU"[\s\S]*?>parcelada 6×</)
+    expect(h).toMatch(/data-tipo="BAIXA"[\s\S]*?>pago 19\/11</)
+    expect(h).toContain('aria-label="sobre: Rastro da rolagem"')
+    expect([...h.matchAll(/data-desfazer/g)]).toHaveLength(4)
+  })
+  it('⑥ o chip "baixas · N ✓" conta baixas + rolagens do MÊS; a viva de mês anterior fica na lista (desfazível), fora da conta', () => {
+    const velha = { ...base, id: 'v1', criadaEm: '2026-11-20T15:00:00.000Z' }
+    const desfeita = { ...base, id: 'd1', desfeitaEm: '2026-12-09T23:00:00.000Z' }
+    const chip = sem(renderToStaticMarkup(<CartaoDoRadar radar={{ ...radar, hoje: '2026-12-09' }} aberto={null} onAbrir={noop} vencidoAberto={false} onVencido={noop} baixas={[base, velha, desfeita]} baixando={BX} />))
+    expect(chip).toMatch(/data-chip-baixas="true">baixas · 1 ✓</)
+    const h = sem(renderToStaticMarkup(<ListaDeBaixas baixas={[base, velha, desfeita]} empresaId="emp1" hoje="2026-12-09" onMudou={noop} />))
+    expect(h).toContain('BAIXAS · 1 ✓')
+    expect(h).toContain('DE MESES ANTERIORES')
+    expect([...h.matchAll(/data-desfazer/g)]).toHaveLength(2)
+  })
+  it('tokens da porta "rolou" POR VALOR da lei (.resg.rolou) + espelho escuro', () => {
+    const lei = LEI.replace(/\s+/g, '')
+    expect(lei).toContain('.resg.rolou{background:#FDF1DF;color:#92400E;border:1pxsolid#F3DDB5}')
+    expect(CSS).toContain('--flx-rolou-bg: #FDF1DF; --flx-rolou-ink: #92400E; --flx-rolou-borda: #F3DDB5; --flx-rolou-menu: #FFFBF2;')
+    expect(lei).toContain('background:#FFFBF2;border:1pxdashed#F3DDB5')
+    const escuro = CSS.slice(CSS.indexOf('.dark {', CSS.indexOf('PELE v1.1 + R150')))
+    expect(escuro.slice(0, escuro.indexOf('}'))).toMatch(/--flx-rolou-bg: #[0-9a-f]{6}; --flx-rolou-ink: #[0-9A-F]{6}; --flx-rolou-borda: #[0-9a-f]{6}; --flx-rolou-menu: #[0-9a-f]{6};/)
   })
 })

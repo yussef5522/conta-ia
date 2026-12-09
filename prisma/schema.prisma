@@ -6371,7 +6371,7 @@ model ChequeEspecialRegra {
   @@map("cheque_especial_regras")
 }
 
-// ⭐⭐ R150 (09/12/2026, lei docs/fluxo-referencia-v1-1.html) — PAGO NÃO É VENCIDO: a BAIXA do radar.
+// ⭐⭐ R150 (09/12/2026, lei docs/fluxo-referencia-v1-2.html) — PAGO NÃO É VENCIDO: a BAIXA do radar.
 // Declara que um vencido (fatura de cartão ou parcela de empréstimo) foi PAGO — com PROVA (a linha do
 // extrato) ou pelo dono (pago por fora, com data). ⛔ NUNCA cria nem edita transaction, NUNCA entra em
 // DRE/caixa (R147④: o débito que pagou já saiu no mês em que saiu). Por isso NÃO usa as pontes do
@@ -6399,6 +6399,14 @@ model BaixaDoRadar {
   desfeitaPor String?
   ativa       String?   @unique
   txAtiva     String?   @unique
+  /// ⭐ R151 (v1.2) — a FATURA QUE ROLA: null = baixa (pago) · ROLOU (s1, tudo p/ destino) ·
+  /// PARCIAL (s2, débito parcial casado + resto rolado) · PARCELOU (s3, plano em business_card_installments
+  /// com grupo 'acordo:<id>'). Rolada NÃO é paga — rastro distinto.
+  tipo        String?
+  /// a fatura que recebeu a rolagem ('cartao:<cardId>:<YYYY-MM>') — ROLOU/PARCIAL
+  destino     String?
+  /// o que rolou (ROLOU = valor inteiro; PARCIAL = valor − o débito casado, AO CENTAVO)
+  valorRolado Float?
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 

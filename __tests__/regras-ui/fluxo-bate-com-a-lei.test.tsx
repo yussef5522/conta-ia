@@ -122,7 +122,7 @@ describe('⭐ os 18 pinos da lei contra a LIB REAL', () => {
     expect(r2(L.RENOVACAO.e + vendaPeloMotor() + 9221.24 + 6290.64)).toBe(L.TELA.in)
   })
   // P11/P12 (R69, "as próximas 4 semanas — só registro") morreram com a lib delas em 08/12: a lei v1
-  // (`docs/fluxo-referencia-v1-1.html`, R147) as SUBSTITUIU pelo radar. O que elas protegiam — o vencido
+  // (`docs/fluxo-referencia-v1-2.html`, R147) as SUBSTITUIU pelo radar. O que elas protegiam — o vencido
   // nunca soma numa semana, a estimada leva "~" — é cobrado em `lib/fluxo-caixa/__tests__/radar-de-tudo.test.ts`.
   it('P13 o destino desconhecido grita', () => {
     const fila = L.FILA.map(itemDaLei)

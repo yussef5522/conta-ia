@@ -17,3 +17,27 @@ export function sobraDepoisDaBaixa(valor: number, baixa: { valor: number } | und
   const sobra = Math.round((valor - baixa.valor) * 100) / 100
   return sobra > 0.005 ? sobra : 0
 }
+
+// R151 (v1.2) — a DESTINO de uma rolagem (puro: a porta e a tela leem o mesmo)
+export const mesMais = (ym: string, n: number) => {
+  const [a, m] = ym.split('-').map(Number)
+  const t = a * 12 + (m - 1) + n
+  return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`
+}
+export const partesDoAlvoDaBaixa = (alvo: string) => {
+  const [tipo, cardId, mes] = alvo.split(':')
+  return tipo === 'cartao' && cardId && /^\d{4}-\d{2}$/.test(mes ?? '') ? { cardId, mes } : null
+}
+
+/** a destino default (R151②): a PRÓXIMA fatura do MESMO cartão */
+export function destinoPadrao(alvo: string): string | null {
+  const p = partesDoAlvoDaBaixa(alvo)
+  return p ? `cartao:${p.cardId}:${mesMais(p.mes, 1)}` : null
+}
+
+/** as destinos que a porta oferece: as 3 faturas seguintes do mesmo cartão (a 1ª é o default) */
+export function destinosPossiveis(alvo: string): string[] {
+  const p = partesDoAlvoDaBaixa(alvo)
+  return p ? [1, 2, 3].map((n) => `cartao:${p.cardId}:${mesMais(p.mes, n)}`) : []
+}
+

@@ -2,7 +2,7 @@
 
 /**
  * ⭐⭐ FLUXO DE CAIXA v1 — A TELA (28/11/2026, lei `docs/fluxo-referencia.html`, R67–R75) + o RADAR DE TUDO
- * (08/12/2026, lei `docs/fluxo-referencia-v1-1.html`, R147–R149).
+ * (08/12/2026, lei `docs/fluxo-referencia-v1-2.html`, R147–R149).
  * Ordem: os 5 cartões (ENTROU verde · SAIU rosa · FALTOU · SALDO HOJE escuro · A PAGAR hero violeta) · chips
  * das contas na régua do saldo (R73/R149) · FORA DA CONTA (R74) · O RADAR · 14 DIAS (R147) · AS SEMANAS (R147⑤)
  * · A CURVA + SE NADA ENTRAR (R148) · a faixa dos mantidos e avisos · o dia a dia (R68) · seis meses (R73) ·

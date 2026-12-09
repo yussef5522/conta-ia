@@ -870,7 +870,7 @@
    escuro #22A06B × #D45A9E. */
 :root { --flx-in: #178A5C; --flx-out: #C2418B; }
 .dark { --flx-in: #22A06B; --flx-out: #D45A9E; }
-/* ⭐⭐ --flx-* do RADAR DE TUDO — FLUXO v1 (08/12/2026, docs/fluxo-referencia-v1-1.html R147–R149). Claro POR VALOR
+/* ⭐⭐ --flx-* do RADAR DE TUDO — FLUXO v1 (08/12/2026, docs/fluxo-referencia-v1-2.html R147–R149). Claro POR VALOR
    da lei (o guard fluxo-v1-bate-com-a-lei abre o HTML e compara cada um); escuro = a família --emp-* do .dark.
    Cor por FONTE: contas índigo · empréstimo violeta · cartão âmbar · consórcio/cap. teal · vencido rose listrado. */
 :root {
@@ -902,7 +902,7 @@
   --flx-escuro: linear-gradient(135deg,#10131C,#232A44); --flx-escuro-kl: #9AA3C0; --flx-escuro-ks: #A9B2CC; --flx-escuro-kv: #FCA5A5;
   --flx-sem: linear-gradient(90deg,#4F46E5,#818CF8); --flx-sem-bomba: linear-gradient(90deg,#BE123C,#FB7185);
 }
-/* ⭐⭐ PELE v1.1 + R150 — FLUXO v1.1 (09/12/2026, docs/fluxo-referencia-v1-1.html). Claro POR VALOR da lei (o guard
+/* ⭐⭐ PELE v1.1 + R150 — FLUXO v1.1 (09/12/2026, docs/fluxo-referencia-v1-2.html). Claro POR VALOR da lei (o guard
    abre o HTML e compara): BAND índigo no topo (--band-*), wash vivo na base (--sky-*), cards rosa do SAIU/FALTOU (fio
    rose no FALTOU), o painel VENCIDO e as 2 portas inline (casar com débito → · paguei ✓). Escuro: a mesma família. */
 :root {
@@ -920,6 +920,8 @@
   --flx-venc-painel: linear-gradient(135deg,#FFF7F9,#FDEFF4); --flx-venc-painel-borda: rgba(190,18,60,.35);
   --flx-casar-bg: #EEF0FD; --flx-casar-ink: #3730A3; --flx-casar-borda: #D4D9F7;
   --flx-pago-bg: #E7F6EF; --flx-pago-ink: #0B7A55; --flx-pago-borda: #BFE8D4;
+  /* R151 (v1.2) — a porta "rolou" e o menu dos 3 sabores (lei: .resg.rolou / linha "rolou como:") */
+  --flx-rolou-bg: #FDF1DF; --flx-rolou-ink: #92400E; --flx-rolou-borda: #F3DDB5; --flx-rolou-menu: #FFFBF2;
 }
 .dark {
   --band-a: #0B0E1A; --band-b: #151A38; --band-c: #2A2352;
@@ -936,6 +938,7 @@
   --flx-venc-painel: linear-gradient(135deg,#2a141c,#321722); --flx-venc-painel-borda: rgba(251,113,133,.35);
   --flx-casar-bg: #1f2347; --flx-casar-ink: #C7CCF4; --flx-casar-borda: #2f356a;
   --flx-pago-bg: #0f2e24; --flx-pago-ink: #6EE7B7; --flx-pago-borda: #1d4a3a;
+  --flx-rolou-bg: #33240f; --flx-rolou-ink: #FCD34D; --flx-rolou-borda: #5a4018; --flx-rolou-menu: #241a0c;
 }
 .emp-hk::after { content: ""; position: absolute; right: -34px; top: -34px; width: 150px; height: 150px; border-radius: 50%; pointer-events: none }
 .emp-hk.t-ind::after { background: radial-gradient(closest-side,rgba(79,70,229,.13),transparent) }

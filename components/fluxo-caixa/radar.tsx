@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * ⭐⭐⭐ R147/R148 — O RADAR DE TUDO QUE VEM, na geometria da lei (`docs/fluxo-referencia-v1-1.html`).
+ * ⭐⭐⭐ R147/R148 — O RADAR DE TUDO QUE VEM, na geometria da lei (`docs/fluxo-referencia-v1-2.html`).
  * O radar de 14 dias (VENCIDO rose listrado SEMPRE à esquerda, barras empilhadas por fonte, total em cima,
  * clique abre o dia embaixo), as semanas até +8 (★ na semana da bomba, os 3 maiores em chips) e a faixa
  * dos mantidos com os avisos de estado. ⛔ Zero prosa: a explicação mora no ⓘ. Cor só por token --flx-*.
@@ -13,7 +13,7 @@ import { textoDoBalao, ladoDoBalao } from '@/components/vendas/barras-do-periodo
 import { fmt, fmtK } from '@/lib/fluxo-caixa/regua-da-tela'
 import { FONTES, type Fonte, type ItemDoRadar, type RadarDeTudo, type AvisosDoRadar } from '@/lib/fluxo-caixa/radar-de-tudo'
 import type { BaixaDoRastro } from '@/lib/fluxo-caixa/baixa'
-import { PainelVencido, ListaDeBaixas } from './painel-vencido'
+import { PainelVencido, ListaDeBaixas, InfoDaRolagem, baixasDoMes } from './painel-vencido'
 
 /** R150 — o que as portas da baixa precisam: a empresa, o dia do Brasil e o "relê a tela" */
 export interface Baixando { empresaId: string; hoje: string; onMudou: () => void }
@@ -72,7 +72,7 @@ function LinhaDoItem({ i, comData }: { i: ItemDoRadar; comData?: boolean }) {
     <div className="flex items-center gap-2.5 border-b py-[7px] text-[12.5px] font-bold last:border-0" style={{ borderColor: 'var(--emp-line)' }} data-item-fonte={i.fonte}>
       <span className="flex-none rounded-full px-[9px] py-[3px] text-[9.5px] font-extrabold" style={{ background: f.bg, color: f.ink }}>{f.rotulo}</span>
       <span className="min-w-0 truncate">{comData ? `${ddmm(i.vence)} · ` : ''}{i.href ? <a href={i.href} style={{ color: 'inherit' }}>{i.quem}</a> : i.quem}</span>
-      <b className="num ml-auto whitespace-nowrap">{fmt(i.valor)}{i.estimado && <> <Amo>~ pós-fixado</Amo></>}</b>
+      <b className="num ml-auto inline-flex items-baseline gap-1.5 whitespace-nowrap">{i.rolagens?.length ? <InfoDaRolagem rolagens={i.rolagens} /> : null}{fmt(i.valor)}{i.estimado && <> <Amo>~ pós-fixado</Amo></>}</b>
     </div>
   )
 }
@@ -182,7 +182,9 @@ export function CartaoDoRadar({ radar, aberto, onAbrir, vencidoAberto, onVencido
   vencidoAberto: boolean; onVencido: (aberto: boolean) => void; baixas: readonly BaixaDoRastro[]; baixando: Baixando
 }) {
   const [verBaixas, setVerBaixas] = useState(false)
-  const nBaixas = baixas.filter((b) => !b.desfeitaEm).length
+  // R151⑥ — o chip conta baixas + rolagens do MÊS; a lista também traz as vivas de antes (desfazíveis)
+  const nVivas = baixas.filter((b) => !b.desfeitaEm).length
+  const nBaixas = baixasDoMes(baixas, radar.hoje).length
   return (
     <section id="radar" className="mb-3 rounded-[18px] px-[17px] py-[15px]" style={{ background: 'var(--emp-card)', boxShadow: 'var(--flx-sh)' }}>
       <Titulo cor="var(--flx-conta)" texto="O RADAR · 14 DIAS"
@@ -199,15 +201,15 @@ export function CartaoDoRadar({ radar, aberto, onAbrir, vencidoAberto, onVencido
                 <i className="h-[9px] w-[9px] flex-none rounded-[3px]" style={{ background: 'var(--flx-venc)' }} />vencido · {fmt(radar.vencido.total)}
               </button>
             )}
-            {nBaixas > 0 && (
+            {nVivas > 0 && (
               <button type="button" onClick={() => setVerBaixas(!verBaixas)} className="inline-flex items-center gap-[7px] rounded-full border px-3 py-1.5 text-[10.5px] font-extrabold" style={{ background: 'var(--flx-pago-bg)', color: 'var(--flx-pago-ink)', borderColor: 'var(--flx-pago-borda)' }} data-chip-baixas>
-                baixas · {nBaixas} {verBaixas ? '⌃' : '⌄'}
+                baixas · {nBaixas} ✓
               </button>
             )}
           </div>
         } />
       <RadarDe14Dias radar={radar} aberto={aberto} onAbrir={onAbrir} vencidoAberto={vencidoAberto} onVencido={onVencido} baixando={baixando} />
-      {verBaixas && nBaixas > 0 && <ListaDeBaixas baixas={baixas} empresaId={baixando.empresaId} onMudou={baixando.onMudou} />}
+      {verBaixas && nVivas > 0 && <ListaDeBaixas baixas={baixas} empresaId={baixando.empresaId} hoje={baixando.hoje} onMudou={baixando.onMudou} />}
     </section>
   )
 }

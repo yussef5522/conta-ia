@@ -1,5 +1,5 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
-<title>FLUXO DE CAIXA (tudo que vem) — referência v1.1 APROVADA</title>
+<title>FLUXO DE CAIXA (tudo que vem) — referência v1.2 APROVADA</title>
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
 FLUXO DE CAIXA — ARQUIVO-LEI (referência v1) · 08/12/2026
@@ -41,6 +41,61 @@ r2 shot: fundo vivo + 5 cards na mesma régua + painel com portas;
 r3 prosa banida caçada (P12) + cor só com significado.
 v1.1 APROVADA pelo dono em 09/12/2026 15:00 ("vamos fazer") —
 R150 + PELE v1.1 valem como lei junto de R147/R148/R149.
+
+═══ EMENDA v1.2 — pente do dono NA TELA REAL (09/12/2026 19:36) ═══
+Estado real no print: o dono já resolveu 3 dos 4 vencidos (baixas · 2 ✓
+nas faturas banco caixa set/out + Caixa 35/37 casada com o débito
+Stone). Sobrou a fatura sicredi nov 3.968,34 — e a pancada:
+"essa fatura desse cartão NÃO paguei e ela foi anexada junto com a
+fatura de dezembro agora — como a gente resolve? cartão de sicredi."
+→ Fato bancário: fatura não paga ROLA pro ciclo seguinte com encargos.
+"paguei ✓" mentiria o rastro; deixar como está conta a mesma dívida
+2× no A PAGAR quando a fatura de dez fechar. Cura = R151 (abaixo):
+a TERCEIRA porta, "rolou pra fatura seguinte →".
+v1.2 APROVADA pelo dono em 09/12/2026 19:43 ("ok vamos fazer"), após
+pesquisa dos líderes exigida por ele (QuickBooks carry-over · apps BR
+parcial/rotativo · BC rotativo 30 dias → parcelamento) que emendou a
+R151 com os 3 sabores. R151 vale como lei junto de R147–R150 + PELE.
+
+R151 — A FATURA QUE ROLA (dívida vive num lugar só).
+      ① Fato: fatura de cartão não paga no vencimento rola pro ciclo
+        seguinte — o banco soma o saldo antigo (com encargos) na
+        fatura nova. O sistema NUNCA finge pagamento nem deixa a
+        mesma dívida contar duas vezes.
+      ② Linha de CARTÃO vencida ganha a 3ª porta inline: "rolou pra
+        fatura seguinte →" — destino default = a próxima fatura do
+        MESMO cartão (pode escolher). Grava SÓ vínculo + status
+        "rolada" (não é paga): a linha SAI do vencido. Rastro no ⓘ
+        dos DOIS lados (na velha: "rolou para dez"; na nova: "inclui
+        rolagem 3.968,34 de nov"). DESFAZER existe. NUNCA cria
+        transaction, NUNCA mexe em DRE (R150 ② de pé).
+      ②-bis OS 3 SABORES DA PORTA (pesquisa dos líderes, 09/12 19:40):
+        a porta "rolou →" abre 3 caminhos, como o mercado inteiro
+        trata (QuickBooks: saldo não pago "carries over" pro
+        statement seguinte até quitar; apps BR: mínimo/parcial →
+        resto na próxima com rotativo; BC: rotativo máx 30 dias →
+        banco força parcelamento):
+        s1 ROLOU TUDO → fatura inteira vira "rolada" pra destino.
+        s2 PAGUEI PARTE → casa o débito parcial com o extrato (prova)
+           E rola o resto: parcial + rolado = fatura AO CENTAVO.
+        s3 PARCELEI COM O BANCO → o saldo vira plano de N parcelas
+           (valores do acordo, informados/importados — é o caso
+           Mercado Pago que o sistema JÁ tem); as parcelas entram no
+           radar como CARTÃO nos meses deles (fato: acordo assinado);
+           a fatura velha sai do vencido com rastro "parcelada N×".
+      ③ ZERO encargo inventado (lei do fato): o valor da fatura
+        destino é o que o sistema tem — piso ~ enquanto aberta, e o
+        valor REAL do banco quando fechar (que já vem com a rolagem
+        e os juros dentro). No s3, as parcelas são as do CONTRATO,
+        nunca calculadas por nós. O ⓘ só LÊ o vínculo.
+      ④ DUPLA CONTAGEM MORTA POR CONSTRUÇÃO: a obrigação existe OU
+        no vencido (não resolvida) OU dentro da fatura destino
+        (rolada) — nunca nos dois. Teste automatizado no A PAGAR.
+      ⑤ Vale pra Caçula e pra Profit: o "resto vencido 4.692,67"
+        dela (ago/set/out) é o MESMO bicho — as 3 portas resolvem.
+      ⑥ O chip "baixas · N ✓" da legenda (nascido na tela real) vira
+        lei: conta baixas + rolagens do mês, clicável, abre a lista
+        com rastro e desfazer.
 
 R150 — PAGO NÃO É VENCIDO (a baixa).
       ① A tela estava certa em NÃO esconder — o DADO estava mentindo:
@@ -222,6 +277,7 @@ body::before{content:'';position:absolute;top:0;left:0;right:0;height:168px;z-in
 .resg{font-size:10px;font-weight:800;border-radius:999px;padding:4px 10px;cursor:pointer;white-space:nowrap;flex:0 0 auto}
 .resg.casar{background:var(--indbg);color:#3730A3;border:1px solid #D4D9F7}
 .resg.pago{background:#E7F6EF;color:#0B7A55;border:1px solid #BFE8D4}
+.resg.rolou{background:#FDF1DF;color:#92400E;border:1px solid #F3DDB5}
 /* semanas */
 .sem{display:flex;gap:10px;align-items:center;padding:9px 6px;border-bottom:1px solid var(--line);font-size:12.5px}
 .sem:last-child{border:0}
@@ -263,6 +319,7 @@ body::before{content:'';position:absolute;top:0;left:0;right:0;height:168px;z-in
       <span class="lg"><i style="background:#B45309"></i>cartão · 12.643,15</span>
       <span class="lg"><i style="background:#0F766E"></i>consórcio/cap. · 2.191,48</span>
       <span class="lg" style="background:var(--rosbg);color:var(--ros)"><i style="background:#BE123C"></i>vencido · 24.992,23</span>
+      <span class="lg" style="background:#E7F6EF;color:#0B7A55;border:1px solid #BFE8D4">baixas · 2 ✓</span>
     </div>
   </div>
   <div class="radar num">
@@ -284,10 +341,11 @@ body::before{content:'';position:absolute;top:0;left:0;right:0;height:168px;z-in
   </div>
   <div class="venc-painel num">
     <div style="display:flex;gap:9px;align-items:center;margin-bottom:4px"><span class="bl" style="color:var(--ros)">VENCIDO · R$ 24.992,23</span><span class="inf">ⓘ</span><span style="flex:1"></span><span class="fact" style="color:var(--ros)">fechar ×</span></div>
-    <div class="da-l"><span class="fonte" style="background:#FDF1DF;color:#92400E">cartão</span>12/10 · fatura banco caixa · out<span style="flex:1"></span><span class="resg casar">casar com débito →</span><span class="resg pago">paguei ✓</span><b>8.823,71</b></div>
+    <div class="da-l"><span class="fonte" style="background:#FDF1DF;color:#92400E">cartão</span>12/10 · fatura banco caixa · out<span style="flex:1"></span><span class="resg casar">casar com débito →</span><span class="resg pago">paguei ✓</span><span class="resg rolou">rolou p/ seguinte →</span><b>8.823,71</b></div>
     <div class="da-l"><span class="fonte" style="background:#F3EDFF;color:#6D28D9">empréstimo</span>24/11 · Caixa · parcela 35/37<span style="flex:1"></span><span class="resg casar">casar com débito →</span><span class="resg pago">paguei ✓</span><b>7.093,19 <span class="amo">~ pós-fixado</span></b></div>
-    <div class="da-l"><span class="fonte" style="background:#FDF1DF;color:#92400E">cartão</span>12/09 · fatura banco caixa · set<span style="flex:1"></span><span class="resg casar">casar com débito →</span><span class="resg pago">paguei ✓</span><b>5.106,99</b></div>
-    <div class="da-l"><span class="fonte" style="background:#FDF1DF;color:#92400E">cartão</span>13/11 · fatura sicredi · nov<span style="flex:1"></span><span class="resg casar">casar com débito →</span><span class="resg pago">paguei ✓</span><b>3.968,34</b></div>
+    <div class="da-l"><span class="fonte" style="background:#FDF1DF;color:#92400E">cartão</span>12/09 · fatura banco caixa · set<span style="flex:1"></span><span class="resg casar">casar com débito →</span><span class="resg pago">paguei ✓</span><span class="resg rolou">rolou p/ seguinte →</span><b>5.106,99</b></div>
+    <div class="da-l"><span class="fonte" style="background:#FDF1DF;color:#92400E">cartão</span>13/11 · fatura sicredi · nov<span style="flex:1"></span><span class="resg casar">casar com débito →</span><span class="resg pago">paguei ✓</span><span class="resg rolou" style="box-shadow:0 0 0 2px rgba(146,64,14,.25)">rolou p/ dez →</span><b>3.968,34</b></div>
+    <div class="da-l" style="background:#FFFBF2;border:1px dashed #F3DDB5;margin-left:26px"><span class="amo" style="color:#92400E">rolou como:</span><span class="resg rolou">tudo p/ fatura dez ✓</span><span class="resg rolou">paguei parte · casar + rolar resto</span><span class="resg rolou">parcelei com o banco · N× → radar</span><span style="flex:1"></span><span class="fact">desfazer existe</span></div>
   </div>
   <div class="dia-aberto num">
     <div style="display:flex;gap:9px;align-items:baseline;margin-bottom:4px"><span class="bl" style="color:#3730A3">TER 15/12 · R$ 28.589,57</span><span style="flex:1"></span><span class="fact">fechar ×</span></div>
@@ -380,6 +438,18 @@ const R150 = {pagoNaoEVencido:true,
  duasPortasInline:['casar com débito →','paguei ✓'], desfazerExiste:true,
  vencidoVerdadeiroNuncaSeEsconde:true, zerouSomeSozinho:true,
  focoNoQueVem:'mês corrente e futuro; passado só como vencido verdadeiro'};
+/* EMENDA v1.2 */
+const R151 = {faturaQueRola:true,
+ exemploReal:{faturaNov:3968.34, destino:'fatura sicredi dez (próxima do MESMO cartão)'},
+ terceiraPorta:'rolou pra fatura seguinte →', portasCartao:3, portasOutros:2,
+ gravaSoVinculo:'status rolada + vínculo nov→dez — não é paga, NUNCA cria transaction, NUNCA mexe em DRE',
+ sabores:['s1 rolou tudo','s2 paguei parte: casar parcial + rolar resto','s3 parcelei: N parcelas do CONTRATO viram radar'],
+ parcialFechaAoCentavo:'parcial casado + rolado = fatura ao centavo',
+ parcelamentoEoCasoMercadoPago:true,
+ rastroNosDoisLados:true, desfazerExiste:true,
+ zeroEncargoInventado:'valor da destino = piso ~ aberta, valor REAL do banco quando fechar',
+ dividaViveNumLugarSo:'OU no vencido OU dentro da destino — nunca nos dois; teste no A PAGAR',
+ valeProfitTambem:4692.67, chipBaixasVirouLei:true};
 const PELE = {fundoVivo:'BAND escuro índigo no topo (tokens --band*) com título claro e cards flutuando metade dentro, + wash suave na base (tokens --sky*), zero cinza chapado',
  cardsMesmaRegua:{mesmaAltura:true, kv:'26px', hero:'30px', subUmaLinhaSoDado:true, nenhumCardBrancoMorto:true},
  frasesBanidas:['dinheiro que entrou e saiu das contas','não é o DRE',
@@ -438,6 +508,15 @@ ok('P12 PELE v1.1: fundo vivo com tokens --sky* (zero cinza chapado), 5 cards na
  PELE.fundoVivo.includes('--sky') && PELE.cardsMesmaRegua.mesmaAltura
  && PELE.cardsMesmaRegua.subUmaLinhaSoDado && PELE.cardsMesmaRegua.nenhumCardBrancoMorto
  && PELE.frasesBanidas.length===4 && PELE.regra.includes('ZERO'));
+
+ok('P13 R151: fatura que rola — linha de CARTÃO vencida tem 3 portas (outros 2); a sicredi nov 3.968,34 rola pra dez do MESMO cartão gravando só vínculo+status (não é paga, zero transaction/DRE); rastro nos 2 lados + desfazer; encargo nunca inventado (valor real só quando a destino fechar); dívida vive num lugar só (teste no A PAGAR); vale pro resto da Profit 4.692,67; chip "baixas · N ✓" vira lei',
+ R151.faturaQueRola && R151.portasCartao===3 && R151.portasOutros===2
+ && R151.exemploReal.faturaNov===3968.34 && R151.valeProfitTambem===4692.67
+ && R151.sabores.length===3 && R151.parcialFechaAoCentavo.includes('ao centavo')
+ && R151.parcelamentoEoCasoMercadoPago
+ && R151.gravaSoVinculo.includes('NUNCA cria') && R151.rastroNosDoisLados
+ && R151.desfazerExiste && R151.dividaViveNumLugarSo.includes('nunca nos dois')
+ && R151.chipBaixasVirouLei);
 
 const falhas = P.filter(p=>p.startsWith('✗'));
 P.forEach(p=>console.log(p));

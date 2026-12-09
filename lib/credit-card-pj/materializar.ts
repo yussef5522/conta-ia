@@ -50,7 +50,14 @@ export async function registrarFatura(
  * antecipada); ela volta a contar sozinha se reaparecer.
  */
 export interface LinhaParceladaDoBanco { id: string; description: string; amount: number; installmentNumber: number; installmentTotal: number; invoiceMonth: string }
-export interface PrevisaoExistente { id: string; grupo: string; numero: number; realizadaTxId: string | null; canceladaEm: Date | null }
+export interface PrevisaoExistente {
+  id: string; grupo: string; numero: number; realizadaTxId: string | null; canceladaEm: Date | null
+  /** R151 s3 — o acordo de parcelamento casa com a linha do banco por (nº, N, mês, valor ao centavo) */
+  total?: number; valor?: number; mes?: string
+}
+
+/** R151 s3 — previsão nascida de um ACORDO de parcelamento de fatura (`lib/fluxo-caixa/baixa.ts` → grupo 'acordo:<id>') */
+export const ehDoAcordo = (grupo: string) => grupo.startsWith('acordo:')
 export interface PlanoDeParcelas {
   novas: { grupo: string; descricao: string; numero: number; total: number; valor: number; mes: string; origemTxId: string }[]
   realizar: { id: string; txId: string }[]
@@ -68,6 +75,17 @@ export interface PlanoDeParcelas {
 export function planoDeParcelas(cardId: string, linhas: LinhaParceladaDoBanco[], existentes: PrevisaoExistente[], mesMaisRecente: string | null): PlanoDeParcelas {
   const plano: PlanoDeParcelas = { novas: [], realizar: [], cancelar: [], reativar: [], vivas: 0, valorPrevisto: 0 }
   if (!mesMaisRecente || linhas.length === 0) return plano
+  // ⭐ R151 s3 — DÍVIDA VIVE NUM LUGAR SÓ: quando a fatura do banco traz a parcela do acordo (mesmo nº, mesmo N,
+  // mesmo mês, valor ao centavo), a previsão do acordo é REALIZADA por ela — e as que faltam do acordo saem
+  // (o grupo do banco projeta as próprias daqui pra frente; ficar com as duas seria a parcela 2×).
+  const doAcordo = existentes.filter((e) => ehDoAcordo(e.grupo) && !e.realizadaTxId && !e.canceladaEm)
+  const acordosTomados = new Set<string>()
+  for (const l of linhas) {
+    const e = doAcordo.find((x) => x.numero === l.installmentNumber && x.total === l.installmentTotal && x.mes === l.invoiceMonth
+      && x.valor != null && Math.abs(x.valor - Math.abs(l.amount)) <= 0.005 && !plano.realizar.some((r) => r.id === x.id))
+    if (e) { plano.realizar.push({ id: e.id, txId: l.id }); acordosTomados.add(e.grupo) }
+  }
+  for (const e of doAcordo) if (acordosTomados.has(e.grupo) && !plano.realizar.some((r) => r.id === e.id)) plano.cancelar.push(e.id)
   const ls = linhas.map((l) => ({ ...l, cardId }))
   const grupoDe = agruparParcelas(ls)
   const porGrupo = new Map<string, typeof ls>()
@@ -109,7 +127,7 @@ export async function lerEntradaDoPlano(db: Db, cardId: string): Promise<{ linha
       select: { id: true, description: true, amount: true, installmentNumber: true, installmentTotal: true, invoiceMonth: true },
     }),
     db.transaction.aggregate({ where: { businessCreditCardId: cardId, isCardPayment: false, invoiceMonth: { not: null } }, _max: { invoiceMonth: true } }),
-    db.parcelaFuturaPJ.findMany({ where: { cardId }, select: { id: true, grupo: true, numero: true, realizadaTxId: true, canceladaEm: true } }),
+    db.parcelaFuturaPJ.findMany({ where: { cardId }, select: { id: true, grupo: true, numero: true, realizadaTxId: true, canceladaEm: true, total: true, valor: true, mes: true } }),
   ])
   return {
     linhas: linhas.map((l) => ({ id: l.id, description: l.description, amount: l.amount, installmentNumber: l.installmentNumber!, installmentTotal: l.installmentTotal!, invoiceMonth: l.invoiceMonth! })),
