@@ -870,6 +870,38 @@
    escuro #22A06B × #D45A9E. */
 :root { --flx-in: #178A5C; --flx-out: #C2418B; }
 .dark { --flx-in: #22A06B; --flx-out: #D45A9E; }
+/* ⭐⭐ --flx-* do RADAR DE TUDO — FLUXO v1 (08/12/2026, docs/fluxo-referencia-v1.html R147–R149). Claro POR VALOR
+   da lei (o guard fluxo-v1-bate-com-a-lei abre o HTML e compara cada um); escuro = a família --emp-* do .dark.
+   Cor por FONTE: contas índigo · empréstimo violeta · cartão âmbar · consórcio/cap. teal · vencido rose listrado. */
+:root {
+  --flx-conta: #4F46E5; --flx-conta-bg: #EEF0FD; --flx-conta-ink: #3730A3;
+  --flx-emp: #6D28D9; --flx-emp-bg: #F3EDFF;
+  --flx-cartao: #B45309; --flx-cartao-bg: #FDF1DF; --flx-cartao-ink: #92400E;
+  --flx-cons: #0F766E; --flx-cons-bg: #E6F5F3;
+  --flx-venc: #BE123C; --flx-venc-bg: #FCE9EE;
+  --flx-venc-listra: repeating-linear-gradient(45deg,#FB7185,#FB7185 7px,#E3537A 7px,#E3537A 14px);
+  --flx-hero: linear-gradient(135deg,#4F46E5,#7C3AED); --flx-hero-sh: 0 10px 30px rgba(79,70,229,.35);
+  --flx-hero-kl: #C7CCF4; --flx-hero-ks: #D8DCF9; --flx-hero-pill: #FFD7DF;
+  --flx-escuro: linear-gradient(135deg,#10131C,#232A44); --flx-escuro-kl: #9AA3C0; --flx-escuro-ks: #A9B2CC; --flx-escuro-kv: #FCA5A5;
+  --flx-verde: linear-gradient(135deg,#E9F9F1,#D4F2E3); --flx-verde-borda: #BFE8D4; --flx-verde-kv: #0B7A55;
+  --flx-sem: linear-gradient(90deg,#8EA0F0,#4F46E5); --flx-sem-bomba: linear-gradient(90deg,#FB7185,#BE123C);
+  --flx-dia-aberto: linear-gradient(135deg,#FBFBFF,#F3F4FF); --flx-dia-borda: rgba(79,70,229,.3);
+}
+.dark {
+  --flx-conta: #818CF8; --flx-conta-bg: #1f2347; --flx-conta-ink: #C7CCF4;
+  --flx-emp: #A78BFA; --flx-emp-bg: #251d47;
+  --flx-cartao: #F59E0B; --flx-cartao-bg: #3a2a0c; --flx-cartao-ink: #FBBF24;
+  --flx-cons: #2DD4BF; --flx-cons-bg: #0f2e2b;
+  --flx-venc: #FB7185; --flx-venc-bg: #3a1720;
+  --flx-venc-listra: repeating-linear-gradient(45deg,#FB7185,#FB7185 7px,#C2416A 7px,#C2416A 14px);
+  --flx-verde: linear-gradient(135deg,#0f2e24,#13392d); --flx-verde-borda: #1d4a3a; --flx-verde-kv: #34D399;
+  --flx-dia-aberto: linear-gradient(135deg,#1a2036,#1f2347); --flx-dia-borda: rgba(129,140,248,.35);
+  /* o hero violeta e o cartão escuro já nascem escuros: o mesmo valor nos dois temas */
+  --flx-hero: linear-gradient(135deg,#4F46E5,#7C3AED); --flx-hero-sh: 0 10px 30px rgba(0,0,0,.45);
+  --flx-hero-kl: #C7CCF4; --flx-hero-ks: #D8DCF9; --flx-hero-pill: #FFD7DF;
+  --flx-escuro: linear-gradient(135deg,#10131C,#232A44); --flx-escuro-kl: #9AA3C0; --flx-escuro-ks: #A9B2CC; --flx-escuro-kv: #FCA5A5;
+  --flx-sem: linear-gradient(90deg,#4F46E5,#818CF8); --flx-sem-bomba: linear-gradient(90deg,#BE123C,#FB7185);
+}
 .emp-hk::after { content: ""; position: absolute; right: -34px; top: -34px; width: 150px; height: 150px; border-radius: 50%; pointer-events: none }
 .emp-hk.t-ind::after { background: radial-gradient(closest-side,rgba(79,70,229,.13),transparent) }
 .emp-hk.t-amb::after { background: radial-gradient(closest-side,rgba(217,119,6,.14),transparent) }

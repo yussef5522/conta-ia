@@ -1,25 +1,30 @@
 'use client'
 
 /**
- * ⭐⭐ FLUXO DE CAIXA v1 — A TELA (28/11/2026, lei `docs/fluxo-referencia.html`, R67–R75).
- * Ordem da lei: hero 4 do dinheiro real · chips das contas (R73) · linha muda FORA DA CONTA (R74) ·
- * o dia a dia (R68) · a curva do caixa (R68) · seis meses do motor (R73) · saídas/entradas por
- * categoria sem "outros" · as semanas só registro (R69) · a fila viva (R70/R71/R75).
- * ⛔ VETOS VIVOS: R72 (faixa da folga) e a LINHA DO FUTURO — não existem aqui.
+ * ⭐⭐ FLUXO DE CAIXA v1 — A TELA (28/11/2026, lei `docs/fluxo-referencia.html`, R67–R75) + o RADAR DE TUDO
+ * (08/12/2026, lei `docs/fluxo-referencia-v1.html`, R147–R149).
+ * Ordem: os 5 cartões (ENTROU verde · SAIU rosa · FALTOU · SALDO HOJE escuro · A PAGAR hero violeta) · chips
+ * das contas na régua do saldo (R73/R149) · FORA DA CONTA (R74) · O RADAR · 14 DIAS (R147) · AS SEMANAS (R147⑤)
+ * · A CURVA + SE NADA ENTRAR (R148) · a faixa dos mantidos e avisos · o dia a dia (R68) · seis meses (R73) ·
+ * saídas/entradas por categoria · a fila viva (R70/R71/R75). "As próximas 4 semanas" morreu: o radar a substitui.
+ * ⛔ VETOS VIVOS: R72 (faixa da folga) e a previsão de receita — a pontilhada é ARITMÉTICA (R148②), sem venda.
  * Container S24 (sem max-w próprio); celular com o dinheiro inteiro (S18); tema escuro pelos tokens.
  */
 import { useState, type ReactNode } from 'react'
 import { Card, Info, SH } from '@/components/emprestimos/visual'
 import { CurvaDoCaixa, DiaADia, SeisMeses } from './graficos'
 import { FilaViva, type CategoriaDoEscolhedor, type Resolver } from './fila-viva'
+import { HeroAPagar, CartaoDoRadar, AsSemanas, FaixaDosMantidos, textoDoEntra, VENCIDO } from './radar'
 import { PALETA_FLUXO } from '@/lib/fluxo-caixa/paleta'
-import { fmt, fmtK, fmtR, totalDaSemana, type ItemDaFila, type SemanaRegistrada, type VencidasAParte } from '@/lib/fluxo-caixa/regua-da-tela'
+import { fmt, fmtK, fmtR, type ItemDaFila } from '@/lib/fluxo-caixa/regua-da-tela'
+import type { RadarDeTudo, AvisosDoRadar, EntraDoDia } from '@/lib/fluxo-caixa/radar-de-tudo'
 
 export interface LancamentoDaTela { id: string; data: string; conta: string; descricao: string; valor: number }
 export interface GrupoDaTela { rotulo: string; total: number; n: number; sintetico: boolean; lancamentos: LancamentoDaTela[] }
 export interface DadosDaTela {
   mes: string; hoje: string; emAndamento: boolean; contaId: string | null
   contas: Array<{ id: string; nome: string; saldo: number }>
+  investimentos: Array<{ id: string; nome: string; saldo: number }>
   entrou: number; saiu: number; resultado: number; nEntradas: number; nSaidas: number
   venda: number; dividaAMenos: number; saldoHoje: number; nContasDoSaldo: number
   curva: Array<{ dia: string; saldo: number }>; fundo: { dia: string; saldo: number } | null
@@ -28,7 +33,7 @@ export interface DadosDaTela {
   informativas: GrupoDaTela[]; totalInformativo: number
   serie: Array<{ mes: string; entrou: number; saiu: number; resultado: number; completo: boolean; motivo: string | null }>
   saidas: GrupoDaTela[]; entradas: GrupoDaTela[]
-  semanas: SemanaRegistrada[]; vencidas: VencidasAParte; parcelasAApurar: number
+  radar: RadarDeTudo; avisos: AvisosDoRadar; entra: EntraDoDia[] | null
   fila: ItemDaFila[]
   categorias: CategoriaDoEscolhedor[]
 }
@@ -39,19 +44,21 @@ const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
 const sinal = (n: number) => `${n < 0 ? '−' : ''}${fmt(Math.abs(n))}`
 const CAT_SEM = 'A CLASSIFICAR'
 
-const TINTA = { ver: 'var(--emp-t-ver)', ros: 'linear-gradient(135deg,var(--emp-rosbg) 0%,var(--emp-card) 58%)', amb: 'var(--emp-t-amb)', ind: 'var(--emp-t-ind)' } as const
-const ICO = { ver: PALETA_FLUXO.icoVer, ros: PALETA_FLUXO.icoRos, amb: PALETA_FLUXO.icoAmb, ind: PALETA_FLUXO.icoInd } as const
+/** os cartões da lei v1 (verde · rosa · escuro); o hero A PAGAR mora em `./radar` */
+const VARIANTE = {
+  verde: { bg: 'var(--flx-verde)', borda: '1px solid var(--flx-verde-borda)', kl: 'var(--emp-ink3)', kv: 'var(--flx-verde-kv)', ks: 'var(--emp-ink3)' },
+  rosa: { bg: 'var(--emp-card)', borda: 'none', kl: 'var(--emp-ink3)', kv: 'var(--emp-ros)', ks: 'var(--emp-ink3)' },
+  escuro: { bg: 'var(--flx-escuro)', borda: 'none', kl: 'var(--flx-escuro-kl)', kv: 'var(--flx-escuro-kv)', ks: 'var(--flx-escuro-ks)' },
+} as const
 
-function Kpi({ t, ico, k, v, s, info }: { t: keyof typeof TINTA; ico: string; k: string; v: string; s?: ReactNode; info?: ReactNode }) {
+function Kpi({ t, k, v, s, info, kv }: { t: keyof typeof VARIANTE; k: string; v: string; s?: ReactNode; info?: ReactNode; kv?: string }) {
+  const x = VARIANTE[t]
   return (
-    <div className="emp-hk relative min-w-0 overflow-hidden rounded-[16px] px-3.5 pb-3.5 pt-3 md:rounded-[20px] md:px-5 md:pb-[18px] md:pt-4" style={{ background: TINTA[t], boxShadow: SH }}>
-      <div className="flex items-center gap-2.5 text-[10.5px] font-bold tracking-[.04em] md:text-[12px]" style={{ color: 'var(--emp-ink2)' }}>
-        <span className="hidden h-[34px] w-[34px] flex-none items-center justify-center rounded-[11px] text-[13px] font-extrabold text-white md:inline-flex" style={{ background: ICO[t], boxShadow: '0 3px 8px rgba(10,15,30,.18)' }}>{ico}</span>
-        {k}{info}
-      </div>
+    <div className="relative min-w-0 overflow-hidden rounded-[16px] px-3.5 py-[13px] md:px-4" style={{ background: x.bg, border: x.borda, boxShadow: SH }}>
+      <div className="flex items-center gap-1.5 text-[9.5px] font-extrabold tracking-[.08em]" style={{ color: x.kl }}>{k}{info}</div>
       {/* S18 — o número inteiro, nunca "…": a fonte encolhe, o valor não */}
-      <div className="num mt-2 whitespace-nowrap text-[15.5px] font-extrabold tracking-[-0.02em] sm:text-[22px] xl:text-[28px]" style={{ color: 'var(--emp-ink)' }} data-kpi={k}>{v}</div>
-      {s && <div className="mt-1 text-[10.5px] md:text-[12.5px]" style={{ color: 'var(--emp-ink2)' }}>{s}</div>}
+      <div className="num mt-[3px] whitespace-nowrap text-[15.5px] font-extrabold tracking-[-0.02em] sm:text-[20px] xl:text-[24px]" style={{ color: kv ?? x.kv }} data-kpi={k}>{v}</div>
+      {s && <div className="num mt-0.5 text-[10.5px] font-bold md:text-[11px]" style={{ color: x.ks }}>{s}</div>}
     </div>
   )
 }
@@ -100,41 +107,6 @@ function Ranking({ grupos, cor, destaque }: { grupos: readonly GrupoDaTela[]; co
   )
 }
 
-function Semanas({ semanas, vencidas, aApurar, mini = false }: { semanas: readonly SemanaRegistrada[]; vencidas: VencidasAParte; aApurar: number; mini?: boolean }) {
-  const [abreVencidas, setAbreVencidas] = useState(false)
-  const max = Math.max(1, ...semanas.map(totalDaSemana))
-  const sub = (s: SemanaRegistrada) => [s.nContas && `${s.nContas} conta${s.nContas === 1 ? '' : 's'}`, s.nParcelas && `${s.nParcelas} parcela${s.nParcelas === 1 ? '' : 's'}`, s.nFaturas && `${s.nFaturas} fatura${s.nFaturas === 1 ? '' : 's'}`].filter(Boolean).join(' · ') || 'nada registrado'
-  return (
-    <div data-semanas>
-      {semanas.map((s, i) => (
-        <div key={s.de} className={`grid items-center gap-3.5 rounded-[12px] px-2.5 py-[9px] ${mini ? 'grid-cols-[100px_1fr_auto]' : 'grid-cols-[110px_1fr_auto] sm:grid-cols-[150px_1fr_150px]'}`} style={{ background: i % 2 === 0 ? 'var(--emp-suave)' : 'transparent' }} data-semana={s.rotulo}>
-          <div className="text-[12px] font-bold sm:text-[13px]" style={{ color: 'var(--emp-ink)' }}>{s.rotulo}{!mini && <span className="block text-[11.5px] font-normal" style={{ color: 'var(--emp-ink3)' }}>{sub(s)}</span>}</div>
-          <div className="h-3 overflow-hidden rounded-full" style={{ background: 'var(--emp-trilho)' }}><i className="block h-full rounded-full" style={{ width: `${Math.round((totalDaSemana(s) / max) * 100)}%`, background: PALETA_FLUXO.barra }} /></div>
-          <div className="num whitespace-nowrap text-right text-[12.5px] font-extrabold sm:text-[14px]" style={{ color: 'var(--emp-ink)' }}>{s.estimado ? '~ ' : ''}{fmt(totalDaSemana(s))}</div>
-        </div>
-      ))}
-      {!mini && vencidas.total > 0 && (
-        <div className="mt-2.5">
-          <button type="button" onClick={() => setAbreVencidas(!abreVencidas)} className="flex w-full flex-wrap items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-left text-[13px]" style={{ background: 'var(--emp-suave)' }} data-vencidas>
-            <span className="rounded-full px-2.5 py-[3px] text-[10.5px] font-extrabold" style={{ background: 'var(--emp-rosbg)', color: 'var(--emp-ros)' }}>À PARTE</span>
-            <span style={{ color: 'var(--emp-ink)' }}>vencidas antigas (antes de {ddmm(semanas[0]?.de ?? '')})</span>
-            <b className="num" style={{ color: 'var(--emp-ink)' }}>{fmtR(vencidas.total)}</b>
-            <span className="ml-auto text-[12.5px] font-bold" style={{ color: 'var(--emp-ind)' }}>ver ⌄</span>
-          </button>
-          {abreVencidas && (
-            <div className="px-2.5 pb-1 pl-[22px] pt-1 text-[12.5px]" style={{ color: 'var(--emp-ink2)' }}>
-              {vencidas.contas > 0 && <div className="flex py-1">contas a pagar vencidas<b className="num ml-auto" style={{ color: 'var(--emp-ink)' }}>{fmt(vencidas.contas)}</b></div>}
-              {vencidas.parcelas > 0 && <div className="flex py-1">parcelas atrasadas<b className="num ml-auto" style={{ color: 'var(--emp-ink)' }}>{fmt(vencidas.parcelas)}</b></div>}
-              {vencidas.faturas > 0 && <div className="flex py-1">faturas vencidas<b className="num ml-auto" style={{ color: 'var(--emp-ink)' }}>{fmt(vencidas.faturas)}</b></div>}
-            </div>
-          )}
-        </div>
-      )}
-      {!mini && aApurar > 0 && <p className="mt-2 px-2.5 text-[12px]" style={{ color: 'var(--emp-ink3)' }}>+ {aApurar} parcela{aApurar === 1 ? '' : 's'} a apurar (valor nasce no vencimento)</p>}
-    </div>
-  )
-}
-
 export function TelaDoFluxoV1({ d, mesesOpcoes, onMes, onConta, onExportar, resolver }: {
   d: DadosDaTela
   mesesOpcoes: readonly string[]
@@ -145,10 +117,17 @@ export function TelaDoFluxoV1({ d, mesesOpcoes, onMes, onConta, onExportar, reso
 }) {
   const [diaAberto, setDiaAberto] = useState<string | null>(null)
   const [foraAberto, setForaAberto] = useState(false)
+  const [radarAberto, setRadarAberto] = useState<string | null>(null)
   const faltou = d.resultado < 0
   const doDia = d.dias.find((x) => x.dia === diaAberto)
   const nCats = d.saidas.length
   const corDoSaldo = (v: number) => (v < 0 ? 'var(--emp-ros)' : 'var(--emp-ver)')
+  const MES = (MESNOME[Number(d.mes.slice(5, 7)) - 1] ?? '').slice(0, 3).toUpperCase()
+  // R148② — a pontilhada só existe no mês corrente e na visão da empresa inteira (o compromisso não é de uma conta)
+  const comFuturo = d.emAndamento && !d.contaId
+  const futuro = comFuturo ? { pontos: d.radar.seNadaEntrar.pontos, marcos: d.radar.seNadaEntrar.marcos } : undefined
+  const entra = textoDoEntra(d.entra)
+  const abrirVencido = () => { setRadarAberto(VENCIDO); document.getElementById('radar')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
   const chip = (ativo: boolean) => ativo
     ? { background: PALETA_FLUXO.primario, color: PALETA_FLUXO.branco, boxShadow: SH }
     : { background: 'var(--emp-card)', color: 'var(--emp-ink2)', boxShadow: SH }
@@ -168,16 +147,20 @@ export function TelaDoFluxoV1({ d, mesesOpcoes, onMes, onConta, onExportar, reso
         </div>
       </header>
 
-      <div className="mb-3.5 grid grid-cols-2 gap-2.5 md:gap-4 xl:grid-cols-4" data-hero>
-        <Kpi t="ver" ico="↓" k="ENTROU · DINHEIRO REAL" v={fmtR(d.entrou)}
+      <div className="mb-3 grid grid-cols-2 gap-2.5 md:gap-3 xl:grid-cols-[1fr_1fr_1fr_1.15fr_1.35fr]" data-hero>
+        <Kpi t="verde" k={`ENTROU · ${MES}`} v={fmtR(d.entrou)}
           info={<Info titulo="Dinheiro real"><p>Entrou e Saiu contam só dinheiro de verdade: a renovação de limite do banco e as transferências entre as tuas contas ficam fora, declaradas na linha “fora da conta”.</p><p>Cada número abre a lista que o prova.</p></Info>}
-          s={<><b>{d.nEntradas} lançamentos</b> · venda {fmtK(d.venda)} · <a href="#entradas" style={{ color: 'var(--emp-ind)', fontWeight: 600 }}>ver →</a></>} />
-        <Kpi t="ros" ico="↑" k="SAIU · DINHEIRO REAL" v={fmtR(d.saiu)}
-          s={<><b>{d.nSaidas} lançamentos</b> · {nCats} categorias · <a href="#saidas" style={{ color: 'var(--emp-ind)', fontWeight: 600 }}>ver →</a></>} />
-        <Kpi t="amb" ico="Δ" k={faltou ? 'FALTOU NO MÊS' : 'SOBROU NO MÊS'} v={`${faltou ? '−' : ''}${fmt(Math.abs(d.resultado))}`}
+          s={<><b>{d.nEntradas} lançamentos</b> · venda {fmtK(d.venda)} · <a href="#entradas" style={{ color: 'var(--emp-ind)' }}>ver →</a></>} />
+        <Kpi t="rosa" k={`SAIU · ${MES}`} v={fmtR(d.saiu)}
+          s={<><b>{d.nSaidas} lançamentos</b> · {nCats} categorias · <a href="#saidas" style={{ color: 'var(--emp-ind)' }}>ver →</a></>} />
+        <Kpi t={faltou ? 'rosa' : 'verde'} k={faltou ? 'FALTOU NO MÊS' : 'SOBROU NO MÊS'} v={`${faltou ? '−' : ''}${fmt(Math.abs(d.resultado))}`}
+          info={<Info titulo="Faltou ou sobrou"><p>Entrou menos saiu, no mês. A parte de capital das parcelas de empréstimo pagas é dívida a menos — aparece junto.</p></Info>}
           s={<>{faltou ? 'saiu mais que entrou' : 'entrou mais que saiu'}{d.dividaAMenos > 0 && <> — e <b>{fmtK(d.dividaAMenos)} viraram dívida a menos</b></>}</>} />
-        <Kpi t="ind" ico="R$" k={`SALDO HOJE · ${d.nContasDoSaldo} CONTA${d.nContasDoSaldo === 1 ? '' : 'S'}`} v={`${d.saldoHoje < 0 ? '−' : ''}${fmt(Math.abs(d.saldoHoje))}`}
-          s={d.fundo ? <>fundo do mês: <b>{sinal(Math.round(d.fundo.saldo)).replace(/,00$/, '')}</b> no dia {d.fundo.dia.slice(8, 10)}</> : undefined} />
+        <Kpi t="escuro" k={`SALDO HOJE · ${d.nContasDoSaldo} CONTA${d.nContasDoSaldo === 1 ? '' : 'S'}`} v={`${d.saldoHoje < 0 ? '−' : ''}${fmt(Math.abs(d.saldoHoje))}`}
+          kv={d.saldoHoje < 0 ? undefined : 'var(--flx-verde-borda)'}
+          info={<Info titulo="Saldo hoje"><p>A soma das contas de caixa — bancos e cofre. Os chips das contas somam exatamente este número.</p><p>Investimento (CDB) fica à parte, num chip próprio, fora da soma.</p></Info>}
+          s={<>{d.fundo ? <>fundo do mês: {sinal(Math.round(d.fundo.saldo)).replace(/,00$/, '')} no dia {d.fundo.dia.slice(8, 10)}</> : null}{d.investimentos.length > 0 && <>{d.fundo ? ' · ' : ''}CDB à parte</>}</>} />
+        <HeroAPagar radar={d.radar} onVencido={abrirVencido} />
       </div>
 
       {/* R73 — cada conta é uma lente: o chip filtra a tela inteira */}
@@ -188,10 +171,17 @@ export function TelaDoFluxoV1({ d, mesesOpcoes, onMes, onConta, onExportar, reso
             {c.nome} <b className="num" style={{ color: d.contaId === c.id ? PALETA_FLUXO.branco : corDoSaldo(c.saldo) }}>{sinal(c.saldo)}</b>
           </button>
         ))}
+        {/* ⭐ R149 — INVESTMENT: chip próprio, FORA da soma (os chips acima somam o SALDO HOJE ao centavo) */}
+        {d.investimentos.map((c) => (
+          <button key={c.id} type="button" onClick={() => onConta(c.id)} className="flex items-baseline gap-2 rounded-[12px] border-[1.5px] border-dashed px-[13px] py-[6px] text-[12.5px]" data-investimento
+            style={{ ...chip(d.contaId === c.id), borderColor: 'var(--emp-line)' }}>
+            {c.nome} · bolso <b className="num" style={{ color: d.contaId === c.id ? PALETA_FLUXO.branco : 'var(--emp-ink2)' }}>{sinal(c.saldo)}</b>
+          </button>
+        ))}
       </div>
 
       {/* R74 — UMA linha muda de números; a explicação mora no ⓘ */}
-      <div className="mb-3.5 rounded-[16px] px-[17px] py-[13px]" style={{ background: 'var(--emp-card)', boxShadow: SH }} data-fora-da-conta>
+      <div id="fora-da-conta" className="mb-3.5 rounded-[16px] px-[17px] py-[13px]" style={{ background: 'var(--emp-card)', boxShadow: SH }} data-fora-da-conta>
         <div className="flex flex-wrap items-baseline gap-3 text-[13px]">
           <span className="whitespace-nowrap rounded-full px-2.5 py-[3px] text-[10.5px] font-extrabold tracking-[.08em]" style={{ background: 'var(--emp-verbg)', color: 'var(--emp-ver)' }}>FORA DA CONTA</span>
           <span className="num" data-fora-texto>{d.foraDaConta.texto}</span>
@@ -209,7 +199,28 @@ export function TelaDoFluxoV1({ d, mesesOpcoes, onMes, onConta, onExportar, reso
         )}
       </div>
 
-      <Card titulo="O dia a dia" sub="entrou × saiu, por dia — clique num dia pra abrir">
+      <CartaoDoRadar radar={d.radar} aberto={radarAberto} onAbrir={setRadarAberto} />
+      <AsSemanas radar={d.radar} />
+
+      <Card id="curva" titulo={futuro ? 'A curva do caixa + se nada entrar' : 'A curva do caixa'} sub={`saldo somado ${d.contaId ? 'da conta' : `das ${d.nContasDoSaldo} contas`}, dia a dia`}
+        dir={futuro && entra ? <span className="num text-[11px] font-extrabold" style={{ color: 'var(--emp-ink)' }} data-entra>ENTRA ~ média 8 semanas: {entra} ~</span> : undefined}
+        info={<Info titulo="A curva do caixa"><p>O saldo somado das contas, dia a dia. O ponto mais fundo do mês e o hoje ficam marcados — é o mapa de quando o caixa aperta.</p>{futuro && <><p>A pontilhada é o saldo de hoje menos os compromissos do radar, dia a dia, sem contar nenhuma venda: o pior caso contratado. O vencido fica fora.</p><p>O “entra ~” é a média de venda de cada dia da semana nas últimas 8 semanas — estimativa.</p></>}</Info>}>
+        <div className="hidden sm:block"><CurvaDoCaixa pontos={d.curva} fundo={d.fundo} futuro={futuro} /></div>
+        <div className="sm:hidden"><CurvaDoCaixa pontos={d.curva} fundo={d.fundo} futuro={futuro} mini /></div>
+        {futuro && (
+          <div className="num mt-3.5 flex flex-wrap gap-2" data-se-nada>
+            <span className="inline-flex items-center gap-2 rounded-[12px] px-[13px] py-[9px] text-[11.5px] font-extrabold" style={{ background: 'var(--emp-suave)' }}>passado = fato (linha cheia)</span>
+            <span className="inline-flex items-center gap-2 rounded-[12px] px-[13px] py-[9px] text-[11.5px] font-extrabold" style={{ background: 'var(--flx-venc-bg)', color: 'var(--flx-venc)' }}>
+              pontilhada = saldo de hoje − compromissos ~ · {futuro.marcos.map((m) => `${m.dia.slice(8, 10)}/${m.dia.slice(5, 7)} ${sinal(Math.round(m.saldo)).replace(/,00$/, '')} ~`).join(' · ')}
+            </span>
+            {d.radar.vencido.total > 0 && <button type="button" onClick={abrirVencido} className="inline-flex items-center gap-2 rounded-[12px] px-[13px] py-[9px] text-[11.5px] font-extrabold" style={{ background: 'var(--emp-suave)' }}>vencido {fmt(d.radar.vencido.total)} fora da curva</button>}
+          </div>
+        )}
+      </Card>
+
+      <FaixaDosMantidos avisos={d.avisos} onExportar={onExportar} />
+
+      <Card id="dia-a-dia" titulo="O dia a dia" sub="entrou × saiu, por dia — clique num dia pra abrir">
         <DiaADia dias={d.dias} aberto={diaAberto} onAbrir={setDiaAberto} />
         <div className="mt-2 flex flex-wrap gap-[18px] text-[13px]" style={{ color: 'var(--emp-ink2)' }}>
           <span className="flex items-center gap-2"><span className="h-3.5 w-3.5 rounded-[5px]" style={{ background: 'var(--flx-in)' }} />entrou</span>
@@ -224,13 +235,7 @@ export function TelaDoFluxoV1({ d, mesesOpcoes, onMes, onConta, onExportar, reso
         )}
       </Card>
 
-      <Card titulo="A curva do caixa" sub={`saldo somado ${d.contaId ? 'da conta' : `das ${d.nContasDoSaldo} contas`}, dia a dia`}
-        info={<Info titulo="A curva do caixa"><p>O saldo somado das contas, dia a dia. O ponto mais fundo do mês e o hoje ficam marcados — é o mapa de quando o caixa aperta.</p></Info>}>
-        <div className="hidden sm:block"><CurvaDoCaixa pontos={d.curva} fundo={d.fundo} /></div>
-        <div className="sm:hidden"><CurvaDoCaixa pontos={d.curva} fundo={d.fundo} mini /></div>
-      </Card>
-
-      <Card titulo="Seis meses — entrou × saiu" sub="o mesmo motor da tela · clique num mês pra abrir">
+      <Card id="seis-meses" titulo="Seis meses — entrou × saiu" sub="o mesmo motor da tela · clique num mês pra abrir">
         <SeisMeses serie={d.serie} mesAtual={d.mes} onMes={onMes} />
       </Card>
 
@@ -248,12 +253,6 @@ export function TelaDoFluxoV1({ d, mesesOpcoes, onMes, onConta, onExportar, reso
           )}
         </Card></div>
       </div>
-
-      <Card titulo="As próximas 4 semanas — só registro" sub="contas a pagar + parcelas + faturas fechadas · nada inventado"
-        info={<Info titulo="Só registro"><p>As semanas somam o que JÁ existe: contas a pagar, parcelas agendadas e faturas fechadas. Nada de previsão inventada.</p><p>Parcela estimada de pós-fixado aparece com “~”. As vencidas antigas ficam à parte — nunca entram na soma de uma semana.</p></Info>}>
-        <div className="hidden sm:block"><Semanas semanas={d.semanas} vencidas={d.vencidas} aApurar={d.parcelasAApurar} /></div>
-        <div className="sm:hidden"><Semanas semanas={d.semanas} vencidas={d.vencidas} aApurar={d.parcelasAApurar} mini /></div>
-      </Card>
 
       <div id="fila"><Card titulo="A classificar — fila com palpite">
         <FilaViva itens={d.fila} categorias={d.categorias} resolver={resolver} />

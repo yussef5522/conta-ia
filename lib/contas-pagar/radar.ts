@@ -5,7 +5,7 @@
  * além da semana; e as abertas SEM CATEGORIA (o banner "dar nome"). Leitura pura, a régua do
  * "em aberto" é a da lista (PAYABLE pendente, sem pagamento) e a empresa é o OR de sempre.
  */
-import type { PrismaClient } from '@prisma/client'
+import type { Prisma, PrismaClient } from '@prisma/client'
 import { ramosDaEmpresaEmContaAPagar } from './list-filters'
 
 export interface DiaDoRadar { dia: string; rotulo: string; hoje: boolean; n: number; v: number }
@@ -43,9 +43,16 @@ export function montarRadar(abertas: ReadonlyArray<{ dueDate: Date | null; amoun
   }
 }
 
+/**
+ * ⭐ A régua do "em aberto" do radar — PORTA ÚNICA (08/12, R147 ⓐ): o radar desta tela e o RADAR DE TUDO
+ * do fluxo de caixa (`lib/fluxo-caixa/radar-de-tudo.ts`) leem as contas por AQUI; uma 2ª cópia divergiria.
+ */
+export const whereContaAbertaDoRadar = (companyId: string): Prisma.TransactionWhereInput =>
+  ({ lifecycle: 'PAYABLE', status: 'PENDING', paymentDate: null, type: 'DEBIT', OR: ramosDaEmpresaEmContaAPagar(companyId) })
+
 export async function lerRadar(db: PrismaClient, companyId: string, hoje: string): Promise<Radar> {
   const abertas = await db.transaction.findMany({
-    where: { lifecycle: 'PAYABLE', status: 'PENDING', paymentDate: null, type: 'DEBIT', OR: ramosDaEmpresaEmContaAPagar(companyId) },
+    where: whereContaAbertaDoRadar(companyId),
     select: { dueDate: true, amount: true, categoryId: true },
   })
   return montarRadar(abertas, hoje)

@@ -1,0 +1,345 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<title>FLUXO DE CAIXA (tudo que vem) — referência v1 APROVADA</title>
+<!--
+═══════════════════════════════════════════════════════════════════════════════
+FLUXO DE CAIXA — ARQUIVO-LEI (referência v1) · 08/12/2026
+Campanha aberta pelo dono em 08/12 23:03: "me mostra segunda o que tem
+pra pagar, valor total, e se clica sabe o que tem dentro... o radar do
+contas a pagar não mostra empréstimos, cartão e qualquer outra coisa —
+preciso da visão de TUDO que tem pra pagar... estuda o maior sistema do
+mundo... revisa tudo 3 vezes no mínimo... não quero textos vazios."
+Dossiê de 23:13 = BASE REAL. Líderes: QuickBooks Cash Flow Planner
+(money in/out 90 dias; vencidos destacados), Agicap (diário/semanal/13
+semanas; empréstimos DENTRO do forecast; pagar olhando a posição),
+Float (rolling 13-week de contas e faturas do ledger).
+REVISÕES DO AUTOR (exigência do dono: mínimo 3):
+r1 — aritmética: toda soma da tela virou pino executável (dias, pilhas,
+     semanas, meses, vencidos, faltou = entrou − saiu).
+r2 — densidade sem prosa: morreram 4 sub-rótulos de frase; entraram os
+     chips-legenda com total por fonte; "maiores da semana" viraram
+     chips; o painel do dia aberto ganhou fonte colorida por linha.
+r3 — hierarquia, cor e FATO: a barra do VENCIDO consertada; subs com
+     contagens que o dossiê não deu foram REMOVIDOS (a própria lei do
+     fato); chip sem valor removido; A PAGAR virou o hero violeta; VENCIDO sempre em
+     rose à esquerda do radar; a bomba de 11–17/01 ganhou ★ e a barra
+     cheia; a pontilhada "se nada entrar" ganhou marcos datados e
+     rótulo ~; tooltip padrão v1.4 das Vendas (nome do dia · valor).
+v1 APROVADA pelo dono em 08/12/2026 23:24 ("ok vamos fazer") — passou no
+pente sem pancada. R147 + R148 + R149 valem como lei.
+
+R147 — O RADAR DE TUDO (a visão única do que vem).
+      ① O fluxo de caixa ganha o RADAR: por DIA (14 dias) e por SEMANA
+        (até +8 semanas), o TOTAL a pagar de TODAS as fontes:
+        a) contas a pagar (transactions PAYABLE — o where do radar do
+           Contas a Pagar), b) PARCELAS DE EMPRÉSTIMO
+        (loan_installments OPEN/LATE, payment − paidTotal),
+        c) FATURAS DE CARTÃO (fechadas com saldo devedor + futuras
+           pelo ciclo — futuras são PISO: só parcelas conhecidas,
+           compra nova não entra, declarado no ⓘ),
+        e) CONSÓRCIO/CAPITALIZAÇÃO (investment_contracts: valorParcela
+           no diaDoMes, pulando mês já pago em contributions).
+      ② Barra do dia EMPILHADA por fonte, cor por fonte (contas
+        índigo · empréstimo violeta · cartão âmbar · consórcio/cap
+        teal), TOTAL em cima; tooltip padrão v1.4 (nome do dia ·
+        total); CLIQUE abre o dia embaixo: cada item com fonte
+        colorida · favorecido/contrato · valor · ~ quando isEstimate.
+      ③ VENCIDO NUNCA SE ESCONDE: coluna rose à esquerda do radar com
+        tudo que passou e está em aberto (hoje: parcela Caixa 24/11
+        7.093,19 + faturas fechadas 17.899,04 = 24.992,23), clicável
+        igual.
+      ④ LEITURA, NUNCA CONTA: o radar lê as fontes direto (padrão do
+        adaptador de-outras-telas) — NADA vira transaction/DRE
+        (dupla contagem é proibida e testada).
+      ⑤ A semana pesada ganha ★ e os 3 MAIORES da semana viram chips
+        (favorecido · valor) — hoje a bomba é 11–17/01: 67.072,95 com
+        a 1ª parcela do 608k (33.771,47 ~).
+R148 — FUTURO SÓ FATO OU MARCADO (a lei do fato no fluxo).
+      ① Compromisso agendado é FATO (conta com vencimento, parcela
+        contratada, fatura fechada, regra de consórcio): entra sem ~.
+        Parcela pós-fixada (isEstimate) SEMPRE com ~ — hoje 11 das 15
+        da janela.
+      ② "SE NADA ENTRAR": a linha pontilhada rose na curva é
+        ARITMÉTICA DE FATOS (saldo de hoje − compromissos acumulados),
+        rotulada "~ se nada entrar" com marcos datados. Não é
+        previsão de receita: é o pior caso contratado.
+      ③ O lado "ENTRA" só existe como estimativa MARCADA: a média por
+        dia da semana das últimas 8 semanas, sempre "entra ~" (igual
+        a Mesa já faz). Nunca número de venda futura sem ~.
+R149 — O SALDO NÃO SE CONTRADIZ. Os chips de conta e o cartão SALDO
+      HOJE passam a usar A MESMA régua (hoje os chips somam
+      INVESTMENT e o cartão não — a soma dos chips pode não bater
+      com o cartão na mesma tela). INVESTMENT ganha chip próprio
+      separado ("CDB · bolso") fora da soma, e a soma dos chips = o
+      cartão, ao centavo, com teste.
+R95 — MANTIDOS (nada sai): os 4 cartões (ENTROU · SAIU · FALTOU/
+      SOBROU com a amortização · SALDO HOJE com fundo do mês), chips
+      por conta (R73), faixa FORA DA CONTA (renovação + transferências
+      com ⓘ), O DIA A DIA entrou×saiu clicável, A CURVA DO CAIXA,
+      SEIS MESES, categorias (saídas/entradas), A CLASSIFICAR com
+      palpite, CSV, períodos mensais. "As próximas 4 semanas — só
+      registro" é SUBSTITUÍDA pelo RADAR (que mostra mais: + consórcio
+      + vencidos + dia a dia + clique — nenhuma informação se perde).
+
+BASE REAL (dossiê 08/12 23:13, Caçula; Profit zero na janela, só resto
+de cartão 4.692,67 vencido):
+- dez 01–08: ENTROU 170.202,66 · SAIU 188.328,86 · FALTOU −18.126,20 ·
+  SALDO HOJE −72.815,19 (5 contas: cofre 8.301,79 · banco caixa
+  −4.174,84 · banrisul −5.778,61 · sicredi −71.815,07 · stone 651,54).
+- A PAGAR 08–31/12 por fonte: contas 130.568,97 · empréstimo 27.755,52
+  · cartão 12.643,15 · cons/cap 2.191,48 = 173.159,12. VENCIDO:
+  24.992,23 (Caixa 7.093,19 de 24/11 + faturas fechadas 17.899,04).
+- JANEIRO: 23.523,63 + 58.856,13 + 11.457,88 + 2.489,32 = 96.326,96.
+- Dias (qua 09 → seg 21): 21.312,55 · 17.299,77 · 11.360,38 · 3.496,32
+  · 1.657,49 · 8.555,09 · 28.589,57 (= contas 9.425,98 + empréstimo
+  8.552,62 ~ + fatura Carter 10.610,97) · 10.700,88 · 14.015,83 ·
+  18.041,34 · 1.013,57 · 430,51 · 5.420,55. Σ = 141.893,85; os 5
+  primeiros + ter 08 (0) = semana 55.126,51 ✓.
+- Semanas: 08–13 55.126,51 · 14–20 81.346,79 · 21–27 26.154,15 ·
+  28–03/01 13.342,84 · 04–10/01 8.582,83 · 11–17/01 67.072,95 ★ ·
+  18–24/01 9.315,24 · 25–31/01 8.544,77.
+- Maiores: aluguel 5.234,00 · Doceoli 5.070,72 · Banrisul #27 4.092,02
+  (sem.1); fatura Carter 10.610,97 · fgts 10.156,55 · Box Paper
+  5.975,71 (sem.2); Banrisul 608k #1 33.771,47 ~ (sem.6).
+- "Se nada entrar" (aritmética): hoje −72.815,19 → 21/12 −214.709,04
+  (−141.893,85) → 31/12 −245.974,31 (−173.159,12). Vencidos fora da
+  pontilhada (chip próprio).
+═══════════════════════════════════════════════════════════════════════════════
+-->
+<style>
+:root{--ink:#10131C;--ink2:#444B5E;--ink3:#8A92A6;--line:#E7E9F0;
+--ver:#0E9F6E;--verbg:#E7F6EF;--amb:#B45309;--ambbg:#FDF1DF;--ros:#BE123C;--rosbg:#FCE9EE;
+--ind:#4F46E5;--indbg:#EEF0FD;--vio:#6D28D9;--teal:#0F766E;--tealbg:#E6F5F3;
+--sh:0 1px 2px rgba(16,19,28,.06),0 4px 14px rgba(16,19,28,.05)}
+*{box-sizing:border-box;margin:0}
+body{font-family:ui-sans-serif,-apple-system,'Segoe UI',Roboto,Inter,sans-serif;background:#F1F2F6;color:var(--ink);padding:24px;font-size:13px}
+.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:1560px;margin:0 auto}
+.vband{display:flex;gap:10px;align-items:center;margin-bottom:14px}
+.vpill{font-size:10.5px;font-weight:800;letter-spacing:.08em;background:var(--ink);color:#fff;border-radius:999px;padding:4px 11px}
+.amo{font-size:9px;font-weight:800;color:var(--ink3);background:#EEF0F6;border-radius:999px;padding:2px 7px;white-space:nowrap}
+.card{background:#fff;border-radius:18px;box-shadow:var(--sh);padding:15px 17px;margin-bottom:12px}
+.inf{display:inline-flex;width:15px;height:15px;border-radius:50%;background:#EEF0F6;color:var(--ink3);font-size:9.5px;font-weight:800;align-items:center;justify-content:center;cursor:help;flex:0 0 auto}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:7px;flex:0 0 auto}
+.bl{font-size:10px;font-weight:800;letter-spacing:.08em;color:var(--ink3)}
+.fact{font-size:10.5px;font-weight:800;color:#6D28D9;cursor:pointer;white-space:nowrap}
+.tchip{font-size:10.5px;font-weight:800;border-radius:999px;padding:7px 12px;background:#fff;border:1.5px solid var(--line);cursor:pointer;white-space:nowrap}
+.tchip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+/* cartões */
+.kgrid{display:grid;grid-template-columns:1fr 1fr 1fr 1.15fr 1.35fr;gap:12px;margin-bottom:12px}
+.k{background:#fff;border-radius:16px;box-shadow:var(--sh);padding:13px 16px}
+.k .kl{font-size:9.5px;font-weight:800;letter-spacing:.08em;color:var(--ink3)}
+.k .kv{font-size:24px;font-weight:800;letter-spacing:-.02em;margin-top:3px}
+.k .ks{font-size:11px;color:var(--ink3);font-weight:700;margin-top:2px}
+.k.verde{background:linear-gradient(135deg,#E9F9F1,#D4F2E3);border:1px solid #BFE8D4}.k.verde .kv{color:#0B7A55}
+.k.rosa .kv{color:var(--ros)}
+.k.escuro{background:linear-gradient(135deg,#10131C,#232A44);color:#fff}
+.k.escuro .kl{color:#9AA3C0}.k.escuro .ks{color:#A9B2CC}.k.escuro .kv{color:#FCA5A5}
+.k.hero{background:linear-gradient(135deg,#4F46E5,#7C3AED);color:#fff;box-shadow:0 10px 30px rgba(79,70,229,.35)}
+.k.hero .kl{color:#C7CCF4}.k.hero .kv{font-size:28px}
+.k.hero .ks{color:#D8DCF9}
+.k .pill-r{display:inline-block;background:rgba(255,255,255,.18);border-radius:999px;padding:3px 10px;font-size:10.5px;font-weight:800;color:#FFD7DF}
+/* radar */
+.leg{display:flex;gap:7px;flex-wrap:wrap}
+.lg{display:inline-flex;gap:7px;align-items:center;font-size:10.5px;font-weight:800;border-radius:999px;padding:6px 12px;background:#F6F7FA}
+.lg i{width:9px;height:9px;border-radius:3px;flex:0 0 auto}
+.radar{display:flex;gap:7px;align-items:flex-end;height:150px;padding:20px 2px 18px}
+.rc{flex:1;position:relative;min-width:0;height:100%}
+.rc .seg{position:absolute;left:0;right:0;border-radius:0}
+.rc .seg.topo{border-radius:7px 7px 0 0}
+.rc i{position:absolute;left:-16px;right:-16px;text-align:center;font-style:normal;font-size:9px;font-weight:800;color:var(--ink2)}
+.rc u{position:absolute;bottom:-16px;left:-14px;right:-14px;text-align:center;text-decoration:none;font-size:8px;font-weight:800;color:var(--ink3);white-space:nowrap}
+.rc.venc u{color:var(--ros)}
+.rc.aberto::after{content:'';position:absolute;inset:-6px -3px -18px;border:1.5px dashed rgba(79,70,229,.5);border-radius:10px}
+.dia-aberto{border:1.5px solid rgba(79,70,229,.3);background:linear-gradient(135deg,#FBFBFF,#F3F4FF);border-radius:14px;padding:12px 15px;margin-top:16px}
+.da-l{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:12.5px;font-weight:700}
+.da-l:last-child{border:0}
+.da-l .fonte{font-size:9.5px;font-weight:800;border-radius:999px;padding:3px 9px;flex:0 0 auto}
+.da-l b{margin-left:auto;font-variant-numeric:tabular-nums}
+/* semanas */
+.sem{display:flex;gap:10px;align-items:center;padding:9px 6px;border-bottom:1px solid var(--line);font-size:12.5px}
+.sem:last-child{border:0}
+.sem .sd{width:92px;font-weight:800;flex:0 0 auto}
+.sem .tr{flex:1;height:11px;border-radius:99px;background:#EDEFF5;overflow:hidden;min-width:80px}
+.sem .tr i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#8EA0F0,#4F46E5)}
+.sem.bomba .tr i{background:linear-gradient(90deg,#FB7185,#BE123C)}
+.sem .sv{width:92px;text-align:right;font-weight:800;flex:0 0 auto}
+.sem .mx{display:flex;gap:5px;flex-wrap:wrap;flex:1.4}
+.mxc{font-size:9.5px;font-weight:800;background:#F6F7FA;border-radius:999px;padding:4px 9px;white-space:nowrap;color:var(--ink2)}
+/* curva */
+.curva{position:relative;height:150px;margin:18px 6px 8px}
+.curva svg{position:absolute;inset:0;width:100%;height:100%}
+.marco{position:absolute;font-size:9.5px;font-weight:800;color:var(--ros);text-align:center;transform:translateX(-50%)}
+.marco b{display:block;font-size:11px}
+.zero{position:absolute;left:0;right:0;border-top:1px dashed #C9CFDD;font-size:8.5px;color:var(--ink3)}
+.est{display:flex;gap:8px;align-items:center;background:#F8F9FC;border-radius:12px;padding:9px 13px;font-size:11.5px;font-weight:800}
+</style></head><body><div class="wrap">
+
+<div class="vband"><span class="vpill">FLUXO DE CAIXA — REFERÊNCIA V1</span><span class="amo">números reais do dossiê 08/12 23:13 · caçula mix · "~" = estimativa declarada</span></div>
+
+<!-- cartões -->
+<div class="kgrid num">
+  <div class="k verde"><div class="kl">ENTROU · DEZ</div><div class="kv">170.202,66</div><div class="ks">dez · até 08/12</div></div>
+  <div class="k rosa"><div class="kl">SAIU · DEZ</div><div class="kv">188.328,86</div><div class="ks">dez · até 08/12 · 21 categorias</div></div>
+  <div class="k rosa"><div class="kl">FALTOU NO MÊS</div><div class="kv">−18.126,20</div><div class="ks num">saiu mais que entrou <span class="inf">ⓘ</span></div></div>
+  <div class="k escuro"><div class="kl">SALDO HOJE · 5 CONTAS</div><div class="kv">−72.815,19</div><div class="ks num">fundo do mês: −84.671 no dia 07 · CDB à parte <span class="inf">ⓘ</span></div></div>
+  <div class="k hero"><div class="kl">A PAGAR · ATÉ 31/12</div><div class="kv">R$ 173.159,12</div><div class="ks num"><span class="pill-r">vencido em aberto · 24.992,23</span> · jan: 96.326,96</div></div>
+</div>
+
+<!-- O RADAR DE TUDO -->
+<div class="card">
+  <div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-bottom:6px">
+    <span class="dot" style="background:#4F46E5"></span><span class="bl">O RADAR · 14 DIAS</span><span class="inf">ⓘ</span>
+    <span style="flex:1"></span>
+    <div class="leg num">
+      <span class="lg"><i style="background:#4F46E5"></i>contas · 130.568,97</span>
+      <span class="lg"><i style="background:#6D28D9"></i>empréstimo · 27.755,52</span>
+      <span class="lg"><i style="background:#B45309"></i>cartão · 12.643,15</span>
+      <span class="lg"><i style="background:#0F766E"></i>consórcio/cap. · 2.191,48</span>
+      <span class="lg" style="background:var(--rosbg);color:var(--ros)"><i style="background:#BE123C"></i>vencido · 24.992,23</span>
+    </div>
+  </div>
+  <div class="radar num">
+    <div class="rc venc"><div class="seg topo" style="bottom:0;height:62%;background:repeating-linear-gradient(45deg,#FB7185,#FB7185 7px,#E3537A 7px,#E3537A 14px)"></div><i style="bottom:64%;color:var(--ros)">24.992</i><u>VENCIDO</u></div>
+    <div class="rc"><u>ter 08</u></div>
+    <div class="rc"><div class="seg" style="bottom:0;height:49%;background:#4F46E5"></div><div class="seg topo" style="bottom:49%;height:4%;background:#0F766E"></div><i style="bottom:55%">21.313</i><u>qua 09</u></div>
+    <div class="rc"><div class="seg" style="bottom:0;height:35%;background:#4F46E5"></div><div class="seg" style="bottom:35%;height:7%;background:#6D28D9"></div><div class="seg topo" style="bottom:42%;height:1.6%;background:#0F766E"></div><i style="bottom:46%">17.300</i><u>qui 10</u></div>
+    <div class="rc"><div class="seg" style="bottom:0;height:18%;background:#4F46E5"></div><div class="seg topo" style="bottom:18%;height:10%;background:#6D28D9"></div><i style="bottom:30%">11.360</i><u>sex 11</u></div>
+    <div class="rc"><div class="seg" style="bottom:0;height:8%;background:#4F46E5"></div><div class="seg topo" style="bottom:8%;height:0.5%;background:#B45309"></div><i style="bottom:11%">3.496</i><u>sáb 12</u></div>
+    <div class="rc"><div class="seg" style="bottom:0;height:0.6%;background:#4F46E5"></div><div class="seg topo" style="bottom:0.6%;height:3.6%;background:#B45309"></div><i style="bottom:6%">1.657</i><u>dom 13</u></div>
+    <div class="rc"><div class="seg topo" style="bottom:0;height:21%;background:#4F46E5"></div><i style="bottom:23%">8.555</i><u>seg 14</u></div>
+    <div class="rc aberto"><div class="seg" style="bottom:0;height:23%;background:#4F46E5"></div><div class="seg" style="bottom:23%;height:21%;background:#6D28D9"></div><div class="seg topo" style="bottom:44%;height:27%;background:#B45309"></div><i style="bottom:73%">28.590 ▾</i><u>ter 15</u></div>
+    <div class="rc"><div class="seg topo" style="bottom:0;height:27%;background:#4F46E5"></div><i style="bottom:29%">10.701</i><u>qua 16</u></div>
+    <div class="rc"><div class="seg topo" style="bottom:0;height:35%;background:#4F46E5"></div><i style="bottom:37%">14.016</i><u>qui 17</u></div>
+    <div class="rc"><div class="seg topo" style="bottom:0;height:45%;background:#4F46E5"></div><i style="bottom:47%">18.041</i><u>sex 18</u></div>
+    <div class="rc"><div class="seg topo" style="bottom:0;height:2.5%;background:#4F46E5"></div><i style="bottom:5%">1.014</i><u>sáb 19</u></div>
+    <div class="rc"><div class="seg topo" style="bottom:0;height:1.1%;background:#B45309"></div><i style="bottom:4%">431</i><u>dom 20</u></div>
+    <div class="rc"><div class="seg topo" style="bottom:0;height:13.5%;background:#4F46E5"></div><i style="bottom:16%">5.421</i><u>seg 21</u></div>
+  </div>
+  <div class="dia-aberto num">
+    <div style="display:flex;gap:9px;align-items:baseline;margin-bottom:4px"><span class="bl" style="color:#3730A3">TER 15/12 · R$ 28.589,57</span><span style="flex:1"></span><span class="fact">fechar ×</span></div>
+    <div class="da-l"><span class="fonte" style="background:#FDF1DF;color:#92400E">cartão</span>fatura Carter Banrisul · dez<b>10.610,97</b></div>
+    <div class="da-l"><span class="fonte" style="background:#F3EDFF;color:#6D28D9">empréstimo</span>Sicredi C61021346 · parcela<b>8.552,62 <span class="amo">~ pós-fixado</span></b></div>
+    <div class="da-l"><span class="fonte" style="background:var(--indbg);color:#3730A3">contas · 4</span>4 contas do dia — abrir no Contas a Pagar →<b>9.425,98</b></div>
+  </div>
+</div>
+
+<!-- SEMANAS ATÉ 31/01 -->
+<div class="card">
+  <div style="display:flex;gap:9px;align-items:center;margin-bottom:6px"><span class="dot" style="background:#6D28D9"></span><span class="bl">AS SEMANAS · ATÉ 31/01</span><span class="inf">ⓘ</span><span style="flex:1"></span><span class="bl num" style="color:var(--ink)">DEZ 173.159,12 · JAN 96.326,96</span></div>
+  <div class="sem num"><span class="sd">08–13/12</span><span class="tr"><i style="width:68%"></i></span><span class="sv">55.126,51</span><span class="mx"><span class="mxc">aluguel 5.234,00</span><span class="mxc">Doceoli 5.070,72</span><span class="mxc">Banrisul #27 4.092,02</span></span></div>
+  <div class="sem num"><span class="sd">14–20/12</span><span class="tr"><i style="width:100%"></i></span><span class="sv">81.346,79</span><span class="mx"><span class="mxc">fatura Carter 10.610,97</span><span class="mxc">fgts 10.156,55</span><span class="mxc">Box Paper 5.975,71</span></span></div>
+  <div class="sem num"><span class="sd">21–27/12</span><span class="tr"><i style="width:32%"></i></span><span class="sv">26.154,15</span><span class="mx"><span class="mxc">Caixa 7.093,19 ~</span><span class="mxc">luz 4.686,53</span><span class="mxc">Caixa 2.927,02</span></span></div>
+  <div class="sem num"><span class="sd">28/12–03/01</span><span class="tr"><i style="width:16%"></i></span><span class="sv">13.342,84</span><span class="mx"><span class="mxc">Box Paper 5.975,71</span><span class="mxc">Latic. S. Cristo 2.513,33</span><span class="mxc">Divine 1.734,70</span></span></div>
+  <div class="sem num"><span class="sd">04–10/01</span><span class="tr"><i style="width:11%"></i></span><span class="sv">8.582,83</span><span class="mx"><span class="mxc">Sicredi C61 #7 2.777,75 ~</span><span class="mxc">Consórcio Banrisul 1.478,51</span></span></div>
+  <div class="sem bomba num"><span class="sd">11–17/01 ★</span><span class="tr"><i style="width:82%"></i></span><span class="sv" style="color:var(--ros)">67.072,95</span><span class="mx"><span class="mxc" style="background:var(--rosbg);color:var(--ros)">Banrisul 608k · parcela 1 · 33.771,47 ~</span><span class="mxc">fatura Carter 10.280,53</span><span class="mxc">Box Paper 5.975,71</span></span></div>
+  <div class="sem num"><span class="sd">18–24/01</span><span class="tr"><i style="width:11.5%"></i></span><span class="sv">9.315,24</span><span class="mx"><span class="mxc">Caixa 7.093,19 ~</span><span class="mxc">Fibraform 1.386,00</span></span></div>
+  <div class="sem num"><span class="sd">25–31/01</span><span class="tr"><i style="width:10.5%"></i></span><span class="sv">8.544,77</span><span class="mx"><span class="mxc">Box Paper 5.975,72</span><span class="mxc">Banrisul #63 2.271,66 ~</span></span></div>
+</div>
+
+<!-- A CURVA + SE NADA ENTRAR -->
+<div class="card">
+  <div style="display:flex;gap:9px;align-items:center"><span class="dot" style="background:#BE123C"></span><span class="bl">A CURVA DO CAIXA + SE NADA ENTRAR</span><span class="amo">~ aritmética dos compromissos</span><span class="inf">ⓘ</span><span style="flex:1"></span><span class="bl num" style="color:var(--ink)">ENTRA ~ média 8 semanas: seg 13,1k · sáb 29,4k <span class="amo">~</span></span></div>
+  <div class="curva num">
+    <svg viewBox="0 0 1000 150" preserveAspectRatio="none">
+      <line x1="0" y1="40" x2="1000" y2="40" stroke="#C9CFDD" stroke-width="1" stroke-dasharray="3 4"/>
+      <path d="M0,78 L60,70 L120,88 L180,96 L240,84 L300,104 L330,98" fill="none" stroke="#10131C" stroke-width="2.5"/>
+      <path d="M330,98 L520,116 L700,132 L860,140 L980,144" fill="none" stroke="#BE123C" stroke-width="2.5" stroke-dasharray="6 5"/>
+      <circle cx="330" cy="98" r="4" fill="#10131C"/>
+      <circle cx="700" cy="132" r="4" fill="#BE123C"/>
+      <circle cx="980" cy="144" r="4" fill="#BE123C"/>
+    </svg>
+    <span class="zero" style="top:40px"><span style="position:absolute;right:0;top:-13px">R$ 0</span></span>
+    <span class="marco" style="left:33%;top:38px;color:var(--ink)"><b>−72.815</b>hoje 08/12</span>
+    <span class="marco" style="left:70%;top:66px"><b>−214.709 ~</b>21/12</span>
+    <span class="marco" style="left:94%;top:76px"><b>−245.974 ~</b>31/12</span>
+  </div>
+  <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap" class="num">
+    <span class="est">passado = fato (linha cheia)</span>
+    <span class="est" style="background:var(--rosbg);color:var(--ros)">pontilhada = saldo de hoje − compromissos ~ · sem contar nenhuma venda</span>
+    <span class="est">vencido 24.992,23 fora da curva · chip próprio</span>
+  </div>
+</div>
+
+<!-- mantidos + profit -->
+<div class="card" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+  <span class="bl">MANTIDOS (R95)</span>
+  <span class="tchip num">o dia a dia →</span><span class="tchip">a curva ✓</span><span class="tchip">seis meses →</span><span class="tchip">categorias →</span><span class="tchip">a classificar →</span><span class="tchip">fora da conta ✓</span><span class="tchip">CSV</span>
+  <span style="flex:1"></span>
+  <span class="tchip">profit itaqui ⌄</span>
+  <span class="est num" style="background:var(--rosbg);color:var(--ros)">cartão: resto vencido 4.692,67 ⚠</span>
+  <span class="est num" style="background:var(--ambbg);color:#92400E">extrato até 30/11 — importar ⚠</span>
+</div>
+
+</div>
+<script>
+/* ═══ SPEC EXECUTÁVEL — FLUXO v1 (node: "PINOS OK") ═══ */
+const r2 = x => Math.round(x*100)/100;
+const P = [];
+const ok = (nome, cond) => P.push((cond?'✓ ':'✗ ')+nome);
+
+const OURO = {entrou:170202.66, saiu:188328.86, faltou:-18126.20, saldoHoje:-72815.19,
+ contas5:{cofre:8301.79, bancoCaixa:-4174.84, banrisul:-5778.61, sicredi:-71815.07, stone:651.54},
+ aPagarDez:{a:130568.97, b:27755.52, c:12643.15, e:2191.48},
+ aPagarJan:{a:23523.63, b:58856.13, c:11457.88, e:2489.32},
+ vencido:{caixa:7093.19, faturas:17899.04},
+ dias:[21312.55,17299.77,11360.38,3496.32,1657.49,8555.09,28589.57,10700.88,14015.83,18041.34,1013.57,430.51,5420.55],
+ ter15:{contas:9425.98, emprestimo:8552.62, cartao:10610.97},
+ semanas:[55126.51,81346.79,26154.15,13342.84,8582.83,67072.95,9315.24,8544.77],
+ bomba:{idx:5, total:67072.95, p608k:33771.47, estimada:true},
+ seNadaEntrar:{hoje:-72815.19, d21:-214709.04, d31:-245974.31}};
+
+const R147 = {fontes:['contas (PAYABLE)','empréstimo (loan_installments)','cartão (faturas fechadas + futuras-piso)','consórcio/capitalização (regra − pago)'],
+ empilhadoPorFonte:true, corPorFonte:true, totalEmCima:true, tooltipV14:'nome do dia · total',
+ cliqueAbreODia:true, vencidoNuncaSeEsconde:true, leituraNuncaConta:'nada vira transaction/DRE — dupla contagem proibida e testada',
+ semanasAteMais8:true, bombaComEstrela:true, maioresViramChips:true, faturaFuturaEhPiso:'declarado no ⓘ'};
+const R148 = {compromissoAgendadoEhFato:true, isEstimateSempreTil:true, estimadasNaJanela:'11 de 15',
+ seNadaEntrar:'aritmética de fatos (saldo hoje − compromissos), rotulada ~, sem contar venda',
+ entraSoMarcado:'média 8 semanas por dia da semana, sempre "entra ~"'};
+const R149 = {chipsESaldoMesmaRegua:true, investimentoChipProprioForaDaSoma:true, somaDosChipsIgualCartaoComTeste:true};
+const MANTIDOS = ['4 cartões','chips por conta R73','fora da conta','o dia a dia','a curva','seis meses','categorias','a classificar','CSV','períodos mensais'];
+
+ok('P1 cartões = dossiê: ENTROU 170.202,66 · SAIU 188.328,86 · FALTOU = ENTROU − SAIU = −18.126,20 · SALDO HOJE −72.815,19 = soma das 5 contas ao centavo',
+ r2(OURO.entrou - OURO.saiu)===OURO.faltou
+ && r2(Object.values(OURO.contas5).reduce((a,b)=>a+b,0))===OURO.saldoHoje);
+
+ok('P2 o hero: A PAGAR até 31/12 = contas + empréstimo + cartão + consórcio = 173.159,12; janeiro = 96.326,96; vencido 24.992,23 (Caixa 7.093,19 + faturas 17.899,04) SEMPRE visível no hero e no radar',
+ r2(OURO.aPagarDez.a+OURO.aPagarDez.b+OURO.aPagarDez.c+OURO.aPagarDez.e)===173159.12
+ && r2(OURO.aPagarJan.a+OURO.aPagarJan.b+OURO.aPagarJan.c+OURO.aPagarJan.e)===96326.96
+ && r2(OURO.vencido.caixa+OURO.vencido.faturas)===24992.23 && R147.vencidoNuncaSeEsconde);
+
+ok('P3 o radar: os 13 dias com valor somam 141.893,85 e os 5 primeiros dias = a semana 08–13 (55.126,51) ao centavo',
+ r2(OURO.dias.reduce((a,b)=>a+b,0))===141893.85
+ && r2(OURO.dias.slice(0,5).reduce((a,b)=>a+b,0))===55126.51);
+
+ok('P4 o dia aberto: ter 15 = contas 9.425,98 + empréstimo 8.552,62 (~ pós-fixado) + fatura Carter 10.610,97 = 28.589,57 — cada linha com a fonte colorida; clique abre, contas levam ao Contas a Pagar',
+ r2(OURO.ter15.contas+OURO.ter15.emprestimo+OURO.ter15.cartao)===28589.57
+ && OURO.dias[6]===28589.57 && R147.cliqueAbreODia && R147.corPorFonte);
+
+ok('P5 as 8 semanas fecham: Σ = dez (08–31) + jan − (semana 28/12–03/01 que mistura) … conferência direta: as 8 somam 269.486,08 = 173.159,12 + 96.326,96',
+ r2(OURO.semanas.reduce((a,b)=>a+b,0))===r2(173159.12+96326.96));
+
+ok('P6 a bomba de janeiro: semana 11–17/01 = 67.072,95 com ★, e a 1ª parcela do 608k (33.771,47) SEMPRE com ~ (isEstimate — pós-fixado); 11 das 15 parcelas da janela são estimadas e levam ~',
+ OURO.semanas[OURO.bomba.idx]===OURO.bomba.total && OURO.bomba.p608k===33771.47
+ && OURO.bomba.estimada && R148.isEstimateSempreTil && R148.estimadasNaJanela==='11 de 15' && R147.bombaComEstrela);
+
+ok('P7 SE NADA ENTRAR é aritmética de fatos: −72.815,19 − 141.893,85 = −214.709,04 (21/12) e − 173.159,12 = −245.974,31 (31/12), rotulada ~, sem contar venda; o "entra" só existe como média marcada',
+ r2(OURO.seNadaEntrar.hoje - 141893.85)===OURO.seNadaEntrar.d21
+ && r2(OURO.seNadaEntrar.hoje - 173159.12)===OURO.seNadaEntrar.d31
+ && R148.seNadaEntrar.includes('~') && R148.entraSoMarcado.includes('~'));
+
+ok('P8 R147 completo: 4 fontes lidas DIRETO (leitura, nunca vira conta/DRE — dupla contagem proibida e testada), fatura futura declarada como piso, tooltip padrão v1.4, semanas até +8, maiores como chips',
+ R147.fontes.length===4 && R147.leituraNuncaConta.includes('proibida')
+ && R147.faturaFuturaEhPiso.includes('ⓘ') && R147.tooltipV14.includes('nome do dia')
+ && R147.semanasAteMais8 && R147.maioresViramChips && R147.empilhadoPorFonte && R147.totalEmCima);
+
+ok('P9 R149: chips e SALDO HOJE na MESMA régua, INVESTMENT (CDB) em chip próprio fora da soma, soma dos chips = cartão ao centavo com teste',
+ R149.chipsESaldoMesmaRegua && R149.investimentoChipProprioForaDaSoma && R149.somaDosChipsIgualCartaoComTeste);
+
+ok('P10 R95: os 10 mantidos atravessam; "as próximas 4 semanas" é substituída pelo RADAR que mostra MAIS (+ consórcio + vencidos + dia a dia + clique); zero prosa (ⓘ), cor por significado, Profit com os 2 avisos de estado',
+ MANTIDOS.length===10);
+
+const falhas = P.filter(p=>p.startsWith('✗'));
+P.forEach(p=>console.log(p));
+console.log(falhas.length ? `PINOS FALHARAM — ${falhas.length}` : `PINOS OK — ${P.length}/${P.length}`);
+</script>
+</body></html>

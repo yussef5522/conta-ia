@@ -4,7 +4,8 @@
  * Um leitor só pra tela inteira; cada pedaço nasce da porta dona dele:
  *   · entrou/saiu/categorias/dia a dia/6 meses → o motor (`lerDinheiroReal` + `agruparFluxo`), R67 dentro;
  *   · a curva do caixa → `serieDeSaldo` (a mesma da Mesa), com a lente da conta (R73);
- *   · as semanas → `lerSemanas` (Contas a pagar + compromissos, R69);
+ *   · o RADAR DE TUDO → `lerItensDoRadar` + `montarRadarDeTudo` (R147/R148, lei v1 — substituiu as 4 semanas);
+ *   · os chips das contas → `contasDeCaixaComSaldo` (R149: a MESMA régua do SALDO HOJE; INVESTMENT à parte);
  *   · a fila → `montarFila` (R70/R71), as linhas A CLASSIFICAR do próprio motor.
  * A lente da conta (R73) recorta tudo o que é da conta: dia a dia, curva, categorias, fila.
  * ⛔ R72 (folga até o teto) e a LINHA DO FUTURO estão VETADAS pelo dono — nada aqui as calcula.
@@ -15,12 +16,12 @@ import {
   lerDinheiroReal, whereTransferenciaPropria, SELECT_FLUXO, paraLinha, agruparFluxo, serieMensal,
   ultimosMeses, rotularLinha, CAT_SEM, type GrupoCategoria, type MesSerie, type Lancamento, type LinhaFluxo,
 } from './motor'
-import { serieDeSaldo } from '@/lib/balance/serie-de-saldo'
-import { lerSemanas } from './semanas'
+import { serieDeSaldo, contasDeCaixaComSaldo } from '@/lib/balance/serie-de-saldo'
+import { lerItensDoRadar, lerEntraPorDiaDaSemana, montarRadarDeTudo, fimDaJanela, type RadarDeTudo, type AvisosDoRadar, type EntraDoDia } from './radar-de-tudo'
 import { montarFila, type CategoriaDaCasa } from './fila'
 import {
   fundoEHoje, r2, textoForaDaConta,
-  type ForaDaConta, type ItemDaFila, type PontoDaCurva, type SemanaRegistrada, type VencidasAParte,
+  type ForaDaConta, type ItemDaFila, type PontoDaCurva,
 } from './regua-da-tela'
 
 const MESES_GRAFICO = 6
@@ -32,7 +33,10 @@ export interface TelaDoFluxo {
   hoje: string
   emAndamento: boolean
   contaId: string | null
+  /** R149 — as contas de CAIXA (a régua do SALDO HOJE): Σ saldo = saldoHoje ao centavo */
   contas: Array<{ id: string; nome: string; saldo: number }>
+  /** R149 — INVESTMENT (o CDB/bolso): chip próprio, FORA da soma */
+  investimentos: Array<{ id: string; nome: string; saldo: number }>
   entrou: number
   saiu: number
   resultado: number
@@ -53,9 +57,11 @@ export interface TelaDoFluxo {
   serie: MesSerie[]
   saidas: GrupoCategoria[]
   entradas: GrupoCategoria[]
-  semanas: SemanaRegistrada[]
-  vencidas: VencidasAParte
-  parcelasAApurar: number
+  /** R147/R148 — o radar de tudo que vem (sempre a empresa inteira, a partir de hoje) */
+  radar: RadarDeTudo
+  avisos: AvisosDoRadar
+  /** R148③ — o "entra ~": média por dia da semana (null = não deu pra ler; [] = sem amostra) */
+  entra: EntraDoDia[] | null
   fila: ItemDaFila[]
   categorias: Array<{ id: string; nome: string; tipo: string }>
 }
@@ -79,8 +85,16 @@ export async function lerTelaDoFluxo(
   const inicioSerie = new Date(Date.UTC(Number(meses[0].slice(0, 4)), Number(meses[0].slice(5, 7)) - 1, 1))
 
   const empresa = await db.company.findUniqueOrThrow({ where: { id: companyId }, select: { cnpj: true, name: true } })
-  const contasDb = await db.bankAccount.findMany({ where: { companyId, isActive: true }, select: { id: true, name: true, balance: true }, orderBy: { name: 'asc' } })
-  const contaId = opts.contaId && contasDb.some((c) => c.id === opts.contaId) ? opts.contaId : null
+  // ⭐ R149 — os chips saem da MESMA porta do SALDO HOJE (`contasDeCaixaComSaldo`); a inativa só aparece com saldo
+  const [caixa, investDb] = await Promise.all([
+    contasDeCaixaComSaldo(companyId, db),
+    db.bankAccount.findMany({ where: { companyId, accountType: 'INVESTMENT' }, select: { id: true, name: true, isActive: true, balance: true } }),
+  ])
+  const visivel = (c: { isActive: boolean; balance: number | null }) => c.isActive || Math.abs(c.balance ?? 0) > 0.005
+  const porNome = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name)
+  const contasDb = caixa.contas.filter(visivel).sort(porNome)
+  const investimentosDb = investDb.filter(visivel).sort(porNome)
+  const contaId = opts.contaId && [...contasDb, ...investimentosDb].some((c) => c.id === opts.contaId) ? opts.contaId : null
   const daConta = contaId ? { bankAccountId: contaId } : {}
 
   // ── o motor (R67 dentro): a série de 6 meses e o mês ──
@@ -139,7 +153,7 @@ export async function lerTelaDoFluxo(
 
   // ── R67: o que ficou fora, declarado ──
   const renovacoesDoMes = doMesReal.renovacoes.filter((r) => !contaId || r.bankAccountId === contaId)
-  const nomeDaConta = Object.fromEntries(contasDb.map((c) => [c.id, c.name]))
+  const nomeDaConta = Object.fromEntries([...contasDb, ...investimentosDb].map((c) => [c.id, c.name]))
   const foraDaConta: ForaDaConta = {
     renovacao: { total: r2(renovacoesDoMes.reduce((s, r) => s + r.entrou + r.saiu, 0)), pares: renovacoesDoMes.length },
     transferencias: { n: transferencias._count, total: r2(Math.abs(transferencias._sum.amount ?? 0)) },
@@ -158,12 +172,18 @@ export async function lerTelaDoFluxo(
     periodo: { de: inicioMes, ate: fimMes }, nomeDaConta,
   })
 
-  const { semanas, vencidas, aApurar } = await lerSemanas(companyId, hoje, agora, db)
+  // ── R147/R148 — o radar de tudo que vem: a empresa inteira, a partir de hoje (a lente da conta não recorta compromisso) ──
+  const [doRadar, entra] = await Promise.all([
+    lerItensDoRadar(companyId, hoje, fimDaJanela(hoje), db),
+    lerEntraPorDiaDaSemana(companyId, hoje, db).catch(() => null),
+  ])
+  const radar = montarRadarDeTudo(doRadar.itens, hoje, caixa.saldoAgora)
   const daReceita = doMes.filter((l) => conta(l) && l.type === 'CREDIT' && l.dreGroup === 'RECEITA_BRUTA')
 
   return {
     mes, hoje, emAndamento: mes === mesCorrente, contaId,
     contas: contasDb.map((c) => ({ id: c.id, nome: c.name.trim(), saldo: c.balance ?? 0 })),
+    investimentos: investimentosDb.map((c) => ({ id: c.id, nome: c.name.trim(), saldo: c.balance ?? 0 })),
     entrou: fluxo.entrou, saiu: fluxo.saiu, resultado: fluxo.resultado,
     nEntradas: doMes.filter((l) => conta(l) && l.type === 'CREDIT').length,
     nSaidas: doMes.filter((l) => conta(l) && l.type === 'DEBIT').length,
@@ -178,7 +198,7 @@ export async function lerTelaDoFluxo(
     informativas: fluxo.informativas, totalInformativo: fluxo.totalInformativo,
     serie: serieMensal(linhas, meses, agora),
     saidas: fluxo.saidas, entradas: fluxo.entradas,
-    semanas, vencidas, parcelasAApurar: aApurar,
+    radar, avisos: doRadar.avisos, entra,
     fila,
     categorias: catsDb.map((c) => ({ id: c.id, nome: c.name, tipo: c.type })),
   }

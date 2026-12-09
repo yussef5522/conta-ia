@@ -1,0 +1,1645 @@
+{
+"origem": "dossiê 08/12/2026 23:13 — prod read-only, Caçula; só fonte/data/valor/~ (nenhum nome: LGPD)",
+"hoje": "2026-12-08",
+"saldoHoje": -72815.19,
+"itens": [
+{
+"fonte": "cartao",
+"vence": "2026-09-12",
+"valor": 5106.99,
+"estimado": false
+},
+{
+"fonte": "cartao",
+"vence": "2026-10-12",
+"valor": 8823.71,
+"estimado": false
+},
+{
+"fonte": "cartao",
+"vence": "2026-11-13",
+"valor": 3968.34,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2026-11-24",
+"valor": 7093.19,
+"estimado": true
+},
+{
+"fonte": "consorcio",
+"vence": "2026-12-09",
+"valor": 1478.51,
+"estimado": false
+},
+{
+"fonte": "consorcio",
+"vence": "2026-12-09",
+"valor": 70.02,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-09",
+"valor": 5070.72,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-09",
+"valor": 2271.02,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-09",
+"valor": 2140.0,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-09",
+"valor": 2001.6,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-09",
+"valor": 1744.8,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-09",
+"valor": 1487.95,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-09",
+"valor": 1024.0,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-09",
+"valor": 1002.98,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-09",
+"valor": 759.21,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-09",
+"valor": 748.28,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-09",
+"valor": 607.2,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-09",
+"valor": 483.48,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-09",
+"valor": 230.81,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-09",
+"valor": 191.97,
+"estimado": false
+},
+{
+"fonte": "consorcio",
+"vence": "2026-12-10",
+"valor": 642.95,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-10",
+"valor": 5234.0,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-10",
+"valor": 3443.99,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-10",
+"valor": 1824.79,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-10",
+"valor": 1605.36,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-10",
+"valor": 618.59,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-10",
+"valor": 588.42,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-10",
+"valor": 159.9,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-10",
+"valor": 143.0,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-10",
+"valor": 112.0,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-10",
+"valor": 109.0,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-10",
+"valor": 40.0,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2026-12-10",
+"valor": 2777.77,
+"estimado": true
+},
+{
+"fonte": "conta",
+"vence": "2026-12-11",
+"valor": 3552.0,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-11",
+"valor": 2513.33,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-11",
+"valor": 1203.03,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2026-12-11",
+"valor": 4092.02,
+"estimado": false
+},
+{
+"fonte": "cartao",
+"vence": "2026-12-12",
+"valor": 166.62,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-12",
+"valor": 3329.7,
+"estimado": false
+},
+{
+"fonte": "cartao",
+"vence": "2026-12-13",
+"valor": 1435.05,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-13",
+"valor": 222.44,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-14",
+"valor": 4552.68,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-14",
+"valor": 2248.27,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-14",
+"valor": 656.91,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-14",
+"valor": 501.89,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-14",
+"valor": 361.08,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-14",
+"valor": 87.56,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-14",
+"valor": 72.0,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-14",
+"valor": 49.8,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-14",
+"valor": 24.9,
+"estimado": false
+},
+{
+"fonte": "cartao",
+"vence": "2026-12-15",
+"valor": 10610.97,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-15",
+"valor": 5975.71,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-15",
+"valor": 2569.32,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-15",
+"valor": 463.95,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-15",
+"valor": 417.0,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2026-12-15",
+"valor": 4385.96,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2026-12-15",
+"valor": 4166.66,
+"estimado": true
+},
+{
+"fonte": "conta",
+"vence": "2026-12-16",
+"valor": 5070.72,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-16",
+"valor": 2271.02,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-16",
+"valor": 2107.37,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-16",
+"valor": 1024.0,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-16",
+"valor": 227.77,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-17",
+"valor": 3443.99,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-17",
+"valor": 2980.0,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-17",
+"valor": 2010.66,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-17",
+"valor": 1733.0,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-17",
+"valor": 1683.84,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-17",
+"valor": 1605.34,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-17",
+"valor": 559.0,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-18",
+"valor": 10156.55,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-18",
+"valor": 3718.0,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-18",
+"valor": 2513.32,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-18",
+"valor": 1203.03,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-18",
+"valor": 450.44,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-19",
+"valor": 1013.57,
+"estimado": false
+},
+{
+"fonte": "cartao",
+"vence": "2026-12-20",
+"valor": 430.51,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-21",
+"valor": 4686.53,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-21",
+"valor": 559.0,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-21",
+"valor": 175.02,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-23",
+"valor": 1025.54,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-23",
+"valor": 580.0,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-23",
+"valor": 518.28,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-23",
+"valor": 425.0,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-24",
+"valor": 1733.0,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-24",
+"valor": 1605.34,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2026-12-24",
+"valor": 7093.19,
+"estimado": true
+},
+{
+"fonte": "conta",
+"vence": "2026-12-25",
+"valor": 2513.33,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2026-12-26",
+"valor": 2927.02,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2026-12-26",
+"valor": 2312.9,
+"estimado": true
+},
+{
+"fonte": "conta",
+"vence": "2026-12-29",
+"valor": 1387.92,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-30",
+"valor": 5975.71,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-30",
+"valor": 780.0,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-30",
+"valor": 521.88,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-30",
+"valor": 131.46,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2026-12-31",
+"valor": 1734.7,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2027-01-01",
+"valor": 2513.33,
+"estimado": false
+},
+{
+"fonte": "consorcio",
+"vence": "2027-01-02",
+"valor": 297.84,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2027-01-05",
+"valor": 1386.0,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2027-01-06",
+"valor": 2227.6,
+"estimado": false
+},
+{
+"fonte": "consorcio",
+"vence": "2027-01-09",
+"valor": 1478.51,
+"estimado": false
+},
+{
+"fonte": "consorcio",
+"vence": "2027-01-09",
+"valor": 70.02,
+"estimado": false
+},
+{
+"fonte": "consorcio",
+"vence": "2027-01-10",
+"valor": 642.95,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-01-10",
+"valor": 2777.75,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-01-11",
+"valor": 4092.02,
+"estimado": false
+},
+{
+"fonte": "cartao",
+"vence": "2027-01-12",
+"valor": 166.62,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2027-01-12",
+"valor": 2248.27,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2027-01-12",
+"valor": 1386.0,
+"estimado": false
+},
+{
+"fonte": "cartao",
+"vence": "2027-01-13",
+"valor": 599.68,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2027-01-14",
+"valor": 5975.71,
+"estimado": false
+},
+{
+"fonte": "cartao",
+"vence": "2027-01-15",
+"valor": 10280.53,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-01-15",
+"valor": 4385.96,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-01-15",
+"valor": 4166.69,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-01-17",
+"valor": 33771.47,
+"estimado": true
+},
+{
+"fonte": "conta",
+"vence": "2027-01-19",
+"valor": 1386.0,
+"estimado": false
+},
+{
+"fonte": "cartao",
+"vence": "2027-01-20",
+"valor": 411.05,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2027-01-23",
+"valor": 425.0,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-01-24",
+"valor": 7093.19,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-01-26",
+"valor": 2271.66,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-01-26",
+"valor": 297.39,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2027-01-29",
+"valor": 5975.72,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2027-02-06",
+"valor": 2227.6,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-02-10",
+"valor": 2777.79,
+"estimado": true
+},
+{
+"fonte": "conta",
+"vence": "2027-02-11",
+"valor": 2248.27,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-02-11",
+"valor": 4092.02,
+"estimado": false
+},
+{
+"fonte": "cartao",
+"vence": "2027-02-12",
+"valor": 166.62,
+"estimado": false
+},
+{
+"fonte": "cartao",
+"vence": "2027-02-13",
+"valor": 369.61,
+"estimado": false
+},
+{
+"fonte": "cartao",
+"vence": "2027-02-15",
+"valor": 203.84,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-02-15",
+"valor": 4385.96,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-02-15",
+"valor": 4166.69,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-02-17",
+"valor": 32757.51,
+"estimado": true
+},
+{
+"fonte": "cartao",
+"vence": "2027-02-20",
+"valor": 269.67,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2027-02-23",
+"valor": 441.0,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-02-26",
+"valor": 2272.4,
+"estimado": true
+},
+{
+"fonte": "conta",
+"vence": "2027-03-06",
+"valor": 2227.6,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-03-10",
+"valor": 2777.75,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-03-11",
+"valor": 4092.02,
+"estimado": false
+},
+{
+"fonte": "cartao",
+"vence": "2027-03-12",
+"valor": 166.62,
+"estimado": false
+},
+{
+"fonte": "cartao",
+"vence": "2027-03-13",
+"valor": 369.61,
+"estimado": false
+},
+{
+"fonte": "cartao",
+"vence": "2027-03-15",
+"valor": 173.68,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2027-03-15",
+"valor": 2248.27,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-03-15",
+"valor": 41428.58,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-03-15",
+"valor": 4385.96,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-03-15",
+"valor": 4166.69,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-03-17",
+"valor": 32719.39,
+"estimado": true
+},
+{
+"fonte": "cartao",
+"vence": "2027-03-20",
+"valor": 223.98,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-03-26",
+"valor": 2213.32,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-04-10",
+"valor": 2777.77,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-04-11",
+"valor": 4092.02,
+"estimado": false
+},
+{
+"fonte": "conta",
+"vence": "2027-04-12",
+"valor": 2248.27,
+"estimado": false
+},
+{
+"fonte": "cartao",
+"vence": "2027-04-13",
+"valor": 334.61,
+"estimado": false
+},
+{
+"fonte": "cartao",
+"vence": "2027-04-15",
+"valor": 36.0,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-04-15",
+"valor": 15714.29,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-04-15",
+"valor": 4385.97,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-04-15",
+"valor": 4166.65,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-04-17",
+"valor": 32680.69,
+"estimado": true
+},
+{
+"fonte": "cartao",
+"vence": "2027-04-20",
+"valor": 200.42,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-04-26",
+"valor": 2174.44,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-05-10",
+"valor": 2777.81,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-05-11",
+"valor": 4092.02,
+"estimado": false
+},
+{
+"fonte": "cartao",
+"vence": "2027-05-13",
+"valor": 334.61,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-05-15",
+"valor": 15714.29,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-05-15",
+"valor": 4385.97,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-05-15",
+"valor": 4166.67,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-05-17",
+"valor": 32641.42,
+"estimado": true
+},
+{
+"fonte": "cartao",
+"vence": "2027-05-20",
+"valor": 200.42,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-05-26",
+"valor": 2192.49,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-06-10",
+"valor": 2777.77,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-06-11",
+"valor": 4092.02,
+"estimado": false
+},
+{
+"fonte": "cartao",
+"vence": "2027-06-13",
+"valor": 334.61,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-06-15",
+"valor": 15714.29,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-06-15",
+"valor": 4385.97,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-06-15",
+"valor": 4166.68,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-06-17",
+"valor": 32601.55,
+"estimado": true
+},
+{
+"fonte": "cartao",
+"vence": "2027-06-20",
+"valor": 62.74,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-06-26",
+"valor": 2158.6,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-07-10",
+"valor": 2777.8,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-07-11",
+"valor": 4092.02,
+"estimado": false
+},
+{
+"fonte": "cartao",
+"vence": "2027-07-13",
+"valor": 334.61,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-07-15",
+"valor": 15714.29,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-07-15",
+"valor": 4385.97,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-07-15",
+"valor": 4166.65,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-07-17",
+"valor": 32561.09,
+"estimado": true
+},
+{
+"fonte": "cartao",
+"vence": "2027-07-20",
+"valor": 62.74,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-07-26",
+"valor": 2107.9,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-08-10",
+"valor": 2777.76,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-08-11",
+"valor": 4092.02,
+"estimado": false
+},
+{
+"fonte": "cartao",
+"vence": "2027-08-13",
+"valor": 334.61,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-08-15",
+"valor": 15714.29,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-08-15",
+"valor": 4385.97,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-08-15",
+"valor": 4166.63,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-08-17",
+"valor": 32520.03,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-08-26",
+"valor": 2109.43,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-09-10",
+"valor": 2777.8,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-09-11",
+"valor": 4092.02,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-09-15",
+"valor": 15714.29,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-09-15",
+"valor": 4385.97,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-09-15",
+"valor": 4166.65,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-09-17",
+"valor": 32478.34,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-09-26",
+"valor": 2064.99,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-10-10",
+"valor": 2777.77,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-10-15",
+"valor": 15714.26,
+"estimado": false
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-10-15",
+"valor": 4385.97,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-10-15",
+"valor": 4166.65,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-10-17",
+"valor": 32436.03,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-10-26",
+"valor": 2032.19,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-11-10",
+"valor": 2777.77,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-11-15",
+"valor": 4385.97,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-11-15",
+"valor": 4166.65,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-11-17",
+"valor": 32393.09,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-11-26",
+"valor": 2011.13,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-12-10",
+"valor": 2777.79,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-12-15",
+"valor": 4385.97,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-12-15",
+"valor": 4166.65,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-12-17",
+"valor": 32349.5,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2027-12-26",
+"valor": 1980.65,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-01-10",
+"valor": 2777.79,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-01-15",
+"valor": 4385.97,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-01-15",
+"valor": 4166.65,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-01-17",
+"valor": 32305.26,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-01-26",
+"valor": 1956.63,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-02-10",
+"valor": 2777.79,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-02-15",
+"valor": 4385.97,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-02-15",
+"valor": 4166.66,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-02-17",
+"valor": 32260.35,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-02-26",
+"valor": 1929.77,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-03-10",
+"valor": 2777.77,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-03-15",
+"valor": 4385.97,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-03-15",
+"valor": 4166.65,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-03-17",
+"valor": 32214.77,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-04-10",
+"valor": 2777.78,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-04-15",
+"valor": 4385.97,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-04-15",
+"valor": 4166.65,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-04-17",
+"valor": 32168.51,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-05-10",
+"valor": 2777.78,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-05-15",
+"valor": 4385.97,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-05-15",
+"valor": 4166.65,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-05-17",
+"valor": 32121.55,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-06-10",
+"valor": 2777.76,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-06-15",
+"valor": 4385.97,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-06-15",
+"valor": 4166.65,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-06-17",
+"valor": 32073.89,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-07-10",
+"valor": 2777.75,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-07-15",
+"valor": 4385.97,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-07-15",
+"valor": 4166.84,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-07-17",
+"valor": 32025.52,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-08-10",
+"valor": 2777.76,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-08-15",
+"valor": 4385.97,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-08-17",
+"valor": 31976.42,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-09-10",
+"valor": 2777.77,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-09-15",
+"valor": 4385.97,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-09-17",
+"valor": 31926.58,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-10-10",
+"valor": 2777.76,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-10-15",
+"valor": 4385.97,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-10-17",
+"valor": 31875.99,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-11-10",
+"valor": 2777.77,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-11-15",
+"valor": 4385.97,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-11-17",
+"valor": 31824.65,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-12-10",
+"valor": 2777.76,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-12-15",
+"valor": 4385.97,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2028-12-17",
+"valor": 31772.53,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2029-01-10",
+"valor": 2777.77,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2029-01-15",
+"valor": 4385.97,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2029-02-10",
+"valor": 2777.77,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2029-02-15",
+"valor": 4385.97,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2029-03-10",
+"valor": 2777.77,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2029-03-15",
+"valor": 4385.97,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2029-04-10",
+"valor": 2777.76,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2029-04-15",
+"valor": 4385.97,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2029-05-10",
+"valor": 2777.77,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2029-05-15",
+"valor": 4385.97,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2029-06-10",
+"valor": 2777.95,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2029-06-15",
+"valor": 4385.97,
+"estimado": true
+},
+{
+"fonte": "emprestimo",
+"vence": "2029-07-15",
+"valor": 4385.97,
+"estimado": true
+}
+]
+}

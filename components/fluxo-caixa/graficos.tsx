@@ -59,24 +59,38 @@ export function DiaADia({ dias, aberto, onAbrir }: { dias: readonly BarraDoDia[]
 
 export interface PontoCurva { dia: string; saldo: number }
 
-export function CurvaDoCaixa({ pontos, fundo, mini = false }: { pontos: readonly PontoCurva[]; fundo: PontoCurva | null; mini?: boolean }) {
+/** ⭐ R148② — a pontilhada "se nada entrar": saldo de hoje − compromissos, dia a dia, com os marcos datados */
+export interface FuturoDaCurva { pontos: readonly PontoCurva[]; marcos: readonly PontoCurva[] }
+
+const inteiroK = (v: number) => `${v < 0 ? '−' : ''}${Math.round(Math.abs(v)).toLocaleString('pt-BR')}`
+
+export function CurvaDoCaixa({ pontos, fundo, futuro, mini = false }: { pontos: readonly PontoCurva[]; fundo: PontoCurva | null; futuro?: FuturoDaCurva; mini?: boolean }) {
   if (pontos.length < 2) return <p className="py-6 text-[13px]" style={{ color: 'var(--emp-ink3)' }}>a curva nasce com dois dias de saldo</p>
   const W = mini ? 332 : 1536, H = mini ? 120 : 190
   const padL = mini ? 2 : 46, padR = mini ? 2 : 10, padT = 12, padB = mini ? 6 : 20
   const iw = W - padL - padR, ih = H - padT - padB
-  const vals = pontos.map((p) => p.saldo)
+  const iHoje = pontos.length - 1
+  const hoje = pontos[iHoje]
+  // o eixo do tempo: os dias do passado e, com o futuro, os dias depois de hoje
+  const adiante = futuro ? futuro.pontos.filter((p) => p.dia > hoje.dia) : []
+  const nDias = pontos.length + adiante.length
+  const vals = [...pontos.map((p) => p.saldo), ...(futuro ? futuro.pontos.map((p) => p.saldo) : [])]
   const lo = Math.min(0, ...vals), hi = Math.max(0, ...vals)
   const passo = tetoDaEscala(Math.max(Math.abs(lo), Math.abs(hi))) / 2
   const min = lo < 0 ? -Math.ceil(-lo / passo) * passo : 0
   const max = hi > 0 ? Math.ceil(hi / passo) * passo : 0
   const span = max - min || 1
-  const X = (i: number) => padL + (iw * i) / (pontos.length - 1)
+  const X = (i: number) => padL + (iw * i) / Math.max(1, nDias - 1)
   const Y = (v: number) => padT + ih * ((max - v) / span)
   const pts = pontos.map((p, i) => [X(i), Y(p.saldo)] as [number, number])
   const d = smoothPath(pts, true)
   const iFundo = fundo ? pontos.findIndex((p) => p.dia === fundo.dia) : -1
-  const iHoje = pontos.length - 1
-  const hoje = pontos[iHoje]
+  const xDoDia = (dia: string) => (dia <= hoje.dia ? X(iHoje) : X(iHoje + adiante.findIndex((p) => p.dia === dia) + 1))
+  // a pontilhada: do saldo de hoje (fato) pelos compromissos do próprio hoje e dos dias seguintes — degrau, nunca curva suave
+  const tracoFuturo = futuro
+    ? [`M ${X(iHoje).toFixed(1)} ${Y(hoje.saldo).toFixed(1)}`, ...futuro.pontos.map((p) => `L ${xDoDia(p.dia).toFixed(1)} ${Y(p.saldo).toFixed(1)}`)].join(' ')
+    : null
+  const corPassado = futuro ? 'var(--emp-ink)' : 'var(--emp-ros)'
   const pill = (x: number, y: number, txt: string, cor: string) => {
     const w = txt.length * 6.9 + 30
     const xx = Math.min(Math.max(x, padL), W - padR - w)
@@ -89,8 +103,12 @@ export function CurvaDoCaixa({ pontos, fundo, mini = false }: { pontos: readonly
     )
   }
   const ticks = mini ? [] : [min, (min + max) / 2, max]
+  const rotulosX = futuro
+    ? [...new Set([0, iHoje, ...futuro.marcos.map((m) => pontos.length - 1 + adiante.findIndex((p) => p.dia === m.dia) + 1)])].filter((i) => i >= 0 && i < nDias)
+    : [0, 7, 14, 21, iHoje].filter((i, k, a) => i <= iHoje && a.indexOf(i) === k)
+  const diaDoIndice = (i: number) => (i <= iHoje ? pontos[i].dia : adiante[i - iHoje - 1]?.dia ?? '')
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block w-full" style={{ height: mini ? 115 : 180 }} role="img" aria-label="saldo somado das contas, dia a dia">
+    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block w-full" style={{ height: mini ? 115 : 180 }} role="img" aria-label={futuro ? 'saldo somado das contas, dia a dia, e o saldo se nada entrar' : 'saldo somado das contas, dia a dia'}>
       {ticks.map((v) => (
         <g key={v}>
           <line x1={padL} x2={W - padR} y1={Y(v)} y2={Y(v)} {...GRADE} />
@@ -98,14 +116,19 @@ export function CurvaDoCaixa({ pontos, fundo, mini = false }: { pontos: readonly
         </g>
       ))}
       {!mini && min < 0 && max >= 0 && <line x1={padL} x2={W - padR} y1={Y(0)} y2={Y(0)} stroke="var(--emp-ink3)" strokeWidth={1.5} strokeDasharray="5 6" />}
-      <path d={`${d} L ${X(iHoje).toFixed(1)} ${Y(min)} L ${X(0)} ${Y(min)} Z`} fill="var(--emp-ros)" opacity={0.08} />
-      <path d={d} fill="none" stroke="var(--emp-ros)" strokeWidth={2.5} />
+      <path d={`${d} L ${X(iHoje).toFixed(1)} ${Y(min)} L ${X(0)} ${Y(min)} Z`} fill={corPassado} opacity={0.08} />
+      <path d={d} fill="none" stroke={corPassado} strokeWidth={2.5} data-passado />
+      {tracoFuturo && <path d={tracoFuturo} fill="none" stroke="var(--flx-venc)" strokeWidth={2.5} strokeDasharray="6 5" data-se-nada-entrar />}
       {iFundo >= 0 && <circle cx={X(iFundo)} cy={Y(fundo!.saldo)} r={mini ? 4 : 5.5} fill="var(--emp-ros)" stroke="var(--emp-card)" strokeWidth={2} />}
       <circle cx={X(iHoje)} cy={Y(hoje.saldo)} r={mini ? 4 : 5.5} fill="var(--emp-ink)" stroke="var(--emp-card)" strokeWidth={2} />
-      {!mini && iFundo >= 0 && pill(X(iFundo) + 12, Y(fundo!.saldo) - 20 < 14 ? Y(fundo!.saldo) + 28 : Y(fundo!.saldo) - 20, `fundo · dia ${fundo!.dia.slice(8, 10)} · ${fundo!.saldo < 0 ? '−' : ''}${fmtK(Math.abs(fundo!.saldo))}`, 'var(--emp-ros)')}
-      {!mini && pill(X(iHoje) - 205, Y(hoje.saldo) - 18 < 14 ? Y(hoje.saldo) + 28 : Y(hoje.saldo) - 18, `hoje · ${hoje.saldo < 0 ? '−' : ''}${fmtK(Math.abs(hoje.saldo))}`, 'var(--emp-ink)')}
-      {!mini && [0, 7, 14, 21, iHoje].filter((i, k, a) => i <= iHoje && a.indexOf(i) === k).map((i) => (
-        <text key={i} x={X(i)} y={H - 4} textAnchor={i === 0 ? 'start' : i === iHoje ? 'end' : 'middle'} style={AX}>{pontos[i].dia.slice(8, 10)}</text>
+      {futuro && futuro.marcos.map((m) => <circle key={m.dia} cx={xDoDia(m.dia)} cy={Y(m.saldo)} r={mini ? 4 : 5} fill="var(--flx-venc)" data-marco={m.dia} />)}
+      {!mini && iFundo >= 0 && iFundo !== iHoje && pill(X(iFundo) + 12, Y(fundo!.saldo) - 20 < 14 ? Y(fundo!.saldo) + 28 : Y(fundo!.saldo) - 20, `fundo · dia ${fundo!.dia.slice(8, 10)} · ${fundo!.saldo < 0 ? '−' : ''}${fmtK(Math.abs(fundo!.saldo))}`, 'var(--emp-ros)')}
+      {!mini && pill(X(iHoje) - (futuro ? 90 : 205), Y(hoje.saldo) - 18 < 14 ? Y(hoje.saldo) + 28 : Y(hoje.saldo) - 18, `hoje · ${inteiroK(hoje.saldo)}`, 'var(--emp-ink)')}
+      {!mini && futuro && futuro.marcos.map((m) => (
+        <g key={`p${m.dia}`}>{pill(xDoDia(m.dia) - 190, Y(m.saldo) - 18 < 14 ? Y(m.saldo) + 28 : Y(m.saldo) - 18, `${m.dia.slice(8, 10)}/${m.dia.slice(5, 7)} · ${inteiroK(m.saldo)} ~`, 'var(--flx-venc)')}</g>
+      ))}
+      {!mini && rotulosX.map((i) => (
+        <text key={i} x={X(i)} y={H - 4} textAnchor={i === 0 ? 'start' : i === nDias - 1 ? 'end' : 'middle'} style={AX}>{diaDoIndice(i).slice(8, 10)}</text>
       ))}
     </svg>
   )

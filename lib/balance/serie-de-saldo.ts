@@ -73,12 +73,13 @@ export async function contasDeCaixaComSaldo(
   companyId: string,
   db: PrismaClient = defaultPrisma,
 ): Promise<{
-  contas: Array<{ id: string; accountType: string | null; balance: number }>
+  contas: Array<{ id: string; name: string; isActive: boolean; accountType: string | null; balance: number }>
   saldoAgora: number
 }> {
+  // ⭐ R149 (08/12): name/isActive vêm junto — os chips do fluxo saem DESTA porta (a mesma régua do cartão)
   const contas = await db.bankAccount.findMany({
     where: { companyId },
-    select: { id: true, accountType: true, balance: true },
+    select: { id: true, name: true, isActive: true, accountType: true, balance: true },
   })
   const deCaixa = contas.filter(ehContaDeCaixa)
   return {

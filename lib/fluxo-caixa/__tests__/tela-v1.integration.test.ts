@@ -16,7 +16,6 @@ import { lerTelaDoFluxo } from '../tela'
 import { whereFluxoCaixa, whereTransferenciaPropria } from '../motor'
 import { renovacoesDoPeriodo, idsDosPares } from '../renovacao'
 import { resolverDaFila } from '../resolver-fila'
-import { somarSemanas } from '../regua-da-tela'
 import { TIPO_CONTA_DESCRICAO } from '../fila'
 import type { AuthContext } from '@/lib/auth/rbac'
 
@@ -146,14 +145,15 @@ describe('⛔ o par TRANSFER nunca conta (replantio b)', () => {
   })
 })
 
-describe('⛔ R69 — as semanas são registro; a vencida antiga fica À PARTE (replantio c)', () => {
-  it('as 5 janelas a partir de hoje, só o que está registrado', async () => {
+// R69 (as 4 semanas) → R147 (lei v1, 08/12): o radar substituiu as semanas; a regra que este bloco protegia segue
+describe('⛔ R147③ — o vencido fica À PARTE, nunca numa semana nem num dia (replantio c)', () => {
+  it('as contas da janela caem no dia e na semana delas; a vencida de 20/11 só no VENCIDO', async () => {
     const t = await lerTelaDoFluxo(companyId, { mes: '2026-11' }, AGORA, db)
-    expect(t.semanas.map((s) => s.rotulo)).toEqual(['28/11–04/12', '05/12–11/12', '12/12–18/12', '19/12–25/12', '26/12–28/12'])
-    expect(t.semanas[0].contas).toBe(2000)
-    expect(t.semanas[1].contas).toBe(700)
-    expect(somarSemanas(t.semanas), 'a vencida de 20/11 nunca soma numa semana').toBe(2700)
-    expect(t.vencidas.contas).toBe(1500)
+    expect(t.radar.dias.find((d) => d.dia === '2026-11-30')?.porFonte.conta).toBe(2000)
+    expect(t.radar.dias.find((d) => d.dia === '2026-12-07')?.porFonte.conta).toBe(700)
+    expect(t.radar.semanas.reduce((s, x) => s + x.porFonte.conta, 0), 'a vencida de 20/11 nunca soma numa semana').toBe(2700)
+    expect(t.radar.vencido.porFonte.conta).toBe(1500)
+    expect(t.radar.vencido.itens.every((i) => i.vence < '2026-11-28')).toBe(true)
   })
 })
 

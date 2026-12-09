@@ -15,8 +15,8 @@ import { join } from 'node:path'
 import vm from 'node:vm'
 import { renderToStaticMarkup } from 'react-dom/server'
 import {
-  fmt, fmtK, r2, fluxoReal, textoForaDaConta, fundoEHoje, somarSemanas, ehDestinoDesconhecido,
-  chipsDoPalpite, resolverNaFila, CHIPS_DO_DESTINO, BUSCAR, type ItemDaFila, type SemanaRegistrada,
+  fmt, fmtK, r2, fluxoReal, textoForaDaConta, fundoEHoje, ehDestinoDesconhecido,
+  chipsDoPalpite, resolverNaFila, CHIPS_DO_DESTINO, BUSCAR, type ItemDaFila,
 } from '@/lib/fluxo-caixa/regua-da-tela'
 import { ehParDeRenovacao, acharParesDeRenovacao, type LinhaCandidata } from '@/lib/fluxo-caixa/renovacao'
 import { agruparFluxo, ultimosMeses, DRE_APORTE, type LinhaFluxo } from '@/lib/fluxo-caixa/motor'
@@ -26,6 +26,7 @@ import { PALETA_FLUXO } from '@/lib/fluxo-caixa/paleta'
 import { TelaDoFluxoV1, type DadosDaTela } from '@/components/fluxo-caixa/tela-v1'
 import { FilaViva } from '@/components/fluxo-caixa/fila-viva'
 import type { TelaDoFluxo } from '@/lib/fluxo-caixa/tela'
+import { montarRadarDeTudo } from '@/lib/fluxo-caixa/radar-de-tudo'
 
 const RAIZ = join(__dirname, '..', '..')
 const LEI = readFileSync(join(RAIZ, 'docs', 'fluxo-referencia.html'), 'utf8')
@@ -53,9 +54,6 @@ const linha = (p: Partial<LinhaFluxo> & { type: string; amount: number }): Linha
 })
 const cand = (p: { conta: string; descr: string; dia: number; type: string; v: number }): LinhaCandidata => ({
   id: `c${++seq}`, bankAccountId: p.conta, type: p.type, amount: p.v, date: new Date(Date.UTC(2026, 10, p.dia)), description: p.descr,
-})
-const semana = (x: [string, number, number, string]): SemanaRegistrada => ({
-  rotulo: x[0], de: '', ate: '', contas: x[1], nContas: 0, parcelas: x[2], nParcelas: 0, faturas: 0, nFaturas: 0, estimado: x[3].includes('~'),
 })
 const itemDaLei = (x: { d: string; desc: string; v: number; palpite: string; tipo: string }, i: number): ItemDaFila => ({
   chave: `f${i}`, tipo: x.tipo as ItemDaFila['tipo'], data: x.d, conta: 'c', descricao: x.desc, valor: x.v, sentido: 'SAIDA',
@@ -123,15 +121,9 @@ describe('⭐ os 18 pinos da lei contra a LIB REAL', () => {
   it('P10 o milhão fecha ao centavo', () => {
     expect(r2(L.RENOVACAO.e + vendaPeloMotor() + 9221.24 + 6290.64)).toBe(L.TELA.in)
   })
-  it('P11 semanas só registro', () => {
-    const ss = L.SEMANAS.map(semana)
-    expect(somarSemanas(ss)).toBe(145405.91)
-    expect(ss[0].contas).toBe(60947.75)
-  })
-  it('P12 as vencidas nunca somam na semana', () => {
-    expect(L.VENCIDAS_APARTE).toBe(42258.59)
-    expect(somarSemanas(L.SEMANAS.map(semana))).toBe(145405.91)
-  })
+  // P11/P12 (R69, "as próximas 4 semanas — só registro") morreram com a lib delas em 08/12: a lei v1
+  // (`docs/fluxo-referencia-v1.html`, R147) as SUBSTITUIU pelo radar. O que elas protegiam — o vencido
+  // nunca soma numa semana, a estimada leva "~" — é cobrado em `lib/fluxo-caixa/__tests__/radar-de-tudo.test.ts`.
   it('P13 o destino desconhecido grita', () => {
     const fila = L.FILA.map(itemDaLei)
     expect(fila.filter(ehDestinoDesconhecido)).toHaveLength(2)
@@ -209,7 +201,12 @@ const DADOS: DadosDaTela = {
   serie: ultimosMeses('2026-11', 6).map((m) => ({ mes: m, entrou: 480000, saiu: 490000, resultado: -10000, completo: true, motivo: null })),
   saidas: L.SAIDAS.map((s: [string, number, number]) => ({ rotulo: s[0], total: s[1], n: s[2], sintetico: false, lancamentos: [] })),
   entradas: L.ENTRADAS.map((s: [string, number, number]) => ({ rotulo: s[0], total: s[1], n: s[2], sintetico: false, lancamentos: [] })),
-  semanas: L.SEMANAS.map(semana), vencidas: { total: 42258.59, contas: 42258.59, parcelas: 0, faturas: 0, n: 38 }, parcelasAApurar: 0,
+  investimentos: [],
+  radar: montarRadarDeTudo([
+    { id: 'v', fonte: 'conta', vence: '2026-11-20', valor: 42258.59, quem: 'vencida', curto: 'vencida', estimado: false, href: null },
+    { id: 'p', fonte: 'emprestimo', vence: '2026-12-01', valor: 5239.92, quem: 'parcela', curto: 'parcela', estimado: true, href: null },
+  ], '2026-11-28', -65759.49),
+  avisos: { restoDeCartaoVencido: null, extratoAte: null }, entra: null,
   fila: FILA_REAL, categorias: [{ id: 'e', nome: 'Embalagens - Delivery', tipo: 'EXPENSE' }],
 }
 const noop = () => {}
@@ -217,13 +214,15 @@ const HTML = renderToStaticMarkup(<TelaDoFluxoV1 d={DADOS} mesesOpcoes={['2026-1
 
 describe('a tela segue a lei', () => {
   it('as seções da lei, na ordem da lei', () => {
-    const secoes = ['ENTROU · DINHEIRO REAL', 'SAIU · DINHEIRO REAL', 'FALTOU NO MÊS', 'SALDO HOJE · 5 CONTAS', 'todas as contas', 'FORA DA CONTA',
-      'O dia a dia', 'A curva do caixa', 'Seis meses — entrou × saiu', 'Saídas por categoria', 'As próximas 4 semanas — só registro', 'A classificar — fila com palpite']
+    // a ordem da lei v1 (R147–R149): o radar, as semanas e a curva + se nada entrar sobem; os mantidos seguem abaixo
+    const secoes = ['ENTROU · NOV', 'SAIU · NOV', 'FALTOU NO MÊS', 'SALDO HOJE · 5 CONTAS', 'A PAGAR · ATÉ 30/11', 'todas as contas', 'FORA DA CONTA',
+      'O RADAR · 14 DIAS', 'AS SEMANAS · ATÉ', 'A curva do caixa + se nada entrar', 'o dia a dia →', 'O dia a dia', 'Seis meses — entrou × saiu', 'Saídas por categoria', 'A classificar — fila com palpite']
     let at = -1
     for (const s of secoes) { const i = HTML.indexOf(s); expect(i, s).toBeGreaterThan(at); at = i }
   })
   it('o dinheiro inteiro no hero (S18) e o FALTOU com a dívida que caiu', () => {
     expect(HTML).toContain('R$ 487.645,65')
+    expect(HTML).not.toContain('As próximas 4 semanas')
     expect(HTML).toContain('R$ 505.681,91')
     expect(HTML).toContain('−18.036,26')
     expect(HTML).toContain('61,7k viraram dívida a menos')
@@ -232,11 +231,13 @@ describe('a tela segue a lei', () => {
     const linhaMuda = /data-fora-texto="true">([^<]*)</.exec(HTML)?.[1] ?? /data-fora-texto[^>]*>([^<]*)</.exec(HTML)?.[1]
     expect(linhaMuda).toBe('renovação de limite 1,21 mi ✓ · transferências internas 653,3k (56) ✓')
   })
-  it('R69 — vencidas antigas À PARTE, e a semana com estimativa leva "~"', () => {
-    expect(HTML).toContain('À PARTE')
-    expect(HTML).toContain('~ 5.239,92')
+  it('R69 → R147③ — o vencido mora À PARTE (coluna VENCIDO), e a parcela estimada leva "~"', () => {
+    expect(HTML).toMatch(/data-coluna="VENCIDO"/)
+    expect(HTML).toContain('vencido · 42.258,59')
+    expect(HTML).toContain('5.239,92 ~')
   })
-  it('⛔ os vetos vivos: R72 (folga até o teto) e a linha do futuro não existem', () => {
+  // R148② (lei v1): a pontilhada "se nada entrar" é ARITMÉTICA de compromissos, sem venda — o veto à PREVISÃO segue vivo
+  it('⛔ os vetos vivos: R72 (folga até o teto) e a previsão de receita não existem', () => {
     expect(HTML).not.toMatch(/folga/i)
     expect(HTML).not.toMatch(/linha do futuro|proje[cç][aã]o|previs[aã]o de/i)
   })

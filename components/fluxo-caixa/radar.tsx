@@ -1,0 +1,242 @@
+'use client'
+
+/**
+ * ⭐⭐⭐ R147/R148 — O RADAR DE TUDO QUE VEM, na geometria da lei (`docs/fluxo-referencia-v1.html`).
+ * O radar de 14 dias (VENCIDO rose listrado SEMPRE à esquerda, barras empilhadas por fonte, total em cima,
+ * clique abre o dia embaixo), as semanas até +8 (★ na semana da bomba, os 3 maiores em chips) e a faixa
+ * dos mantidos com os avisos de estado. ⛔ Zero prosa: a explicação mora no ⓘ. Cor só por token --flx-*.
+ * ⛔ R148: "~" em toda parcela pós-fixada; o tooltip é o padrão v1.4 das Vendas (nome do dia · valor).
+ */
+import { useState } from 'react'
+import { Info, SH } from '@/components/emprestimos/visual'
+import { textoDoBalao, ladoDoBalao } from '@/components/vendas/barras-do-periodo'
+import { fmt, fmtK } from '@/lib/fluxo-caixa/regua-da-tela'
+import { FONTES, type Fonte, type ItemDoRadar, type RadarDeTudo, type AvisosDoRadar } from '@/lib/fluxo-caixa/radar-de-tudo'
+
+export const COR_DA_FONTE: Record<Fonte, { cor: string; bg: string; ink: string; rotulo: string }> = {
+  conta: { cor: 'var(--flx-conta)', bg: 'var(--flx-conta-bg)', ink: 'var(--flx-conta-ink)', rotulo: 'contas' },
+  emprestimo: { cor: 'var(--flx-emp)', bg: 'var(--flx-emp-bg)', ink: 'var(--flx-emp)', rotulo: 'empréstimo' },
+  cartao: { cor: 'var(--flx-cartao)', bg: 'var(--flx-cartao-bg)', ink: 'var(--flx-cartao-ink)', rotulo: 'cartão' },
+  consorcio: { cor: 'var(--flx-cons)', bg: 'var(--flx-cons-bg)', ink: 'var(--flx-cons)', rotulo: 'consórcio/cap.' },
+}
+const DOW3 = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
+const MES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+const dowDe = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay()
+const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
+/** o total em cima da barra: inteiro pt-BR (28.589,57 → "28.590") */
+const inteiro = (n: number) => Math.round(n).toLocaleString('pt-BR')
+export const mesCurto = (ym: string) => MES3[Number(ym.slice(5, 7)) - 1]
+export const VENCIDO = 'VENCIDO'
+
+function Titulo({ cor, texto, info, dir }: { cor: string; texto: string; info?: React.ReactNode; dir?: React.ReactNode }) {
+  return (
+    <div className="mb-1.5 flex flex-wrap items-center gap-[9px]">
+      <span className="inline-block h-2 w-2 flex-none rounded-full" style={{ background: cor }} />
+      <span className="text-[10px] font-extrabold tracking-[.08em]" style={{ color: 'var(--emp-ink3)' }}>{texto}</span>
+      {info}
+      {dir && <><span className="flex-1" />{dir}</>}
+    </div>
+  )
+}
+
+const Amo = ({ children }: { children: React.ReactNode }) => (
+  <span className="whitespace-nowrap rounded-full px-[7px] py-[2px] text-[9px] font-extrabold" style={{ background: 'var(--emp-neutro)', color: 'var(--emp-ink3)' }}>{children}</span>
+)
+
+/** o cartão-hero da lei: A PAGAR até o fim do mês, com a pill do vencido e o mês seguinte */
+export function HeroAPagar({ radar, onVencido }: { radar: RadarDeTudo; onVencido: () => void }) {
+  return (
+    <div className="relative col-span-2 min-w-0 overflow-hidden rounded-[16px] px-4 py-[13px] text-white xl:col-span-1" style={{ background: 'var(--flx-hero)', boxShadow: 'var(--flx-hero-sh)' }} data-hero-apagar>
+      <div className="text-[9.5px] font-extrabold tracking-[.08em]" style={{ color: 'var(--flx-hero-kl)' }}>A PAGAR · ATÉ {ddmm(radar.esteMes.ate)}</div>
+      <div className="num mt-[3px] whitespace-nowrap text-[22px] font-extrabold tracking-[-0.02em] sm:text-[28px]" data-kpi="A PAGAR">R$ {fmt(radar.esteMes.total)}</div>
+      <div className="num mt-0.5 text-[11px] font-bold" style={{ color: 'var(--flx-hero-ks)' }}>
+        {radar.vencido.total > 0 && (
+          <button type="button" onClick={onVencido} className="inline-block rounded-full px-2.5 py-[3px] text-[10.5px] font-extrabold" style={{ background: 'rgba(255,255,255,.18)', color: 'var(--flx-hero-pill)' }} data-pill-vencido>vencido em aberto · {fmt(radar.vencido.total)}</button>
+        )}
+        {radar.vencido.total > 0 && ' · '}{mesCurto(radar.proximoMes.mes)}: {fmt(radar.proximoMes.total)}
+      </div>
+    </div>
+  )
+}
+
+/** uma linha do dia aberto: badge da fonte · quem · valor (· "~" quando estimado) */
+function LinhaDoItem({ i, comData }: { i: ItemDoRadar; comData?: boolean }) {
+  const f = COR_DA_FONTE[i.fonte]
+  return (
+    <div className="flex items-center gap-2.5 border-b py-[7px] text-[12.5px] font-bold last:border-0" style={{ borderColor: 'var(--emp-line)' }} data-item-fonte={i.fonte}>
+      <span className="flex-none rounded-full px-[9px] py-[3px] text-[9.5px] font-extrabold" style={{ background: f.bg, color: f.ink }}>{f.rotulo}</span>
+      <span className="min-w-0 truncate">{comData ? `${ddmm(i.vence)} · ` : ''}{i.href ? <a href={i.href} style={{ color: 'inherit' }}>{i.quem}</a> : i.quem}</span>
+      <b className="num ml-auto whitespace-nowrap">{fmt(i.valor)}{i.estimado && <> <Amo>~ pós-fixado</Amo></>}</b>
+    </div>
+  )
+}
+
+/** o painel do dia aberto: contas do dia viram UMA linha (abre o Contas a Pagar); o resto, linha a linha */
+function DiaAberto({ titulo, total, itens, vencido, onFechar }: { titulo: string; total: number; itens: readonly ItemDoRadar[]; vencido: boolean; onFechar: () => void }) {
+  const [verContas, setVerContas] = useState(false)
+  const contas = itens.filter((i) => i.fonte === 'conta')
+  const outras = itens.filter((i) => i.fonte !== 'conta')
+  const totalContas = Math.round(contas.reduce((s, i) => s + i.valor * 100, 0)) / 100
+  type Linha = { k: 'item'; i: ItemDoRadar; v: number } | { k: 'contas'; v: number }
+  const linhas: Linha[] = [...outras.map((i) => ({ k: 'item' as const, i, v: i.valor })), ...(contas.length ? [{ k: 'contas' as const, v: totalContas }] : [])]
+    .sort((a, b) => b.v - a.v)
+  const f = COR_DA_FONTE.conta
+  return (
+    <div className="num mt-4 rounded-[14px] border-[1.5px] px-[15px] py-3" style={{ borderColor: 'var(--flx-dia-borda)', background: 'var(--flx-dia-aberto)' }} data-dia-aberto-radar={titulo}>
+      <div className="mb-1 flex items-baseline gap-[9px]">
+        <span className="text-[10px] font-extrabold tracking-[.08em]" style={{ color: vencido ? 'var(--flx-venc)' : 'var(--flx-conta-ink)' }}>{titulo} · R$ {fmt(total)}</span>
+        <span className="flex-1" />
+        <button type="button" onClick={onFechar} className="whitespace-nowrap text-[10.5px] font-extrabold" style={{ color: 'var(--flx-emp)' }}>fechar ×</button>
+      </div>
+      {linhas.length === 0 && <div className="py-2 text-[12.5px] font-bold" style={{ color: 'var(--emp-ink3)' }}>—</div>}
+      {linhas.map((l) => l.k === 'item' ? <LinhaDoItem key={l.i.id} i={l.i} comData={vencido} /> : (
+        <div key="contas">
+          <div className="flex items-center gap-2.5 border-b py-[7px] text-[12.5px] font-bold" style={{ borderColor: 'var(--emp-line)' }} data-item-fonte="conta">
+            <span className="flex-none rounded-full px-[9px] py-[3px] text-[9.5px] font-extrabold" style={{ background: f.bg, color: f.ink }}>contas · {contas.length}</span>
+            <button type="button" onClick={() => setVerContas(!verContas)} className="min-w-0 truncate text-left">{contas.length} conta{contas.length === 1 ? '' : 's'} {verContas ? '⌃' : '⌄'}</button>
+            <a href="/contas-a-pagar" className="whitespace-nowrap text-[11.5px] font-extrabold" style={{ color: 'var(--flx-conta)' }}>abrir no Contas a Pagar →</a>
+            <b className="num ml-auto whitespace-nowrap">{fmt(totalContas)}</b>
+          </div>
+          {verContas && <div className="pl-4">{[...contas].sort((a, b) => b.valor - a.valor).map((i) => <LinhaDoItem key={i.id} i={i} comData={vencido} />)}</div>}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** R147②③ — o radar: VENCIDO + 14 dias, altura ∝ valor (base zero), pilha por fonte, total em cima */
+export function RadarDe14Dias({ radar, aberto, onAbrir }: { radar: RadarDeTudo; aberto: string | null; onAbrir: (dia: string | null) => void }) {
+  const [hov, setHov] = useState<string | null>(null)
+  const colunas = [
+    { chave: VENCIDO, rotulo: 'VENCIDO', total: radar.vencido.total, porFonte: radar.vencido.porFonte, itens: radar.vencido.itens, dow: -1 },
+    ...radar.dias.map((d) => ({ chave: d.dia, rotulo: `${DOW3[dowDe(d.dia)]} ${d.dia.slice(8, 10)}`, total: d.total, porFonte: d.porFonte, itens: d.itens, dow: dowDe(d.dia) })),
+  ]
+  // altura ∝ valor, base zero; o mais alto ocupa 72% (o total cabe em cima)
+  const teto = Math.max(1, ...colunas.map((c) => c.total)) / 0.72
+  const doAberto = colunas.find((c) => c.chave === aberto)
+  const tituloAberto = doAberto ? (doAberto.chave === VENCIDO ? 'VENCIDO EM ABERTO' : `${DOW3[doAberto.dow].toUpperCase()} ${ddmm(doAberto.chave)}`) : ''
+  return (
+    <div data-radar>
+      <div className="overflow-x-auto">
+        <div className="num flex h-[150px] min-w-[600px] items-end gap-[7px] px-0.5 pb-[18px] pt-5" onMouseLeave={() => setHov(null)}>
+          {colunas.map((c, idx) => {
+            const h = (c.total / teto) * 100
+            let base = 0
+            const segs = c.chave === VENCIDO
+              ? (c.total > 0 ? [{ k: 'v', bottom: 0, height: h, bg: 'var(--flx-venc-listra)' }] : [])
+              : FONTES.filter((f) => c.porFonte[f] > 0).map((f) => {
+                const alt = (c.porFonte[f] / teto) * 100
+                const s = { k: f, bottom: base, height: alt, bg: COR_DA_FONTE[f].cor }
+                base += alt
+                return s
+              })
+            const sel = aberto === c.chave
+            const estimado = c.itens.some((i) => i.estimado)
+            const balao = c.chave === VENCIDO ? `vencido · R$ ${fmt(c.total)}` : textoDoBalao({ diaDaSemana: c.dow, noGrafico: c.total, rateioDoBloco: null }, fmt)
+            const lado = ladoDoBalao(idx, colunas.length, h)
+            return (
+              <button key={c.chave} type="button" className="relative h-full min-w-0 flex-1 cursor-pointer" onClick={() => onAbrir(sel ? null : c.chave)} onMouseEnter={() => setHov(c.chave)}
+                aria-label={`${c.rotulo} · R$ ${fmt(c.total)}`} data-coluna={c.chave}>
+                {sel && <span className="pointer-events-none absolute -inset-x-[3px] -bottom-[18px] -top-1.5 rounded-[10px] border-[1.5px] border-dashed" style={{ borderColor: 'var(--flx-dia-borda)' }} />}
+                {segs.map((s, k) => (
+                  <span key={s.k} className="absolute inset-x-0" style={{ bottom: `${s.bottom}%`, height: `${s.height}%`, background: s.bg, borderRadius: k === segs.length - 1 ? '7px 7px 0 0' : 0 }} />
+                ))}
+                {c.total > 0 && (
+                  <i className="absolute -inset-x-4 text-center text-[9px] font-extrabold not-italic" style={{ bottom: `${h + 2}%`, color: c.chave === VENCIDO ? 'var(--flx-venc)' : 'var(--emp-ink2)' }}>{inteiro(c.total)}{estimado ? ' ~' : ''}{sel ? ' ▾' : ''}</i>
+                )}
+                <u className="absolute -bottom-4 -inset-x-3.5 whitespace-nowrap text-center text-[8px] font-extrabold no-underline" style={{ color: c.chave === VENCIDO ? 'var(--flx-venc)' : 'var(--emp-ink3)' }}>{c.rotulo}</u>
+                {hov === c.chave && c.total > 0 && balao && (
+                  <span className="pointer-events-none absolute z-10 whitespace-nowrap rounded-[9px] px-2.5 py-1.5 text-[11px] font-extrabold" data-balao
+                    style={{
+                      background: 'var(--emp-ink)', color: 'var(--emp-card)', boxShadow: SH,
+                      ...(lado.vertical === 'baixo' ? { top: `${100 - h + 4}%` } : { bottom: `${h + 12}%` }),
+                      ...(lado.horizontal === 'esquerda' ? { left: 0 } : lado.horizontal === 'direita' ? { right: 0 } : { left: '50%', transform: 'translateX(-50%)' }),
+                    }}>{balao}{estimado ? ' ~' : ''}</span>
+                )}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+      {doAberto && <DiaAberto key={doAberto.chave} titulo={tituloAberto} total={doAberto.total} itens={doAberto.itens} vencido={doAberto.chave === VENCIDO} onFechar={() => onAbrir(null)} />}
+    </div>
+  )
+}
+
+export function CartaoDoRadar({ radar, aberto, onAbrir }: { radar: RadarDeTudo; aberto: string | null; onAbrir: (dia: string | null) => void }) {
+  return (
+    <section id="radar" className="mb-3 rounded-[18px] px-[17px] py-[15px]" style={{ background: 'var(--emp-card)', boxShadow: SH }}>
+      <Titulo cor="var(--flx-conta)" texto="O RADAR · 14 DIAS"
+        info={<Info titulo="O radar de tudo que vem"><p>Tudo que tem pra pagar, por dia: contas a pagar, parcelas de empréstimo, faturas de cartão e consórcio/capitalização. O vencido em aberto fica sempre à esquerda.</p><p>Fatura futura é piso: só as parcelas já conhecidas — compra nova ainda não entrou. Parcela pós-fixada leva “~”: o valor é estimado.</p><p>Nada daqui vira lançamento: é leitura das telas donas.</p></Info>}
+        dir={
+          <div className="num flex flex-wrap gap-[7px]" data-legenda>
+            {FONTES.map((f) => (
+              <span key={f} className="inline-flex items-center gap-[7px] rounded-full px-3 py-1.5 text-[10.5px] font-extrabold" style={{ background: 'var(--emp-suave)' }}>
+                <i className="h-[9px] w-[9px] flex-none rounded-[3px]" style={{ background: COR_DA_FONTE[f].cor }} />{COR_DA_FONTE[f].rotulo} · {fmt(radar.esteMes.porFonte[f])}
+              </span>
+            ))}
+            <span className="inline-flex items-center gap-[7px] rounded-full px-3 py-1.5 text-[10.5px] font-extrabold" style={{ background: 'var(--flx-venc-bg)', color: 'var(--flx-venc)' }}>
+              <i className="h-[9px] w-[9px] flex-none rounded-[3px]" style={{ background: 'var(--flx-venc)' }} />vencido · {fmt(radar.vencido.total)}
+            </span>
+          </div>
+        } />
+      <RadarDe14Dias radar={radar} aberto={aberto} onAbrir={onAbrir} />
+    </section>
+  )
+}
+
+/** R147⑤ — as semanas até +8: mini-barra, ★ e barra rose na bomba, os 3 maiores como chips */
+export function AsSemanas({ radar }: { radar: RadarDeTudo }) {
+  const max = Math.max(1, ...radar.semanas.map((s) => s.total))
+  const ultima = radar.semanas.at(-1)?.ate ?? radar.hoje
+  return (
+    <section id="semanas" className="mb-3 rounded-[18px] px-[17px] py-[15px]" style={{ background: 'var(--emp-card)', boxShadow: SH }}>
+      <Titulo cor="var(--flx-emp)" texto={`AS SEMANAS · ATÉ ${ddmm(ultima)}`}
+        info={<Info titulo="As semanas"><p>A soma de cada semana, de segunda a domingo, das mesmas 4 fontes do radar. A ★ marca a semana do maior compromisso isolado.</p><p>Os chips são os 3 maiores de cada semana. “~” = parcela pós-fixada, valor estimado.</p></Info>}
+        dir={<span className="num text-[10px] font-extrabold tracking-[.08em]" style={{ color: 'var(--emp-ink)' }} data-meses>{mesCurto(radar.esteMes.mes).toUpperCase()} {fmt(radar.esteMes.total)} · {mesCurto(radar.proximoMes.mes).toUpperCase()} {fmt(radar.proximoMes.total)}</span>} />
+      {radar.semanas.map((s) => (
+        <div key={s.de} className="num flex flex-wrap items-center gap-2.5 border-b px-1.5 py-[9px] text-[12.5px] last:border-0 sm:flex-nowrap" style={{ borderColor: 'var(--emp-line)' }} data-semana={s.rotulo} data-estrela={s.estrela || undefined}>
+          <span className="w-[92px] flex-none font-extrabold">{s.rotulo}{s.estrela ? ' ★' : ''}</span>
+          <span className="h-[11px] min-w-[80px] flex-1 overflow-hidden rounded-full" style={{ background: 'var(--emp-trilho)' }}>
+            <i className="block h-full rounded-full" style={{ width: `${(s.total / max) * 100}%`, background: s.estrela ? 'var(--flx-sem-bomba)' : 'var(--flx-sem)' }} />
+          </span>
+          <span className="w-[92px] flex-none text-right font-extrabold" style={{ color: s.estrela ? 'var(--flx-venc)' : undefined }}>{fmt(s.total)}</span>
+          <span className="flex basis-full flex-wrap gap-[5px] sm:basis-auto sm:flex-[1.4]">
+            {s.maiores.map((m, k) => (
+              <span key={m.id} className="whitespace-nowrap rounded-full px-[9px] py-1 text-[9.5px] font-extrabold"
+                style={s.estrela && k === 0 ? { background: 'var(--flx-venc-bg)', color: 'var(--flx-venc)' } : { background: 'var(--emp-suave)', color: 'var(--emp-ink2)' }}>
+                {m.curto} {fmt(m.valor)}{m.estimado ? ' ~' : ''}
+              </span>
+            ))}
+          </span>
+        </div>
+      ))}
+    </section>
+  )
+}
+
+/** a faixa dos mantidos (navegação pra o que segue abaixo) + os avisos de estado da empresa */
+export function FaixaDosMantidos({ avisos, onExportar }: { avisos: AvisosDoRadar; onExportar: () => void }) {
+  const chip = 'whitespace-nowrap rounded-full border-[1.5px] px-3 py-[7px] text-[10.5px] font-extrabold'
+  const est = 'num inline-flex items-center gap-2 rounded-[12px] px-[13px] py-[9px] text-[11.5px] font-extrabold'
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-2 rounded-[18px] px-[17px] py-[15px]" style={{ background: 'var(--emp-card)', boxShadow: SH }} data-mantidos>
+      {[['o dia a dia →', '#dia-a-dia'], ['a curva ✓', '#curva'], ['seis meses →', '#seis-meses'], ['categorias →', '#saidas'], ['a classificar →', '#fila'], ['fora da conta ✓', '#fora-da-conta']].map(([t, h]) => (
+        <a key={h} href={h} className={chip} style={{ borderColor: 'var(--emp-line)', color: 'var(--emp-ink)', background: 'var(--emp-card)' }}>{t}</a>
+      ))}
+      <button type="button" onClick={onExportar} className={chip} style={{ borderColor: 'var(--emp-line)', color: 'var(--emp-ink)', background: 'var(--emp-card)' }}>CSV</button>
+      <span className="flex-1" />
+      {avisos.restoDeCartaoVencido != null && <span className={est} style={{ background: 'var(--flx-venc-bg)', color: 'var(--flx-venc)' }} data-aviso="cartao">cartão: resto vencido {fmt(avisos.restoDeCartaoVencido)} ⚠</span>}
+      {avisos.extratoAte && <a href="/imports" className={est} style={{ background: 'var(--emp-ambbg)', color: 'var(--flx-cartao-ink)' }} data-aviso="extrato">extrato até {ddmm(avisos.extratoAte)} — importar ⚠</a>}
+    </div>
+  )
+}
+
+/** o "entra ~" do cabeçalho da curva: o dia da semana que menos e o que mais vende — sempre "~" */
+export function textoDoEntra(entra: ReadonlyArray<{ dow: number; media: number }> | null): string | null {
+  if (!entra || entra.length === 0) return null
+  const ord = [...entra].sort((a, b) => a.media - b.media)
+  const lo = ord[0], hi = ord[ord.length - 1]
+  const um = (x: { dow: number; media: number }) => `${DOW3[x.dow]} ${fmtK(x.media)}`
+  return lo.dow === hi.dow ? um(lo) : `${um(lo)} · ${um(hi)}`
+}

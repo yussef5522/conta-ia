@@ -45,41 +45,7 @@ export function fundoEHoje(pontos: readonly PontoDaCurva[]): { fundo: PontoDaCur
   return { fundo, hoje: pontos[pontos.length - 1] }
 }
 
-// ─────────────────────────── R69 — as semanas só registro ───────────────────────────
-export interface SemanaRegistrada {
-  rotulo: string
-  de: string
-  ate: string
-  contas: number
-  nContas: number
-  parcelas: number
-  nParcelas: number
-  faturas: number
-  nFaturas: number
-  /** alguma parcela da semana é pós-fixada sem juro conhecido → "~" (S22) */
-  estimado: boolean
-}
-export interface VencidasAParte { total: number; contas: number; parcelas: number; faturas: number; n: number }
-
-const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
-const somaDias = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00.000Z`) + n * 86_400_000).toISOString().slice(0, 10)
-
-/** as janelas: 4 semanas de 7 dias a partir de hoje + o resto até hoje+30 (28/11 → 28/12) */
-export function janelasDasSemanas(hoje: string): Array<{ de: string; ate: string; rotulo: string }> {
-  const fim = somaDias(hoje, 30)
-  const out: Array<{ de: string; ate: string; rotulo: string }> = []
-  for (let i = 0; i < 5; i++) {
-    const de = somaDias(hoje, i * 7)
-    if (de > fim) break
-    const ate = i < 4 ? somaDias(de, 6) : fim
-    out.push({ de, ate, rotulo: `${ddmm(de)}–${ddmm(ate)}` })
-  }
-  return out
-}
-
-export const totalDaSemana = (s: SemanaRegistrada) => r2(s.contas + s.parcelas + s.faturas)
-/** P11 — só o registrado da janela. ⛔ P12: as vencidas antigas NUNCA entram aqui */
-export const somarSemanas = (ss: readonly SemanaRegistrada[]) => r2(ss.reduce((s, x) => s + totalDaSemana(x), 0))
+// R69 (as semanas só registro) morreu em 08/12: substituída pelo RADAR DE TUDO (`./radar-de-tudo.ts`, R147).
 
 // ─────────────────────────── R70/R71/R75 — a fila viva ───────────────────────────
 export type TipoDoItem = 'ok' | 'destino' | 'pergunta' | 'renovacao'
