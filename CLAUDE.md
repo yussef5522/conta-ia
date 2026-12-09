@@ -169,8 +169,6 @@ retry só cartão, na MESMA fatura; D+15 suspende `sistema:cobranca` e só isso 
 **VENDAS 1 (R142–R146, 08/12)** — lei `docs/vendas-referencia-v1.html`; dona única `VendaDiaria` (PDV por `venda-do-pdv.ts`, leitura `lerDiasDeVenda`,
 meio por `lib/vendas/meio.ts`). Caso e fichados: `sprints-historico.md` (08/12).
 
-**FLUXO v1 (R147–R149, 08/12)** — lei `docs/fluxo-referencia-v1.html`; o radar LÊ as 4 fontes e nunca grava; futura de cartão vencida = AVISO, nunca VENCIDO. Caso: `sprints-historico.md`.
-
 **VITEST EM SÉRIE (07/12)** — 2 rodadas simultâneas se apagam (o teardown global remove as empresas da OUTRA): vermelho de integração com rodada concorrente não é atribuível. Faxina: `sprints-historico.md` (07/12).
 
 **REGRA 1** teste que falha antes e passa depois · **REGRA 2** feature só está pronta se o
