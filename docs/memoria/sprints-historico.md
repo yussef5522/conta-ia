@@ -6839,3 +6839,29 @@ Lei v1.2/v1.3/v1.4 (md5 4ffb6f18…, PINOS 14/14). Só tela; gate 5/5 EXIT=0.
   Lição: foto de controle de sprint com dono ativo guarda os IDS das contas abertas, não só somas.
 - Controle antes×depois: só Caçula dez mudou (md5 6f11e8d0… → 5b89fa10…); Δ DRE dez por grupo = Σ das 28 tx novas ao centavo;
   parcelas, faturas, pontes (81) e Profit idênticos.
+
+## FLUXO DE CAIXA v1.2 — R151 A FATURA QUE ROLA (09/12/2026 ~20h) · commit 75704889 · build p_48GZUqGtIXsHuZj24Yf
+- **Origem:** o dono resolveu 3 dos 4 vencidos (baixas DONO nas faturas banco caixa set/out; Caixa 35/37 paga pela tela de
+  Empréstimos — ponte + PAID, paidTotal 7.713,75) e sobrou a sicredi nov 3.968,34: "NÃO paguei e ela foi anexada na de dezembro".
+  "paguei ✓" mentiria; deixar contaria a dívida 2× quando a dez fechar. Lei `docs/fluxo-referencia-v1-2.html` (md5 418f49f9…, PINOS 13/13).
+- **Motor:** a rolagem mora na MESMA `baixas_do_radar` (colunas aditivas `tipo`/`destino`/`valorRolado` + CHECK
+  `chk_baixas_do_radar_rolagem`) → o único `ativa` torna "baixada E rolada" impossível. `rolar()` em `lib/fluxo-caixa/baixa.ts`:
+  s1 ROLOU (destino default = próxima do MESMO cartão; só depois; nunca uma já baixada) · s2 PARCIAL (débito livre MENOR que a
+  fatura na janela; parcial + rolado = fatura AO CENTAVO, senão recusa) · s3 PARCELOU (o plano do CONTRATO vira
+  `business_card_installments` grupo `acordo:<id>` — a mecânica R53 do cartão encerrado; desfazer APAGA o plano, recusa se o banco já
+  trouxe parcela). ⛔ Zero encargo nosso: a destino NÃO muda de valor (o ⓘ "inclui rolagem X de <mês>" só lê o vínculo).
+- ⭐ **Dívida num lugar só no s3:** quando a fatura do banco traz a "PARCELAMENTO n/N" (mesmo nº, N, mês, valor ao centavo),
+  `planoDeParcelas` REALIZA a previsão do acordo e CANCELA as que faltam (o grupo do banco projeta as dele) — senão 2×.
+- **Tela:** "rolou p/ <mês> →" só no cartão (empréstimo 2 portas), menu "rolou como:" com os 3 sabores + destino (3 opções),
+  selo no rastro (rolou p/ dez · parte + rolou · parcelada N× ≠ pago), chip "baixas · N ✓" = vivas do MÊS (as antigas
+  ficam na lista, desfazíveis). Profit: o resto 4.692,67 ganha as mesmas 3 portas.
+- **REGRA 13 sem prod:** CHECK provado no **PGlite** (Postgres em WASM, `npm i @electric-sql/pglite` no scratchpad) aplicando as 2
+  migrations reais: 17/17 tortos recusados, 4/4 bons, único segura baixa sobre rolada; réplica sem IS NOT NULL → furo (16/17).
+  ⭐ Receita reutilizável: prova de CHECK nunca mais precisa de BEGIN/ROLLBACK em prod.
+- ⭐ **FOTO DE CONTROLE COM IDS (regra nova, lição da v1.1):** `controle3-ids.sql` lista por ID as contas abertas (a régua
+  `ramosDaEmpresaEmContaAPagar`: banco OU fornecedor OU funcionário OU cliente OU categoria — só por banco deu 0 linha!),
+  faturas, parcelas abertas, previsões e baixas. Caçula 90 contas = 127.572,91 = fonte "contas" do radar ao centavo.
+  Antes × depois do deploy: md5 fb3f8a65… IDÊNTICO (377 linhas).
+- **Provas em prod:** gate 5/5 lido do log, EXIT=0; pg_dump 18.934.963 B, 216=216; sonda read-only: sicredi nov INTACTA no
+  vencido com 3 portas (destino dez; 8 débitos parciais na janela), 0 rolagens, chip "baixas · 2 ✓". Suíte 15.031 verdes,
+  6 perenes conhecidos. REGRA 11: motor 7 + tela 7 + CHECK 1 → vermelho.
