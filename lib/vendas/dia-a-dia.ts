@@ -123,6 +123,12 @@ export interface MontarDiasInput {
    * não se reprocessa): é ele que apaga o "importar ⚠". Ausente = o próprio `pdv`.
    */
   temImport?: Set<string>
+  /**
+   * ⭐ (08/12, medido em prod na Profit: 19 "importar ⚠" falsos) — a empresa TEM PDV? Sem PDV não
+   * existe import a cobrar: o dia nunca "pede import" (alarme falso repetido é como um alarme morre).
+   * Ausente = true (o comportamento de antes).
+   */
+  empresaTemPdv?: boolean
   /** `YYYY-MM-DD` de hoje no fuso de quem olha */
   hoje: string
   /** antes disto o módulo não tem dado — a célula fica cinza "sem dado" */
@@ -246,7 +252,7 @@ export function montarDias(i: MontarDiasInput): DiaDeVenda[] {
        * ⭐ *"dia de venda sem import"* = o extrato viu dinheiro daquele dia (direto ou em
        * bloco) e o PDV não entrou. ⚠️ E só cobra depois de o dia acabar.
        */
-      pedeImport: !p && !(i.temImport?.has(dia)) && acabou && !antesDoInicio && (ex != null || bl != null),
+      pedeImport: i.empresaTemPdv !== false && !p && !(i.temImport?.has(dia)) && acabou && !antesDoInicio && (ex != null || bl != null),
       noBloco,
       calor: 0,
       recorde: false,

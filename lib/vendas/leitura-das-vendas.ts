@@ -49,7 +49,7 @@ export async function lerDiasDeVenda(
   hoje: string,
 ): Promise<LeituraDasVendas> {
   const ateEx = new Date(dt(ate).getTime() + DIA_MS)
-  const [primeira, linhas, pdvStock] = await Promise.all([
+  const [primeira, linhas, pdvStock, importsDaEmpresa] = await Promise.all([
     db.regraRecebimento.findFirst({ where: { companyId }, orderBy: { vigenteDe: 'asc' }, select: { vigenteDe: true } }),
     db.vendaDiaria.findMany({
       where: { companyId, ...whereCruzaOMes(dt(de), ateEx) },
@@ -57,8 +57,9 @@ export async function lerDiasDeVenda(
       select: { dataCompetencia: true, dataCompetenciaFim: true, meio: true, valorLiquido: true, origem: true },
     }),
     totaisDoPdvPorDia(companyId, dt(de), ateEx, db),
+    db.stockVendaImport.count({ where: { companyId } }),
   ])
-  return montarLeitura(linhas, pdvStock, primeira ? dia(primeira.vigenteDe) : null, de, ate, hoje)
+  return montarLeitura(linhas, pdvStock, primeira ? dia(primeira.vigenteDe) : null, de, ate, hoje, importsDaEmpresa > 0)
 }
 
 /** PURA — separa as origens e monta os dias (testável sem banco) */
@@ -69,6 +70,8 @@ export function montarLeitura(
   de: string,
   ate: string,
   hoje: string,
+  /** a empresa tem PDV (algum import, em qualquer data)? sem PDV, nenhum dia "pede import" */
+  empresaTemPdv = true,
 ): LeituraDasVendas {
   const pdv = new Map<string, { vendeu: number; unidades: number; produtos?: number; complementos?: number; porMeio: Record<string, number> }>()
   const manual = new Map<string, Record<string, number>>()
@@ -92,7 +95,7 @@ export function montarLeitura(
     }
   }
   const temImport = new Set(pdvStock.keys())
-  const dias = montarDias({ de, ate, pdv, extrato, manual, temImport, hoje, moduleInicio })
+  const dias = montarDias({ de, ate, pdv, extrato, manual, temImport, empresaTemPdv, hoje, moduleInicio })
   return { dias, linhasDoExtrato, moduleInicio, temImport }
 }
 

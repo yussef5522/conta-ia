@@ -68,3 +68,13 @@ describe('P-3 — a margem lê o MESMO número', () => {
     expect(m.vendidoDaVenda).toBe(t.vendido)
   })
 })
+
+describe('⛔ alarme falso (medido em prod na Profit, 08/12): empresa SEM PDV nunca "pede import"', () => {
+  it('o fixture não tem nenhum stock_venda_import → 0 dias pedindo import, nenhum ⚠', async () => {
+    const t = await lerTelaDeVendas(db, companyId, R, HOJE, new Date('2026-12-08T15:00:00Z'))
+    expect(t.temPdv).toBe(false)
+    expect(t.cobertura.pedemImport).toBe(0)
+    expect(t.dias.some((x) => x.pedeImport)).toBe(false)
+  })
+})
+
