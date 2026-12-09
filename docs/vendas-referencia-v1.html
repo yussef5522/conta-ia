@@ -33,6 +33,33 @@ valor e tocar abre. Desenhado aberto no dia 16.
 v1 APROVADA pelo dono em 08/12 20:07 ("ok vamos fazer"), após 2 rodadas
 de pente (19:59 e 20:05) — R142 + R143 + R144 + R145 + R146.
 
+PENTE DA TELA REAL, 08/12 21:24 (prints de prod, Caçula novembro) —
+EMENDA v1.1, cinco curas:
+① "como entrou no banco MAIS do que vendi? no banco entra MENOS" — o
+  cartão CAIU NO BANCO explica a si mesmo: no lugar da % com seta
+  (que parecia elogio), o sub mostra OS DOIS DELTAS do calendário
+  ("+59,3k de out · −16,3k pra dez · ⓘ" em nov) — números, não
+  frase; o ⓘ e o clique abrem a ponte. Nota de fundo: enquanto o
+  mês é 100% extrato, o vendido é líquido (taxa não aparece);
+  quando o PDV escreve, o vendido vira bruto e a taxa mora na ponte.
+② BARRA LAVADA É PROIBIDA: toda barra do dia a dia é VIVA (tokens
+  --v*), dia comum em índigo pleno, fim de semana mais forte,
+  melhor dia dourado ★, hoje pulsando. O guard de cor que já proíbe
+  cor solta passa a cobrir o gráfico (nenhuma barra fora dos
+  tokens, nenhum tom "morto").
+③ TOOLTIP SÓ COM O VALOR ("R$ 10.314,16 ~") — a data já está no
+  eixo; e o balão NUNCA corta: perto do topo/borda ele vira pra
+  baixo/pro lado (flip), em qualquer um dos 31 dias.
+④ ALTURA É PROPORÇÃO SAGRADA: altura da barra ∝ valor do dia,
+  escala LINEAR com base em zero — dia de 16 mil NUNCA menor que
+  dia de 10 mil. Vira prova repetível (teste mede pixels de 3
+  valores conhecidos).
+⑤ BLOCO NÃO EMPILHA: venda em bloco (sex–dom do perfil, isBloco)
+  aparece no GRÁFICO rateada pelos dias que o bloco cobre, marcada
+  ~ — nunca o bloco inteiro em cima do 1º dia (que cria "dia
+  gigante" falso ao lado de "dia zerado" falso). A soma do mês não
+  muda; cada valor de dia confere com os vínculos ao centavo.
+
 R142 — UM NÚMERO SÓ (a dona única). VendaDiaria responde "quanto vendi
       por dia" para TODAS as telas.
       ① O PDV passa a ESCREVER nela: materializarDia/baixa do XLS fazem
@@ -61,8 +88,12 @@ R143 — A TELA VIVA (nível mundial; R95: os 8 órgãos atuais atravessam
       ② O número do período GRANDE com % contra o período anterior
         (verde/vermelho) — padrão Shopify, em todo cartão.
       ③ Gráfico do período dia a dia (barras; fim de semana aceso;
-        hoje pulsando). MOUSE EM CIMA = valor do dia no balão; CLIQUE
-        = o dia abre embaixo; celular: segurar = balão, tocar = abre.
+        hoje pulsando). MOUSE EM CIMA = balão SÓ COM O VALOR (a data
+        já está no eixo; ~ quando estimado), balão nunca corta (flip
+        na borda); CLIQUE = o dia abre embaixo; celular: segurar =
+        balão, tocar = abre. TODA barra viva (tokens — barra lavada
+        é proibida); ALTURA ∝ VALOR, linear, base zero (provado por
+        teste de pixel); bloco sex–dom RATEADO nos dias, marcado ~.
       ④ COMO ENTROU com % por meio (PIX · cartão · dinheiro) — meio da
         VENDA (R144), nunca da conta.
       ⑤ O DIA TÍPICO (média seg→dom) + MELHOR DIA ★ + SEMANA.
@@ -266,7 +297,7 @@ body{font-family:ui-sans-serif,-apple-system,'Segoe UI',Roboto,Inter,sans-serif;
 <!-- cartões do período -->
 <div class="kgrid num">
   <div class="k hero"><div class="kl">VENDEU · NOVEMBRO</div><div class="kv big">R$ 522.387,73</div><div class="ks"><span class="pill">↓ 12,0% vs outubro</span> · 593.475,12</div></div>
-  <div class="k verde"><div class="kl">CAIU NO BANCO · NOV</div><div class="kv">565.397,92</div><div class="ks">conciliado ✓ · <span class="fact">do balcão ao banco →</span></div></div>
+  <div class="k verde"><div class="kl">CAIU NO BANCO · NOV</div><div class="kv">565.397,92</div><div class="ks num">+59,3k de out · −16,3k pra dez · <span class="fact">ponte →</span></div></div>
   <div class="k ouro"><div class="kl">MELHOR DIA ★</div><div class="kv">31.240 <span class="amo">~</span></div><div class="ks">sáb 29/11</div></div>
   <div class="k ritmo"><div class="kl">NO RITMO FECHA EM</div><div class="kv">—</div><div class="ks">mês fechado · em dez: projeção viva</div></div>
 </div>
@@ -275,7 +306,7 @@ body{font-family:ui-sans-serif,-apple-system,'Segoe UI',Roboto,Inter,sans-serif;
 <div class="card">
   <div style="display:flex;gap:8px;align-items:center"><span class="dot" style="background:#4F46E5"></span><span class="bl">NOVEMBRO · DIA A DIA</span><span class="amo">~ alturas de amostra</span><span style="flex:1"></span><span class="bl">SEMANA ATUAL <b style="color:var(--ink)">128.4xx ~</b> · VENDIDO <b style="color:var(--ink)">522.387,73</b> · RECEBIDO <b style="color:var(--ink)">548.1xx ~</b> · A CAMINHO <b style="color:var(--ink)">17.2xx ~</b></span></div>
   <div class="mbars">
-    <div class="mb" style="height:42%"><u>1</u></div><div class="mb fds" style="height:74%"><u>2</u></div><div class="mb" style="height:38%"><u>3</u></div><div class="mb" style="height:35%"><u>4</u></div><div class="mb" style="height:40%"><u>5</u></div><div class="mb" style="height:47%"><u>6</u></div><div class="mb" style="height:52%"><u>7</u></div><div class="mb fds" style="height:78%"><u>8</u></div><div class="mb fds" style="height:85%"><u>9</u></div><div class="mb" style="height:36%"><u>10</u></div><div class="mb" style="height:39%"><u>11</u></div><div class="mb" style="height:43%"><u>12</u></div><div class="mb" style="height:41%"><u>13</u></div><div class="mb" style="height:50%"><u>14</u></div><div class="mb fds" style="height:80%"><u>15</u></div><div class="mb fds hov" style="height:88%"><div class="tip num">dom 16 · R$ 24.1xx ~</div><u>16</u></div><div class="mb" style="height:37%"><u>17</u></div><div class="mb" style="height:42%"><u>18</u></div><div class="mb" style="height:44%"><u>19</u></div><div class="mb" style="height:40%"><u>20</u></div><div class="mb" style="height:49%"><u>21</u></div><div class="mb fds" style="height:83%"><u>22</u></div><div class="mb fds" style="height:86%"><u>23</u></div><div class="mb" style="height:38%"><u>24</u></div><div class="mb" style="height:41%"><u>25</u></div><div class="mb" style="height:45%"><u>26</u></div><div class="mb" style="height:43%"><u>27</u></div><div class="mb" style="height:55%"><u>28</u></div><div class="mb fds best" style="height:100%"><i>31.240 ★</i><u>29</u></div><div class="mb fds" style="height:76%"><u>30</u></div>
+    <div class="mb" style="height:42%"><u>1</u></div><div class="mb fds" style="height:74%"><u>2</u></div><div class="mb" style="height:38%"><u>3</u></div><div class="mb" style="height:35%"><u>4</u></div><div class="mb" style="height:40%"><u>5</u></div><div class="mb" style="height:47%"><u>6</u></div><div class="mb" style="height:52%"><u>7</u></div><div class="mb fds" style="height:78%"><u>8</u></div><div class="mb fds" style="height:85%"><u>9</u></div><div class="mb" style="height:36%"><u>10</u></div><div class="mb" style="height:39%"><u>11</u></div><div class="mb" style="height:43%"><u>12</u></div><div class="mb" style="height:41%"><u>13</u></div><div class="mb" style="height:50%"><u>14</u></div><div class="mb fds" style="height:80%"><u>15</u></div><div class="mb fds hov" style="height:88%"><div class="tip num">R$ 24.1xx ~</div><u>16</u></div><div class="mb" style="height:37%"><u>17</u></div><div class="mb" style="height:42%"><u>18</u></div><div class="mb" style="height:44%"><u>19</u></div><div class="mb" style="height:40%"><u>20</u></div><div class="mb" style="height:49%"><u>21</u></div><div class="mb fds" style="height:83%"><u>22</u></div><div class="mb fds" style="height:86%"><u>23</u></div><div class="mb" style="height:38%"><u>24</u></div><div class="mb" style="height:41%"><u>25</u></div><div class="mb" style="height:45%"><u>26</u></div><div class="mb" style="height:43%"><u>27</u></div><div class="mb" style="height:55%"><u>28</u></div><div class="mb fds best" style="height:100%"><i>31.240 ★</i><u>29</u></div><div class="mb fds" style="height:76%"><u>30</u></div>
   </div>
 </div>
 
@@ -385,8 +416,11 @@ const R143 = {zeroProsa:true, zeroDeserto:true, explicacaoSoNoInfo:true, atuaisA
   corPorSignificado:{indigo:'venda', verde:'dinheiro no banco', ambar:'atenção/prazo', dourado:'recorde', rosa:'queda/taxa'}}};
 const PONTE_NO_CLIQUE = {abrePeloCartao:'CAIU NO BANCO', textoDaPorta:'do balcão ao banco →',
  foraDaTelaPrincipal:true, numerosProvados:['PDV','taxas','VENDA','prazo','BANCO'], aoCentavo:true};
-const TOOLTIP_DO_MES = {mouseEmCima:'valor do dia no balão', clique:'o dia abre embaixo',
- celular:{segurar:'balão', tocar:'abre'}, desenhadoAbertoNoDia:16};
+const TOOLTIP_DO_MES = {mouseEmCima:'SÓ o valor (a data já está no eixo)', clique:'o dia abre embaixo',
+ celular:{segurar:'balão', tocar:'abre'}, desenhadoAbertoNoDia:16, nuncaCorta:'flip na borda'};
+const GRAFICO_HONESTO = {barraLavadaProibida:true, tokensVivos:true, alturaProporcionalLinearBaseZero:true,
+ provaDePixel:true, blocoRateadoNosDias:true, somaDoMesInalterada:522387.73,
+ cartaoBancoMostraDeltas:{deOut:59318.05, praDez:16307.86, setaPercentualMorre:true}};
 const POR_HORA = {fonte:'SuitAPI (hora de cada pedido)', picoAceso:true, orgaoDo:'Square (filtro por hora do dia)'};
 
 /* R144 — o meio é da venda */
@@ -477,6 +511,15 @@ ok('P12 pele viva (pente 19:59): hero com gradiente, nunca fileira toda branca, 
 
 ok('P10 hoje ao vivo: Caçula pela SuitAPI que JÁ chega a cada 2 min com hora e pagamento (hoje desperdiçada fora do ao-vivo); comparação contra a MESMA terça passada, não contra ontem',
  ORGAOS_NOVOS[0].includes('SuitAPI') && ORGAOS_NOVOS[0].includes('2min'));
+
+ok('P14 emenda v1.1 (pente da tela real 21:24): tooltip SÓ valor e nunca corta; barra lavada proibida (tokens vivos, guard cobre o gráfico); altura ∝ valor linear base zero com prova de pixel; bloco sex–dom rateado (soma do mês intacta: 522.387,73); o cartão do banco troca a seta % pelos DOIS deltas do calendário (+59.318,05 de out · −16.307,86 pra dez)',
+ TOOLTIP_DO_MES.mouseEmCima.includes('SÓ') && TOOLTIP_DO_MES.nuncaCorta.includes('flip')
+ && GRAFICO_HONESTO.barraLavadaProibida && GRAFICO_HONESTO.alturaProporcionalLinearBaseZero
+ && GRAFICO_HONESTO.provaDePixel && GRAFICO_HONESTO.blocoRateadoNosDias
+ && GRAFICO_HONESTO.somaDoMesInalterada===522387.73
+ && r2(GRAFICO_HONESTO.cartaoBancoMostraDeltas.deOut)===59318.05
+ && r2(GRAFICO_HONESTO.cartaoBancoMostraDeltas.praDez)===16307.86
+ && GRAFICO_HONESTO.cartaoBancoMostraDeltas.setaPercentualMorre);
 
 const falhas = P.filter(p=>p.startsWith('✗'));
 P.forEach(p=>console.log(p));

@@ -227,7 +227,11 @@ describe('⛔⛔⛔ 3. OS VERMELHOS DA TELA (os outros três que o dono nomeou)'
    * de borda.
    */
   it('⛔⛔ o `~` da célula sai do campo `estimado` da lib, nunca de régua da tela', () => {
-    expect(TELA).toContain("x.estimado ? '~' : ''")
+    // v1.1 (08/12 21:24): o balão mora no componente das barras — o `~` sai dos campos da LIB
+    //    (`estimado` e, desde a emenda, `rateioDoBloco`), nunca de régua da tela
+    const barras = semComentarios(ler('components/vendas/barras-do-periodo.tsx'))
+    expect(barras).toContain("b.estimado || b.rateioDoBloco != null ? ' ~' : ''")
+    expect(TELA, 'a tela entrega as barras ao componente').toContain('<BarrasDoPeriodo dias={d.dias}')
     expect(TELA, 'a tela não pode decidir a fonte por conta própria').not.toMatch(/fonte\s*===\s*'PDV'\s*\?\s*''/)
   })
 

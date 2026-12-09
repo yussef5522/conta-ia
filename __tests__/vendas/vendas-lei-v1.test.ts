@@ -34,12 +34,12 @@ const token = (nome: string) => {
 }
 
 describe('a lei é a lei (PASSO 0-A)', () => {
-  it('título exato e os 13 pinos executam verdes', () => {
+  it('título exato e os 14 pinos executam verdes (v1.1)', () => {
     expect(LEI).toContain('<title>VENDAS (um número só) — referência v1 APROVADA</title>')
     const scripts = [...LEI.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)]
     const saida: string[] = []
     vm.runInNewContext(scripts[scripts.length - 1][1], { console: { log: (...a: unknown[]) => saida.push(a.join(' ')) } })
-    expect(saida.join('\n')).toContain('PINOS OK — 13/13')
+    expect(saida.join('\n')).toContain('PINOS OK — 14/14')
   })
 })
 
@@ -60,7 +60,8 @@ describe('⭐⭐ R143 — a pele viva POR VALOR (tokens = a lei, verbatim)', () 
     ['--vnd-hoje-de', () => hexes(regraDaLei('.hoje'))[0]], ['--vnd-hoje-ate', () => hexes(regraDaLei('.hoje'))[1]],
     ['--vnd-hoje-rotulo', () => hexes(regraDaLei('.hoje .hl'))[0]], ['--vnd-hoje-m', () => hexes(regraDaLei('.hoje .m'))[0]],
     ['--vnd-pulso', () => hexes(regraDaLei('.pulse'))[0]],
-    ['--vnd-barra', () => hexes(regraDaLei('.mb'))[0]], ['--vnd-barra-fds', () => hexes(regraDaLei('.mb.fds'))[0]],
+    // v1.1 (08/12 21:24): o `.mb` #C9D2F2 do mock é a barra LAVADA que a emenda proibiu — o token morreu
+    ['--vnd-barra-fds', () => hexes(regraDaLei('.mb.fds'))[0]],
     ['--vnd-recorde', () => hexes(regraDaLei('.mb.best'))[0]],
     ['--vnd-barra-hov-de', () => hexes(regraDaLei('.mb.hov'))[0]], ['--vnd-barra-hov-ate', () => hexes(regraDaLei('.mb.hov'))[1]],
     ['--vnd-fato', () => hexes(regraDaLei('.fact'))[0]],
@@ -146,5 +147,41 @@ describe('⛔⛔ R144 — UM mapa de rótulo do meio', () => {
     }
     for (const d of ['lib', 'app', 'components']) varrer(d)
     expect(achados).toEqual([])
+  })
+})
+
+describe('⛔⛔ v1.1 ② — BARRA LAVADA É PROIBIDA (o guard de cor cobre o gráfico)', () => {
+  /** os tokens VIVOS que uma barra pode usar — cor por significado (venda · fds · recorde · hoje · foco) */
+  const VIVOS = new Set(['--vnd-venda', '--vnd-venda-ink', '--vnd-recorde', '--vnd-prazo', '--vnd-pulso', '--vnd-sobe', '--vnd-barra-hov-de', '--vnd-barra-hov-ate'])
+  const regrasDaBarra = [...MODULO.matchAll(/(^|\n)(\.mb[^{]*)\{([^}]*)\}/g)].map((m) => ({ sel: m[2].trim(), corpo: m[3] }))
+
+  it('toda cor de FUNDO de barra é token vivo (nenhum lavado, trilho, cinza ou hex)', () => {
+    expect(regrasDaBarra.length).toBeGreaterThan(5)
+    const fora: string[] = []
+    for (const r of regrasDaBarra) {
+      const fundo = r.corpo.match(/background[^:]*:([^;]*)/)
+      if (!fundo) continue
+      for (const t of fundo[1].matchAll(/var\((--[a-z0-9-]+)\)/g)) if (!VIVOS.has(t[1])) fora.push(`${r.sel}: ${t[1]}`)
+      if (/#[0-9a-f]{3,8}|rgba?\(|transparent/i.test(fundo[1])) fora.push(`${r.sel}: cor solta`)
+    }
+    expect(fora).toEqual([])
+  })
+
+  it('nenhum tom "morto": nada de opacity/filter nas barras, e o componente não pinta barra por fora do CSS', () => {
+    for (const r of regrasDaBarra) expect(r.corpo, r.sel).not.toMatch(/opacity|filter|saturate/)
+    const comp = semComentarios(readFileSync(R('components/vendas/barras-do-periodo.tsx'), 'utf8'))
+    expect(comp).not.toMatch(/background|opacity/)
+    for (const pele of ['s.comum', 's.fds', 's.best', 's.hojeb']) expect(comp, pele).toContain(pele)
+  })
+})
+
+describe('⭐ v1.1 ① — o cartão do banco: os DOIS deltas (da mesma conta da ponte), sem seta %', () => {
+  it('o sub lê `deAntes`/`praDepois` da ponte; a seta do % do banco morreu', () => {
+    const i = TELA.indexOf('function OsQuatroCartoes(')
+    const c = TELA.slice(i, TELA.indexOf('\nfunction ', i + 1))
+    expect(c).toContain("d.ponte.find((p) => p.qual === 'deAntes')")
+    expect(c).toContain("d.ponte.find((p) => p.qual === 'praDepois')")
+    expect(c).toContain('data-testid="deltas-do-banco"')
+    expect(c, 'a % do banco (pctCaiu) não volta').not.toContain('pctCaiu')
   })
 })

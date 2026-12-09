@@ -50,20 +50,29 @@
 .ouro .kv { color: var(--vnd-ouro-ink); }
 .ritmo { border: 1.5px dashed var(--vnd-hero-rotulo); }
 
-/* o gráfico do período */
-.mbars { display: flex; gap: 3px; align-items: flex-end; height: 140px; padding: 22px 2px 18px; overflow-x: auto; }
-.mb { flex: 1; min-width: 8px; background: var(--vnd-barra); border-radius: 4px 4px 1px 1px; position: relative; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
-.mb.fds { background: linear-gradient(180deg, var(--vnd-barra-fds), var(--vnd-venda)); }
+/* o gráfico do período — emenda v1.1 (pente da tela real 08/12 21:24):
+   ② barra VIVA (nenhum tom lavado): comum = índigo pleno · fds = mais forte · recorde = dourado · hoje = pulso
+   ④ a altura vem do componente (linear, base zero) — aqui NÃO há piso nem min-height
+   ③ o gráfico NÃO corta: sem overflow (era o `overflow-x: auto` que decepava o balão) */
+.mbars { display: flex; gap: 3px; align-items: flex-end; height: 150px; padding: 26px 2px 18px; overflow: visible; }
+.mb { flex: 1; min-width: 0; border-radius: 4px 4px 1px 1px; position: relative; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+.mb.comum { background: var(--vnd-venda); }
+.mb.fds { background: linear-gradient(180deg, var(--vnd-venda), var(--vnd-venda-ink)); }
 .mb.best { background: linear-gradient(180deg, var(--vnd-recorde), var(--vnd-prazo)); }
-.mb.hov, .mb.aberto { background: linear-gradient(180deg, var(--vnd-barra-hov-de), var(--vnd-barra-hov-ate)); }
 .mb.hojeb { animation: pu 1.6s infinite; background: linear-gradient(180deg, var(--vnd-pulso), var(--vnd-sobe)); }
-.mb.bloco { background: repeating-linear-gradient(135deg, var(--vnd-barra) 0 4px, var(--vnd-trilho) 4px 8px); }
-.mb.vazio { background: var(--vnd-trilho); }
+.mb.hov, .mb.aberto { background: linear-gradient(180deg, var(--vnd-barra-hov-de), var(--vnd-barra-hov-ate)); }
+.mb.vazio { border-bottom: 2px dashed var(--vnd-linha); }
 .mb u { position: absolute; bottom: -15px; left: -4px; right: -4px; text-align: center; text-decoration: none; font-size: 8px; font-weight: 700; color: var(--vnd-tinta3); }
 .mb i { position: absolute; top: -14px; left: -16px; right: -16px; text-align: center; font-style: normal; font-size: 8px; font-weight: 800; color: var(--vnd-tinta2); }
 .mb .alerta { position: absolute; top: -14px; left: 0; right: 0; text-align: center; font-size: 9px; color: var(--vnd-prazo); }
 .tip { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); background: var(--vnd-tinta); color: var(--vnd-cartao); border-radius: 10px; padding: 7px 11px; font-size: 11px; font-weight: 800; white-space: nowrap; box-shadow: 0 8px 20px rgba(16, 19, 28, .35); z-index: 3; pointer-events: none; }
 .tip::after { content: ''; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); border: 5px solid transparent; border-top-color: var(--vnd-tinta); }
+.tip.tipBaixo { bottom: auto; top: 6px; }
+.tip.tipBaixo::after { display: none; }
+.tip.tipEsq { left: 0; transform: none; }
+.tip.tipEsq::after { left: 8px; transform: none; }
+.tip.tipDir { left: auto; right: 0; transform: none; }
+.tip.tipDir::after { left: auto; right: 8px; transform: none; }
 
 /* painéis */
 .p3 { display: grid; grid-template-columns: 1.15fr 1fr 1.25fr; gap: 12px; margin-bottom: 12px; }
@@ -143,6 +152,6 @@
   .hoje { margin-left: 0; width: 100%; }
   .k .kv.big { font-size: 28px; }
   .lrow { grid-template-columns: 70px 1fr; }
-  .mbars { gap: 2px; }
+  .mbars { gap: 2px; padding-inline: 0; }
   .mb i { display: none; }
 }

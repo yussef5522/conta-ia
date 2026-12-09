@@ -64,6 +64,14 @@ export interface DiaDeVenda {
   blocoValor: number | null
   blocoPorMeio: Record<string, number> | null
   /**
+   * ⭐⭐ v1.1 ⑤ (08/12 21:24, "BLOCO NÃO EMPILHA") — a parte DESTE dia no bloco sex–dom do extrato,
+   * rateada em centavos pelos dias que o bloco cobre (dentro do recorte). É só a FORMA do gráfico:
+   * o total do período continua sendo `vendidoDoPeriodo` (Σ das partes = o bloco, ao centavo).
+   */
+  rateioDoBloco: number | null
+  /** ⭐ v1.1 ④ — o valor que a BARRA desenha (total do dia + a parte do bloco); `null` = sem dado */
+  noGrafico: number | null
+  /**
    * ⭐⭐ o dia É de venda e NÃO tem import → a célula vira *"importar ⚠"* clicável.
    * ⚠️ Só vale pra dia que já ACABOU: cobrar import do dia de hoje é cobrar o impossível
    * (o relatório do PDV entra na madrugada — a cicatriz do import de 08/10).
@@ -137,6 +145,18 @@ export interface MontarDiasInput {
 
 const round2 = (n: number) => Math.round(n * 100) / 100
 
+/** ⭐ v1.1 ⑤ — reparte centavos inteiros pelos dias (maior resto: os primeiros levam o centavo a mais). Σ = total. */
+export function rateioEmCentavos(totalCent: number, dias: string[]): Map<string, number> {
+  const out = new Map<string, number>()
+  if (dias.length === 0) return out
+  const sinal = totalCent < 0 ? -1 : 1
+  const abs = Math.abs(totalCent)
+  const base = Math.floor(abs / dias.length)
+  let resto = abs - base * dias.length
+  for (const d of dias) { out.set(d, sinal * (base + (resto > 0 ? 1 : 0))); if (resto > 0) resto-- }
+  return out
+}
+
 /** ⚠️ data de CALENDÁRIO: sempre UTC, nunca `new Date(s)` com fuso local no meio */
 const dt = (s: string) => new Date(`${s}T00:00:00.000Z`)
 const str = (d: Date) => d.toISOString().slice(0, 10)
@@ -174,6 +194,7 @@ export function montarDias(i: MontarDiasInput): DiaDeVenda[] {
    * do bloco é só "recebido") — e conta UMA vez, no dia em que começa, se esse dia está no recorte.
    */
   const blocoNoInicio = new Map<string, { total: number; porMeio: Record<string, number> }>()
+  const rateio = new Map<string, number>() // centavos por dia
   for (const b of blocos) {
     if (b.inicio < i.de || b.inicio > i.ate) continue
     let temPdv = false
@@ -183,6 +204,10 @@ export function montarDias(i: MontarDiasInput): DiaDeVenda[] {
     cur.total = round2(cur.total + b.total)
     cur.porMeio[b.meio] = round2((cur.porMeio[b.meio] ?? 0) + b.total)
     blocoNoInicio.set(b.inicio, cur)
+    // ⑤ o rateio: os dias do bloco DENTRO do recorte (o bloco que começa no recorte é inteiro dele)
+    const diasDoBloco: string[] = []
+    for (let d = dt(b.inicio); str(d) <= b.fim && str(d) <= i.ate; d = new Date(d.getTime() + 86_400_000)) diasDoBloco.push(str(d))
+    for (const [dia, c] of rateioEmCentavos(Math.round(b.total * 100), diasDoBloco)) rateio.set(dia, (rateio.get(dia) ?? 0) + c)
   }
   /** ⚠️ um dia pode ser coberto por mais de um bloco (PIX e CARTÃO liquidam juntos) */
   const blocoQueCobre = (dia: string): BlocoDoExtrato | null => {
@@ -246,6 +271,8 @@ export function montarDias(i: MontarDiasInput): DiaDeVenda[] {
       porMeio,
       blocoValor: blocoNoInicio.get(dia)?.total ?? null,
       blocoPorMeio: blocoNoInicio.get(dia)?.porMeio ?? null,
+      rateioDoBloco: rateio.has(dia) ? rateio.get(dia)! / 100 : null,
+      noGrafico: total == null && !rateio.has(dia) ? null : round2((total ?? 0) + (rateio.get(dia) ?? 0) / 100),
       produtos: p?.produtos ?? null,
       complementos: p?.complementos ?? null,
       /**
@@ -260,14 +287,14 @@ export function montarDias(i: MontarDiasInput): DiaDeVenda[] {
     })
   }
 
-  // ── 3. o mapa de calor — escala do PRÓPRIO recorte (mais escuro = vendeu mais)
-  const comValor = dias.filter((x) => x.total != null)
-  const max = comValor.reduce((a, x) => Math.max(a, x.total!), 0)
+  // ── 3. o mapa de calor — escala do PRÓPRIO recorte, sobre o que a BARRA desenha (v1.1: o ★ é a barra mais alta)
+  const comValor = dias.filter((x) => x.noGrafico != null)
+  const max = comValor.reduce((a, x) => Math.max(a, x.noGrafico!), 0)
   for (const x of dias) {
-    if (x.total != null && max > 0) x.calor = x.total / max
+    if (x.noGrafico != null && max > 0) x.calor = x.noGrafico / max
   }
   /** ⚠️ empate leva ★ nos dois — escolher um seria desempatar no escuro */
-  for (const x of comValor) if (max > 0 && x.total === max) x.recorde = true
+  for (const x of comValor) if (max > 0 && x.noGrafico === max) x.recorde = true
 
   return dias
 }
@@ -441,11 +468,13 @@ export function montarCartoes(i: MontarCartoesInput): CartaoDeVendas[] {
   }
 
   // (c) o melhor dia
-  const melhor = medidos.reduce<DiaDeVenda | null>((a, d) => (a == null || d.total! > a.total! ? d : a), null)
+  // ⭐ v1.1: o melhor dia é a barra dourada — o valor que o gráfico desenha (com a parte do bloco, ~)
+  const comBarra = i.dias.filter((d) => d.noGrafico != null)
+  const melhor = comBarra.reduce<DiaDeVenda | null>((a, d) => (a == null || d.noGrafico! > a.noGrafico! ? d : a), null)
   const melhorDia: CartaoDeVendas = {
     qual: 'melhorDia',
     rotulo: 'Melhor dia do mês ★',
-    valor: melhor?.total ?? null,
+    valor: melhor?.noGrafico ?? null,
     sub: melhor ? `${DOW[melhor.diaDaSemana]} ${ddmm(melhor.dia)}` : 'nenhum dia medido',
     familia: 'verde',
     delta: null,

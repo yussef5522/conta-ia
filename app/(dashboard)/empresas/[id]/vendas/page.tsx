@@ -27,6 +27,7 @@ import type { TelaDeVendas } from '@/lib/vendas/tela-de-vendas'
 import type { DetalheDia } from '@/lib/vendas/detalhe-dia'
 import type { FaixaVendidoRecebido } from '@/lib/vendas/recebido'
 import s from './vendas.module.css'
+import { BarrasDoPeriodo } from '@/components/vendas/barras-do-periodo'
 
 type Periodo = 'DIA' | 'SEMANA' | 'MES' | 'DATAS'
 type Estado = 'CARREGANDO' | 'OK' | 'FALHOU'
@@ -209,7 +210,12 @@ function OsQuatroCartoes({ d, rotulo, onPonte, ponteAberta }: { d: TelaDeVendas;
   const proj = d.cartoes.find((c) => c.qual === 'projecao')
   const melhor = d.cartoes.find((c) => c.qual === 'melhorDia')
   const pV = d.anterior.pctVendido
-  const pC = d.anterior.pctCaiu
+  // ⭐⭐ v1.1 ① — o cartão do banco explica a si mesmo pelos DOIS deltas do calendário, tirados da
+  //     MESMA conta da ponte (nunca cravados): o que entrou e era venda de antes · o que cai depois
+  const deAntes = d.ponte.find((p) => p.qual === 'deAntes')?.valor ?? null
+  const praDepois = d.ponte.find((p) => p.qual === 'praDepois')?.valor ?? null
+  const MES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+  const vizinho = (passo: -1 | 1) => (d.recorte.mes ? MES3[Number(mesVizinho(d.recorte.mes, passo).slice(5, 7)) - 1] : passo < 0 ? 'antes' : 'depois')
   return (
     <div className={s.kgrid} data-testid="os-quatro-cartoes">
       <div className={`${s.k} ${s.hero}`} data-orgao="mes-ate-agora">
@@ -220,7 +226,11 @@ function OsQuatroCartoes({ d, rotulo, onPonte, ponteAberta }: { d: TelaDeVendas;
       <button type="button" className={`${s.k} ${s.verde}`} data-testid="caiu-no-banco" onClick={onPonte} aria-expanded={ponteAberta}>
         <div className={s.kl}>caiu no banco · {rotulo}</div>
         <div className={s.kv}>{cent(d.caiu)}</div>
-        <div className={s.ks}>{pC != null && <span className={pC >= 0 ? s.up : s.dn}>{sinal(pC)}</span>} · <span className={s.fact}>do balcão ao banco →</span></div>
+        <div className={s.ks} data-testid="deltas-do-banco">
+          {deAntes != null && praDepois != null
+            ? <>+{cent(deAntes)} de {vizinho(-1)} · −{cent(Math.abs(praDepois))} pra {vizinho(1)} <span className={s.inf} aria-label="abre a ponte do balcão ao banco">ⓘ</span></>
+            : <span className={s.fact}>do balcão ao banco →</span>}
+        </div>
       </button>
       <div className={`${s.k} ${s.ouro}`} data-orgao="melhor-dia">
         <div className={s.kl}>melhor dia ★</div>
@@ -262,10 +272,6 @@ function PonteDoBalcao({ d, onFechar }: { d: TelaDeVendas; onFechar: () => void 
 /* ═══════════════ ③ O CALENDÁRIO DO PERÍODO — vivo: barras dia a dia (R143 ③) ═══════════════ */
 function Calendario({ d, rotulo, aberto, onAbrir }: { d: TelaDeVendas; rotulo: string; aberto: string | null; onAbrir: (dia: string) => void }) {
   const [hov, setHov] = useState<string | null>(null)
-  const segurar = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const segurou = useRef(false)
-  const valorDaBarra = (x: DiaDoPayload) => (x.total ?? 0) + (x.blocoValor ?? 0)
-  const max = d.dias.reduce((a, x) => Math.max(a, valorDaBarra(x)), 0)
   const semana = d.cartoes.find((c) => c.qual === 'semana')
   return (
     <div className={s.card} data-orgao="calendario">
@@ -277,37 +283,8 @@ function Calendario({ d, rotulo, aberto, onAbrir }: { d: TelaDeVendas; rotulo: s
         <span className={s.bl} data-orgao="semana">semana <b style={{ color: 'var(--vnd-tinta)' }}>{semana?.valor == null ? '—' : cent(semana.valor)}</b>{semana?.delta && <span className={s.up}> {semana.delta}</span>}</span>
         <FaixaRecebido f={d.faixa} />
       </div>
-      <div className={s.mbars} onMouseLeave={() => setHov(null)}>
-        {d.dias.map((x) => {
-          const v = valorDaBarra(x)
-          const h = max > 0 ? Math.max(4, (v / max) * 100) : 4
-          const fds = x.diaDaSemana === 0 || x.diaDaSemana === 6
-          const classe = [s.mb,
-            x.hoje ? s.hojeb : x.recorde ? s.best : x.fonte === 'BLOCO' ? s.bloco : x.total == null && x.blocoValor == null ? s.vazio : fds ? s.fds : '',
-            hov === x.dia ? s.hov : '', aberto === x.dia ? s.aberto : ''].join(' ')
-          const til = x.estimado ? '~' : ''
-          const balao = `${diaCurto(x.dia)} · ${x.total != null ? `R$ ${cent(x.total)} ${til}` : x.blocoValor != null ? `bloco R$ ${cent(x.blocoValor)} ~` : x.fonte === 'BLOCO' ? 'no bloco' : x.hoje ? 'vendendo agora' : 'sem dado'}`
-          return (
-            <button
-              key={x.dia}
-              type="button"
-              className={classe}
-              style={{ height: `${x.total == null && x.blocoValor == null ? 4 : h}%` }}
-              data-dia={x.dia}
-              aria-label={balao}
-              onMouseEnter={() => setHov(x.dia)}
-              onTouchStart={() => { segurou.current = false; segurar.current = setTimeout(() => { segurou.current = true; setHov(x.dia) }, 380) }}
-              onTouchEnd={() => { if (segurar.current) clearTimeout(segurar.current) }}
-              onClick={() => { if (segurou.current) { segurou.current = false; return } onAbrir(x.dia) }}
-            >
-              {hov === x.dia && <span className={s.tip}>{balao}</span>}
-              {x.recorde && hov !== x.dia && <i>{k(x.total)} ★</i>}
-              {x.pedeImport && <span className={s.alerta} title="importar ⚠">⚠</span>}
-              <u>{Number(x.dia.slice(8, 10))}</u>
-            </button>
-          )
-        })}
-      </div>
+      {/* ⭐ v1.1: as barras são um componente PURO (a prova de pixel renderiza ESTE) — o `~` vem de x.estimado ? '~' : '' na lib */}
+      <BarrasDoPeriodo dias={d.dias} s={s} hov={hov} aberto={aberto} onHover={setHov} onAbrir={onAbrir} cent={(n) => cent(n)} k={k} />
     </div>
   )
 }
