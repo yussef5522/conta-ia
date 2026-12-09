@@ -6762,3 +6762,16 @@ Lei v1.1 (md5 7add7872…, PINOS 14/14). Só tela/apresentação; zero escrita e
 - ⚠️ "Melhor dia ★" mudou de régua: agora é a barra mais alta (com a parte do bloco, ~) — antes era só o dia único.
 - Lei com divergência interna: cabeçalho escreve os deltas compactos (59,3k), P14 e o sprint ao centavo — segui o P14.
 - Vermelhos pré-existentes (confirmados no stash): + `cupons-v3` (bomba de relógio após 21h BRT: 2093-02-21 × 22).
+
+## Sprint VENDAS 1.2 — a ponte morre · recibo no ⓘ · LEI DO FATO · nome do dia (08/12/2026 22h) · commit b117206c
+
+Lei v1.2/v1.3/v1.4 (md5 4ffb6f18…, PINOS 14/14). Só tela; gate 5/5 EXIT=0.
+- Ponte em equação MORREU da tela (3 desenhos reprovados); guard proíbe componente/estado/CSS/frase.
+- Recibo (`lib/vendas/recibo-do-banco.ts`) em prod: nov 522.387,73 + 59.318,05 − 16.307,86 = 565.397,92 ✓;
+  dez (corrente) 153.845,94 + 16.307,86 = "caiu no banco até hoje · 08/12" 170.153,80 ✓ (sem linha de futuro);
+  Profit nov encolhe para 2 linhas (sem 0,00).
+- ⛔ LEI DO FATO (varredura): o `~` do dia do EXTRATO morreu (é dinheiro conciliado); ficou só na projeção e no
+  rateio de bloco (balão, melhor dia, vendido do dia aberto); o "chega DD/MM" (previsão pela regra) saiu do dia aberto;
+  "extrato ~N" da cobertura virou "extrato N"; o sub do banco mostra só os deltas que existem.
+- Balão "sexta · R$ 42.511,62 ~" — a prova de pixel achou o 27 cortando 13px no celular → lado em terços.
+- Barras com as cores da v1.4: comum #8EA0F0→#4F46E5, fds violeta #7C3AED→#4C1D95 (tokens --vnd-fds-de/ate).
