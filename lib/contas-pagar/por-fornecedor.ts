@@ -44,7 +44,13 @@ export function montarPorFornecedor(linhas: readonly Fonte[], top = TOP_FORNECED
   const m = new Map<string, LinhaDoFornecedor>()
   for (const l of linhas) {
     const desc = l.description.trim()
-    const chave = l.supplierId ? `s:${l.supplierId}` : l.employeeId ? `e:${l.employeeId}` : `d:${desc.toLowerCase()}`
+    /**
+     * ⛔ A CHAVE é a RAZÃO SOCIAL (normalizada), não o id do cadastro: medido em prod (10/12) a DOCEOLI tem DOIS
+     * cadastros com o mesmo nome — por id, a parcela de 4.545,97 caía no outro e o fornecedor aparecia partido
+     * (10.773,12 em vez de 15.319,09, o número do dossiê). Pro dono, mesmo nome é o mesmo fornecedor.
+     */
+    const razao = l.supplier?.razaoSocial?.trim().replace(/\s+/g, ' ').toLowerCase()
+    const chave = razao ? `s:${razao}` : l.employeeId ? `e:${l.employeeId}` : `d:${desc.toLowerCase()}`
     const nome = l.supplier?.razaoSocial?.trim() || l.employee?.nome?.trim() || desc
     const x = m.get(chave) ?? { chave, nome, busca: l.supplier?.razaoSocial?.trim() || l.employee?.nome?.trim() || desc, semDono: !l.supplierId && !l.employeeId, n: 0, pago: 0, aPagar: 0, total: 0 }
     x.n++

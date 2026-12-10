@@ -103,6 +103,17 @@ describe('⭐⭐ R154 — QUANDO VENCE', () => {
     })
   })
 
+  it('POR FORNECEDOR: DOIS cadastros com a MESMA razão social são UM fornecedor (o caso DOCEOLI medido em prod)', async () => {
+    const dup = (await prisma.supplier.create({ data: { companyId, razaoSocial: 'CASPER ALIMENTOS ' }, select: { id: true } })).id
+    const t = await conta({ supplierId: dup, categoryId: ids.mp, amount: 4545.97, date: dia('2026-12-21'), dueDate: dia('2026-12-21') })
+    const f = await lerPorFornecedor(prisma, companyId, '2026-12', NOW)
+    const casper = f.filter((l) => l.nome.startsWith('CASPER'))
+    expect(casper).toHaveLength(1)
+    expect(casper[0].aPagar).toBe(r2(200.22 + 1002.98 + 333.33 + 4545.97))
+    await prisma.transaction.delete({ where: { id: t } })
+    await prisma.supplier.delete({ where: { id: dup } })
+  })
+
   it('POR FORNECEDOR: pago + a pagar = total em cada linha; "fgts" é sem dono; a Box Paper só a pagar', async () => {
     const f = await lerPorFornecedor(prisma, companyId, '2026-12', NOW)
     for (const l of f) expect(r2(l.pago + l.aPagar)).toBe(l.total)
