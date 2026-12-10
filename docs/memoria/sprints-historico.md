@@ -6907,3 +6907,24 @@ Lei v1.2/v1.3/v1.4 (md5 4ffb6f18…, PINOS 14/14). Só tela; gate 5/5 EXIT=0.
   fora do duplicar · DOCEOLI por id → vermelho. Suíte 15.060 verdes, 6 perenes conhecidos (cupons-v3 ×1, cartão encerrado
   ×4, laço ×1 — vermelhos IGUAIS no HEAD); +1 perene curado (atraso "12 dias" cravado no relógio). ESLint do repo quebrado
   de antes (config circular), não rodou.
+
+## CONTAS A PAGAR v1.4 — VENCIDAS NA RÉGUA + MORTE DO "TAMBÉM VENCE" + OS 3 DE ABERTO GRANDES (10/12/2026 ~14h) · commit ab8ce101 · build xswfZyQuiwoxwxWpkFf5v
+
+**Origem:** pente do dono na tela v1.3 no ar (10/12 13:47), lei v1.4 aprovada 13:52 (`docs/cap-referencia-v1-4.html`, md5 8fd02730…, PINOS 18/18; a v1-3 saiu da árvore e fica no git).
+
+**O que mudou:**
+- **R153⑤ — a cor destaca, a altura obedece.** A coluna VENCIDAS entra na MESMA régua proporcional dos dias (`maxDia` inclui `vencido.v`; maior = 112px, piso 3px do gabarito, R$ 0 = "0" SEM barra — `data-sem-barra`). Só o ALÉM fica fora (116px, tracejado).
+- **PELE ④.** VENCIDAS / VENCE HOJE / A VENCER grandes (152px, 30px, hero 34px; PAGAS na régua normal). Chips são LEITURA do motor do radar: `vencido.maiores` (as 2 maiores, nome do cadastro → funcionário → descrição entre aspas) + "+N contas" a partir de 3; `vencido.desde`; `proximoDiaComConta` ("amanhã" só se hoje tem conta E o próximo é literalmente amanhã, senão "próxima"); `picoDosProximos`. "resolver →" abre o painel das VENCIDAS no radar (`DIA_DAS_VENCIDAS`, escopo VENCIDA pela mesma porta da lista) e rola até ele. O card virou `div role=button` (o "resolver" é botão de verdade dentro).
+- **Morte do TAMBÉM VENCE aqui (R95 com troca autorizada).** A tela era a ÚNICA consumidora: lib `de-outras-telas.ts`, rota `…/contas-pagar/de-outras-telas`, componente e teste de integração APAGADOS. Régua dupla: nome/constante/URL (0 importadores fora deles) + comportamento (o fluxo `radar-de-tudo.ts` tem a query própria de `loanInstallment`, só cita o adaptador em comentário — intocado). Ponte no rodapé: "tudo que vence (faturas + empréstimos) → fluxo de caixa" → `/empresas/{id}/fluxo-caixa`.
+
+**Provas:**
+- Guard `__tests__/regras-ui/cap-v1-4-bate-com-a-lei.test.tsx` (26): pixel vencidas/hoje ≈ 1.202,98/13.879,05 (7px × 86px), e as 16 colunas renderizadas = as 16 do gabarito da lei ±1px; dom 20 "0" sem barra; V14 ao centavo no motor; chips; R95 com a troca.
+- REGRA 11: 10 defeitos repostos, 10 vermelhos, todos restaurados por md5. ⚠️ Um 1º "verde" (card sem "+N") era corte REDUNDANTE no card (o motor já cortava em 2) — redundância removida e o defeito reposto no MOTOR.
+- Integração (banco de verdade): `lerRadar` traz as 2 maiores com nome (cadastro / descrição semDono) e o `desde`; n e Σ ≡ régua do card VENCIDA.
+- **Prod (query de controle com ids, só leitura):** vencidas 2 · 1.202,98 + hoje 11 · 13.879,05 + semana sex11→qua16 28 · 44.883,45 + qui17→qua23 21 · 42.197,32 + além 24/12→ 28 · 61.154,75 = **90 · 163.317,55** (= V14 ao centavo; md5 ids 7d0873f1). Motor em prod (sonda tsx, `default_transaction_read_only=on` provado: SHOW on + UPDATE recusado): maiores ABATEDOURO GALLAS LTDA 1.002,98 · "manutençao" 200,00, desde 09/12, amanhã sex 11 · 7.268,36, pico sex 18 · 18.041,34, dom 20 = 0.
+- Foto de controle antes × depois idêntica: escopo Caçula 11.066 tx md5 955ad46f, tx_total 12.691, max updatedAt 09/12 22:34, regras 0, 217 tabelas. pg_dump 19.031.248 B, 217 TABLE DATA. Gate 5/5 do log `deploy-20261210-140642.log`, EXIT=0, swap 4.095 MB. Rota de-outras-telas ausente do build.
+- TS 0 · suíte 15.068 verdes, 5 perenes (cartão encerrado ×4, laço ×1; o cupons-v3 passou nesta rodada). A perene R153 (radar ≡ fluxo) quebrou pela forma nova do `vencido` → `toMatchObject`.
+
+**Lição:** `dueDate` é `timestamp` SEM fuso: `AT TIME ZONE 'UTC'` numa coluna sem fuso a CONVERTE pro fuso da sessão e desloca o dia — a 1ª foto saiu com tudo um dia antes. Data de negócio em SQL de sonda = `"dueDate"::date`.
+
+**Clique do dono:** smoke visual PC + celular (cards grandes, chips, resolver →, régua do radar, ponte pro fluxo).
