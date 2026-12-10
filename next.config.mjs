@@ -29,6 +29,11 @@ export const CABECALHOS_DO_ADMIN = [
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // ⭐ 10/12/2026 — o type-check do BUILD lê `tsconfig.build.json`: o mesmo tsconfig SEM os testes e SEM `scripts/` (ops/sondas, fora do app).
+  // Medido: o projeto inteiro pesa 3.177 MB no `tsc` (a v1.4 já pesava 3.153) e o teto do V8 no deploy é 3.072
+  // ("3072 e não mais", scripts/deploy.sh) — o build de 10/12 14:42 morreu de heap no "Running TypeScript".
+  // Sem eles: ~2.46 GB. Nada disso vai pra prod; segue checado pelo `tsc --noEmit` do projeto inteiro (TS 0) e pelo vitest.
+  typescript: { tsconfigPath: 'tsconfig.build.json' },
   async headers() {
     return [
       {
