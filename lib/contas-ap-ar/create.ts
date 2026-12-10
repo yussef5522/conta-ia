@@ -5,6 +5,7 @@
 // NÃO chama auto-categorizer ainda (Sprint 4.0.2 — quando wizard pós-OFX rodar).
 
 import { categoriaPelaRegra } from '@/lib/contas-pagar/regra-do-fornecedor'
+import { meioPelaRegra } from '@/lib/contas-pagar/meio'
 import { prisma } from '@/lib/db'
 import { reAncorarContas } from '@/lib/balance/recalcular'
 import { logAudit } from '@/lib/audit'
@@ -38,6 +39,8 @@ export interface CreateContaInput {
    *  depois, que só aquele fluxo escreveu aqui (juiz F1). Campo já era String
    *  livre no schema; nenhum ALTER. */
   origin?: string
+  /** ⭐ R159① — "como vamos pagar" (boleto · pix · dinheiro · cartao). Vazio → a regra; sem regra → null. */
+  meioPlanejado?: string | null
 }
 
 export class ContaCreateError extends Error {
@@ -124,6 +127,10 @@ export async function createContaPendente(
   const categoriaEfetiva = input.lifecycle === 'PAYABLE'
     ? await categoriaPelaRegra(prisma, input.supplierId, input.categoryId)
     : input.categoryId ?? null
+  // ⭐ R159① — o meio: declarado manda; senão a regra por fornecedor (com rastro `meioRegraId`); só PAYABLE/DEBIT
+  const meioEfetivo = input.lifecycle === 'PAYABLE'
+    ? await meioPelaRegra(prisma, input.supplierId, input.meioPlanejado)
+    : { meioPlanejado: null, meioRegraId: null }
 
   const transaction = await prisma.$transaction(async (tx) => {
     const created = await tx.transaction.create({
@@ -145,6 +152,7 @@ export async function createContaPendente(
         // FKs — bankAccountId só preenchido se lança-já-paga
         bankAccountId: bankAccountIdEfetivo,
         categoryId: categoriaEfetiva,
+        ...meioEfetivo,
         supplierId: input.supplierId ?? null,
         customerId: input.customerId ?? null,
         notes: input.notes ?? null,

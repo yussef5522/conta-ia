@@ -29,6 +29,7 @@
 //     excludedSkipped, noFavorecidoSkipped → UI mostra mensagem precisa.
 
 import { categoriaPelaRegra } from '@/lib/contas-pagar/regra-do-fornecedor'
+import { meioPelaRegra, MEIOS } from '@/lib/contas-pagar/meio'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/db'
@@ -53,6 +54,8 @@ const overrideSchema = z.object({
   categoryId: z.string().cuid().optional(),
   supplierId: z.string().cuid().optional(),
   employeeId: z.string().cuid().optional(),
+  /** ⭐ R159① — o meio escolhido na REVISÃO (null = o dono limpou) */
+  meio: z.enum(MEIOS).nullable().optional(),
 })
 type RowOverride = z.infer<typeof overrideSchema>
 
@@ -310,6 +313,8 @@ export async function POST(request: NextRequest, { params }: Params) {
                 // bankAccountId nulo enquanto PAYABLE (Sprint 4.0.1.a)
                 // ⭐ R157③ — sem centro de custo, a regra por fornecedor (porta única) dá a categoria
                 categoryId: await categoriaPelaRegra(tx, supplierId, categoryId),
+                // ⭐ R159① — o meio: o da revisão manda, senão o do arquivo, senão a regra (com rastro)
+                ...(await meioPelaRegra(tx, supplierId, override?.meio !== undefined ? override.meio : row.meio)),
                 supplierId,
                 employeeId,
                 date: txDate,

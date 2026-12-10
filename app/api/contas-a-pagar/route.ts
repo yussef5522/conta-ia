@@ -128,6 +128,8 @@ export async function GET(request: NextRequest) {
        * que a limpam; a `faixa` legada sai aqui pelo mesmo motivo.
        */
       faixa: undefined,
+      // ⭐ R159 — o meio é recorte da MESA, não do mapa: os cartões seguem inteiros (a faixa COMO VAMOS PAGAR dá o por-meio)
+      meio: undefined,
     } as typeof input
 
     /**

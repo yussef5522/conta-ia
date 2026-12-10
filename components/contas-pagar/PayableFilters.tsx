@@ -12,6 +12,7 @@
 // 5.0.3.0b adiciona: dataField select, multi-select supplier/categoria, valor range.
 // 5.0.3.0c adiciona: forma pagamento, banco, NFe, recorrente.
 
+import type { FiltroDeMeio } from '@/lib/contas-pagar/meio'
 import { Search, X } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -56,6 +57,8 @@ export interface PayableFilterState {
   vencidasOnly: boolean
   /** ⭐ lei v3 (30/11) — o banner "dar nome" recorta as sem categoria */
   semCategoria?: boolean
+  /** ⭐ R159③ — o filtro por meio (boleto · pix · dinheiro · cartao · sem) */
+  meio?: FiltroDeMeio
 }
 
 export const EMPTY_FILTERS: PayableFilterState = {
@@ -76,6 +79,7 @@ export function isFilterActive(f: PayableFilterState): boolean {
     // recortada por chip, e o dono fica sem caminho de volta (a porta sem maçaneta)
     !!f.faixa ||
     !!f.semCategoria ||
+    !!f.meio ||
     f.vencidasOnly
   )
 }

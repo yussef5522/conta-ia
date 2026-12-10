@@ -23,6 +23,8 @@ import type { LinhaDoFornecedor } from '@/lib/contas-pagar/por-fornecedor'
 import type { Varrer, LinhaDoVarrer } from '@/lib/contas-pagar/regra-do-fornecedor'
 import type { EscopoEmAberto, MedidaDoTempo } from '@/lib/contas-pagar/rotulo-do-tempo'
 import { textoDaTriade, type TriadeDasPagas } from '@/lib/contas-pagar/lista-da-lei'
+import { ROTULO_DO_MEIO, type Meio } from '@/lib/contas-pagar/meio'
+import { MeioNaLinha } from './MeioDaConta'
 
 // ─────────────────────────── números ───────────────────────────
 export const fmt = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -346,14 +348,15 @@ export function BannerVarrer({ total, maior, onAbrir, aberto }: { total: { n: nu
 }
 
 interface CategoriaSimples { id: string; name: string; type?: string }
-type Feito = { contaId: string; categoria: string; supplierId: string | null; nome: string; outras: number; categoryId: string; aplicadas?: string[]; regraId?: string }
+/** ⭐ R159 — o gesto feito: de NOME (categoria) ou de MEIO; as ofertas (aplicar às N · lembrar · desfazer) valem pros dois */
+type Feito = { chave: string; campo: 'nome' | 'meio'; contaId: string; categoria: string; supplierId: string | null; nome: string; outras: number; categoryId: string; meio?: Meio; aplicadas?: string[]; regraId?: string }
 
 /**
  * ⭐⭐⭐ R157② — o VARRER: cada conta sem nome com o seletor (1 clique), busca no seletor, sugestão SÓ com
  * história (marcada), a OFERTA depois do 1º clique (aplicar às outras N · lembrar p/ as próximas) e DESFAZER
  * na cara. Contador vivo; zerou → o banner some (a tela relê o total).
  */
-export function PainelVarrer({ empresaId, categorias, onMudou, onFechar }: { empresaId: string; categorias: CategoriaSimples[]; onMudou: () => void; onFechar: () => void }) {
+export function PainelVarrer({ empresaId, categorias, onMudou, onFechar, foco = 'nome', onFoco }: { empresaId: string; categorias: CategoriaSimples[]; onMudou: () => void; onFechar: () => void; foco?: 'nome' | 'meio'; onFoco?: (f: 'nome' | 'meio') => void }) {
   const [d, setD] = useState<Varrer | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [aberta, setAberta] = useState<string | null>(null)
@@ -374,43 +377,66 @@ export function PainelVarrer({ empresaId, categorias, onMudou, onFechar }: { emp
     const r = await post<{ oferta: { supplierId: string | null; outras: number } }>({ acao: 'dar', contaId: l.id, categoryId })
     setOcupado(false)
     if (!r.ok || !r.data) { setErro(r.erro ?? 'não gravou'); return }
-    setFeitos((f) => [{ contaId: l.id, categoria: nomeDa(categoryId), categoryId, supplierId: r.data!.oferta.supplierId, nome: l.nome, outras: r.data!.oferta.outras }, ...f])
+    setFeitos((f) => [{ chave: `nome:${l.id}`, campo: 'nome', contaId: l.id, categoria: nomeDa(categoryId), categoryId, supplierId: r.data!.oferta.supplierId, nome: l.nome, outras: r.data!.oferta.outras }, ...f])
     setAberta(null); setBusca('')
+    await carregar(); onMudou()
+  }
+  /** ⭐ R159 — o MEIO na mesma passada: 1 clique grava SÓ esta conta (porta `darMeio`) e devolve a oferta */
+  async function darMeioAqui(l: LinhaDoVarrer, meio: Meio) {
+    setOcupado(true); setErro(null)
+    const r = await post<{ oferta: { supplierId: string | null; outras: number } }>({ acao: 'dar-meio', contaId: l.id, meio })
+    setOcupado(false)
+    if (!r.ok || !r.data) { setErro(r.erro ?? 'não gravou'); return }
+    setFeitos((f) => [{ chave: `meio:${l.id}`, campo: 'meio', contaId: l.id, categoria: ROTULO_DO_MEIO[meio], categoryId: '', meio, supplierId: r.data!.oferta.supplierId, nome: l.nome, outras: r.data!.oferta.outras }, ...f])
     await carregar(); onMudou()
   }
   async function aplicar(f: Feito) {
     if (!f.supplierId) return
     setOcupado(true)
-    const r = await post<{ gravadas: Array<{ contaId: string }> }>({ acao: 'aplicar-outras', supplierId: f.supplierId, categoryId: f.categoryId, exceto: [f.contaId] })
+    const r = await post<{ gravadas: Array<{ contaId: string }> }>(f.campo === 'meio'
+      ? { acao: 'aplicar-outras-meio', supplierId: f.supplierId, meio: f.meio, exceto: [f.contaId] }
+      : { acao: 'aplicar-outras', supplierId: f.supplierId, categoryId: f.categoryId, exceto: [f.contaId] })
     setOcupado(false)
     if (!r.ok || !r.data) { setErro(r.erro ?? 'não aplicou'); return }
-    setFeitos((x) => x.map((y) => (y.contaId === f.contaId ? { ...y, aplicadas: r.data!.gravadas.map((g) => g.contaId) } : y)))
+    setFeitos((x) => x.map((y) => (y.chave === f.chave ? { ...y, aplicadas: r.data!.gravadas.map((g) => g.contaId) } : y)))
     await carregar(); onMudou()
   }
   async function lembrar(f: Feito) {
     if (!f.supplierId) return
     setOcupado(true)
-    const r = await post<{ regraId: string }>({ acao: 'lembrar', supplierId: f.supplierId, categoryId: f.categoryId })
+    // a regra guarda o campo deste gesto; o outro que ela já sabia fica (a lib mescla)
+    const r = await post<{ regraId: string }>(f.campo === 'meio' ? { acao: 'lembrar', supplierId: f.supplierId, meio: f.meio } : { acao: 'lembrar', supplierId: f.supplierId, categoryId: f.categoryId })
     setOcupado(false)
     if (!r.ok || !r.data) { setErro(r.erro ?? 'não lembrou'); return }
-    setFeitos((x) => x.map((y) => (y.contaId === f.contaId ? { ...y, regraId: r.data!.regraId } : y)))
+    setFeitos((x) => x.map((y) => (y.chave === f.chave ? { ...y, regraId: r.data!.regraId } : y)))
   }
   async function desfazer(f: Feito) {
     setOcupado(true)
     const ids = [f.contaId, ...(f.aplicadas ?? [])]
-    const r = await post<unknown>({ acao: 'desfazer', ids })
+    const r = await post<unknown>({ acao: f.campo === 'meio' ? 'desfazer-meio' : 'desfazer', ids })
     if (r.ok && f.regraId) await post<unknown>({ acao: 'desfazer-regra', regraId: f.regraId })
     setOcupado(false)
     if (!r.ok) { setErro(r.erro ?? 'não desfez'); return }
-    setFeitos((x) => x.filter((y) => y.contaId !== f.contaId))
+    setFeitos((x) => x.filter((y) => y.chave !== f.chave))
     await carregar(); onMudou()
   }
 
-  const restam = d?.total.n ?? 0
+  const restam = foco === 'meio' ? d?.semMeio.n ?? 0 : d?.total.n ?? 0
+  const linhas = (d?.linhas ?? []).filter((l) => (foco === 'meio' ? !l.meio : l.semCategoria))
   return (
-    <section className={`${card} mt-3`} style={{ background: 'var(--cap-varrer)', border: '1.5px solid var(--cap-banner-borda)', boxShadow: 'var(--cap-sh)' }} data-painel-varrer>
+    <section id="painel-varrer" className={`${card} mt-3 scroll-mt-24`} style={{ background: 'var(--cap-varrer)', border: '1.5px solid var(--cap-banner-borda)', boxShadow: 'var(--cap-sh)' }} data-painel-varrer data-foco={foco}>
       <div className="flex flex-wrap items-center gap-[10px]">
-        <span className={bl} style={{ color: 'var(--cap-abox-hoje-ink)' }}>VARRER · {restam} SEM NOME</span>
+        <span className={bl} style={{ color: 'var(--cap-abox-hoje-ink)' }}>VARRER · {restam} {foco === 'meio' ? 'SEM MEIO' : 'SEM NOME'}</span>
+        {onFoco && d && (
+          <span className="flex gap-1" role="tablist" data-foco-do-varrer>
+            {(['nome', 'meio'] as const).map((f) => (
+              <button key={f} type="button" role="tab" aria-selected={foco === f} onClick={() => onFoco(f)} className={amo}
+                style={foco === f ? { background: 'var(--cap-indbg)', color: 'var(--cap-ligar-ink)' } : amoStyle} data-foco={f}>
+                sem {f} · {f === 'meio' ? d.semMeio.n : d.total.n}
+              </button>
+            ))}
+          </span>
+        )}
         <Info titulo="Varrer"><p>Dê a categoria aqui mesmo, um clique por conta. Depois do primeiro, dá para aplicar às outras contas do mesmo fornecedor e lembrar para as próximas — sempre pelo seu clique, e tudo se desfaz.</p><p>A conciliação continua categorizando também: os dois balcões gravam na mesma conta.</p></Info>
         <span className="flex-1" />
         <span className={amo} style={amoStyle} data-restam>restam · {restam}</span>
@@ -418,10 +444,10 @@ export function PainelVarrer({ empresaId, categorias, onMudou, onFechar }: { emp
       </div>
       {erro && <div className="mt-2 text-[12px] font-bold" style={{ color: 'var(--cap-ros)' }}>{erro}</div>}
       {feitos.map((f) => (
-        <div key={f.contaId} className="mt-2 flex flex-wrap items-center gap-2 rounded-[12px] px-3 py-2 text-[11.5px] font-extrabold" style={{ background: 'var(--cap-card)' }} data-feito={f.contaId}>
+        <div key={f.chave} className="mt-2 flex flex-wrap items-center gap-2 rounded-[12px] px-3 py-2 text-[11.5px] font-extrabold" style={{ background: 'var(--cap-card)' }} data-feito={f.contaId}>
           <span style={{ color: 'var(--cap-k-verde-kv)' }}>✓ {f.nome} → {f.categoria}</span>
           <span className="flex-1" />
-          {f.supplierId && f.outras > 0 && !f.aplicadas && <Sel destaque onClick={() => void aplicar(f)} disabled={ocupado} testid="aplicar-outras">+ aplicar às outras {f.outras} deste fornecedor</Sel>}
+          {f.supplierId && f.outras > 0 && !f.aplicadas && <Sel destaque onClick={() => void aplicar(f)} disabled={ocupado} testid={f.campo === 'meio' ? 'aplicar-outras-meio' : 'aplicar-outras'}>+ aplicar às outras {f.outras} deste fornecedor</Sel>}
           {f.aplicadas && <span style={{ color: 'var(--cap-k-verde-kv)' }}>✓ {f.aplicadas.length} aplicadas</span>}
           {f.supplierId && !f.regraId && <Sel destaque onClick={() => void lembrar(f)} disabled={ocupado} testid="lembrar-regra">+ lembrar p/ as próximas</Sel>}
           {f.regraId && <span style={{ color: 'var(--cap-k-verde-kv)' }}>✓ lembrado</span>}
@@ -429,8 +455,9 @@ export function PainelVarrer({ empresaId, categorias, onMudou, onFechar }: { emp
         </div>
       ))}
       <div className="mt-2 max-h-[420px] overflow-y-auto">
-        {(d?.linhas ?? []).map((l, i) => {
-          const sug = l.sugestao
+        {linhas.map((l, i) => {
+          const sug = l.semCategoria ? l.sugestao : null
+          const sugMeio = l.sugestaoMeio
           return (
             <div key={l.id} style={{ borderTop: i ? '1px dashed var(--cap-varrer-fio)' : undefined }} data-linha-varrer={l.id}>
               <div className="flex flex-wrap items-center gap-[10px] py-2 text-[12px] font-extrabold">
@@ -438,8 +465,14 @@ export function PainelVarrer({ empresaId, categorias, onMudou, onFechar }: { emp
                 {l.semDono && <span className="rounded-full px-2 py-[2px] text-[9.5px] font-extrabold" style={{ background: 'var(--cap-ambbg)', color: 'var(--cap-amb)' }}>dar fornecedor ⚠</span>}
                 <span className="flex-1" />
                 {sug && <Sel destaque onClick={() => void dar(l, sug.categoryId)} disabled={ocupado} testid="sugestao">✓ {nomeDa(sug.categoryId)} · sugestão</Sel>}
-                <Sel onClick={() => { setAberta(aberta === l.id ? null : l.id); setBusca('') }} disabled={ocupado} testid="escolher-categoria">escolher categoria ⌄</Sel>
-                {l.outras > 0 && <span className="text-[10px] font-bold" style={{ color: 'var(--cap-ink3)' }}>+{l.outras} do mesmo fornecedor</span>}
+                {l.semCategoria
+                  ? <Sel onClick={() => { setAberta(aberta === l.id ? null : l.id); setBusca('') }} disabled={ocupado} testid="escolher-categoria">escolher categoria ⌄</Sel>
+                  : <span className="text-[10px] font-bold" style={{ color: 'var(--cap-k-verde-kv)' }} data-tem-categoria>categoria ✓</span>}
+                {/* ⭐ R159 — o meio na MESMA passada: sugestão só com história; sem base → "meio ⌄" */}
+                {!l.meio && sugMeio && <Sel destaque onClick={() => void darMeioAqui(l, sugMeio.meio)} disabled={ocupado} testid="sugestao-meio">✓ {ROTULO_DO_MEIO[sugMeio.meio]} · sugestão</Sel>}
+                <MeioNaLinha meio={l.meio} fato={false} onEscolher={(m) => void darMeioAqui(l, m)} testid={`varrer-meio-${l.id}`} />
+                {foco === 'meio' ? (l.outrasSemMeio > 0 && <span className="text-[10px] font-bold" style={{ color: 'var(--cap-ink3)' }}>+{l.outrasSemMeio} do mesmo fornecedor</span>)
+                  : (l.outras > 0 && <span className="text-[10px] font-bold" style={{ color: 'var(--cap-ink3)' }}>+{l.outras} do mesmo fornecedor</span>)}
                 <b className="text-[12.5px] tabular-nums">{fmt(l.valor)}</b>
               </div>
               {aberta === l.id && (

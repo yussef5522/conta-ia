@@ -194,7 +194,7 @@ describe('⭐ v5 — placares vivos, pílulas, chips, linha e hero por VALOR (pe
 
 describe('⭐⭐⭐ R96 + R98 renderizados (a mesa da tabela e a linha da lei)', () => {
   const mesa = renderToStaticMarkup(<FiltroDaMesa aba="TODAS" contagens={{ TODAS: null, VENCIDA: 44, VENCE_HOJE: 31, A_PAGAR: 72, PAGA: 357 }} onAba={NADA} q="" onQ={NADA}
-    dataDe="2026-11-01" dataAte="2026-11-30" onPeriodo={NADA} status="PENDING" onStatus={NADA} onRecorte={NADA} visoes={[]} visaoAtiva={null} onVisao={NADA}
+    dataDe="2026-11-01" dataAte="2026-11-30" onPeriodo={NADA} status="PENDING" onStatus={NADA} onRecorte={NADA} onMeio={NADA} visoes={[]} visaoAtiva={null} onVisao={NADA}
     onNovaVisao={NADA} onRenomearVisao={NADA} onDuplicarVisao={NADA} onApagarVisao={NADA} ativo={false} onLimpar={NADA} todosRecolhidos={false} onRecolher={NADA} total={{ n: 147, v: 184971.84 }} />)
   it('R96 — UMA faixa: abas com a conta da régua, busca, período de→até com atalhos, status, mais ⌄, recolher, total do filtro', () => {
     expect(ABAS.map((a) => a.rotulo)).toEqual(['Todas', 'Vencidas', 'Hoje', 'A vencer', 'Pagas no mês'])
@@ -232,7 +232,8 @@ describe('⭐⭐⭐ R96 + R98 renderizados (a mesa da tabela e a linha da lei)',
   it('R98 — PAGA mostra pagamento e a conta de saída de verdade (cofre ✓); paga SEM conta ganha o botão âmbar "declarar"', () => {
     const cofre = telao(renderLinha(AMOSTRAS[3]))
     expect(cofre).toContain('caixa loja/cofre ✓')
-    expect(cofre).toMatch(/data-pagamento="true">28\/11/)
+    // ⭐ v1.5 (R159) — a célula PAGAMENTO empilha a data e o chip do meio
+    expect(cofre).toMatch(/data-pagamento="true"><span>28\/11/)
     const torta = telao(renderLinha(AMOSTRAS[2]))
     expect(torta).toContain('data-declarar-conta="a3"')
     expect(torta).toContain('declarar conta de saída')

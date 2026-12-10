@@ -1,6 +1,7 @@
 /**
  * ⭐⭐⭐ CONTAS A PAGAR v1.3 "A MESA VIVA" BATE COM A LEI — hoje a v1.4 (`docs/cap-referencia-v1-4.html`, aprovada 10/12 13:52:
- *   R153⑤ vencidas na régua · morte do TAMBÉM VENCE aqui (ponte pro fluxo) · PELE ④ os 3 de aberto grandes).
+ *   R153⑤ vencidas na régua · morte do TAMBÉM VENCE aqui (ponte pro fluxo) · PELE ④ os 3 de aberto grandes)
+ *   e a v1.5 (`docs/cap-referencia-v1-5.html`, aprovada 10/12 14:17: R159 O MEIO DA CONTA — seção 8).
  *
  * O guard ABRE a lei:
  *   1. título exato + md5 + o script da lei passa os 17 pinos dela em node;
@@ -22,10 +23,15 @@ import { montarQuandoVence } from '@/lib/contas-pagar/quando-vence'
 import { montarPorFornecedor } from '@/lib/contas-pagar/por-fornecedor'
 import { textoDaTriade, comoFoiPaga, placarDoGrupo } from '@/lib/contas-pagar/lista-da-lei'
 import { ROTULO_RECORTE } from '@/lib/contas-pagar/rotulos'
+import { FaixaComoVamosPagar, MeioNaLinha, ChipDoMeio, EscolhaDoMeio } from '@/components/contas-pagar/lei/MeioDaConta'
+import { LinhaDaLeiView, type ListaDaLeiProps } from '@/components/contas-pagar/lei/ListaDaLei'
+import { FiltroDaMesa } from '@/components/contas-pagar/lei/FiltroDaMesa'
+import { montarComoVamosPagar, meioDaLinha, MEIOS } from '@/lib/contas-pagar/meio'
+import { meioDoTexto, colunaDoMeio } from '@/lib/contas-pagar/meio-do-arquivo'
 import { CartoesDoTopo, RadarDasContas, QuandoVenceCard, BannerVarrer, PorFornecedorCard, Conta, PainelDoDia, diaDasVencidas } from '@/components/contas-pagar/lei/MesaViva'
 
 const RAIZ = join(__dirname, '..', '..')
-const LEI_PATH = join(RAIZ, 'docs/cap-referencia-v1-4.html')
+const LEI_PATH = join(RAIZ, 'docs/cap-referencia-v1-5.html')
 const LEI = readFileSync(LEI_PATH, 'utf8')
 const SCRIPTS = [...LEI.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1])
 const PINOS = SCRIPTS[SCRIPTS.length - 1]
@@ -71,10 +77,10 @@ function abertasDoDossie(): Array<{ dueDate: Date | null; amount: number; catego
 }
 
 describe('1 · a lei é a aprovada e roda', () => {
-  it('título EXATO + md5 + "PINOS OK — 18/18"', () => {
-    expect(LEI).toContain('<title>CONTAS A PAGAR (a mesa viva) — referência v1.4 APROVADA</title>')
-    expect(createHash('md5').update(readFileSync(LEI_PATH)).digest('hex')).toBe('8fd02730c0c7a7c86a86416f65709212')
-    expect(LEI_CTX.saida[LEI_CTX.saida.length - 1]).toBe('PINOS OK — 18/18')
+  it('título EXATO + md5 + "PINOS OK — 19/19"', () => {
+    expect(LEI).toContain('<title>CONTAS A PAGAR (a mesa viva) — referência v1.5 APROVADA</title>')
+    expect(createHash('md5').update(readFileSync(LEI_PATH)).digest('hex')).toBe('705135dec64b5ee7a5422e4ab3c17f42')
+    expect(LEI_CTX.saida[LEI_CTX.saida.length - 1]).toBe('PINOS OK — 19/19')
   })
 })
 
@@ -166,7 +172,7 @@ describe('3 · a pele POR VALOR (a lei é a fonte)', () => {
     expect(Object.keys(tokens(DARK_CAP)).sort()).toEqual(Object.keys(tokens(ROOT_CAP)).sort())
   })
   it('⛔ zero hex cravado nas peças da mesa viva (a cor é token)', () => {
-    expect(ler('components/contas-pagar/lei/MesaViva.tsx')).not.toMatch(/#[0-9A-Fa-f]{3,8}\b/)
+    for (const f of ['components/contas-pagar/lei/MesaViva.tsx', 'components/contas-pagar/lei/MeioDaConta.tsx']) expect(ler(f), f).not.toMatch(/#[0-9A-Fa-f]{3,8}\b/)
   })
 })
 
@@ -204,7 +210,7 @@ describe('4 · R158 — o movimento é o da lei', () => {
 })
 
 describe('5 · R152 — número onde cabe número', () => {
-  const TELAS = ['components/contas-pagar/lei/MesaViva.tsx', 'components/contas-pagar/lei/ListaDaLei.tsx', 'components/contas-pagar/lei/FiltroDaMesa.tsx', 'components/contas-pagar/lei/PecasDaLei.tsx', 'app/(dashboard)/contas-a-pagar/page.tsx', 'components/contas-pagar/PayableEmptyState.tsx']
+  const TELAS = ['components/contas-pagar/lei/MesaViva.tsx', 'components/contas-pagar/lei/MeioDaConta.tsx', 'components/contas-pagar/lei/ListaDaLei.tsx', 'components/contas-pagar/lei/FiltroDaMesa.tsx', 'components/contas-pagar/lei/PecasDaLei.tsx', 'app/(dashboard)/contas-a-pagar/page.tsx', 'components/contas-pagar/PayableEmptyState.tsx']
   const BANIDAS: Array<[string, RegExp]> = [
     ["'nada'", /'nada'|>nada</], ["'—' no topo da barra", /'—'/], ["'…' nos totais", /'…'/],
     ['nenhuma conta aqui neste filtro', /nenhuma conta aqui neste filtro/], ['nenhuma com esse nome/ainda', /nenhuma com esse nome|nenhuma ainda/],
@@ -344,7 +350,7 @@ describe('6 · a ORDEM da emenda v1.2 e os 36 MANTIDOS (R95), no USO', () => {
     for (const m of LEI_MANTIDOS) PROVA[m]()
   })
   it('R157 — o banner É porta (abre o VARRER inline) e mostra o número e a maior', () => {
-    const b = renderToStaticMarkup(<BannerVarrer total={{ n: OURO.semCategoria.n, v: OURO.semCategoria.total }} maior={{ id: 'x', nome: 'BOX PAPER EMBALAGENS LTDA', semDono: false, supplierId: 's', vencimento: '2027-01-29', valor: OURO.semCategoria.maior, outras: 3, sugestao: null }} onAbrir={NADA} aberto={false} />)
+    const b = renderToStaticMarkup(<BannerVarrer total={{ n: OURO.semCategoria.n, v: OURO.semCategoria.total }} maior={{ id: 'x', nome: 'BOX PAPER EMBALAGENS LTDA', semDono: false, supplierId: 's', vencimento: '2027-01-29', valor: OURO.semCategoria.maior, outras: 3, sugestao: null, semCategoria: true, categoryId: null, meio: null, outrasSemMeio: 0, sugestaoMeio: null }} onAbrir={NADA} aberto={false} />)
     expect(b).toContain('62 contas sem categoria · R$ 117.476,84 · maior: BOX PAPER EMBALAGENS LTDA 5.975,72')
     expect(b).toContain('varrer as 62 →')
     expect(renderToStaticMarkup(<BannerVarrer total={{ n: 0, v: 0 }} maior={null} onAbrir={NADA} aberto={false} />)).toBe('')
@@ -501,5 +507,107 @@ describe('7 · EMENDA v1.4 — a base real de 10/12 (o V14 da lei) nos component
     expect(existsSync(join(RAIZ, 'app/api/empresas/[id]/contas-pagar/de-outras-telas/route.ts'))).toBe(false)
     expect(ler('components/contas-pagar/lei/PecasDaLei.tsx')).not.toMatch(/DeOutrasTelas|de-outras-telas/)
     expect(ler('lib/fluxo-caixa/radar-de-tudo.ts')).toContain('db.loanInstallment.findMany')
+  })
+})
+
+describe('8 · R159 — O MEIO DA CONTA (emenda v1.5), no motor e na tela', () => {
+  type R159 = { meios: string[]; nasceComPergunta: string[]; caixaEDinheiroFato: { n: number; total: number }; estadoInicial: { semMeio: { n: number; total: number }; cadaMeioZerado: string } }
+  const L = LEI_CTX.get<R159>('R159')
+  const ESTADO = montarComoVamosPagar(Array.from({ length: L.estadoInicial.semMeio.n }, (_, i) => ({ amount: i === 0 ? r2(L.estadoInicial.semMeio.total - (L.estadoInicial.semMeio.n - 1)) : 1, meioPlanejado: null })),
+    { mes: '2026-12', n: L.caixaEDinheiroFato.n, v: L.caixaEDinheiroFato.total })
+  const faixa = renderToStaticMarkup(<FaixaComoVamosPagar dados={ESTADO} ativo={null} onDefinir={NADA} onMeio={NADA} />)
+  const caixa = (id: string) => { const i = faixa.indexOf(`data-caixa-do-meio="${id}"`); return faixa.slice(i, faixa.indexOf('</button>', i)) }
+
+  it('os 4 meios da lei são os da lib (boleto · pix · dinheiro · cartão), e o sem meio é estado próprio', () => {
+    expect(L.meios).toEqual(['boleto', 'pix', 'dinheiro', 'cartão'])
+    expect(MEIOS).toEqual(['boleto', 'pix', 'dinheiro', 'cartao'])
+    expect(L.nasceComPergunta).toHaveLength(4)
+  })
+
+  it('⑤ ESTADO INICIAL HONESTO: "COMO VAMOS PAGAR · AS 90 ABERTAS"; sem meio ⚠ 163.317,55 · 90 contas · definir →; os 4 em R$ 0,00 · 0 contas', () => {
+    expect(faixa).toContain('COMO VAMOS PAGAR · AS 90 ABERTAS')
+    expect(caixa('sem')).toContain('sem meio ⚠')
+    expect(caixa('sem')).toContain('163.317,55')
+    expect(caixa('sem')).toContain('90 contas · <span class="font-extrabold">definir →</span>')
+    for (const m of MEIOS) {
+      expect(caixa(m), m).toContain('R$ 0,00')
+      expect(caixa(m), m).toContain('>0 contas<')
+    }
+    expect(faixa).not.toContain('data-meio-nao-fecha') // Σ fecha
+  })
+
+  it('④ o FATO: "pagas no caixa dez = dinheiro ✓ · 24 · 12.165,37" (o número da lei, o mesmo do card PAGAS)', () => {
+    expect(faixa).toMatch(/pagas no caixa dez = dinheiro ✓ · 24 · <span[^>]*>12\.165,37<\/span>/)
+    expect(L.caixaEDinheiroFato.total).toBe(OURO.pagas.caixa.total)
+  })
+
+  it('o chip da LINHA: aberta sem meio = "meio ⌄" âmbar; com meio = o chip da cor; paga no caixa = "dinheiro ✓" (sem dropdown)', () => {
+    const sem = renderToStaticMarkup(<MeioNaLinha meio={null} fato={false} onEscolher={NADA} />)
+    expect(sem).toContain('>meio ⌄</option>')
+    expect(sem).toContain('background:var(--pm-sem-bg);color:var(--pm-sem)')
+    const pix = renderToStaticMarkup(<MeioNaLinha meio="pix" fato={false} onEscolher={NADA} />)
+    expect(pix).toContain('var(--pm-pix-bg)'); expect(pix).not.toContain('meio ⌄')
+    const fato = renderToStaticMarkup(<MeioNaLinha meio={null} fato onEscolher={NADA} />)
+    expect(fato).toContain('dinheiro ✓'); expect(fato).not.toContain('<select')
+    expect(meioDaLinha({ meioPlanejado: 'pix', paymentDate: '2026-12-07', bankAccount: { accountType: 'CASH' } })).toEqual({ meio: 'dinheiro', fato: true })
+    expect(meioDaLinha({ meioPlanejado: 'pix', paymentDate: '2026-12-07', bankAccount: { accountType: 'CHECKING' } })).toEqual({ meio: 'pix', fato: false })
+    expect(meioDaLinha({ meioPlanejado: 'qualquer', paymentDate: null, bankAccount: null })).toEqual({ meio: null, fato: false })
+    expect(renderToStaticMarkup(<ChipDoMeio meio={null} />)).toContain('sem meio ⚠')
+  })
+
+  it('a LINHA da mesa leva o chip na coluna PAGAMENTO ("aberta" + "meio ⌄"; a paga no cofre "dinheiro ✓")', () => {
+    const props = { empresaId: 'e', grupos: [], paramsBase: () => new URLSearchParams(), status: 'PENDING', coluna: null, onColuna: NADA, versao: 0, fechados: new Set(), onAlternar: NADA, selection: {}, onSelection: NADA, onValores: NADA, onLinhas: NADA, onTotal: NADA, pagasMeta: { mes: '2026-12', triade: { conciliadas: 0, noCaixa: 0, aguardando: 0 } }, categorias: [], contas: [], abrirLinha: null, onAbrirLinha: NADA, onEdit: NADA, onMarkPaid: NADA, onMarkUnpaid: NADA, onEfetivar: NADA, onAgendarRepeticao: NADA, onDuplicate: NADA, onDelete: NADA, onCategoria: NADA, onDeclarar: NADA, onMeio: NADA } as unknown as ListaDaLeiProps
+    const base = { description: 'x', amount: 1002.98, status: 'PENDING', category: null, supplier: { razaoSocial: 'ABATEDOURO GALLAS LTDA', nomeFantasia: null }, employee: null }
+    const aberta = renderToStaticMarkup(<LinhaDaLeiView {...props} row={{ ...base, id: 'a', dueDate: '2026-12-09T00:00:00.000Z', paymentDate: null, bankAccount: null, meioPlanejado: null } as never} />)
+    const pag = aberta.slice(aberta.indexOf('data-pagamento'))
+    expect(pag.slice(0, pag.indexOf('data-meio-da-linha') + 400)).toMatch(/aberta[\s\S]*meio ⌄/)
+    expect(aberta).toContain('data-testid="row-meio-a"')
+    const cofre = renderToStaticMarkup(<LinhaDaLeiView {...props} row={{ ...base, id: 'c', status: 'RECONCILED', dueDate: '2026-12-07T00:00:00.000Z', paymentDate: '2026-12-07T00:00:00.000Z', bankAccount: { id: 'b', name: 'caixa loja/cofre', accountType: 'CASH' }, meioPlanejado: null } as never} />)
+    expect(cofre).toContain('dinheiro ✓')
+    expect(cofre).not.toContain('data-testid="row-meio-c"')
+  })
+
+  it('③ o FILTRO "meio: todos ⌄" está na mesa e oferece os 4 + sem meio; a página manda `meio` pra lista E pro export', () => {
+    const mesa = renderToStaticMarkup(<FiltroDaMesa aba="TODAS" contagens={{ TODAS: null, VENCIDA: 2, VENCE_HOJE: 11, A_PAGAR: 77, PAGA: 142 }} onAba={NADA} q="" onQ={NADA}
+      dataDe="" dataAte="" onPeriodo={NADA} status="PENDING" onStatus={NADA} onRecorte={NADA} onMeio={NADA} visoes={[]} visaoAtiva={null} onVisao={NADA}
+      onNovaVisao={NADA} onRenomearVisao={NADA} onDuplicarVisao={NADA} onApagarVisao={NADA} ativo={false} onLimpar={NADA} todosRecolhidos={false} onRecolher={NADA} total={{ n: 90, v: 163317.55 }} />)
+    expect(mesa).toMatch(/data-testid="filter-meio"[^>]*>meio: <b[^>]*>todos<\/b> ⌄/)
+    const PAGINA = ler('app/(dashboard)/contas-a-pagar/page.tsx')
+    expect(PAGINA).toContain("if (filters.meio) qs.set('meio', filters.meio)")
+    expect(PAGINA).toContain("if (filters.meio) sp.set('meio', filters.meio)")
+    expect(PAGINA).toContain('onMeio={darMeioNaLinha}')
+    // ordem da lei: a faixa logo depois do QUANDO VENCE e antes do banner
+    expect(PAGINA.indexOf('<FaixaComoVamosPagar')).toBeGreaterThan(PAGINA.indexOf('<QuandoVenceCard'))
+    expect(PAGINA.indexOf('<FaixaComoVamosPagar')).toBeLessThan(PAGINA.indexOf('<BannerVarrer'))
+  })
+
+  it('① a ENTRADA pergunta: avulsa (4 chips + vazio; regra/sugestão MARCADAS), folha (1× pro lote), revisão do import (por linha)', () => {
+    const e = renderToStaticMarkup(<EscolhaDoMeio valor="pix" onEscolher={NADA} sugestao={{ meio: 'pix', vezes: 3 }} />)
+    expect(e.match(/data-escolha=/g)).toHaveLength(5)
+    expect(e).toContain('sugestão · visto 3×')
+    expect(renderToStaticMarkup(<EscolhaDoMeio valor={null} onEscolher={NADA} regra="boleto" />)).toContain('pela regra · boleto')
+    expect(renderToStaticMarkup(<EscolhaDoMeio valor={null} onEscolher={NADA} />)).not.toMatch(/sugestão|pela regra/)
+    expect(ler('app/(dashboard)/contas-a-pagar/nova/page.tsx')).toContain('sugestao={baseDoMeio.sugestao} regra={baseDoMeio.regra} />')
+    expect(ler('app/(dashboard)/contas-a-pagar/nova/page.tsx')).toContain('meioPlanejado: meio,')
+    expect(ler('components/contas-pagar/lei/PecasDaLei.tsx')).toMatch(/<EscolhaDoMeio valor=\{meio\} onEscolher=\{setMeio\} testid="meio-da-folha"/)
+    expect(ler('components/contas-pagar/lei/PecasDaLei.tsx')).toContain("itens, meio })")
+    expect(ler('app/(dashboard)/empresas/[id]/contas-pagar/import/import-excel-client.tsx')).toMatch(/<MeioNaLinha meio=\{meios\[r\.id\] \?\? /)
+  })
+
+  it('① o ARQUIVO: a coluna se acha pelo NOME do cabeçalho; a célula só vira meio quando É um dos 4 (senão a revisão pergunta)', () => {
+    expect(colunaDoMeio(['Favorecido', 'Valor', 'Forma de Pagamento'])).toBe(2)
+    expect(colunaDoMeio(['Favorecido', 'Valor', 'Pagamento'])).toBeNull() // "Pagamento" é a DATA da baixa
+    expect(['Boleto', 'PIX', 'Espécie', 'Cartão de Crédito', 'débito'].map(meioDoTexto)).toEqual(['boleto', 'pix', 'dinheiro', 'cartao', 'cartao'])
+    expect(['TED', 'transferência', '', null, 42, 'boleto/pix'].map(meioDoTexto)).toEqual([null, null, null, null, null, null])
+  })
+
+  it('o VARRER: categoria + meio na MESMA passada; "definir →" abre o VARRER no foco do meio', () => {
+    const MV = ler('components/contas-pagar/lei/MesaViva.tsx')
+    expect(MV).toContain("acao: 'dar-meio'")
+    expect(MV).toContain("acao: 'aplicar-outras-meio'")
+    expect(MV).toContain("acao: f.campo === 'meio' ? 'desfazer-meio' : 'desfazer'")
+    expect(MV).toMatch(/<MeioNaLinha meio=\{l\.meio\} fato=\{false\} onEscolher=\{\(m\) => void darMeioAqui\(l, m\)\}/)
+    const PAGINA = ler('app/(dashboard)/contas-a-pagar/page.tsx')
+    expect(PAGINA).toMatch(/onDefinir=\{\(\) => \{ setFocoDoVarrer\('meio'\); setVarrerAberto\(true\)/)
   })
 })

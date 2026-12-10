@@ -13,6 +13,7 @@
 //   - Endpoint manual /api/recorrentes/generate-now (smoke test)
 
 import { categoriaPelaRegra } from '@/lib/contas-pagar/regra-do-fornecedor'
+import { meioPelaRegra } from '@/lib/contas-pagar/meio'
 import { prisma } from '@/lib/db'
 import {
   calculateNextDueDates,
@@ -78,6 +79,11 @@ export async function generateRecurringTransactions(options?: {
       const type = schedule.type === 'PAYABLE' ? 'DEBIT' : 'CREDIT'
       const lifecycle: Lifecycle = schedule.type === 'PAYABLE' ? 'PAYABLE' : 'RECEIVABLE'
 
+      // ⭐ R159① — a SÉRIE herda o meio: o que o dono já pôs numa conta desta série (a primeira com meio) manda;
+      // senão a regra por fornecedor (com rastro). Sem base → null ("meio ⌄" na tela).
+      const meioDaSerie = lifecycle === 'PAYABLE'
+        ? await meioPelaRegra(prisma, schedule.supplierId, (await prisma.transaction.findFirst({ where: { recurringScheduleId: schedule.id, meioPlanejado: { not: null } }, orderBy: [{ dueDate: 'asc' }, { id: 'asc' }], select: { meioPlanejado: true } }))?.meioPlanejado)
+        : { meioPlanejado: null, meioRegraId: null }
       for (const dueDate of candidates) {
         try {
           await prisma.transaction.create({
@@ -96,6 +102,7 @@ export async function generateRecurringTransactions(options?: {
               customerId: schedule.customerId,
               // ⭐ R157③ — a regra por fornecedor (porta única); a do agendamento, se declarada, manda
               categoryId: lifecycle === 'PAYABLE' ? await categoriaPelaRegra(prisma, schedule.supplierId, schedule.categoryId) : schedule.categoryId,
+              ...meioDaSerie,
               notes: schedule.notes,
             },
           })

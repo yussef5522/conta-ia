@@ -27,6 +27,8 @@ import type { EscopoDaLista } from '@/lib/contas-pagar/escopo'
 import type { SelecaoDoFiltro } from '@/lib/contas-pagar/selecao-do-filtro'
 import type { AtoDaHistoria } from '@/lib/contas-pagar/historia'
 import type { PayableRow } from '@/components/contas-pagar/PayableTable'
+import type { Meio } from '@/lib/contas-pagar/meio'
+import { MeioNaLinha, ChipDoMeio } from './MeioDaConta'
 
 const brl = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
@@ -40,6 +42,8 @@ export interface GestosDaLinha {
   onDelete: (r: PayableRow) => void
   onCategoria: (r: PayableRow, categoryId: string) => Promise<void> | void
   onDeclarar: (r: PayableRow, bankAccountId: string) => Promise<void> | void
+  /** ⭐ R159 — o meio inline na coluna PAGAMENTO (grava pela porta `darMeio`) */
+  onMeio?: (r: PayableRow, meio: Meio) => Promise<void> | void
 }
 
 export interface ListaDaLeiProps extends GestosDaLinha {
@@ -310,6 +314,10 @@ export function LinhaDaLeiView(p: ListaDaLeiProps & { row: PayableRow }) {
     </span>
   )
   const valor = <span className="whitespace-nowrap text-right text-[13.5px] font-extrabold tabular-nums" style={{ color: corDoValor }} data-valor-da-linha>{l.valor}</span>
+  // ⭐ R159 — o meio: sem meio → "meio ⌄" âmbar; com meio → chip (editável); paga no caixa → "dinheiro ✓" (fato)
+  const meio = p.onMeio
+    ? <MeioNaLinha meio={l.meio.meio} fato={l.meio.fato} onEscolher={(m) => void p.onMeio!(r, m)} testid={`row-meio-${r.id}`} />
+    : <ChipDoMeio meio={l.meio.meio} fato={l.meio.fato}>{l.meio.meio ? undefined : 'meio ⌄'}</ChipDoMeio>
 
   return (
     <div data-linha-da-lei={r.id} data-estado={l.estado}>
@@ -320,7 +328,10 @@ export function LinhaDaLeiView(p: ListaDaLeiProps & { row: PayableRow }) {
         <span><Pilula estado={l.estado} texto={l.pill} /></span>
         {vence}
         {quem}
-        <span className="text-center text-[12.5px] tabular-nums" style={{ color: PELE_CONTAS.ink3 }} data-pagamento>{l.pagamento ?? 'aberta'}</span>
+        <span className="flex flex-col items-center gap-[3px] text-center text-[12.5px] tabular-nums" style={{ color: PELE_CONTAS.ink3 }} data-pagamento>
+          <span>{l.pagamento ?? 'aberta'}</span>
+          <span onClick={(e) => e.stopPropagation()} data-meio-da-linha>{meio}</span>
+        </span>
         <span className="min-w-0" onClick={(e) => e.stopPropagation()}>{categoria}</span>
         <span className="min-w-0"><ContaDeSaida l={l} /></span>
         {valor}
@@ -333,6 +344,7 @@ export function LinhaDaLeiView(p: ListaDaLeiProps & { row: PayableRow }) {
           <span className="mt-px flex flex-wrap items-center gap-[6px] text-[11px] tabular-nums" style={{ color: PELE_CONTAS.ink3 }}>
             {l.vence ?? 'sem data'}{l.atrasoDias !== null && <> · {l.atrasoDias}d</>}
             {l.chips.map((c, i) => <ChipDaLinha key={i} c={c} />)}
+            <span onClick={(e) => e.stopPropagation()}>{meio}</span>
             <ContaDeSaida l={l} />
           </span>
         </span>

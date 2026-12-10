@@ -8,6 +8,7 @@
 //   - origin = 'MANUAL' (perde traço de IMPORT_EXCEL/OFX)
 
 import { categoriaPelaRegra } from '@/lib/contas-pagar/regra-do-fornecedor'
+import { meioPelaRegra } from '@/lib/contas-pagar/meio'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { getAuthContext } from '@/lib/auth/rbac'
@@ -78,6 +79,8 @@ export async function POST(request: NextRequest, { params }: Params) {
           // bankAccountId fica NULL (PAYABLE pendente)
           // ⭐ R157③ — a original sem nome herda a regra por fornecedor (porta única)
           categoryId: await categoriaPelaRegra(tx, original.supplierId, original.categoryId),
+          // ⭐ R159 — a cópia leva o meio da original (declarado manda), senão a regra
+          ...(await meioPelaRegra(tx, original.supplierId, original.meioPlanejado)),
           supplierId: original.supplierId,
           employeeId: original.employeeId,
           date: novaDueDate,

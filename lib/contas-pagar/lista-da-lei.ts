@@ -15,6 +15,7 @@
  * ⛔ Só CASCA: nada aqui grava. Pagar segue na porta única (`pagar.ts`); declarar conta segue no
  * `set_account` do lote (`declararContaDeSaida`).
  */
+import { meioDaLinha, type MeioNaLinha } from './meio'
 import type { EscopoDaLista, StatusDaConta } from './escopo'
 import { statusDaConta, diasAteVencer, ehRecorteDasPagas } from './escopo'
 import { getSavedView } from './saved-views'
@@ -162,6 +163,8 @@ export interface LinhaFonte {
   employee: { nome: string } | null
   bankAccount: { id: string; name: string; accountType?: string | null } | null
   notaOrigem?: { nNF: string | null; href: string } | null
+  /** ⭐ R159 — o meio planejado (null = sem meio) */
+  meioPlanejado?: string | null
 }
 
 export type ContaDeSaida =
@@ -188,6 +191,8 @@ export interface LinhaDaLei {
   valorNum: number
   /** ⭐ R156 — a paga é UMA de três (a mesma régua do `whereDoStatus` dos recortes); null = aberta */
   pagaComo: ComoFoiPaga | null
+  /** ⭐ R159 — o meio da linha: planejado, ou o FATO (paga no caixa = dinheiro ✓, derivado na leitura) */
+  meio: MeioNaLinha
 }
 
 export type ComoFoiPaga = 'CONCILIADA' | 'NO_CAIXA' | 'AGUARDANDO'
@@ -268,6 +273,7 @@ export function linhaDaLei(r: LinhaFonte, now: Date = new Date()): LinhaDaLei {
     estado,
     pill: paga ? PILL_DA_PAGA[comoFoiPaga(r)] : PILL[estado],
     pagaComo: paga ? comoFoiPaga(r) : null,
+    meio: meioDaLinha(r),
     vence: ddmm(r.dueDate),
     atrasoDias: dias === null ? null : Math.max(1, -dias),
     favorecido,

@@ -405,6 +405,12 @@ model Transaction {
   // Setado na efetivação manual OU conciliação OFX.
   bankAccountId String?
   categoryId    String?
+  // ⭐ R159 (10/12/2026, lei docs/cap-referencia-v1-5.html) — O MEIO DA CONTA: como VAMOS pagar.
+  // boleto | pix | dinheiro | cartao | null (null = "sem meio", NUNCA default inventado). Só o DONO grava
+  // (gesto na tela) ou a regra que ELE ligou — `meioRegraId` é o rastro dessa regra. O REALIZADO (paga no
+  // caixa = dinheiro) é derivado na LEITURA (`meioDaLinha`), nunca gravado.
+  meioPlanejado String?
+  meioRegraId   String?
   date          DateTime
   description   String
   amount        Float
@@ -2183,6 +2189,8 @@ model StagedPayableRow {
   rawValorBaixa   Float?
   rawNota         String?
   rawStatus       String?
+  // ⭐ R159① (10/12) — o meio da linha: do arquivo (coluna declarada) ou escolhido na revisão; null = pergunta
+  meio            String?
 
   // ──── Dados normalizados pelo parser ────
   valor         Float
@@ -6389,7 +6397,9 @@ model RegraDoFornecedor {
   id          String    @id @default(cuid())
   companyId   String
   supplierId  String
-  categoryId  String
+  // ⭐ R159 — a regra guarda categoria, meio, ou os dois (CHECK: pelo menos um)
+  categoryId  String?
+  meio        String?
   porUserId   String?
   criadaEm    DateTime  @default(now())
   desfeitaEm  DateTime?

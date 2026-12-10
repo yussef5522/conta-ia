@@ -61,6 +61,7 @@ export async function GET(request: NextRequest, { params }: Params) {
       proposedCategoryName: r.proposedCategoryName,
       duplicateOf: r.duplicateOf,
       userDecision: r.userDecision,
+      meio: r.meio,
     }))
 
     return NextResponse.json({ batchId, rows })

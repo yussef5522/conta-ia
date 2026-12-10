@@ -16,6 +16,8 @@ import {
 import { useToast } from '@/components/ui/use-toast'
 import { CategoryCombobox } from '@/components/transacoes/category-combobox'
 import { createCategoryForPJ } from '@/lib/transacoes/on-create-category'
+import { EscolhaDoMeio } from '@/components/contas-pagar/lei/MeioDaConta'
+import { ehMeio, type Meio } from '@/lib/contas-pagar/meio'
 
 interface Empresa { id: string; name: string; tradeName: string | null }
 interface BankAccount { id: string; name: string; bankName: string | null; companyId: string }
@@ -49,6 +51,27 @@ function NovaContaInner() {
   const [bankAccountId, setBankAccountId] = useState('')
   const [notes, setNotes] = useState('')
   const [saving, setSaving] = useState(false)
+  // ⭐ R159① — COMO VAMOS PAGAR: o dono escolhe; a regra do fornecedor preenche com rastro (no servidor); a
+  // história do fornecedor PRÉ-POSICIONA como sugestão (marcada) enquanto o dono não tocou. Nunca inventa.
+  const [meio, setMeio] = useState<Meio | null>(null)
+  const [meioTocado, setMeioTocado] = useState(false)
+  const [baseDoMeio, setBaseDoMeio] = useState<{ regra: Meio | null; sugestao: { meio: Meio; vezes: number } | null }>({ regra: null, sugestao: null })
+  useEffect(() => {
+    setBaseDoMeio({ regra: null, sugestao: null })
+    if (!empresaId || !supplierId) return
+    let vivo = true
+    fetch(`/api/empresas/${empresaId}/contas-pagar/varrer?fornecedor=${supplierId}`, { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { regra: { meio: string | null } | null; sugestaoMeio: { meio: Meio; vezes: number } | null } | null) => {
+        if (!vivo || !d) return
+        const regra = ehMeio(d.regra?.meio) ? d.regra!.meio as Meio : null
+        setBaseDoMeio({ regra, sugestao: regra ? null : d.sugestaoMeio })
+        if (!meioTocado && !regra && d.sugestaoMeio) setMeio(d.sugestaoMeio.meio)
+      })
+      .catch(() => {})
+    return () => { vivo = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [empresaId, supplierId])
 
   // Carrega empresas
   useEffect(() => {
@@ -123,6 +146,8 @@ function NovaContaInner() {
           categoryId: categoryId || null,
           bankAccountId: bankAccountId || null,
           notes: notes || null,
+          // vazio → o servidor aplica a regra do fornecedor (com rastro) ou deixa sem meio
+          meioPlanejado: meio,
         }),
       })
       if (!res.ok) {
@@ -250,6 +275,11 @@ function NovaContaInner() {
               className="h-9 w-full justify-between border-input"
               ariaLabel="Categoria"
             />
+          </div>
+
+          <div className="space-y-1.5" data-como-vamos-pagar-na-avulsa>
+            <label className="text-xs">Como vamos pagar</label>
+            <EscolhaDoMeio valor={meio} onEscolher={(m) => { setMeioTocado(true); setMeio(m) }} sugestao={baseDoMeio.sugestao} regra={baseDoMeio.regra} />
           </div>
 
           <div className="space-y-1.5">

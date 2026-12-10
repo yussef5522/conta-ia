@@ -54,6 +54,8 @@ import {
 } from '@/lib/contas-pagar/selecao-do-filtro'
 import { FolhaEmLote, HistoricoDaConta } from '@/components/contas-pagar/lei/PecasDaLei'
 // ⭐⭐⭐ v1.3 "A MESA VIVA" (10/12, lei docs/cap-referencia-v1-3.html) — as peças novas
+import { FaixaComoVamosPagar } from '@/components/contas-pagar/lei/MeioDaConta'
+import { ROTULO_DO_MEIO, type Meio, type ComoVamosPagar } from '@/lib/contas-pagar/meio'
 import { CartoesDoTopo, RadarDasContas, PainelDoDia, Acao, diaDasVencidas, DIA_DAS_VENCIDAS, QuandoVenceCard, BannerVarrer, PainelVarrer, PorFornecedorCard, RecorrenciaEFolha } from '@/components/contas-pagar/lei/MesaViva'
 import type { Radar, DiaDoRadar } from '@/lib/contas-pagar/radar'
 import type { QuandoVence } from '@/lib/contas-pagar/quando-vence'
@@ -355,7 +357,9 @@ function ContasAPagarInner() {
   // ⭐ lei v3 (30/11) — o radar, o histórico da linha, a folha e os gestos novos da barra
   const [radar, setRadar] = useState<Radar | null>(null)
   // ⭐ v1.3 (10/12) — as leituras novas da mesa viva
-  const [aging, setAging] = useState<{ quandoVence: QuandoVence; porFornecedor: LinhaDoFornecedor[]; mes: string } | null>(null)
+  const [aging, setAging] = useState<{ quandoVence: QuandoVence; porFornecedor: LinhaDoFornecedor[]; comoVamosPagar: ComoVamosPagar; mes: string } | null>(null)
+  // ⭐ R159 — o foco do VARRER: 'nome' (o banner) ou 'meio' (o "definir →" da faixa)
+  const [focoDoVarrer, setFocoDoVarrer] = useState<'nome' | 'meio'>('nome')
   const [varrer, setVarrer] = useState<Varrer | null>(null)
   const [varrerAberto, setVarrerAberto] = useState(false)
   const [diaAberto, setDiaAberto] = useState<DiaDoRadar | null>(null)
@@ -386,7 +390,7 @@ function ContasAPagarInner() {
     let vivo = true
     void fetchJson<Radar>(`/api/empresas/${empresaId}/contas-pagar/radar`).then((r) => { if (vivo && r.ok && r.data) setRadar(r.data) })
     // ⭐ R154 — QUANDO VENCE + POR FORNECEDOR (a rota aging deixou de ser órfã) · R157 — o total do VARRER (o banner)
-    void fetchJson<{ quandoVence: QuandoVence; porFornecedor: LinhaDoFornecedor[]; mes: string }>(`/api/empresas/${empresaId}/contas-pagar/aging`).then((r) => { if (vivo && r.ok && r.data) setAging(r.data) })
+    void fetchJson<{ quandoVence: QuandoVence; porFornecedor: LinhaDoFornecedor[]; comoVamosPagar: ComoVamosPagar; mes: string }>(`/api/empresas/${empresaId}/contas-pagar/aging`).then((r) => { if (vivo && r.ok && r.data) setAging(r.data) })
     void fetchJson<Varrer>(`/api/empresas/${empresaId}/contas-pagar/varrer`).then((r) => { if (vivo && r.ok && r.data) setVarrer(r.data) })
     return () => { vivo = false }
   }, [empresaId, items, versao])
@@ -699,9 +703,12 @@ function ContasAPagarInner() {
     qs.set('mes', mes)
     if (filters.vencidasOnly) qs.set('vencidasOnly', 'true')
     if (filters.semCategoria) qs.set('semCategoria', 'true')
+    // ⭐ R159③ — o filtro por meio vai pra lista, pra seleção do filtro e pros grupos (a MESMA régua)
+    if (filters.meio) qs.set('meio', filters.meio)
     return qs
   }, [
     filters.semCategoria,
+    filters.meio,
     empresaId,
     qDebounced,
     filters.dataDe,
@@ -846,6 +853,14 @@ function ContasAPagarInner() {
   }
   async function darNomeNaLinha(row: PayableRow, categoryId: string) {
     await gestoDaLinha({ action: 'set_category', transactionIds: [row.id], categoryId }, 'Categoria dada')
+  }
+  // ⭐ R159 — o meio inline na linha: o GESTO do dono, pela porta `darMeio` (rastro por conta; desfazer no VARRER)
+  async function darMeioNaLinha(row: PayableRow, meio: Meio) {
+    if (!empresaId) return
+    const r = await fetchJson<{ gravadas: unknown[]; oferta: { outras: number } }>(`/api/empresas/${empresaId}/contas-pagar/varrer`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao: 'dar-meio', contaId: row.id, meio }) })
+    if (!r.ok) { toast({ variant: 'destructive', title: 'Meio não gravado', description: r.message ?? 'tente de novo' }); return }
+    toast({ title: `Meio: ${ROTULO_DO_MEIO[meio]}`, description: r.data?.oferta.outras ? `${r.data.oferta.outras} outras deste fornecedor sem meio — varrer →` : undefined })
+    recarregar()
   }
   async function declararNaLinha(row: PayableRow, bankAccountId: string) {
     await gestoDaLinha(corpoDoDeclarar(row.id, bankAccountId), 'Conta de saída declarada — entrou no DRE')
@@ -1214,6 +1229,8 @@ function ContasAPagarInner() {
     // ⭐ R156③ (10/12) — o export das PAGAS leva o MÊS que o cartão contou (sem ele, exportava "desde sempre")
     if (filters.escopo?.startsWith('PAGA')) sp.set('mes', mes)
     if (filters.vencidasOnly) sp.set('vencidasOnly', 'true')
+    // ⭐ R159③ — o export respeita o filtro de meio
+    if (filters.meio) sp.set('meio', filters.meio)
     return sp.toString()
   }, [filters, mes])
 
@@ -1408,12 +1425,19 @@ function ContasAPagarInner() {
             />
           )}
 
-          {/* ④ banner + VARRER — categoria sem sair da mesa (R157); some quando zera */}
-          {varrer && varrer.total.n > 0 && (
+          {/* ③b COMO VAMOS PAGAR — sem meio + os 4 (R159③); caixa = filtro da mesa; "definir →" abre o VARRER nas sem meio */}
+          {aging?.comoVamosPagar && (
+            <FaixaComoVamosPagar dados={aging.comoVamosPagar} ativo={filters.meio ?? null}
+              onDefinir={() => { setFocoDoVarrer('meio'); setVarrerAberto(true); requestAnimationFrame(() => document.getElementById('painel-varrer')?.scrollIntoView({ behavior: 'smooth', block: 'start' })) }}
+              onMeio={(m) => { setFilters({ ...filters, meio: filters.meio === m ? undefined : m }); setPage(1); irParaALista() }} />
+          )}
+
+          {/* ④ banner + VARRER — categoria E meio sem sair da mesa (R157 + R159); some quando zera */}
+          {varrer && (varrer.total.n > 0 || varrerAberto) && (
             <div>
-              <BannerVarrer total={varrer.total} maior={varrer.linhas[0] ?? null} aberto={varrerAberto} onAbrir={() => setVarrerAberto((v) => !v)} />
+              <BannerVarrer total={varrer.total} maior={varrer.linhas.find((l) => l.semCategoria) ?? null} aberto={varrerAberto} onAbrir={() => { setFocoDoVarrer('nome'); setVarrerAberto((v) => !v) }} />
               {varrerAberto && (
-                <PainelVarrer empresaId={empresaId}
+                <PainelVarrer empresaId={empresaId} foco={focoDoVarrer} onFoco={setFocoDoVarrer}
                   categorias={categoryOptions.map((c) => ({ id: c.id, name: c.name, type: (c as { type?: string }).type }))}
                   onMudou={() => recarregar()} onFechar={() => setVarrerAberto(false)} />
               )}
@@ -1438,6 +1462,8 @@ function ContasAPagarInner() {
                 onStatus={(st) => setFilters({ ...filters, status: st })}
                 recorte={filters.escopo}
                 onRecorte={(e) => setFilters({ ...filters, escopo: e })}
+                meio={filters.meio}
+                onMeio={(m) => { setFilters({ ...filters, meio: m }); setPage(1) }}
                 visoes={savedViewsApi.views}
                 visaoAtiva={activeCustomId}
                 onVisao={handleSelectCustom}
@@ -1483,6 +1509,7 @@ function ContasAPagarInner() {
                 onDuplicate={handleDuplicate}
                 onDelete={(row) => setConfirmDelete(row)}
                 onCategoria={darNomeNaLinha}
+                onMeio={darMeioNaLinha}
                 onDeclarar={declararNaLinha}
                 selecaoDoFiltro={{ estado: estadoDaSelecaoDoFiltro, marcarTodas: () => void marcarTodasDoFiltro(), limpar: () => setSelection({}) }}
               />

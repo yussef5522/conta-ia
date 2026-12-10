@@ -66,3 +66,34 @@ describe('⛔⛔ R157③ — toda criação de conta a pagar passa pela regra po
     expect(lib.replace(corpo, '')).not.toMatch(/regraDoFornecedor\.create\(/)
   })
 })
+
+describe('⛔⛔ R159 — o MEIO pela mesma porta (lei docs/cap-referencia-v1-5.html)', () => {
+  it('cada criador com fornecedor USA `await meioPelaRegra(` (o meio da regra + o rastro), e a folha leva o meio do lote', () => {
+    for (const p of USAM_A_REGRA) expect(ler(p), p).toMatch(/meioPelaRegra\(/)
+    expect(ler('lib/contas-pagar/folha.ts')).toContain('meioPlanejado: ehMeio(input.meio) ? input.meio : null')
+  })
+
+  it('quem ESCREVE `meioPlanejado` é só: os criadores (nascimento), a folha, e o GESTO (`dar-meio.ts`) — nenhum backfill', () => {
+    const ESCREVEM = new Set([...USAM_A_REGRA, 'lib/contas-pagar/folha.ts', 'lib/contas-pagar/dar-meio.ts', 'lib/contas-pagar/meio.ts'])
+    const LEEM: Record<string, string> = {
+      'lib/contas-pagar/regra-do-fornecedor.ts': 'leitura: varrer, sugestão, outras sem meio',
+      'lib/contas-pagar/lista-da-lei.ts': 'leitura: o tipo da linha',
+      'lib/contas-pagar/como-vamos-pagar.ts': 'leitura: a faixa',
+      'lib/validations/contas-ap-ar.ts': 'o schema do POST da avulsa (vai pela porta do create)',
+      'app/(dashboard)/contas-a-pagar/nova/page.tsx': 'corpo do POST (vai pela porta do create)',
+      'app/(dashboard)/empresas/[id]/contas-pagar/import/import-excel-client.tsx': 'nada (o tipo vem como meio)',
+    }
+    const citam = [...varrer('lib'), ...varrer('app'), ...varrer('components')].filter((p) => /meioPlanejado/.test(ler(p)))
+    const fora = citam.filter((p) => !ESCREVEM.has(p) && !(p in LEEM))
+    expect(fora).toEqual([])
+    // o gesto é a ÚNICA escrita fora do nascimento: update de meio só em dar-meio
+    const updates = [...varrer('lib'), ...varrer('app')].filter((p) => /\.(update|updateMany)\(\{[^)]*data: \{ meioPlanejado/.test(ler(p)))
+    expect(updates).toEqual(['lib/contas-pagar/dar-meio.ts'])
+  })
+
+  it('a regra de MEIO também só nasce no gesto: `lembrarRegra` exige categoria OU meio e mescla com a viva', () => {
+    const lib = ler('lib/contas-pagar/regra-do-fornecedor.ts')
+    expect(lib).toContain("if (!input.categoryId && !input.meio) throw new RegraError")
+    expect(lib).toContain('const meio = input.meio ?? (ehMeio(viva?.meio) ? viva.meio : null)')
+  })
+})

@@ -1412,6 +1412,12 @@
   --cap-sh-hover: 0 2px 4px rgba(16,19,28,.06),0 14px 34px rgba(37,42,80,.16);
   --cap-card: #fff; --cap-ink: #10131C; --cap-ink2: #444B5E; --cap-ink3: #8A92A6; --cap-line: #E7E9F0;
   --cap-ver: #0E9F6E; --cap-verbg: #E7F6EF; --cap-amb: #B45309; --cap-ambbg: #FDF1DF;
+  /* v1.5 R159 — o MEIO da conta (`.pm.*` / `.pmbox` da lei, por valor) */
+  --pm-bol-bg: #E3EAFD; --pm-bol: #1D4ED8; --pm-pix-bg: #D9F2EF; --pm-pix: #0F766E;
+  --pm-din-bg: #E0F5EA; --pm-din: #0B7A55; --pm-car-bg: #F0E9FD; --pm-car: #6D28D9;
+  --pm-sem-bg: #FDF1DF; --pm-sem: #B45309;
+  --pm-box-borda: #E7E9F0; --pm-sem-box: linear-gradient(135deg,#FFFDF7,#FDF6E7); --pm-sem-box-borda: #F1DCAE;
+  --pm-fato-bg: #E7F6EF; --pm-fato: #0B7A55; --pm-fato-ponto: #0E9F6E;
   --cap-ros: #BE123C; --cap-rosbg: #FCE9EE; --cap-ind: #4F46E5; --cap-indbg: #EEF0FD;
   --cap-inf-bg: #EDF0F7; --cap-inf-ink: #5B6377;
   --cap-amo: #fff;
@@ -1452,6 +1458,11 @@
   --cap-sh-hover: 0 2px 4px rgba(0,0,0,.35),0 14px 34px rgba(0,0,0,.45);
   --cap-card: #171B2E; --cap-ink: #E8EAF2; --cap-ink2: #B4BAD0; --cap-ink3: #8089A3; --cap-line: #2A3050;
   --cap-ver: #34D399; --cap-verbg: #0f2e24; --cap-amb: #F59E0B; --cap-ambbg: #33240f;
+  --pm-bol-bg: #1c2650; --pm-bol: #93B4FD; --pm-pix-bg: #0f2e2b; --pm-pix: #5EEAD4;
+  --pm-din-bg: #0f2e24; --pm-din: #34D399; --pm-car-bg: #2a1f47; --pm-car: #C4B5FD;
+  --pm-sem-bg: #33240f; --pm-sem: #F59E0B;
+  --pm-box-borda: #2A3050; --pm-sem-box: linear-gradient(135deg,#2a2112,#33270f); --pm-sem-box-borda: #5a4018;
+  --pm-fato-bg: #0f2e24; --pm-fato: #34D399; --pm-fato-ponto: #34D399;
   --cap-ros: #FB7185; --cap-rosbg: #3a1720; --cap-ind: #818CF8; --cap-indbg: #1f2347;
   --cap-inf-bg: #242a45; --cap-inf-ink: #B4BAD0;
   --cap-amo: #1f2440;

@@ -18,11 +18,12 @@ import type { Prisma, PrismaClient } from '@prisma/client'
 import type { AuthContext } from '@/lib/auth/rbac'
 import { logAudit } from '@/lib/audit'
 import { whereDasAbertasDosCards } from './quando-vence'
+import { ehMeio, MEIOS, PAGA_NO_CAIXA, type Meio } from './meio'
 
 type Db = PrismaClient | Prisma.TransactionClient
 
 export class RegraError extends Error {
-  constructor(message: string, public code: 'FORNECEDOR' | 'CATEGORIA' | 'REGRA', public status = 422) { super(message); this.name = 'RegraError' }
+  constructor(message: string, public code: 'FORNECEDOR' | 'CATEGORIA' | 'MEIO' | 'REGRA', public status = 422) { super(message); this.name = 'RegraError' }
 }
 
 /**
@@ -36,41 +37,46 @@ export async function categoriaPelaRegra(db: Db, supplierId: string | null | und
   return r?.categoryId ?? null
 }
 
-export interface RegraViva { id: string; supplierId: string; categoryId: string; criadaEm: Date }
+/** ⭐ R159 — a regra guarda categoria, meio, ou os dois */
+export interface RegraViva { id: string; supplierId: string; categoryId: string | null; meio: string | null; criadaEm: Date }
 
 export async function regrasVivas(db: Db, companyId: string): Promise<RegraViva[]> {
-  return db.regraDoFornecedor.findMany({ where: { companyId, desfeitaEm: null }, select: { id: true, supplierId: true, categoryId: true, criadaEm: true } })
+  return db.regraDoFornecedor.findMany({ where: { companyId, desfeitaEm: null }, select: { id: true, supplierId: true, categoryId: true, meio: true, criadaEm: true } })
 }
 
 /** ⭐ ③ "lembrar para as próximas" — o GESTO do dono. Troca a viva (a anterior é desfeita com rastro). */
-export async function lembrarRegra(db: PrismaClient, ctx: AuthContext, input: { companyId: string; supplierId: string; categoryId: string }): Promise<{ regraId: string; trocou: string | null }> {
+export async function lembrarRegra(db: PrismaClient, ctx: AuthContext, input: { companyId: string; supplierId: string; categoryId?: string | null; meio?: Meio | null }): Promise<{ regraId: string; trocou: string | null }> {
+  if (!input.categoryId && !input.meio) throw new RegraError('A regra precisa de categoria, meio, ou os dois.', 'REGRA', 422)
+  if (input.meio != null && !ehMeio(input.meio)) throw new RegraError('Meio inválido (boleto, pix, dinheiro ou cartão).', 'MEIO', 422)
   const [sup, cat] = await Promise.all([
     db.supplier.findFirst({ where: { id: input.supplierId, companyId: input.companyId }, select: { id: true, razaoSocial: true } }),
-    db.category.findFirst({ where: { id: input.categoryId, companyId: input.companyId }, select: { id: true, name: true } }),
+    input.categoryId ? db.category.findFirst({ where: { id: input.categoryId, companyId: input.companyId }, select: { id: true, name: true } }) : Promise.resolve(null),
   ])
   if (!sup) throw new RegraError('Fornecedor não encontrado nesta empresa.', 'FORNECEDOR', 404)
-  if (!cat) throw new RegraError('Categoria não encontrada nesta empresa.', 'CATEGORIA', 404)
+  if (input.categoryId && !cat) throw new RegraError('Categoria não encontrada nesta empresa.', 'CATEGORIA', 404)
   return db.$transaction(async (tx) => {
-    const viva = await tx.regraDoFornecedor.findUnique({ where: { ativa: sup.id }, select: { id: true, categoryId: true } })
-    if (viva && viva.categoryId === cat.id) return { regraId: viva.id, trocou: null }
+    const viva = await tx.regraDoFornecedor.findUnique({ where: { ativa: sup.id }, select: { id: true, categoryId: true, meio: true } })
+    // ⭐ R159 — lembrar UM campo não apaga o OUTRO: a regra nova herda o que a viva já sabia
+    const categoryId = cat?.id ?? viva?.categoryId ?? null
+    const meio = input.meio ?? (ehMeio(viva?.meio) ? viva.meio : null)
+    if (viva && viva.categoryId === categoryId && viva.meio === meio) return { regraId: viva.id, trocou: null }
     if (viva) await tx.regraDoFornecedor.update({ where: { id: viva.id }, data: { desfeitaEm: new Date(), desfeitaPor: ctx.user.id, ativa: null } })
-    const nova = await tx.regraDoFornecedor.create({ data: { companyId: input.companyId, supplierId: sup.id, categoryId: cat.id, porUserId: ctx.user.id, ativa: sup.id }, select: { id: true } })
+    const nova = await tx.regraDoFornecedor.create({ data: { companyId: input.companyId, supplierId: sup.id, categoryId, meio, porUserId: ctx.user.id, ativa: sup.id }, select: { id: true } })
     await logAudit(ctx, {
       action: 'CREATE', entityType: 'RegraDoFornecedor', entityId: nova.id,
-      metadata: { gesto: 'LEMBRAR_REGRA_FORNECEDOR', supplierId: sup.id, categoryId: cat.id, categoria: cat.name, trocou: viva?.id ?? null, antes: viva?.categoryId ?? null },
+      metadata: { gesto: 'LEMBRAR_REGRA_FORNECEDOR', supplierId: sup.id, categoryId, categoria: cat?.name ?? null, meio, trocou: viva?.id ?? null, antes: viva ? { categoryId: viva.categoryId, meio: viva.meio } : null },
     }, tx)
     return { regraId: nova.id, trocou: viva?.id ?? null }
   })
 }
 
-/** ⭐ ③ desfazer a regra — carimba `desfeitaEm`; as contas que ela já categorizou FICAM (o passado não se reprocessa). */
 export async function desfazerRegra(db: PrismaClient, ctx: AuthContext, input: { companyId: string; regraId: string }): Promise<{ desfeita: boolean }> {
   return db.$transaction(async (tx) => {
-    const r = await tx.regraDoFornecedor.findFirst({ where: { id: input.regraId, companyId: input.companyId }, select: { id: true, desfeitaEm: true, supplierId: true, categoryId: true } })
+    const r = await tx.regraDoFornecedor.findFirst({ where: { id: input.regraId, companyId: input.companyId }, select: { id: true, desfeitaEm: true, supplierId: true, categoryId: true, meio: true } })
     if (!r) throw new RegraError('Regra não encontrada nesta empresa.', 'REGRA', 404)
     if (r.desfeitaEm) return { desfeita: false }
     await tx.regraDoFornecedor.update({ where: { id: r.id }, data: { desfeitaEm: new Date(), desfeitaPor: ctx.user.id, ativa: null } })
-    await logAudit(ctx, { action: 'UPDATE', entityType: 'RegraDoFornecedor', entityId: r.id, metadata: { gesto: 'DESFAZER_REGRA_FORNECEDOR', supplierId: r.supplierId, categoryId: r.categoryId } }, tx)
+    await logAudit(ctx, { action: 'UPDATE', entityType: 'RegraDoFornecedor', entityId: r.id, metadata: { gesto: 'DESFAZER_REGRA_FORNECEDOR', supplierId: r.supplierId, categoryId: r.categoryId, meio: r.meio } }, tx)
     return { desfeita: true }
   })
 }
@@ -84,7 +90,40 @@ export async function outrasSemNomeDoFornecedor(db: Db, companyId: string, suppl
   return rows.map((r) => r.id)
 }
 
+/** ⭐ R159 — as OUTRAS abertas do fornecedor SEM meio (o "aplicar às outras N" do meio) */
+export async function outrasSemMeioDoFornecedor(db: Db, companyId: string, supplierId: string, exceto: string[] = []): Promise<string[]> {
+  const rows = await db.transaction.findMany({
+    where: { AND: [whereDasAbertasDosCards(companyId), { supplierId, meioPlanejado: null, id: { notIn: exceto } }] },
+    select: { id: true },
+  })
+  return rows.map((r) => r.id)
+}
+
 export interface Sugestao { categoryId: string; vezes: number }
+export interface SugestaoDeMeio { meio: Meio; vezes: number }
+
+/**
+ * ⭐ R159② — sugestão de meio SÓ com HISTÓRIA do fornecedor (lei do fato): o meio planejado que ele já teve +
+ * as pagas no CAIXA (fato = dinheiro). O mais frequente vence; empate → a ordem da lei. Sem história → nada.
+ */
+export async function sugestoesDeMeioPorHistoria(db: Db, companyId: string, supplierIds: string[]): Promise<Map<string, SugestaoDeMeio>> {
+  const out = new Map<string, SugestaoDeMeio>()
+  if (!supplierIds.length) return out
+  const [planejados, noCaixa] = await Promise.all([
+    db.transaction.groupBy({ by: ['supplierId', 'meioPlanejado'], where: { supplierId: { in: supplierIds }, supplier: { companyId }, meioPlanejado: { not: null }, NOT: PAGA_NO_CAIXA }, _count: { _all: true } }),
+    db.transaction.groupBy({ by: ['supplierId'], where: { AND: [{ supplierId: { in: supplierIds }, supplier: { companyId }, type: 'DEBIT' }, PAGA_NO_CAIXA] }, _count: { _all: true } }),
+  ])
+  const conta = new Map<string, Map<Meio, number>>()
+  const soma = (sid: string, m: Meio, n: number) => { const x = conta.get(sid) ?? new Map<Meio, number>(); x.set(m, (x.get(m) ?? 0) + n); conta.set(sid, x) }
+  for (const g of planejados) if (g.supplierId && ehMeio(g.meioPlanejado)) soma(g.supplierId, g.meioPlanejado, g._count._all)
+  for (const g of noCaixa) if (g.supplierId) soma(g.supplierId, 'dinheiro', g._count._all)
+  for (const [sid, x] of conta) {
+    let melhor: SugestaoDeMeio | null = null
+    for (const m of MEIOS) { const v = x.get(m) ?? 0; if (v > 0 && (!melhor || v > melhor.vezes)) melhor = { meio: m, vezes: v } }
+    if (melhor) out.set(sid, melhor)
+  }
+  return out
+}
 
 /**
  * ⭐ ④ SUGESTÃO SÓ COM HISTÓRIA — a categoria mais dada a este fornecedor no passado (qualquer conta dele com
@@ -116,30 +155,54 @@ export interface LinhaDoVarrer {
   /** quantas OUTRAS abertas sem nome do mesmo fornecedor (o "aplicar às N") */
   outras: number
   sugestao: Sugestao | null
+  /** ⭐ R159 — categoria + meio na MESMA passada */
+  semCategoria: boolean
+  categoryId: string | null
+  meio: Meio | null
+  /** quantas OUTRAS abertas sem meio do mesmo fornecedor */
+  outrasSemMeio: number
+  sugestaoMeio: SugestaoDeMeio | null
 }
-export interface Varrer { linhas: LinhaDoVarrer[]; total: { n: number; v: number }; regras: RegraViva[] }
+/** `total` = sem CATEGORIA (o banner); `semMeio` = sem MEIO (a caixa "definir →" da faixa) */
+export interface Varrer { linhas: LinhaDoVarrer[]; total: { n: number; v: number }; semMeio: { n: number; v: number }; regras: RegraViva[] }
 
 const r2 = (n: number) => Math.round(n * 100) / 100
 
 /** ⭐ ② o painel VARRER: as abertas sem categoria (régua dos cards — o mesmo número do banner) */
 export async function lerVarrer(db: PrismaClient, companyId: string): Promise<Varrer> {
+  // ⭐ R159 — as linhas do VARRER: abertas SEM categoria OU SEM meio (a tela filtra pelo foco: nome / meio)
   const rows = await db.transaction.findMany({
-    where: { AND: [whereDasAbertasDosCards(companyId), { categoryId: null }] },
-    select: { id: true, amount: true, dueDate: true, description: true, supplierId: true, employeeId: true, supplier: { select: { razaoSocial: true } }, employee: { select: { nome: true } } },
+    where: { AND: [whereDasAbertasDosCards(companyId), { OR: [{ categoryId: null }, { meioPlanejado: null }] }] },
+    select: { id: true, amount: true, dueDate: true, description: true, supplierId: true, employeeId: true, categoryId: true, meioPlanejado: true, supplier: { select: { razaoSocial: true } }, employee: { select: { nome: true } } },
     orderBy: [{ amount: 'desc' }, { id: 'asc' }],
   })
-  const porFornecedor = new Map<string, number>()
-  for (const r of rows) if (r.supplierId) porFornecedor.set(r.supplierId, (porFornecedor.get(r.supplierId) ?? 0) + 1)
-  const [sug, regras] = await Promise.all([sugestoesPorHistoria(db, companyId, [...porFornecedor.keys()]), regrasVivas(db, companyId)])
+  const semNome = new Map<string, number>()
+  const semMeio = new Map<string, number>()
+  for (const r of rows) {
+    if (!r.supplierId) continue
+    if (!r.categoryId) semNome.set(r.supplierId, (semNome.get(r.supplierId) ?? 0) + 1)
+    if (!r.meioPlanejado) semMeio.set(r.supplierId, (semMeio.get(r.supplierId) ?? 0) + 1)
+  }
+  const fornecedores = [...new Set(rows.map((r) => r.supplierId).filter((x): x is string => !!x))]
+  const [sug, sugMeio, regras] = await Promise.all([
+    sugestoesPorHistoria(db, companyId, [...semNome.keys()]),
+    sugestoesDeMeioPorHistoria(db, companyId, [...semMeio.keys()].filter((x) => fornecedores.includes(x))),
+    regrasVivas(db, companyId),
+  ])
+  const somar = (xs: typeof rows) => ({ n: xs.length, v: r2(xs.reduce((s, r) => s + r.amount, 0)) })
   return {
     linhas: rows.map((r) => ({
       id: r.id, nome: r.supplier?.razaoSocial?.trim() || r.employee?.nome?.trim() || r.description.trim(),
       semDono: !r.supplierId && !r.employeeId, supplierId: r.supplierId,
       vencimento: r.dueDate ? r.dueDate.toISOString().slice(0, 10) : null, valor: r2(r.amount),
-      outras: r.supplierId ? (porFornecedor.get(r.supplierId) ?? 1) - 1 : 0,
-      sugestao: r.supplierId ? sug.get(r.supplierId) ?? null : null,
+      outras: r.supplierId && !r.categoryId ? (semNome.get(r.supplierId) ?? 1) - 1 : 0,
+      sugestao: r.supplierId && !r.categoryId ? sug.get(r.supplierId) ?? null : null,
+      semCategoria: !r.categoryId, categoryId: r.categoryId, meio: ehMeio(r.meioPlanejado) ? r.meioPlanejado : null,
+      outrasSemMeio: r.supplierId && !r.meioPlanejado ? (semMeio.get(r.supplierId) ?? 1) - 1 : 0,
+      sugestaoMeio: r.supplierId && !r.meioPlanejado ? sugMeio.get(r.supplierId) ?? null : null,
     })),
-    total: { n: rows.length, v: r2(rows.reduce((s, r) => s + r.amount, 0)) },
+    total: somar(rows.filter((r) => !r.categoryId)),
+    semMeio: somar(rows.filter((r) => !r.meioPlanejado)),
     regras,
   }
 }

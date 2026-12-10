@@ -29,6 +29,8 @@ import { uploadWithProgress } from '@/lib/excel-import/upload-with-progress'
 import { errorInfo } from '@/lib/excel-import/error-codes'
 import { detectExcelType } from '@/lib/excel-import/magic-bytes'
 import { readJsonResponse } from '@/lib/http/safe-json'
+import { MeioNaLinha } from '@/components/contas-pagar/lei/MeioDaConta'
+import { ehMeio, type Meio } from '@/lib/contas-pagar/meio'
 
 interface Props {
   empresaId: string
@@ -98,6 +100,8 @@ interface ReviewRow {
   proposedCategoryName: string | null
   duplicateOf: string | null
   userDecision: string
+  /** ⭐ R159① — o meio que veio do arquivo (coluna declarada) ou null (a revisão pergunta) */
+  meio: string | null
 }
 
 interface SkippedRowDetail {
@@ -179,6 +183,8 @@ export function ImportExcelClient({ empresaId }: Props) {
   const [detect, setDetect] = useState<DetectResponse | null>(null)
   const [rows, setRows] = useState<ReviewRow[]>([])
   const [excluded, setExcluded] = useState<Set<string>>(new Set())
+  // ⭐ R159① — o meio escolhido na REVISÃO, por linha (vai no confirm como override; o do arquivo é o ponto de partida)
+  const [meios, setMeios] = useState<Record<string, Meio>>({})
   const [confirmResult, setConfirmResult] = useState<ConfirmResponse | null>(null)
   // Sprint 5.0.2.3 — UX do upload (progress bar real + retry visual)
   const [uploadPhase, setUploadPhase] = useState<UploadPhase>('idle')
@@ -316,10 +322,10 @@ export function ImportExcelClient({ empresaId }: Props) {
     if (!upload || busy) return
     setBusy(true)
     try {
-      const overrides = Array.from(excluded).map((rowId) => ({
-        rowId,
-        decision: 'EXCLUDE' as const,
-      }))
+      const overrides: Array<{ rowId: string; decision?: 'EXCLUDE'; meio?: Meio }> = [
+        ...Array.from(excluded).map((rowId) => ({ rowId, decision: 'EXCLUDE' as const })),
+        ...Object.entries(meios).filter(([rowId]) => !excluded.has(rowId)).map(([rowId, meio]) => ({ rowId, meio })),
+      ]
       const res = await fetch(
         `/api/empresas/${empresaId}/contas-pagar/import/${upload.batchId}/confirm`,
         {
@@ -503,6 +509,7 @@ export function ImportExcelClient({ empresaId }: Props) {
                 <th className="text-left px-3 py-2 font-medium">Categoria</th>
                 <th className="text-left px-3 py-2 font-medium">Vencimento</th>
                 <th className="text-left px-3 py-2 font-medium">Pagamento</th>
+                <th className="text-left px-3 py-2 font-medium">Meio</th>
                 <th className="text-right px-3 py-2 font-medium">Valor</th>
                 <th className="text-left px-3 py-2 font-medium">Status</th>
               </tr>
@@ -578,6 +585,10 @@ export function ImportExcelClient({ empresaId }: Props) {
                     </td>
                     <td className="px-3 py-2 text-xs text-muted-foreground">
                       {r.pagamento ? formatDate(r.pagamento) : '—'}
+                    </td>
+                    <td className="px-3 py-2" data-meio-da-revisao={r.id}>
+                      <MeioNaLinha meio={meios[r.id] ?? (ehMeio(r.meio) ? r.meio : null)} fato={false}
+                        onEscolher={(m) => setMeios((x) => ({ ...x, [r.id]: m }))} testid={`revisao-meio-${r.id}`} />
                     </td>
                     <td className="px-3 py-2 text-right font-mono tabular-nums">
                       {formatBRL(r.valor)}

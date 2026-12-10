@@ -16,6 +16,7 @@
 // pra auditoria.
 
 import { categoriaPelaRegra } from '@/lib/contas-pagar/regra-do-fornecedor'
+import { meioPelaRegra, MEIOS } from '@/lib/contas-pagar/meio'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/db'
@@ -38,6 +39,8 @@ const schema = z.object({
       rawDescricao: z.string().max(500).optional().nullable(),
       favorecidoType: z.enum(['SUPPLIER', 'EMPLOYEE', 'ORGAO_PUBLICO']).optional(),
       categoryId: z.string().cuid().optional().nullable(),
+      /** ⭐ R159① — o meio da linha decidido na revisão */
+      meio: z.enum(MEIOS).optional().nullable(),
     })
     .optional(),
 })
@@ -198,6 +201,7 @@ export async function POST(request: NextRequest, { params }: Params) {
           data: {
             // ⭐ R157③ — a regra por fornecedor (porta única) quando a linha não trouxe categoria
             categoryId: await categoriaPelaRegra(tx, supplierId, categoryId),
+            ...(await meioPelaRegra(tx, supplierId, input.action === 'IMPORT_EDITED' && overrides.meio !== undefined ? overrides.meio : row.meio)),
             supplierId,
             employeeId,
             date: txDate,

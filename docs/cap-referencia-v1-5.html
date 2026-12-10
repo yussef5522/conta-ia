@@ -1,5 +1,5 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
-<title>CONTAS A PAGAR (a mesa viva) — referência v1.4 APROVADA</title>
+<title>CONTAS A PAGAR (a mesa viva) — referência v1.5 APROVADA</title>
 <!--
 ═══════════════════════════════════════════════════════════════════
 CONTAS A PAGAR — ARQUIVO-LEI v1 · 09/12/2026
@@ -85,6 +85,48 @@ BASE REAL ATUALIZADA para 10/12 13:45 (prints da tela real no ar +
 derivações ao centavo — ver bloco V14 do spec).
 v1.4 APROVADA pelo dono em 10/12/2026 13:52 ("ok vamos fazer") —
 R153 ⑤ + morte do TAMBÉM VENCE aqui + PELE ④ valem como lei.
+
+═══ EMENDA v1.5 — pedido do dono (10/12/2026 13:55) ═══
+"Na hora que as notas entram no contas a pagar ou recebimento, o
+sistema SABE ou PERGUNTA como vamos pagar — boleto, pix, dinheiro,
+cartão — pra depois eu VER o que é cada um e FILTRAR só boleto, só
+pix e assim." Pesquisa (citada no chat): QuickBooks = método
+decidido na entrada + preferência por fornecedor; NetSuite Brasil =
+transferência/PIX/boleto na própria conta, preferência do fornecedor
+com chave Pix, boleto com código de barras; Sage Intacct = método
+também é FILTRO. Nasce a R159.
+v1.5 APROVADA pelo dono em 10/12/2026 14:17 ("vamos fazer") —
+R159 vale como lei. O sprint v1.4 já estava no ar quando esta
+emenda nasceu; o sprint v1.5 implementa só a R159.
+
+R159 — O MEIO DA CONTA (como vamos pagar).
+  ① Toda conta NASCE com o meio: boleto · pix · dinheiro · cartão.
+    Onde nasce, pergunta-se: nova avulsa (campo no formulário),
+    importação (coluna do arquivo quando houver + passo de revisão),
+    folha (1 pergunta pro lote), recorrência (herda da regra).
+  ② O sistema SABE só com base (lei do fato): REGRA POR FORNECEDOR
+    — mesma mecânica da categoria (R157): ao definir, oferece
+    "aplicar às outras N" e "lembrar pras próximas", com rastro,
+    desfazer, e NUNCA sozinha na primeira vez; SUGESTÃO só com
+    história do fornecedor, marcada como sugestão. Sem base →
+    campo "meio ⌄" na linha — NUNCA se inventa.
+  ③ NA TELA: chip de meio em cada linha (cores com significado,
+    tokens --pm-*: boleto azul-índigo · pix teal · dinheiro verde ·
+    cartão violeta · sem meio âmbar ⚠); faixa COMO VAMOS PAGAR com
+    os números por meio (zero também é número, R152) e porta
+    "definir →"; FILTRO por meio na mesa (só boleto, só pix…); o
+    VARRER ganha a coluna de meio — categoria + meio na MESMA
+    passada.
+  ④ O REALIZADO confirma: paga no caixa/cofre = DINHEIRO (fato,
+    automático — as 24 de dez · 12.165,37 já nascem assim); paga
+    por banco mantém o planejado, editável na conciliação.
+  ⑤ ESTADO INICIAL HONESTO: hoje NENHUMA aberta tem meio — a faixa
+    nasce "sem meio · 90 · 163.317,55 ⚠" e os 4 meios em R$ 0,00 ·
+    0; os números crescem conforme o dono define e as regras
+    lembram. Nada pré-preenchido sem clique.
+  ⑥ RECEBIMENTO: o mesmo conceito vale quando a nota entra do lado
+    de receber — FICHADO para a campanha daquela tela (fora deste
+    sprint).
 
 R153 ⑤ — A COR DESTACA, A ALTURA OBEDECE (emenda v1.4).
   A coluna VENCIDAS entra NA MESMA régua proporcional dos dias
@@ -392,6 +434,12 @@ body::before{content:'';position:absolute;top:0;left:0;right:0;height:168px;z-in
 .gh{font-size:10.5px;font-weight:800;letter-spacing:.05em}
 .gh td{padding:8px}
 .gh.h td{background:#FDF3DD;color:#8A5A10}.gh.a td{background:#E9EBFC;color:#3730A3}.gh.p td{background:#E3F4EC;color:#0B6B4C}
+.pm{font-size:9.5px;font-weight:800;border-radius:999px;padding:3px 9px}
+.pm.bol{background:#E3EAFD;color:#1D4ED8}.pm.pix{background:#D9F2EF;color:#0F766E}
+.pm.din{background:#E0F5EA;color:#0B7A55}.pm.car{background:#F0E9FD;color:#6D28D9}
+.pm.sem{background:var(--ambbg);color:var(--amb)}
+.pmbox{border:1px solid var(--line);border-radius:13px;padding:10px 13px;cursor:pointer}
+.pmbox .av{font-size:17px;font-weight:800;margin-top:2px}
 .varrer{border:1.5px solid #F1DCAE;background:linear-gradient(135deg,#FFFDF7,#FDF6E7)}
 .vr-l{display:flex;gap:10px;align-items:center;font-size:12px;font-weight:800;padding:8px 2px;border-top:1px dashed #EFDFC0}
 .vr-l:first-of-type{border-top:0}
@@ -431,7 +479,7 @@ body::before{content:'';position:absolute;top:0;left:0;right:0;height:168px;z-in
 }
 </style></head><body><div class="wrap num">
 
-<div class="vband"><span class="vpill">CONTAS A PAGAR — REFERÊNCIA V1.4</span><span class="amo">base: dossiê 09/12 + tela real 10/12 13:45 · caçula mix · zero é número</span></div>
+<div class="vband"><span class="vpill">CONTAS A PAGAR — REFERÊNCIA V1.5</span><span class="amo">base: dossiê 09/12 + tela real 10/12 13:45 · caçula mix · zero é número</span></div>
 
 <div class="kgrid" style="grid-template-columns:1.18fr 1.14fr 1.42fr 1fr">
   <div class="k big rosv"><div class="kl">VENCIDAS · ATÉ 09/12</div><div class="kv">R$ 1.202,98</div>
@@ -485,11 +533,22 @@ body::before{content:'';position:absolute;top:0;left:0;right:0;height:168px;z-in
   </div>
 </div>
 
+<div class="card">
+  <div style="display:flex;gap:10px;align-items:center"><span class="bl">COMO VAMOS PAGAR · AS 90 ABERTAS</span><span class="inf">ⓘ</span><span style="flex:1"></span><span class="lg" style="background:var(--verbg);color:#0B7A55"><i style="background:#0E9F6E"></i>pagas no caixa dez = dinheiro ✓ · 24 · 12.165,37</span></div>
+  <div class="agrid" style="grid-template-columns:1.5fr 1fr 1fr 1fr 1fr">
+    <div class="pmbox" style="border-color:#F1DCAE;background:linear-gradient(135deg,#FFFDF7,#FDF6E7)"><span class="pm sem">sem meio ⚠</span><div class="av" style="color:var(--amb)">163.317,55</div><div class="an">90 contas · definir →</div></div>
+    <div class="pmbox"><span class="pm bol">boleto</span><div class="av">R$ 0,00</div><div class="an">0 contas</div></div>
+    <div class="pmbox"><span class="pm pix">pix</span><div class="av">R$ 0,00</div><div class="an">0 contas</div></div>
+    <div class="pmbox"><span class="pm din">dinheiro</span><div class="av">R$ 0,00</div><div class="an">0 contas</div></div>
+    <div class="pmbox"><span class="pm car">cartão</span><div class="av">R$ 0,00</div><div class="an">0 contas</div></div>
+  </div>
+</div>
+
 <div class="banner" style="cursor:pointer"><span class="bnum">62</span>62 contas sem categoria · R$ 117.476,84 · maior: BOX PAPER 5.975,72<span style="flex:1"></span><span style="color:var(--amb)">varrer as 62 →</span></div>
 
 <div class="card varrer num">
   <div style="display:flex;gap:10px;align-items:center"><span class="bl" style="color:#8A5A10">VARRER · 62 SEM NOME</span><span class="inf">ⓘ</span><span style="flex:1"></span><span class="amo">restam · 62</span><span style="font-size:10px;color:var(--ink3);font-weight:800;cursor:pointer">fechar ×</span></div>
-  <div class="vr-l">BOX PAPER EMBALAGENS LTDA · ter 15/12<span style="flex:1"></span><span class="sel">escolher categoria ⌄</span><span class="sel" style="background:var(--indbg);color:#3730A3;border-color:#D4D9F7">+ aplicar às 3 do BOX PAPER</span><b>5.975,71</b></div>
+  <div class="vr-l">BOX PAPER EMBALAGENS LTDA · ter 15/12<span style="flex:1"></span><span class="sel">escolher categoria ⌄</span><span class="sel">meio ⌄</span><span class="sel" style="background:var(--indbg);color:#3730A3;border-color:#D4D9F7">+ aplicar às 3 do BOX PAPER</span><b>5.975,71</b></div>
   <div class="vr-l">"fgts" · sem fornecedor <span class="chip-dar">dar fornecedor ⚠</span><span style="flex:1"></span><span class="sel">escolher categoria ⌄</span><b>10.156,55</b></div>
   <div class="vr-l">MOINHO DO NORDESTE SA · sex 18/12<span style="flex:1"></span><span class="sel">escolher categoria ⌄</span><span class="sel" style="background:var(--indbg);color:#3730A3;border-color:#D4D9F7">+ lembrar p/ as próximas</span><b>3.718,00</b></div>
 </div>
@@ -498,21 +557,21 @@ body::before{content:'';position:absolute;top:0;left:0;right:0;height:168px;z-in
   <div class="chips">
     <span class="chip on">Todas</span><span class="chip">Vencidas 0</span><span class="chip">Hoje 2</span><span class="chip">A vencer 88</span><span class="chip">Pagas no mês 142</span>
     <span class="busca">⌕ nome, valor, vencimento, nº da nota</span>
-    <span class="chip">todas as datas · hoje · 7d ⌄</span><span class="chip">Pendentes ⌄</span><span class="chip">mais ⌄</span><span class="chip">+ abrir grupos</span>
+    <span class="chip">todas as datas · hoje · 7d ⌄</span><span class="chip">meio: todos ⌄</span><span class="chip">Pendentes ⌄</span><span class="chip">mais ⌄</span><span class="chip">+ abrir grupos</span>
   </div>
   <div style="display:flex;gap:10px;align-items:center;margin-top:12px"><span class="bl" style="font-size:12px;color:var(--ink)">AS CONTAS · 232 · R$ 317.129,89</span><span style="flex:1"></span><span class="amo" style="background:var(--verbg);color:#0B7A55">abertas 163.317,55 + pagas 153.812,34 · Σ confere ✓</span></div>
   <table class="mt">
     <tr><th></th><th>STATUS</th><th>VENCE</th><th>FAVORECIDO · DESCRIÇÃO</th><th>PAGAMENTO</th><th>CATEGORIA</th><th>CONTA DE SAÍDA</th><th style="text-align:right">VALOR</th><th></th></tr>
     <tr class="gh h"><td>◯</td><td colspan="7">VENCE HOJE · 2 · 1.202,98 · qua 09/12</td><td></td></tr>
-    <tr class="lh"><td>◯</td><td><span class="st h">HOJE</span></td><td>qua 09</td><td class="fav">ABATEDOURO GALLAS LTDA</td><td>aberta</td><td>—</td><td>—</td><td class="r">1.002,98</td><td><span class="act verde">✓ paga</span> <span class="act">⌕</span> <span class="act">✎</span> <span class="act">⋯</span></td></tr>
+    <tr class="lh"><td>◯</td><td><span class="st h">HOJE</span></td><td>qua 09</td><td class="fav">ABATEDOURO GALLAS LTDA</td><td>aberta · <span class="pm sem">meio ⌄</span></td><td>—</td><td>—</td><td class="r">1.002,98</td><td><span class="act verde">✓ paga</span> <span class="act">⌕</span> <span class="act">✎</span> <span class="act">⋯</span></td></tr>
     <tr class="lh"><td>◯</td><td><span class="st h">HOJE</span></td><td>qua 09</td><td class="fav">"manutenção" <span class="chip-dar">dar nome ⌄</span></td><td>aberta</td><td><span class="chip-dar">dar nome ⌄</span></td><td>—</td><td class="r">200,00</td><td><span class="act verde">✓ paga</span> <span class="act">⌕</span> <span class="act">✎</span> <span class="act">⋯</span></td></tr>
     <tr class="gh a"><td>◯</td><td colspan="7">A VENCER · 88 · 162.114,57 · a partir de amanhã</td><td></td></tr>
-    <tr class="la"><td>◯</td><td><span class="st a">ABERTA</span></td><td>sex 11</td><td class="fav">FOCATTO DISTRIBUIDORA</td><td>aberta</td><td><span class="chip-dar">dar nome ⌄</span></td><td>—</td><td class="r">3.552,00</td><td><span class="act verde">✓ paga</span> <span class="act">⌕</span> <span class="act">✎</span> <span class="act">⋯</span></td></tr>
+    <tr class="la"><td>◯</td><td><span class="st a">ABERTA</span></td><td>sex 11</td><td class="fav">FOCATTO DISTRIBUIDORA</td><td>aberta · <span class="pm sem">meio ⌄</span></td><td><span class="chip-dar">dar nome ⌄</span></td><td>—</td><td class="r">3.552,00</td><td><span class="act verde">✓ paga</span> <span class="act">⌕</span> <span class="act">✎</span> <span class="act">⋯</span></td></tr>
     <tr class="la"><td>◯</td><td><span class="st a">ABERTA</span></td><td>seg 14</td><td class="fav">SPAL IND. BRAS. DE BEBIDAS</td><td>aberta</td><td><span class="chip-dar">dar nome ⌄</span></td><td>—</td><td class="r">4.552,68</td><td><span class="act verde">✓ paga</span> <span class="act">⌕</span> <span class="act">✎</span> <span class="act">⋯</span></td></tr>
     <tr class="la"><td>◯</td><td><span class="st a">ABERTA</span></td><td>ter 15</td><td class="fav">BOX PAPER EMBALAGENS LTDA</td><td>aberta</td><td><span class="chip-dar">dar nome ⌄</span></td><td>—</td><td class="r">5.975,71</td><td><span class="act verde">✓ paga</span> <span class="act">⌕</span> <span class="act">✎</span> <span class="act">⋯</span></td></tr>
     <tr class="la"><td>◯</td><td><span class="st a">ABERTA</span></td><td>qua 16</td><td class="fav">DOCEOLI ALIMENTOS LTDA</td><td>aberta</td><td><span class="chip-dar">dar nome ⌄</span></td><td>—</td><td class="r">5.070,72</td><td><span class="act verde">✓ paga</span> <span class="act">⌕</span> <span class="act">✎</span> <span class="act">⋯</span></td></tr>
     <tr class="gh p"><td>◯</td><td colspan="7">PAGAS · DEZEMBRO · 142 · 153.812,34 · banco 118 ✓ · caixa 24 ✓ · aguardando extrato 0</td><td></td></tr>
-    <tr class="lp"><td>◯</td><td><span class="st p">NO CAIXA ✓</span></td><td>seg 07</td><td class="fav">C. (pessoa física)</td><td>07/12 · cofre</td><td>—</td><td>caixa loja/cofre</td><td class="r">3.777,40</td><td><span class="act">hist.</span> <span class="act">⧉</span> <span class="act">⋯</span></td></tr>
+    <tr class="lp"><td>◯</td><td><span class="st p">NO CAIXA ✓</span></td><td>seg 07</td><td class="fav">C. (pessoa física)</td><td>07/12 · cofre · <span class="pm din">dinheiro ✓</span></td><td>—</td><td>caixa loja/cofre</td><td class="r">3.777,40</td><td><span class="act">hist.</span> <span class="act">⧉</span> <span class="act">⋯</span></td></tr>
   </table>
 </div>
 
@@ -714,6 +773,23 @@ const V14 = {vencidas:{total:1202.98,n:2,abatedouro:1002.98,manutencao:200.00,de
  totalAberto:163317.55, nAberto:90,
  vencidasNaRegua:'altura ∝ valor, igual aos dias; destaque é a LISTRA, nunca o tamanho',
  domingoZero:'mostra "0" sem barra', deOutrasTelasMorreAqui:'ponte → fluxo de caixa', cardsBig:3};
+
+/* EMENDA v1.5 */
+const R159 = {meios:['boleto','pix','dinheiro','cartão'],
+ nasceComPergunta:['nova avulsa','importação (coluna + revisão)','folha (1× pro lote)','recorrência (herda)'],
+ sabeSoComBase:'regra por fornecedor (R157: aplicar às N + lembrar, rastro, desfazer, NUNCA sozinha) + sugestão só com história',
+ nuncaInventa:true, filtroNaMesa:true, varrerGanhaMeio:'categoria + meio na MESMA passada',
+ caixaEDinheiroFato:{n:24,total:12165.37}, estadoInicial:{semMeio:{n:90,total:163317.55}, cadaMeioZerado:'R$ 0,00 · 0'},
+ recebimentoFichado:'mesmo conceito, campanha da tela de receber'};
+
+ok('P19 R159: 4 meios (boleto·pix·dinheiro·cartão) nascem na ENTRADA da conta (avulsa·import·folha·recorrência); sabe só com base (regra por fornecedor + sugestão com história, nunca sozinha, nunca inventa); chip por linha + faixa COMO VAMOS PAGAR + FILTRO na mesa + varrer com meio na mesma passada; estado inicial honesto: sem meio 90 · 163.317,55 ⚠ e os 4 meios R$ 0,00 · 0; pagas no caixa = dinheiro FATO (24 · 12.165,37 = P4); recebimento fichado',
+ R159.meios.length===4 && R159.nasceComPergunta.length===4
+ && R159.sabeSoComBase.includes('NUNCA sozinha') && R159.nuncaInventa
+ && R159.filtroNaMesa && R159.varrerGanhaMeio.includes('MESMA passada')
+ && R159.caixaEDinheiroFato.total===OURO.pagas.caixa.total
+ && R159.estadoInicial.semMeio.total===OURO.abertas.total
+ && R159.estadoInicial.semMeio.n===OURO.abertas.n
+ && R159.estadoInicial.cadaMeioZerado.includes('R$ 0,00'));
 
 ok('P18 EMENDA v1.4: vencidas 1.002,98 + 200,00 = 1.202,98 · 2 (as mesmas de qua 09, não pagas); vencidas + hoje 13.879,05 + a vencer 148.235,52 = 163.317,55 AO CENTAVO (2+11+77 = 90); semana sex→qua decomposta ao centavo (qua 16 derivado 13.345,85); as 5 peças (vencidas · hoje · semana · qui17→qua23 42.197,32 · além 61.154,75) fecham 163.317,55 e 90 contas; VENCIDAS NA RÉGUA proporcional (1.203 baixinha, listra destaca); dom 20 = "0" sem barra; DeOutrasTelas morre aqui com ponte pro fluxo; 3 cards de aberto BIG com dado vivo',
  (()=>{const w=V14;

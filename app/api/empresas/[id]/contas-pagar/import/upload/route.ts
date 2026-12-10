@@ -11,6 +11,7 @@
 //
 // Idempotência: fileHash unique por empresa.
 
+import { colunaDoMeio, meioDoTexto } from '@/lib/contas-pagar/meio-do-arquivo'
 import { NextRequest, NextResponse } from 'next/server'
 import { createHash } from 'node:crypto'
 import { prisma } from '@/lib/db'
@@ -387,6 +388,8 @@ export async function POST(request: NextRequest, { params }: Params) {
             rawValorBaixa: null,
             rawNota: r.rawNota,
             rawStatus: r.rawStatus,
+            // ⭐ R159① — o formato Caçula já traz FORMA DE PAGAMENTO: vira meio só se o texto É um dos 4
+            meio: meioDoTexto(r.rawFormaPagamento),
             valor: valorPos,
             vencimento: r.vencimento,
             pagamento: r.pagamento,
@@ -440,6 +443,8 @@ export async function POST(request: NextRequest, { params }: Params) {
             rawValorBaixa,
             rawNota: pickStr(cells, mapping.fields.nota),
             rawStatus: pickStr(cells, mapping.fields.status),
+            // ⭐ R159① — coluna de meio achada pelo NOME do cabeçalho (determinístico); sem coluna → null (revisão pergunta)
+            meio: colunaDoMeio(parsed.headers) == null ? null : meioDoTexto(cells[colunaDoMeio(parsed.headers)!]),
             valor,
             vencimento,
             pagamento,

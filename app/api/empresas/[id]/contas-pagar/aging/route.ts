@@ -14,6 +14,7 @@ import { computeAging } from '@/lib/contas-pagar/aging'
 import { whereDoStatus } from '@/lib/contas-pagar/escopo'
 import { lerQuandoVence, whereDasAbertasDosCards } from '@/lib/contas-pagar/quando-vence'
 import { lerPorFornecedor } from '@/lib/contas-pagar/por-fornecedor'
+import { lerComoVamosPagar } from '@/lib/contas-pagar/como-vamos-pagar'
 import { diaEmBrasilia } from '@/lib/datas/relogio-de-brasilia'
 
 interface Params {
@@ -33,7 +34,7 @@ export async function GET(request: NextRequest, { params }: Params) {
     const mes = request.nextUrl.searchParams.get('mes') ?? hoje.slice(0, 7)
     if (!/^\d{4}-\d{2}$/.test(mes)) return NextResponse.json({ erro: 'mes inválido', code: 'MES' }, { status: 400 })
 
-    const [quandoVence, porFornecedor, vencidas] = await Promise.all([
+    const [quandoVence, porFornecedor, vencidas, comoVamosPagar] = await Promise.all([
       lerQuandoVence(prisma, empresaId, hoje),
       lerPorFornecedor(prisma, empresaId, mes, now),
       // o aging legado: as VENCIDAS da régua dos cards (o mesmo `whereDoStatus('VENCIDA')`)
@@ -42,9 +43,11 @@ export async function GET(request: NextRequest, { params }: Params) {
         select: { status: true, dueDate: true, paymentDate: true, amount: true },
         take: 10_000,
       }),
+      // ⭐ R159③ — a faixa COMO VAMOS PAGAR (as abertas da régua dos cards + o fato das pagas no caixa do mês)
+      lerComoVamosPagar(prisma, empresaId, mes, now),
     ])
 
-    return NextResponse.json({ quandoVence, porFornecedor, mes, aging: computeAging(vencidas, now), computedAt: now.toISOString() })
+    return NextResponse.json({ quandoVence, porFornecedor, comoVamosPagar, mes, aging: computeAging(vencidas, now), computedAt: now.toISOString() })
   } catch (error) {
     return handleApiError(error)
   }

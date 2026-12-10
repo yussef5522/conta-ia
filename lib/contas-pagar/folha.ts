@@ -8,6 +8,7 @@
  * ⛔ Nunca duplica: mesmo funcionário + mesmo vencimento já lançado é recusado na prévia.
  * ⛔ A folha antiga não é reprocessada (passado não se reprocessa) — a repetição só LÊ nome e valor.
  */
+import { ehMeio, type Meio } from './meio'
 import type { PrismaClient } from '@prisma/client'
 import type { AuthContext } from '@/lib/auth/rbac'
 import { logAudit } from '@/lib/audit'
@@ -81,7 +82,8 @@ export async function previaDaFolha(
   }
 }
 
-export interface LancarFolhaInput { companyId: string; categoryId: string; vencimento: Date; mes: string; itens: Array<{ nome: string; valor: number }> }
+/** ⭐ R159① — `meio`: UMA pergunta pro lote inteiro (null = sem meio; nunca default) */
+export interface LancarFolhaInput { companyId: string; categoryId: string; vencimento: Date; mes: string; itens: Array<{ nome: string; valor: number }>; meio?: Meio | null }
 
 /** ⭐ lança as N de uma vez, cada uma ligada ao funcionário — ÁTOMO: ou todas, ou nenhuma */
 export async function lancarFolha(db: PrismaClient, ctx: AuthContext, input: LancarFolhaInput): Promise<{ criadas: number; funcionariosNovos: number; total: number; loteId: string }> {
@@ -114,12 +116,13 @@ export async function lancarFolha(db: PrismaClient, ctx: AuthContext, input: Lan
           date: input.vencimento, dueDate: input.vencimento, competenceDate: input.vencimento,
           lifecycle: 'PAYABLE', status: 'PENDING', origin: 'MANUAL',
           categoryId: input.categoryId, employeeId,
+          meioPlanejado: ehMeio(input.meio) ? input.meio : null,
           notes: `folha em lote ${input.mes}`,
         },
         select: { id: true },
       })
       criadas.push(t.id)
-      await logAudit(ctx, { action: 'CREATE', entityType: 'Transaction', entityId: t.id, metadata: { gesto: 'FOLHA_EM_LOTE', loteId, mes: input.mes, valor: i.valor } }, trx)
+      await logAudit(ctx, { action: 'CREATE', entityType: 'Transaction', entityId: t.id, metadata: { gesto: 'FOLHA_EM_LOTE', loteId, mes: input.mes, valor: i.valor, meio: ehMeio(input.meio) ? input.meio : null } }, trx)
     }
     return { criadas: criadas.length, funcionariosNovos: novos, total: r2(itens.reduce((s, i) => s + i.valor, 0)), loteId }
   })

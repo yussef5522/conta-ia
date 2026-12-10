@@ -8,6 +8,7 @@
  * ⛔ As abas soltas do topo MORRERAM (viraram este segmentado); o "+ Nova" delas também (a função
  * vive no "+ Nova conta"). O "A vencer 7d" vive como o atalho "7d" — a MESMA porta da visão antiga.
  */
+import { FILTROS_DE_MEIO, ROTULO_DO_MEIO, type FiltroDeMeio } from '@/lib/contas-pagar/meio'
 import { useState } from 'react'
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover'
 import {
@@ -23,6 +24,7 @@ const brl = (n: number) => `R$ ${n.toLocaleString('pt-BR', { minimumFractionDigi
 const br = (iso: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '')
 
 export type StatusDoFiltro = 'TODOS' | 'PENDING' | 'RECONCILED' | 'IGNORED'
+const ROTULO_DO_FILTRO_DE_MEIO: Record<FiltroDeMeio, string> = { ...ROTULO_DO_MEIO, sem: 'sem meio' }
 const ROTULO_STATUS: Record<StatusDoFiltro, string> = { PENDING: 'Pendentes', RECONCILED: ROTULO_PAGAS, IGNORED: 'Ignoradas', TODOS: 'Todos os status' }
 
 export interface FiltroDaMesaProps {
@@ -39,6 +41,9 @@ export interface FiltroDaMesaProps {
   /** sob a aba PAGAS o controle pergunta o RECORTE (todas · conciliadas · no caixa · aguardando — R156) */
   recorte?: EscopoDaLista
   onRecorte: (e: EscopoDaLista) => void
+  /** ⭐ R159③ — o FILTRO por meio (só boleto, só pix…; "sem meio" também) */
+  meio?: FiltroDeMeio
+  onMeio: (m: FiltroDeMeio | undefined) => void
   visoes: CustomSavedView[]
   visaoAtiva: string | null
   onVisao: (v: CustomSavedView) => void
@@ -110,6 +115,19 @@ export function FiltroDaMesa(p: FiltroDaMesaProps) {
           <div className="mt-2 text-[11px]" style={{ color: PELE_CONTAS.ink3 }}>o período recorta pelo vencimento</div>
         </PopoverContent>
       </Popover>
+
+      {/* ⭐ R159③ — meio: todos ⌄ (a régua é a da linha: paga no caixa = dinheiro) */}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button type="button" className={sel} style={{ background: LINHA.mesa, color: PELE_CONTAS.ink2 }} data-testid="filter-meio">
+            meio: <b style={{ color: PELE_CONTAS.ink }}>{p.meio ? ROTULO_DO_FILTRO_DE_MEIO[p.meio] : 'todos'}</b> ⌄
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          <DropdownMenuItem onSelect={() => p.onMeio(undefined)}>todos</DropdownMenuItem>
+          {FILTROS_DE_MEIO.map((m) => <DropdownMenuItem key={m} onSelect={() => p.onMeio(m)} data-filtro-meio={m}>{ROTULO_DO_FILTRO_DE_MEIO[m]}</DropdownMenuItem>)}
+        </DropdownMenuContent>
+      </DropdownMenu>
 
       {/* status — e, sob PAGAS, o recorte */}
       <DropdownMenu>

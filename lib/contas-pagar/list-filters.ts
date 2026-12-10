@@ -7,6 +7,7 @@
 import { orDaBusca } from './busca'
 import { z } from 'zod'
 import { whereDoStatus } from './escopo'
+import { FILTROS_DE_MEIO, whereDoMeio } from './meio'
 import { FAIXAS_LEGADAS, type FaixaLegada } from './faixa-legada'
 import type { EscopoEmAberto } from './rotulo-do-tempo'
 
@@ -106,6 +107,8 @@ export const listPayableSchema = z.object({
    * quem quer o recorte escolhe no dropdown.
    */
   escopo: z.enum(['VENCIDA', 'VENCE_HOJE', 'A_PAGAR', 'PAGA', 'PAGA_CONCILIADA', 'PAGA_NO_CAIXA', 'PAGA_AGUARDANDO', 'PAGA_SEM_VINCULO']).optional(),
+  /** ⭐ R159③ — o FILTRO por meio (boleto · pix · dinheiro · cartão · sem). Régua = `whereDoMeio` (paga no caixa = dinheiro). */
+  meio: z.enum(FILTROS_DE_MEIO).optional(),
   /**
    * ⚠️ **LEGADO (21/10 → 23/10)** — os chips de faixa morreram e o cartão «A VENCER» voltou.
    * O parâmetro sobrevive **só pra link velho não quebrar**, traduzido em
@@ -298,6 +301,11 @@ export function buildPayableListWhere(
     if (escopoDaFaixa) {
       ;(where.AND as Array<Record<string, unknown>>).push(whereDoStatus(escopoDaFaixa, now))
     }
+  }
+
+  // ⭐ R159③ — o meio entra no AND (nunca por spread: o fragmento tem OR/NOT próprios)
+  if (input.meio) {
+    ;(where.AND as Array<Record<string, unknown>>).push(whereDoMeio(input.meio) as Record<string, unknown>)
   }
 
   // Período no campo escolhido

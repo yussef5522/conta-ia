@@ -14,6 +14,8 @@ import { PELE_CONTAS, CHIP_DE_ORIGEM, PECAS, BARRA_DA_SELECAO } from '@/lib/cont
 import type { PreviaDaFolha } from '@/lib/contas-pagar/folha'
 import type { AtoDaHistoria } from '@/lib/contas-pagar/historia'
 import { diaEmBrasilia } from '@/lib/datas/relogio-de-brasilia'
+import type { Meio } from '@/lib/contas-pagar/meio'
+import { EscolhaDoMeio } from './MeioDaConta'
 
 const fmt = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
@@ -44,6 +46,8 @@ export function FolhaEmLote({ empresaId, categorias, aberta, onAberta, onLancou 
   const [previa, setPrevia] = useState<PreviaDaFolha | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
+  // ⭐ R159① — UMA pergunta pro lote inteiro: como vamos pagar a folha (null = sem meio; nunca default)
+  const [meio, setMeio] = useState<Meio | null>(null)
   useEffect(() => { if (!categoryId && catSalario) setCategoryId(catSalario) }, [catSalario, categoryId])
 
   const post = async <T,>(corpo: Record<string, unknown>) => fetchComTimeout<T>(`/api/empresas/${empresaId}/contas-pagar/folha`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) })
@@ -59,7 +63,7 @@ export function FolhaEmLote({ empresaId, categorias, aberta, onAberta, onLancou 
     if (!previa) return
     setOcupado(true)
     const itens = previa.itens.filter((i) => !i.jaLancada).map((i) => ({ nome: i.nome, valor: i.valor }))
-    const r = await post<{ criadas: number; total: number }>({ acao: 'lancar', categoryId, vencimento: venc, mes: venc.slice(0, 7), itens })
+    const r = await post<{ criadas: number; total: number }>({ acao: 'lancar', categoryId, vencimento: venc, mes: venc.slice(0, 7), itens, meio })
     setOcupado(false)
     if (r.ok && r.data) { setMsg(`✓ ${r.data.criadas} contas lançadas · R$ ${fmt(r.data.total)}`); setPrevia(null); onLancou() } else setMsg(r.erro ?? 'não lançou')
   }
@@ -100,6 +104,10 @@ export function FolhaEmLote({ empresaId, categorias, aberta, onAberta, onLancou 
                     <b>{fmt(i.valor)}</b>
                   </div>
                 ))}
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-2" data-meio-da-folha>
+                <span className="text-[10px] font-extrabold tracking-[.06em]" style={{ color: PELE_CONTAS.ink3 }}>COMO VAMOS PAGAR O LOTE</span>
+                <EscolhaDoMeio valor={meio} onEscolher={setMeio} testid="meio-da-folha" />
               </div>
               <div className="mt-2 flex items-center gap-2">
                 <b className="tabular-nums">{previa.itens.length - previa.repetidas} contas · R$ {fmt(previa.total)}</b>

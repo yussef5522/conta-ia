@@ -1,5 +1,6 @@
 // Sprint 4.0.1.a — Validações de Contas a Pagar/Receber + Customer.
 
+import { MEIOS } from '@/lib/contas-pagar/meio'
 import { z } from 'zod'
 
 // Customer (cliente) — espelha fornecedor schema.
@@ -42,6 +43,8 @@ export const contaAPagarCreateSchema = z.object({
   // Sprint Fix-Caixa-Vinculo (08/06/2026): se informado + bankAccountId,
   // "lança já paga" — cria EFFECTED em vez de PAYABLE + atualiza saldo.
   paymentDate: z.coerce.date().optional().nullable(),
+  // ⭐ R159① (10/12) — "como vamos pagar": boleto · pix · dinheiro · cartao; vazio = a regra decide (ou sem meio)
+  meioPlanejado: z.enum(MEIOS).optional().nullable(),
 })
 
 export type ContaAPagarCreateInput = z.infer<typeof contaAPagarCreateSchema>
