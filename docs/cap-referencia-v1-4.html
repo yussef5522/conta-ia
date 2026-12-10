@@ -1,5 +1,5 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
-<title>CONTAS A PAGAR (a mesa viva) — referência v1.3 APROVADA</title>
+<title>CONTAS A PAGAR (a mesa viva) — referência v1.4 APROVADA</title>
 <!--
 ═══════════════════════════════════════════════════════════════════
 CONTAS A PAGAR — ARQUIVO-LEI v1 · 09/12/2026
@@ -67,8 +67,49 @@ vê; GIF gravado no chat) — o <script> de movimento vem ANTES do
 spec e é parte da lei.
 v1.2 passou no pente de 20:54 (a pancada pediu só o movimento) e a
 v1.3 foi APROVADA pelo dono em 09/12/2026 20:58 ("vamos fazer") —
-R152 a R158 valem como lei, com as emendas v1.1/v1.2/v1.3 por cima
-da v1. O sprint implementa o pacote inteiro.
+R152 a R158 valem como lei. SPRINT v1.3 NO AR (commits 83f85b90 +
+10ad602a, 10 provas, 10/12).
+
+═══ EMENDA v1.4 — pente do dono NA TELA REAL (10/12/2026 13:47) ═══
+Pancada 1: "o vermelho de 1.000 reais tá maior que o gráfico de 13
+mil — não faz sentido; gráfico tem que andar com número: 1.000
+tamanho ideal, 2.000 maior, 3.000 maior." → a coluna VENCIDAS saiu
+com altura de destaque fixa; vira R153 ⑤.
+Pancada 2: "essas contas de outras telas não precisa aparecer aqui
+— o lugar delas é no FLUXO DE CAIXA; não precisa todas as telas
+terem as mesmas informações. Foca contas a pagar, aproveita o
+espaço e melhora VENCIDAS, VENCE HOJE e A VENCER: deixa maior,
+destaca mais, dá vida." → TAMBÉM VENCE/DeOutrasTelas morre NESTA
+tela; cards de aberto crescem (PELE ④).
+BASE REAL ATUALIZADA para 10/12 13:45 (prints da tela real no ar +
+derivações ao centavo — ver bloco V14 do spec).
+v1.4 APROVADA pelo dono em 10/12/2026 13:52 ("ok vamos fazer") —
+R153 ⑤ + morte do TAMBÉM VENCE aqui + PELE ④ valem como lei.
+
+R153 ⑤ — A COR DESTACA, A ALTURA OBEDECE (emenda v1.4).
+  A coluna VENCIDAS entra NA MESMA régua proporcional dos dias
+  (altura ∝ valor, base zero, prova de pixel): 1.203 fica BAIXINHA
+  ao lado de 13.879 — o que a destaca é a listra rose + rótulo +
+  valor, nunca o tamanho. Dia de R$ 0 mostra "0" em cima SEM barra
+  (zero é número, R152). A única fora da régua segue sendo a coluna
+  agregada (tracejada, teto fixo, ⓘ "soma de N dias").
+
+MORTE DO "TAMBÉM VENCE" AQUI (emenda v1.4, ordem do dono).
+  A seção DeOutrasTelas (faturas + parcelas, leitura) SAI da tela
+  de Contas a Pagar: a casa dela é o FLUXO DE CAIXA (R147, o radar
+  de tudo). R95 não é ferida: a informação vive inteira no fluxo e
+  fica a PONTE — chip "tudo que vence → fluxo de caixa" no rodapé.
+  Cada tela com o seu assunto; nenhuma repete a outra.
+
+PELE ④ — OS 3 DE ABERTO CRESCEM (emenda v1.4).
+  VENCIDAS, VENCE HOJE e A VENCER ficam MAIORES (número 30px, hero
+  34px, altura 150px+) e DENSOS de dado vivo com o espaço ganho:
+  VENCIDAS rose vivo com as contas DENTRO (as 2 reais: ABATEDOURO
+  1.002,98 · "manutenção" 200,00) + "desde qua 09" + porta
+  "resolver →" (abre o painel); VENCE HOJE âmbar com "amanhã · sex
+  11 · 7.268,36" (planejamento vivo); A VENCER hero com pill da
+  semana + pico visível. PAGAS segue na régua normal (nada perde).
+  Zero frase — só rótulo · dado · porta.
 
 R158 — A LEI DO MOVIMENTO (vida com contenção, padrão
 Linear/Stripe; movimento explica hierarquia, nunca vira fogos).
@@ -274,6 +315,12 @@ body::before{content:'';position:absolute;top:0;left:0;right:0;height:168px;z-in
 .k .kv{font-size:26px;font-weight:800;letter-spacing:-.02em;margin-top:4px}
 .k .ks{font-size:11px;color:var(--ink3);font-weight:700;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .k.verde{background:linear-gradient(135deg,#E7F9F0,#CFF0DF);border:1px solid #B9E6CE}.k.verde .kv{color:#0B7A55}.k.verde .ks{color:#1F7A58}
+.k.big{min-height:152px}.k.big .kv{font-size:30px}.k.big.hero .kv{font-size:34px}
+.k.rosv{background:linear-gradient(135deg,#FDEFF3,#F9D7E2);border:1.5px solid #F0B9CA;box-shadow:inset 0 3px 0 #BE123C,var(--sh)}
+.k.rosv .kl{color:#9F1239}.k.rosv .kv{color:var(--ros)}.k.rosv .ks{color:#A8325A}
+.kmini{display:flex;gap:7px;flex-wrap:wrap;font-size:10.5px;font-weight:800;color:var(--ink2);margin-top:6px}
+.kmini span{background:rgba(255,255,255,.65);border-radius:999px;padding:3px 9px}
+.k.hero .kmini span{background:rgba(255,255,255,.18);color:#E4E6FC}
 .k.amb{background:linear-gradient(135deg,#FEF7EA,#FBEBCE);border:1px solid #F1DCAE}.k.amb .kv{color:var(--amb)}.k.amb .ks{color:#946A28}
 .k.hero{background:linear-gradient(135deg,#4F46E5,#6D28D9);color:#fff;border:0}
 .k.hero .kl{color:#C9CCF5}.k.hero .kv{font-size:30px}.k.hero .ks{color:#D9DBFA}
@@ -384,34 +431,48 @@ body::before{content:'';position:absolute;top:0;left:0;right:0;height:168px;z-in
 }
 </style></head><body><div class="wrap num">
 
-<div class="vband"><span class="vpill">CONTAS A PAGAR — REFERÊNCIA V1.3</span><span class="amo">números reais do dossiê 09/12 20:19 · caçula mix · zero é número</span></div>
+<div class="vband"><span class="vpill">CONTAS A PAGAR — REFERÊNCIA V1.4</span><span class="amo">base: dossiê 09/12 + tela real 10/12 13:45 · caçula mix · zero é número</span></div>
 
-<div class="kgrid">
-  <div class="k verde"><div class="kl">VENCIDAS · ATÉ 08/12</div><div class="kv">R$ 0,00</div><div class="ks">0 contas ✓</div></div>
-  <div class="k amb"><div class="kl">VENCE HOJE · QUA 09/12</div><div class="kv">R$ 1.202,98</div><div class="ks">2 contas · ver →</div></div>
-  <div class="k hero"><div class="kl">A VENCER · A PARTIR DE 10/12</div><div class="kv">R$ 162.114,57</div><div class="ks"><span class="pill-v">semana 33 · 45.416,65</span> · 88 contas · ver →</div></div>
+<div class="kgrid" style="grid-template-columns:1.18fr 1.14fr 1.42fr 1fr">
+  <div class="k big rosv"><div class="kl">VENCIDAS · ATÉ 09/12</div><div class="kv">R$ 1.202,98</div>
+    <div class="kmini"><span>ABATEDOURO GALLAS · 1.002,98</span><span>"manutenção" · 200,00</span></div>
+    <div class="ks">2 contas · desde qua 09 · resolver →</div></div>
+  <div class="k big amb"><div class="kl">VENCE HOJE · QUI 10/12</div><div class="kv">R$ 13.879,05</div>
+    <div class="kmini"><span>amanhã · sex 11 · 7.268,36</span></div>
+    <div class="ks">11 contas · ver →</div></div>
+  <div class="k big hero"><div class="kl">A VENCER · A PARTIR DE 11/12</div><div class="kv">R$ 148.235,52</div>
+    <div class="kmini"><span>pico · sex 18 · 18.041</span><span>semana 28 · 44.883,45</span></div>
+    <div class="ks">77 contas · ver →</div></div>
   <div class="k verde"><div class="kl">PAGAS · DEZEMBRO</div><div class="kv">R$ 153.812,34</div><div class="ks">142 · banco 118 ✓ · caixa 24 ✓ · aguard. 0</div></div>
 </div>
 
 <div class="card">
   <div style="display:flex;gap:10px;align-items:center"><span class="bl">O RADAR · 14 DIAS</span><span class="inf">ⓘ</span><span style="flex:1"></span>
-    <span class="lg" style="background:var(--indbg);color:#3730A3"><i style="background:#4F46E5"></i>semana qui→ter · 33 · 45.416,65</span>
-    <span class="lg" style="background:#EEF0FD;color:#4F46E5"><i style="background:#818CF8"></i>além 16/12→ · 55 · 116.697,92</span>
+    <span class="lg" style="background:var(--indbg);color:#3730A3"><i style="background:#4F46E5"></i>semana sex→qua · 28 · 44.883,45</span>
+    <span class="lg" style="background:#EEF0FD;color:#4F46E5"><i style="background:#818CF8"></i>além 24/12 → · 28 · 61.154,75</span>
   </div>
   <div class="rrow">
-    <div class="rd"><div class="rv">1.203</div><div class="rbar" style="height:14px"></div><div class="rl">QUA 09<span class="hoje-pill">HOJE</span></div><div class="rn">2 contas</div></div>
-    <div class="rd"><div class="rv">13.879</div><div class="rbar" style="height:96px"></div><div class="rl">QUI 10</div><div class="rn">11 contas</div></div>
-    <div class="rd"><div class="rv">7.268</div><div class="rbar" style="height:50px"></div><div class="rl">SEX 11</div><div class="rn">3 contas</div></div>
-    <div class="rd"><div class="rv">3.330</div><div class="rbar" style="height:23px"></div><div class="rl">SÁB 12</div><div class="rn">1 conta</div></div>
+    <div class="rd"><div class="rv" style="color:var(--ros)">1.203</div><div class="rbar" style="height:7px;background:repeating-linear-gradient(45deg,#FB7185 0 7px,#E3537A 7px 14px)"></div><div class="rl" style="color:var(--ros)">VENCIDAS</div><div class="rn">2 contas</div></div>
+    <div class="rd"><div class="rv">13.879</div><div class="rbar" style="height:86px"></div><div class="rl">QUI 10<span class="hoje-pill">HOJE</span></div><div class="rn">11 contas</div></div>
+    <div class="rd"><div class="rv">7.268</div><div class="rbar" style="height:45px"></div><div class="rl">SEX 11</div><div class="rn">3 contas</div></div>
+    <div class="rd"><div class="rv">3.330</div><div class="rbar" style="height:21px"></div><div class="rl">SÁB 12</div><div class="rn">1 conta</div></div>
     <div class="rd"><div class="rv">222</div><div class="rbar" style="height:3px"></div><div class="rl">DOM 13</div><div class="rn">1 conta</div></div>
-    <div class="rd"><div class="rv">10.134</div><div class="rbar" style="height:70px"></div><div class="rl">SEG 14</div><div class="rn">12 contas</div></div>
-    <div class="rd"><div class="rv">10.583</div><div class="rbar" style="height:73px"></div><div class="rl">TER 15</div><div class="rn">5 contas</div></div>
-    <div class="rd alem"><div class="rv">116.698</div><div class="rbar" style="height:118px"></div><div class="rl">16/12 →</div><div class="rn">55 contas</div></div>
+    <div class="rd"><div class="rv">10.134</div><div class="rbar" style="height:63px"></div><div class="rl">SEG 14</div><div class="rn">12 contas</div></div>
+    <div class="rd"><div class="rv">10.583</div><div class="rbar" style="height:66px"></div><div class="rl">TER 15</div><div class="rn">5 contas</div></div>
+    <div class="rd"><div class="rv">13.346</div><div class="rbar" style="height:83px"></div><div class="rl">QUA 16</div><div class="rn">6 contas</div></div>
+    <div class="rd"><div class="rv">14.016</div><div class="rbar" style="height:87px"></div><div class="rl">QUI 17</div><div class="rn">7 contas</div></div>
+    <div class="rd"><div class="rv">18.041</div><div class="rbar" style="height:112px"></div><div class="rl">SEX 18</div><div class="rn">5 contas</div></div>
+    <div class="rd"><div class="rv">1.014</div><div class="rbar" style="height:6px"></div><div class="rl">SÁB 19</div><div class="rn">1 conta</div></div>
+    <div class="rd"><div class="rv">0</div><div class="rbar" style="height:0"></div><div class="rl">DOM 20</div><div class="rn">0 contas</div></div>
+    <div class="rd"><div class="rv">5.421</div><div class="rbar" style="height:34px"></div><div class="rl">SEG 21</div><div class="rn">3 contas</div></div>
+    <div class="rd"><div class="rv">1.157</div><div class="rbar" style="height:7px"></div><div class="rl">TER 22</div><div class="rn">1 conta</div></div>
+    <div class="rd"><div class="rv">2.549</div><div class="rbar" style="height:16px"></div><div class="rl">QUA 23</div><div class="rn">4 contas</div></div>
+    <div class="rd alem"><div class="rv">61.155</div><div class="rbar" style="height:116px"></div><div class="rl">24/12 →</div><div class="rn">28 contas</div></div>
   </div>
-  <div class="dia-aberto">
-    <div style="display:flex;gap:9px;align-items:center;margin-bottom:4px"><span class="bl" style="color:#3730A3">QUA 09/12 · HOJE · R$ 1.202,98</span><span style="flex:1"></span><span style="font-size:10px;color:var(--ink3);font-weight:800;cursor:pointer">fechar ×</span></div>
-    <div class="da-l"><span class="fonte" style="background:var(--indbg);color:#3730A3">conta</span>ABATEDOURO GALLAS LTDA<span style="flex:1"></span><span class="act verde">✓ paga</span><span class="act">⌕ extrato</span><span class="act">✎</span><span class="act">efetivar</span><span class="act">⧉</span><span class="act rose">excluir</span><b>1.002,98</b></div>
-    <div class="da-l"><span class="fonte" style="background:var(--indbg);color:#3730A3">conta</span>"manutenção" <span class="chip-dar">dar nome ⚠</span><span style="flex:1"></span><span class="act verde">✓ paga</span><span class="act">⌕ extrato</span><span class="act">✎</span><span class="act">efetivar</span><span class="act">⧉</span><span class="act rose">excluir</span><b>200,00</b></div>
+  <div class="dia-aberto" style="border-color:rgba(190,18,60,.35);background:linear-gradient(135deg,#FFF7F9,#FDEFF4)">
+    <div style="display:flex;gap:9px;align-items:center;margin-bottom:4px"><span class="bl" style="color:var(--ros)">VENCIDAS · R$ 1.202,98 · DESDE QUA 09</span><span style="flex:1"></span><span style="font-size:10px;color:var(--ink3);font-weight:800;cursor:pointer">fechar ×</span></div>
+    <div class="da-l"><span class="fonte" style="background:var(--rosbg);color:var(--ros)">vencida</span>ABATEDOURO GALLAS LTDA<span style="flex:1"></span><span class="act verde">✓ paga</span><span class="act">⌕ extrato</span><span class="act">✎</span><span class="act">efetivar</span><span class="act rose">excluir</span><b>1.002,98</b></div>
+    <div class="da-l"><span class="fonte" style="background:var(--rosbg);color:var(--ros)">vencida</span>"manutenção" <span class="chip-dar">dar nome ⚠</span><span style="flex:1"></span><span class="act verde">✓ paga</span><span class="act">⌕ extrato</span><span class="act">✎</span><span class="act">efetivar</span><span class="act rose">excluir</span><b>200,00</b></div>
   </div>
 </div>
 
@@ -488,7 +549,7 @@ body::before{content:'';position:absolute;top:0;left:0;right:0;height:168px;z-in
 
 <div class="foot">
   <span class="bl">MANTIDOS (R95)</span>
-  <span class="mi">contas removidas →</span><span class="mi">exportar CSV</span><span class="mi">imprimir</span><span class="mi">importar excel →</span><span class="mi">+ nova · avulsa · folha · recorrente</span><span class="mi">visões salvas ⌄</span><span class="mi">bulk: pagar · conta · categoria · CSV · excluir</span><span class="mi">régua saldo→pagando fica</span><span class="mi ok">trava da Σ ✓</span>
+  <span class="mi">contas removidas →</span><span class="mi">exportar CSV</span><span class="mi">imprimir</span><span class="mi">importar excel →</span><span class="mi">+ nova · avulsa · folha · recorrente</span><span class="mi">visões salvas ⌄</span><span class="mi">bulk: pagar · conta · categoria · CSV · excluir</span><span class="mi">régua saldo→pagando fica</span><span class="mi">tudo que vence (faturas + empréstimos) → fluxo de caixa</span><span class="mi ok">trava da Σ ✓</span>
   <span style="flex:1"></span>
   <span class="mi">profit itaqui ⌄</span><span class="mi warn">profit: 0 contas · R$ 0,00 — importar planilha →</span>
 </div>
@@ -582,7 +643,7 @@ const MANTIDOS = ['contas removidas/lixeira','exportar CSV','imprimir','importar
  'visões salvas','filtro custom','limpar filtros','grupos com recolher','seleção por grupo /ids','lotes de 100',
  'colunas ordenação ciclada','⌕ extrato','✎ editar','✓ paga','não paga','efetivar','histórico','⟳ repetição',
  '⧉ duplicar','excluir com lixeira','chips dar nome/conta de saída','bulk 6 ações','régua saldo→pagando',
- 'trava ⛔','DeOutrasTelas leitura','cards ver →','banner sem categoria','empty state com números'];
+ 'trava ⛔','ponte "tudo que vence" → fluxo de caixa (a seção DeOutrasTelas morre aqui — a casa é o fluxo)','cards ver →','banner sem categoria','empty state com números'];
 
 ok('P1 HOJE: ABATEDOURO 1.002,98 + "manutenção" 200,00 = 1.202,98 · 2 contas',
  r2(OURO.hoje.abatedouro+OURO.hoje.manutencao)===OURO.hoje.total && OURO.hoje.n===2);
@@ -644,6 +705,26 @@ ok('P14 R157: aviso vive na mesa E a conciliação continua (2 balcões, régua 
  && R157.regraPorFornecedor.includes('NUNCA sozinha') && R157.sugestaoSoComHistoria
  && R157.mockNaoInventaCategoria && R157.someQuandoZera && R157.provadosNoMock.length===3
  && R157.provadosNoMock.every(p=>[5975.71,10156.55,3718.00].includes(p.v)));
+
+/* EMENDA v1.4 — BASE REAL 10/12 13:45 (tela no ar + derivações ao centavo) */
+const V14 = {vencidas:{total:1202.98,n:2,abatedouro:1002.98,manutencao:200.00,desde:'qua 09'},
+ hoje:{v:13879.05,n:11}, amanha:{v:7268.36}, aVencer:{v:148235.52,n:77},
+ dias:{sex11:7268.36,sab12:3329.70,dom13:222.44,seg14:10133.91,ter15:10583.19,qua16Derivado:13345.85},
+ semanaSexQua:{v:44883.45,n:28}, alem2412:{v:61154.75,n:28}, restoQui17aQua23:{v:42197.32,n:21},
+ totalAberto:163317.55, nAberto:90,
+ vencidasNaRegua:'altura ∝ valor, igual aos dias; destaque é a LISTRA, nunca o tamanho',
+ domingoZero:'mostra "0" sem barra', deOutrasTelasMorreAqui:'ponte → fluxo de caixa', cardsBig:3};
+
+ok('P18 EMENDA v1.4: vencidas 1.002,98 + 200,00 = 1.202,98 · 2 (as mesmas de qua 09, não pagas); vencidas + hoje 13.879,05 + a vencer 148.235,52 = 163.317,55 AO CENTAVO (2+11+77 = 90); semana sex→qua decomposta ao centavo (qua 16 derivado 13.345,85); as 5 peças (vencidas · hoje · semana · qui17→qua23 42.197,32 · além 61.154,75) fecham 163.317,55 e 90 contas; VENCIDAS NA RÉGUA proporcional (1.203 baixinha, listra destaca); dom 20 = "0" sem barra; DeOutrasTelas morre aqui com ponte pro fluxo; 3 cards de aberto BIG com dado vivo',
+ (()=>{const w=V14;
+  return r2(w.vencidas.abatedouro+w.vencidas.manutencao)===w.vencidas.total
+   && r2(w.vencidas.total+w.hoje.v+w.aVencer.v)===w.totalAberto
+   && w.vencidas.n+w.hoje.n+w.aVencer.n===w.nAberto
+   && r2(w.dias.sex11+w.dias.sab12+w.dias.dom13+w.dias.seg14+w.dias.ter15+w.dias.qua16Derivado)===w.semanaSexQua.v
+   && r2(w.vencidas.total+w.hoje.v+w.semanaSexQua.v+w.restoQui17aQua23.v+w.alem2412.v)===w.totalAberto
+   && w.vencidas.n+w.hoje.n+w.semanaSexQua.n+w.restoQui17aQua23.n+w.alem2412.n===w.nAberto
+   && w.vencidasNaRegua.includes('LISTRA') && w.domingoZero.includes('sem barra')
+   && w.deOutrasTelasMorreAqui.includes('fluxo') && w.cardsBig===3;})());
 
 ok('P17 R158 movimento: cascata uma vez no load · números contam de 0 ao FATO (~700ms, pt-BR) · barras crescem com estado final proporcional · hover levanta 2px · um ponto vivo por tela (só o HOJE pulsa) · reduced-motion instantâneo · partícula/flash/scrolljack PROIBIDOS · o mock implementa e o GIF prova',
  R158.numerosContam.includes('fato') && R158.barrasCrescem.includes('final = proporcional')

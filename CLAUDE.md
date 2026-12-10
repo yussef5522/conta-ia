@@ -168,6 +168,7 @@ retry só cartão, na MESMA fatura; D+15 suspende `sistema:cobranca` e só isso 
 
 **CONTAS A PAGAR v1.3 (R152–R158, 10/12)** — lei `docs/cap-referencia-v1-3.html`. Zero é número; radar 14d ≡ fonte contas do fluxo;
 semanas do mês Σ ≡ cards; tríade CONCILIADA/NO CAIXA/AGUARDANDO; regra por fornecedor só por gesto (`categoriaPelaRegra` em TODO criador de PAYABLE).
+**v1.4 (10/12):** lei `cap-referencia-v1-4.html`. VENCIDAS na MESMA régua dos dias (cor destaca, altura obedece; R$ 0 = "0" sem barra); chips dos cards = leitura do radar; faturas/parcelas moram no FLUXO (DeOutrasTelas morreu, ponte no rodapé).
 
 **VENDAS 1 (R142–R146, 08/12)** — lei `docs/vendas-referencia-v1.html`; dona única `VendaDiaria` (PDV por `venda-do-pdv.ts`, leitura `lerDiasDeVenda`,
 meio por `lib/vendas/meio.ts`). Caso e fichados: `sprints-historico.md` (08/12).

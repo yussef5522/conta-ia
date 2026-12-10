@@ -168,7 +168,7 @@ describe('R147 — as 4 fontes da casa A', () => {
     const contas = itens.filter((i) => i.fonte === 'conta')
     expect(contas.length).toBe(cp.total.n - cp.semVencimento.n)
     expect(Math.round(contas.reduce((s, i) => s + i.valor, 0) * 100) / 100).toBe(Math.round((cp.total.v - cp.semVencimento.v) * 100) / 100)
-    expect(cp.vencido).toEqual({ n: 1, v: 400 })
+    expect(cp.vencido).toMatchObject({ n: 1, v: 400 })
   })
 })
 

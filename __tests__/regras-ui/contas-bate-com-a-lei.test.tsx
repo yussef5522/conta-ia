@@ -23,7 +23,6 @@ import { numeroDeNota, porqueZeroNaBusca } from '@/lib/contas-pagar/busca'
 import { GERA_PROXIMAS } from '@/lib/contas-pagar/recorrencia'
 import { reguaDoCaixaNaSelecao } from '@/lib/contas-pagar/regua-do-caixa-na-selecao'
 import { montarRadar } from '@/lib/contas-pagar/radar'
-import { ADAPTADOR_CRIA_CONTA } from '@/lib/contas-pagar/de-outras-telas'
 import { PELE_CONTAS, FAIXA_DO_GRUPO, CHIP_DE_ORIGEM, BARRA_DA_SELECAO, PECAS, LINHA, DECLARA } from '@/lib/contas-pagar/pele-das-contas'
 import { ORDEM_DOS_GRUPOS, contagemDasAbas, linhaDaLei, ABAS, type LinhaFonte } from '@/lib/contas-pagar/lista-da-lei'
 import { FiltroDaMesa } from '@/components/contas-pagar/lei/FiltroDaMesa'
@@ -108,7 +107,8 @@ describe('⭐ os 32 pinos da lei contra a LIB REAL', () => {
         return { acha: false, motivo: porqueZeroNaBusca(String(q), 147), criarAvulsa: true }
       }
       ctx.ligarRecorrencia = () => ({ geraProximas: GERA_PROXIMAS, editaveis: true, auto: false, rastro: true })
-      ;get<{ criaConta: boolean }>('ADAPTADOR').criaConta = ADAPTADOR_CRIA_CONTA
+      // ⭐ v1.4 (10/12) — o adaptador DeOutrasTelas MORREU (faturas/parcelas moram no fluxo): não existe código que crie conta a partir delas
+      ;get<{ criaConta: boolean }>('ADAPTADOR').criaConta = false
       // ⭐ v5 — R96: a conta de cada aba sai da LIB (a régua dos cartões), não do número da lei
       const viva = get<{ vencidas: { n: number; v: number }; hoje: { n: number; v: number }; aVencer: { n: number; v: number }; pagasNov: { n: number; v: number } }>('TELA_VIVA')
       const abas = contagemDasAbas({ VENCIDA: { contagem: viva.vencidas.n, total: viva.vencidas.v }, VENCE_HOJE: { contagem: viva.hoje.n, total: viva.hoje.v }, A_PAGAR: { contagem: viva.aVencer.n, total: viva.aVencer.v } }, { contagem: viva.pagasNov.n, total: viva.pagasNov.v })
@@ -297,7 +297,7 @@ describe('a tela no USO (sem comentário)', () => {
     expect(PAGINA).not.toContain('StickyFooter')
   })
   it('⭐ a tela nova monta as peças da lei (v1.3): cartões, radar, quando vence, varrer, de outras telas, por fornecedor, recorrência/folha, histórico', () => {
-    for (const c of ['CartoesDoTopo', 'RadarDasContas', 'QuandoVenceCard', 'BannerVarrer', 'PainelVarrer', 'DeOutrasTelas', 'PorFornecedorCard', 'RecorrenciaEFolha', 'FolhaEmLote', 'HistoricoDaConta']) expect(PAGINA, c).toMatch(new RegExp(`<${c}\\b`))
+    for (const c of ['CartoesDoTopo', 'RadarDasContas', 'QuandoVenceCard', 'BannerVarrer', 'PainelVarrer', 'PorFornecedorCard', 'RecorrenciaEFolha', 'FolhaEmLote', 'HistoricoDaConta']) expect(PAGINA, c).toMatch(new RegExp(`<${c}\\b`))
     expect(PAGINA).toContain('/contas-pagar/radar`')
   })
   it('⭐ R90 — as TRÊS portas de pagar (individual · lote · efetivar) passam pela MESMA função', () => {

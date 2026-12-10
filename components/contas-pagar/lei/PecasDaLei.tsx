@@ -3,7 +3,7 @@
 /**
  * ⭐⭐ AS PEÇAS DA LEI v3 que a tela de hoje não tinha (`docs/contas-referencia.html`):
  *   · (o banner "dar nome" e o painel da recorrência subiram pra `MesaViva.tsx` na v1.3 — R155/R157)
- *   · DeOutrasTelas — parcelas e faturas como LINHAS de leitura, ação na porta própria (R89)
+ *   · (DeOutrasTelas MORREU na v1.4 — 10/12: faturas e parcelas moram no FLUXO DE CAIXA; aqui fica a ponte)
  *   · FolhaEmLote — o formulário da folha (o cartão com número mora em `MesaViva.tsx`)
  *   · HistoricoDaConta — de onde veio e por onde andou (R94)
  * ⛔ Zero prosa na tela (pente 00h43): rótulo e número; explicação só no ⓘ (title).
@@ -11,7 +11,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { fetchComTimeout } from '@/lib/http/fetch-com-timeout'
 import { PELE_CONTAS, CHIP_DE_ORIGEM, PECAS, BARRA_DA_SELECAO } from '@/lib/contas-pagar/pele-das-contas'
-import type { DeOutrasTelas as DadosDeOutrasTelas } from '@/lib/contas-pagar/de-outras-telas'
 import type { PreviaDaFolha } from '@/lib/contas-pagar/folha'
 import type { AtoDaHistoria } from '@/lib/contas-pagar/historia'
 import { diaEmBrasilia } from '@/lib/datas/relogio-de-brasilia'
@@ -23,41 +22,6 @@ const ddmmhh = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZone
 export function Chip({ tipo, children }: { tipo: keyof typeof CHIP_DE_ORIGEM; children: React.ReactNode }) {
   const c = CHIP_DE_ORIGEM[tipo]
   return <span className="inline-flex items-center gap-[5px] whitespace-nowrap rounded-full px-[9px] py-[3px] text-[10.5px] font-extrabold tracking-[.04em]" style={{ background: c.fundo, color: c.tinta }} data-chip={tipo}>{children}</span>
-}
-
-export function DeOutrasTelas({ empresaId }: { empresaId: string }) {
-  const [d, setD] = useState<DadosDeOutrasTelas | null>(null)
-  const [erro, setErro] = useState(false)
-  useEffect(() => {
-    let vivo = true
-    void fetchComTimeout<DadosDeOutrasTelas>(`/api/empresas/${empresaId}/contas-pagar/de-outras-telas`).then((r) => { if (vivo) { if (r.ok && r.data) setD(r.data); else setErro(true) } })
-    return () => { vivo = false }
-  }, [empresaId])
-  if (erro) return <div className="mt-3 text-[12px]" style={{ color: PELE_CONTAS.ros }} data-outras-erro>não consegui ler parcelas e faturas agora</div>
-  if (!d || !d.linhas.length) return null
-  return (
-    <div className="mt-[14px] border-t-2 pt-3" style={{ borderColor: PELE_CONTAS.line }} data-de-outras-telas>
-      <div className="mb-2 flex items-baseline gap-[10px] text-[11px] font-extrabold tracking-[.1em]" style={{ color: PELE_CONTAS.ink3 }}>
-        TAMBÉM VENCE — DE OUTRAS TELAS
-        <span title="linha de leitura — nunca vira conta a pagar (seria o dobro no DRE); a ação abre a tela própria" className="cursor-help">ⓘ</span>
-      </div>
-      <div className="flex flex-col gap-[6px]">
-        {d.linhas.map((l) => (
-          <div key={l.id} className="grid grid-cols-[1fr_auto] items-center gap-3 rounded-[12px] px-3 py-[10px] md:grid-cols-[92px_80px_1fr_140px_148px]" style={{ background: PECAS.outrasLinha }} data-linha-outra={l.tipo}>
-            <span className="hidden md:inline"><span className="inline-block whitespace-nowrap rounded-full px-[10px] py-1 text-[10.5px] font-extrabold tracking-[.05em]" style={{ background: PELE_CONTAS.indbg, color: PECAS.indTinta }}>{l.tipo === 'parcela' ? 'PARCELA' : 'FATURA'}</span></span>
-            <span className="hidden text-[13.5px] font-bold tabular-nums md:inline">{ddmm(l.vence)}</span>
-            <span className="min-w-0"><b className="block truncate text-[13.5px]">{l.quem}</b>
-              <span className="mt-px flex items-center gap-[6px] text-[11px]" style={{ color: PELE_CONTAS.ink3 }}><Chip tipo={l.tipo === 'parcela' ? 'EMPRESTIMO' : 'FATURA'}>{l.origem}</Chip><span className="md:hidden">{ddmm(l.vence)}</span></span></span>
-            <span className="text-right text-[14.5px] font-extrabold tabular-nums" style={{ color: PELE_CONTAS.ink }}>{fmt(l.valor)}</span>
-            <a href={l.href} className="col-span-2 whitespace-nowrap text-right text-[12.5px] font-extrabold md:col-span-1" style={{ color: PELE_CONTAS.rox }} data-porta-propria>{l.tipo === 'parcela' ? 'pagar parcela →' : 'ver fatura →'}</a>
-          </div>
-        ))}
-      </div>
-      <div className="mt-[9px] text-[12px] tabular-nums" style={{ color: PELE_CONTAS.ink2 }} data-totais-outras>
-        <b style={{ color: PELE_CONTAS.ink }}>{d.totais.parcelas.n} parcelas · {fmt(d.totais.parcelas.v)}</b> em 60 dias · <b style={{ color: PELE_CONTAS.ink }}>{d.totais.faturas.n} faturas · {fmt(d.totais.faturas.v)}</b>
-      </div>
-    </div>
-  )
 }
 
 interface CategoriaSimples { id: string; name: string; type?: string }

@@ -2,6 +2,9 @@
 
 /**
  * ⭐⭐⭐ CONTAS A PAGAR v1.3 — "A MESA VIVA" (10/12/2026, lei `docs/cap-referencia-v1-3.html`, R152–R158).
+ * ⭐⭐ v1.4 (10/12 13:52, lei `docs/cap-referencia-v1-4.html`): R153⑤ VENCIDAS na MESMA régua dos dias (a cor
+ *   destaca, a altura obedece; dia de R$ 0 = "0" sem barra) · PELE ④ os 3 de aberto GRANDES com dado vivo
+ *   (vencidas dentro + "resolver →", o próximo dia, o pico) · o "TAMBÉM VENCE" mora no fluxo (ponte no rodapé).
  *
  * As peças da tela nova, na ORDEM da emenda v1.2: os 4 cartões → O RADAR (14 dias, clique abre o dia) →
  * QUANDO VENCE (semanas do mês) → banner + VARRER → [a mesa: ListaDaLei] → POR FORNECEDOR → recorrência/folha.
@@ -14,7 +17,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Info } from '@/components/emprestimos/visual'
 import { fetchComTimeout } from '@/lib/http/fetch-com-timeout'
-import type { Radar, DiaDoRadar } from '@/lib/contas-pagar/radar'
+import { proximoDiaComConta, picoDosProximos, type Radar, type DiaDoRadar, type ContaDoCard } from '@/lib/contas-pagar/radar'
 import type { QuandoVence, CaixaQuandoVence } from '@/lib/contas-pagar/quando-vence'
 import type { LinhaDoFornecedor } from '@/lib/contas-pagar/por-fornecedor'
 import type { Varrer, LinhaDoVarrer } from '@/lib/contas-pagar/regra-do-fornecedor'
@@ -79,13 +82,16 @@ export function PilulaHoje() {
 // ─────────────────────────── os 4 cartões ───────────────────────────
 export interface PagasDoTopo { label: string; total: number; contagem: number; triade: TriadeDasPagas; ativo: boolean; onEscolher: () => void }
 
-export function CartoesDoTopo({ medidas, totalEmAberto, escopoAtivo, onEscolherEscopo, pagas, semana }: {
+export function CartoesDoTopo({ medidas, totalEmAberto, escopoAtivo, onEscolherEscopo, pagas, radar, onResolver }: {
   medidas: Partial<Record<EscopoEmAberto, MedidaDoTempo>>
   totalEmAberto: number
   escopoAtivo?: string
   onEscolherEscopo: (e: EscopoEmAberto | undefined) => void
   pagas: PagasDoTopo
-  semana: { n: number; v: number } | null
+  /** ⭐ v1.4 — os chips dos cards são leituras do MOTOR do radar (nunca número recalculado aqui) */
+  radar: Radar | null
+  /** "resolver →" do card VENCIDAS: abre o painel das vencidas no radar */
+  onResolver: () => void
 }) {
   const m = (e: EscopoEmAberto) => medidas[e] ?? { contagem: 0, total: 0, rotulo: '' }
   const venc = m('VENCIDA')
@@ -94,37 +100,65 @@ export function CartoesDoTopo({ medidas, totalEmAberto, escopoAtivo, onEscolherE
   const soma = venc.total + hoje.total + aVencer.total
   const fecha = Math.abs(soma - totalEmAberto) < 0.02
   const vitoria = venc.contagem === 0
-  const k = (props: { id: string; tom: 'verde' | 'amb' | 'hero' | 'ros'; kl: string; v: number; ks: ReactNode; ativo: boolean; onClick: () => void; i: number }) => {
+  const k = (props: { id: string; tom: 'verde' | 'amb' | 'hero' | 'ros'; kl: string; v: number; ks: ReactNode; mini?: ReactNode; big: boolean; ativo: boolean; onClick: () => void; i: number; cls?: string }) => {
     const tom = {
-      verde: { background: 'var(--cap-k-verde)', border: '1px solid var(--cap-k-verde-borda)', kv: 'var(--cap-k-verde-kv)', ks: 'var(--cap-k-verde-ks)', kl: 'var(--cap-ink3)' },
-      amb: { background: 'var(--cap-k-amb)', border: '1px solid var(--cap-k-amb-borda)', kv: 'var(--cap-amb)', ks: 'var(--cap-k-amb-ks)', kl: 'var(--cap-ink3)' },
-      hero: { background: 'var(--cap-k-hero)', border: '0', kv: 'var(--cap-k-hero-kv)', ks: 'var(--cap-k-hero-ks)', kl: 'var(--cap-k-hero-kl)' },
-      ros: { background: 'var(--cap-k-ros)', border: '1px solid var(--cap-k-ros-borda)', kv: 'var(--cap-ros)', ks: 'var(--cap-k-ros-ks)', kl: 'var(--cap-ink3)' },
+      verde: { background: 'var(--cap-k-verde)', border: '1px solid var(--cap-k-verde-borda)', kv: 'var(--cap-k-verde-kv)', ks: 'var(--cap-k-verde-ks)', kl: 'var(--cap-ink3)', sombra: 'var(--cap-sh)' },
+      amb: { background: 'var(--cap-k-amb)', border: '1px solid var(--cap-k-amb-borda)', kv: 'var(--cap-amb)', ks: 'var(--cap-k-amb-ks)', kl: 'var(--cap-ink3)', sombra: 'var(--cap-sh)' },
+      hero: { background: 'var(--cap-k-hero)', border: '0', kv: 'var(--cap-k-hero-kv)', ks: 'var(--cap-k-hero-ks)', kl: 'var(--cap-k-hero-kl)', sombra: 'var(--cap-sh)' },
+      // ⭐ PELE ④ — rose VIVO com o fio no topo (o `.k.rosv` da lei)
+      ros: { background: 'var(--cap-k-ros)', border: '1.5px solid var(--cap-k-ros-borda)', kv: 'var(--cap-ros)', ks: 'var(--cap-k-ros-ks)', kl: 'var(--cap-k-ros-kl)', sombra: 'inset 0 3px 0 var(--cap-k-ros-fio), var(--cap-sh)' },
     }[props.tom]
+    const tamanho = props.big ? (props.tom === 'hero' ? 'text-[26px] md:text-[34px]' : 'text-[24px] md:text-[30px]') : 'text-[20px] md:text-[26px]'
     return (
-      <button type="button" onClick={props.onClick} aria-pressed={props.ativo} data-testid={props.id} data-tom={props.tom}
-        className="cap-vivo flex min-h-[118px] flex-col justify-between rounded-[18px] px-[18px] py-4 text-left"
-        style={{ background: tom.background, border: tom.border, boxShadow: 'var(--cap-sh)', outline: props.ativo ? '3px solid var(--cap-ind)' : undefined, color: props.tom === 'hero' ? 'var(--cap-k-hero-kv)' : undefined }}>
+      <div role="button" tabIndex={0} onClick={props.onClick} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); props.onClick() } }}
+        aria-pressed={props.ativo} data-testid={props.id} data-tom={props.tom} data-big={props.big || undefined}
+        className={`cap-vivo flex cursor-pointer flex-col justify-between rounded-[18px] px-[18px] py-4 text-left ${props.big ? 'min-h-[152px]' : 'min-h-[118px]'} ${props.cls ?? ''}`}
+        style={{ background: tom.background, border: tom.border, boxShadow: tom.sombra, outline: props.ativo ? '3px solid var(--cap-ind)' : undefined, color: props.tom === 'hero' ? 'var(--cap-k-hero-kv)' : undefined }}>
         <span className="text-[9.5px] font-extrabold tracking-[.08em]" style={{ color: tom.kl }}>{props.kl}</span>
-        <span className={`mt-1 whitespace-nowrap font-extrabold tracking-[-.02em] ${props.tom === 'hero' ? 'text-[22px] md:text-[30px]' : 'text-[20px] md:text-[26px]'}`} style={{ color: tom.kv }} data-valor-do-hero><Conta v={props.v} i={props.i} /></span>
+        <span className={`mt-1 whitespace-nowrap font-extrabold tracking-[-.02em] ${tamanho}`} style={{ color: tom.kv }} data-valor-do-hero><Conta v={props.v} i={props.i} /></span>
+        {props.mini && <span className="mt-[6px] flex flex-wrap gap-[7px]" data-kmini>{props.mini}</span>}
         <span className="mt-[5px] truncate text-[11px] font-bold tabular-nums" style={{ color: tom.ks }}>{props.ks}</span>
-      </button>
+      </div>
     )
   }
+  const chip = (hero: boolean, conteudo: ReactNode, attrs?: Record<string, string | boolean>) => (
+    <span className="max-w-full truncate rounded-full px-[9px] py-[3px] text-[10.5px] font-extrabold tabular-nums"
+      style={hero ? { background: 'var(--cap-kmini-hero)', color: 'var(--cap-kmini-hero-ink)' } : { background: 'var(--cap-kmini)', color: 'var(--cap-ink2)' }} {...attrs}>{conteudo}</span>
+  )
   const ver = <span className="font-extrabold">ver →</span>
+  const diaCurto = (d: DiaDoRadar) => d.rotulo.toLowerCase()
+  const nomeDoCard = (c: ContaDoCard) => (c.semDono ? `"${c.nome}"` : c.nome)
+  // ⭐ PELE ④ — os dados vivos (todos do motor do radar)
+  const vencidas = radar && !vitoria ? radar.vencido : null
+  const proximo = radar ? proximoDiaComConta(radar) : null
+  const pico = radar ? picoDosProximos(radar) : null
+  let ordem = 4
   return (
     <div data-cartoes-do-topo>
-      <div className="grid grid-cols-2 items-stretch gap-[10px] md:grid-cols-[1fr_1fr_1.15fr_1.3fr] md:gap-3">
-        {k({ id: 'cartao-escopo-VENCIDA', tom: vitoria ? 'verde' : 'ros', kl: (venc.rotulo || 'VENCIDAS').toUpperCase(), v: venc.total, i: 0,
-          ks: vitoria ? <>0 contas ✓</> : <>{contas(venc.contagem)} · {ver}</>,
+      <div className="grid grid-cols-2 items-stretch gap-[10px] md:grid-cols-[1.18fr_1.14fr_1.42fr_1fr] md:gap-3">
+        {k({ id: 'cartao-escopo-VENCIDA', tom: vitoria ? 'verde' : 'ros', big: true, kl: (venc.rotulo || 'VENCIDAS').toUpperCase(), v: venc.total, i: 0,
+          // ⛔ R152 — zerada é VITÓRIA: "R$ 0,00 · 0 contas ✓", SEM chips
+          mini: vencidas && vencidas.maiores.length > 0 ? <>
+            {vencidas.maiores.map((c, j) => chip(false, <>{nomeDoCard(c)} · <Conta v={c.v} como="fmt" i={ordem++} /></>, { 'data-vencida-no-card': String(j) }))}
+            {vencidas.n >= 3 && chip(false, `+${vencidas.n - 2} contas`, { 'data-vencidas-mais': true })}
+          </> : undefined,
+          ks: vitoria ? <>0 contas ✓</> : <>
+            {contas(venc.contagem)}{vencidas?.desde ? <> · desde {dow(vencidas.desde)} {vencidas.desde.slice(8, 10)}</> : null} · <button type="button" className="font-extrabold underline-offset-2 hover:underline" data-testid="vencidas-resolver" onClick={(e) => { e.stopPropagation(); onResolver() }}>resolver →</button>
+          </>,
           ativo: escopoAtivo === 'VENCIDA', onClick: () => onEscolherEscopo(escopoAtivo === 'VENCIDA' ? undefined : 'VENCIDA') })}
-        {k({ id: 'cartao-escopo-VENCE_HOJE', tom: 'amb', kl: (hoje.rotulo || 'VENCE HOJE').toUpperCase(), v: hoje.total, i: 1,
+        {k({ id: 'cartao-escopo-VENCE_HOJE', tom: 'amb', big: true, kl: (hoje.rotulo || 'VENCE HOJE').toUpperCase(), v: hoje.total, i: 1,
+          // "amanhã" só quando HOJE tem conta E o próximo é literalmente amanhã; senão "próxima"
+          mini: proximo ? chip(false, <>{hoje.contagem > 0 && proximo.amanha ? 'amanhã' : 'próxima'} · {diaCurto(proximo.dia)} · <Conta v={proximo.dia.v} como="fmt" i={ordem++} /></>, { 'data-proximo-dia': proximo.dia.dia }) : undefined,
           ks: <>{contas(hoje.contagem)}{hoje.contagem ? <> · {ver}</> : null}</>,
           ativo: escopoAtivo === 'VENCE_HOJE', onClick: () => onEscolherEscopo(escopoAtivo === 'VENCE_HOJE' ? undefined : 'VENCE_HOJE') })}
-        {k({ id: 'cartao-escopo-A_PAGAR', tom: 'hero', kl: (aVencer.rotulo || 'A VENCER').toUpperCase(), v: aVencer.total, i: 2,
-          ks: <>{semana && <span className="rounded-full px-2 py-[2px] font-extrabold" style={{ background: 'var(--cap-pill-v)', color: 'var(--cap-k-verde-kv)' }} data-semana>semana {semana.n} · {fmt(semana.v)}</span>} · {contas(aVencer.contagem)}{aVencer.contagem ? <> · {ver}</> : null}</>,
+        {k({ id: 'cartao-escopo-A_PAGAR', tom: 'hero', big: true, cls: 'col-span-2 md:col-span-1', kl: (aVencer.rotulo || 'A VENCER').toUpperCase(), v: aVencer.total, i: 2,
+          mini: radar ? <>
+            {pico && chip(true, <>pico · {diaCurto(pico)} · <Conta v={pico.v} como="mil" i={ordem++} /></>, { 'data-pico': pico.dia })}
+            {chip(true, <>semana {radar.semana.n} · <Conta v={radar.semana.v} como="fmt" i={ordem++} /></>, { 'data-semana': true })}
+          </> : undefined,
+          ks: <>{contas(aVencer.contagem)}{aVencer.contagem ? <> · {ver}</> : null}</>,
           ativo: escopoAtivo === 'A_PAGAR', onClick: () => onEscolherEscopo(escopoAtivo === 'A_PAGAR' ? undefined : 'A_PAGAR') })}
-        {k({ id: 'cartao-pagas', tom: 'verde', kl: pagas.label.toUpperCase(), v: pagas.total, i: 3,
+        {k({ id: 'cartao-pagas', tom: 'verde', big: false, cls: 'col-span-2 md:col-span-1', kl: pagas.label.toUpperCase(), v: pagas.total, i: 3,
           ks: <span data-triade>{pagas.contagem} · {textoDaTriade(pagas.triade, true)}</span>,
           ativo: pagas.ativo, onClick: pagas.onEscolher })}
       </div>
@@ -139,8 +173,11 @@ export function CartoesDoTopo({ medidas, totalEmAberto, escopoAtivo, onEscolherE
 }
 
 // ─────────────────────────── O RADAR · 14 DIAS ───────────────────────────
-const TETO = 118
-const ALTURA_MAX_DIA = 96
+/** o gabarito v1.4: o maior dia = 112px (sex 18 · 18.041); o além agregado = 116px, fora da régua */
+export const TETO = 116
+export const ALTURA_MAX_DIA = 112
+/** o piso do gabarito: valor > 0 nunca some (dom 13 · 222 = 3px na lei); R$ 0 = sem barra */
+export const PISO_DA_BARRA = 3
 
 export function RadarDasContas({ radar, diaAberto, onDia, onVencidas, onAlem, painel }: {
   radar: Radar
@@ -150,15 +187,19 @@ export function RadarDasContas({ radar, diaAberto, onDia, onVencidas, onAlem, pa
   onAlem: () => void
   painel: ReactNode
 }) {
-  // ⛔ R153④ — a proporção vale SÓ entre os dias (base zero); vencido e além são agregados com teto fixo
-  const maxDia = Math.max(0, ...radar.dias.map((d) => d.v))
-  const h = (v: number) => (maxDia > 0 ? Math.round((v / maxDia) * ALTURA_MAX_DIA) : 0)
+  // ⛔ R153⑤ (v1.4) — A COR DESTACA, A ALTURA OBEDECE: VENCIDAS entra na MESMA régua proporcional dos dias
+  // (base zero). Só o ALÉM (agregado de N dias) fica fora, com teto fixo e tracejado.
+  const maxDia = Math.max(0, radar.vencido.v, ...radar.dias.map((d) => d.v))
+  const h = (v: number) => (v <= 0 || maxDia <= 0 ? 0 : Math.max(PISO_DA_BARRA, Math.round((v / maxDia) * ALTURA_MAX_DIA)))
   const resto = radar.dias.slice(1, 7)
-  const coluna = (key: string, opts: { rv: string; altura: number; fundo: string; borda?: string; rl: ReactNode; rn: string; titulo: string; onClick: () => void; ativo?: boolean; attrs?: Record<string, string | boolean | undefined> }) => (
+  const coluna = (key: string, opts: { rv: string; altura: number; fundo: string; borda?: string; rl: ReactNode; rn: string; titulo: string; onClick: () => void; ativo?: boolean; cor?: string; attrs?: Record<string, string | boolean | undefined> }) => (
     <button type="button" key={key} onClick={opts.onClick} title={opts.titulo} className="cap-rd flex min-w-[46px] flex-1 flex-col items-center text-center" {...opts.attrs}>
-      <span className="mb-1 text-[10.5px] font-extrabold tabular-nums" style={{ color: 'var(--cap-ink)' }}>{opts.rv}</span>
-      <span className="cap-rbar block w-full rounded-[7px_7px_0_0]" style={{ height: `${opts.altura}px`, background: opts.fundo, border: opts.borda, outline: opts.ativo ? '2px solid var(--cap-amb)' : undefined }} data-altura={opts.altura} />
-      <span className="mt-[6px] whitespace-nowrap text-[9.5px] font-extrabold tracking-[.04em]" style={{ color: 'var(--cap-ink3)' }}>{opts.rl}</span>
+      <span className="mb-1 text-[10.5px] font-extrabold tabular-nums" style={{ color: opts.cor ?? 'var(--cap-ink)' }}>{opts.rv}</span>
+      {/* ⛔ R152/R153⑤ — dia de R$ 0: o "0" em cima, SEM barra */}
+      {opts.altura > 0
+        ? <span className="cap-rbar block w-full rounded-[7px_7px_0_0]" style={{ height: `${opts.altura}px`, background: opts.fundo, border: opts.borda, outline: opts.ativo ? '2px solid var(--cap-amb)' : undefined }} data-altura={opts.altura} />
+        : <span className="block w-full" data-sem-barra />}
+      <span className="mt-[6px] whitespace-nowrap text-[9.5px] font-extrabold tracking-[.04em]" style={{ color: opts.cor ?? 'var(--cap-ink3)' }}>{opts.rl}</span>
       <span className="text-[9px] font-bold tabular-nums" style={{ color: 'var(--cap-ink3)' }}>{opts.rn}</span>
     </button>
   )
@@ -166,7 +207,7 @@ export function RadarDasContas({ radar, diaAberto, onDia, onVencidas, onAlem, pa
     <section className={card} style={cardStyle} id="radar-das-contas" data-radar>
       <div className="flex flex-wrap items-center gap-[10px]">
         <span className={bl} style={{ color: 'var(--cap-ink3)' }}>O RADAR · {radar.dias.length} DIAS</span>
-        <Info titulo="O radar"><p>Quanto vence em cada um dos próximos 14 dias (só contas em aberto). Clique num dia para ver as contas dele e agir ali mesmo.</p><p>A coluna “além” soma tudo depois do 14º dia: ela é um agregado e não entra na régua de altura dos dias.</p></Info>
+        <Info titulo="O radar"><p>Quanto vence em cada um dos próximos 14 dias (só contas em aberto). Clique num dia para ver as contas dele e agir ali mesmo.</p><p>As vencidas ficam na mesma régua dos dias: a altura é o valor, a listra é o destaque.</p><p>A coluna “além” soma tudo depois do 14º dia: ela é um agregado e não entra na régua de altura dos dias.</p></Info>
         <span className="flex-1" />
         <span className="rounded-full px-[10px] py-[3px] text-[10.5px] font-extrabold tabular-nums" style={{ background: 'var(--cap-indbg)', color: 'var(--cap-ligar-ink)' }} data-legenda-semana>
           semana {resto[0]?.rotulo.slice(0, 3).toLowerCase()}→{resto[resto.length - 1]?.rotulo.slice(0, 3).toLowerCase()} · {radar.semana.n} · {fmt(radar.semana.v)}
@@ -178,8 +219,8 @@ export function RadarDasContas({ radar, diaAberto, onDia, onVencidas, onAlem, pa
       <div className="mt-[14px] overflow-x-auto pb-1">
         <div className="flex min-w-[720px] items-end gap-[7px] md:gap-[9px]">
           {radar.vencido.n > 0 && coluna('vencido', {
-            rv: mil(radar.vencido.v), altura: TETO, fundo: 'var(--cap-venc-listra)', rl: 'VENCIDAS', rn: contas(radar.vencido.n),
-            titulo: `vencidas · ${brl(radar.vencido.v)}`, onClick: onVencidas, attrs: { 'data-coluna-vencidas': true },
+            rv: mil(radar.vencido.v), altura: h(radar.vencido.v), fundo: 'var(--cap-venc-listra)', rl: 'VENCIDAS', rn: contas(radar.vencido.n), cor: 'var(--cap-ros)',
+            titulo: `vencidas · ${brl(radar.vencido.v)}`, onClick: onVencidas, ativo: diaAberto === DIA_DAS_VENCIDAS, attrs: { 'data-coluna-vencidas': true },
           })}
           {radar.dias.map((d) => coluna(d.dia, {
             rv: mil(d.v), altura: h(d.v), fundo: 'var(--cap-rbar)', rl: <>{d.rotulo}{d.hoje && <PilulaHoje />}</>, rn: contas(d.n),
@@ -198,6 +239,11 @@ export function RadarDasContas({ radar, diaAberto, onDia, onVencidas, onAlem, pa
 
 /** ⭐ R153① — o painel do DIA: as contas dele com as ações inline (a gravação é a de sempre, pelos handlers da tela) */
 export interface LinhaDoDia { id: string; favorecido: string; semNome: boolean; valor: number }
+/** ⭐ v1.4 — o painel das VENCIDAS é o painel do dia com a chave própria (o "resolver →" do card abre ele) */
+export const DIA_DAS_VENCIDAS = 'vencidas'
+export function diaDasVencidas(r: Radar): DiaDoRadar {
+  return { dia: DIA_DAS_VENCIDAS, rotulo: 'VENCIDAS', nome: 'vencidas', hoje: false, n: r.vencido.n, v: r.vencido.v }
+}
 export function PainelDoDia({ dia, linhas, carregando, onFechar, acoes }: {
   dia: DiaDoRadar
   linhas: LinhaDoDia[] | null
@@ -206,17 +252,19 @@ export function PainelDoDia({ dia, linhas, carregando, onFechar, acoes }: {
   acoes: (id: string) => ReactNode
 }) {
   const total = (linhas ?? []).reduce((s, l) => s + l.valor, 0)
+  const venc = dia.dia === DIA_DAS_VENCIDAS
   return (
-    <div className="mt-[14px] rounded-[14px] px-[15px] py-3" style={{ background: 'var(--cap-dia-aberto)', border: '1.5px solid var(--cap-dia-aberto-borda)' }} data-painel-do-dia={dia.dia}>
+    <div className="mt-[14px] scroll-mt-24 rounded-[14px] px-[15px] py-3" id="painel-do-dia"
+      style={venc ? { background: 'var(--cap-dia-venc)', border: '1.5px solid var(--cap-dia-venc-borda)' } : { background: 'var(--cap-dia-aberto)', border: '1.5px solid var(--cap-dia-aberto-borda)' }} data-painel-do-dia={dia.dia}>
       <div className="mb-1 flex items-center gap-[9px]">
-        <span className={bl} style={{ color: 'var(--cap-ligar-ink)' }}>{dia.rotulo}/{dia.dia.slice(5, 7)}{dia.hoje ? ' · HOJE' : ''} · {brl(linhas ? total : dia.v)} · {contas(linhas ? linhas.length : dia.n)}</span>
+        <span className={bl} style={{ color: venc ? 'var(--cap-ros)' : 'var(--cap-ligar-ink)' }}>{venc ? 'VENCIDAS' : `${dia.rotulo}/${dia.dia.slice(5, 7)}${dia.hoje ? ' · HOJE' : ''}`} · {brl(linhas ? total : dia.v)} · {contas(linhas ? linhas.length : dia.n)}</span>
         <span className="flex-1" />
         <button type="button" onClick={onFechar} className="text-[10px] font-extrabold" style={{ color: 'var(--cap-ink3)' }}>fechar ×</button>
       </div>
       {carregando && !linhas && <div className="py-2 text-[12px]" style={{ color: 'var(--cap-ink3)' }}>lendo o dia…</div>}
       {(linhas ?? []).map((l, i) => (
         <div key={l.id} className="flex flex-wrap items-center gap-[10px] py-[7px] text-[12px] font-bold" style={{ borderTop: i ? '1px dashed var(--cap-dia-fio)' : undefined }} data-linha-do-dia={l.id}>
-          <span className="rounded-full px-[9px] py-[3px] text-[9.5px] font-extrabold" style={{ background: 'var(--cap-indbg)', color: 'var(--cap-ligar-ink)' }}>conta</span>
+          <span className="rounded-full px-[9px] py-[3px] text-[9.5px] font-extrabold" style={venc ? { background: 'var(--cap-rosbg)', color: 'var(--cap-ros)' } : { background: 'var(--cap-indbg)', color: 'var(--cap-ligar-ink)' }}>{venc ? 'vencida' : 'conta'}</span>
           <span className="min-w-0 truncate">{l.favorecido}</span>
           {l.semNome && <span className="rounded-full px-2 py-[2px] text-[9.5px] font-extrabold" style={{ background: 'var(--cap-ambbg)', color: 'var(--cap-amb)' }}>dar nome ⚠</span>}
           <span className="flex-1" />

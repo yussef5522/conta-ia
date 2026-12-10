@@ -13,7 +13,8 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { prisma } from '@/lib/db'
 import { buildPayableListWhere, listPayableSchema, baseDosKpisDePagas } from '../list-filters'
 import { whereDoStatus, RECORTES_DA_TRIADE } from '../escopo'
-import { lerQuandoVence } from '../quando-vence'
+import { lerQuandoVence, whereDasAbertasDosCards } from '../quando-vence'
+import { lerRadar } from '../radar'
 import { lerPorFornecedor } from '../por-fornecedor'
 import { lerVarrer, lembrarRegra, desfazerRegra, outrasSemNomeDoFornecedor, categoriaPelaRegra } from '../regra-do-fornecedor'
 import { darNomeAsContas, devolverNome } from '../dar-nome'
@@ -224,5 +225,23 @@ describe('⭐ R155 — a recorrência com prova e o desligar; a folha com númer
     expect(await usosDaFolha(prisma, companyId, ['2026-12', '2026-11'])).toEqual([{ mes: '2026-12', folhas: 0, contas: 0 }, { mes: '2026-11', folhas: 0, contas: 0 }])
     await lancarFolha(prisma, ctx, { companyId, categoryId: ids.mp, vencimento: dia('2026-12-05'), mes: '2026-12', itens: [{ nome: 'a', valor: 1 }, { nome: 'b', valor: 2 }] })
     expect(await usosDaFolha(prisma, companyId, ['2026-12', '2026-11'])).toEqual([{ mes: '2026-12', folhas: 1, contas: 2 }, { mes: '2026-11', folhas: 0, contas: 0 }])
+  })
+})
+
+describe('⭐⭐ v1.4 PELE ④ — o card VENCIDAS lê o MOTOR (banco de verdade)', () => {
+  it('as 2 MAIORES com o nome do cadastro (sem cadastro = a descrição, semDono), "desde" = a mais velha; n e Σ ≡ card VENCIDAS', async () => {
+    const extra = await conta({ categoryId: null, amount: 250, description: 'manutenção', date: dia('2026-12-05'), dueDate: dia('2026-12-05'), bankAccountId: ids.stone })
+    try {
+      const r = await lerRadar(prisma, companyId, HOJE)
+      // (os testes de cima deixam vencidas pequenas da folha; as 2 MAIORES são as daqui)
+      expect(r.vencido.desde).toBe('2026-11-20')
+      expect(r.vencido.maiores).toEqual([{ nome: 'manutenção', semDono: true, v: 250 }, { nome: 'CASPER ALIMENTOS', semDono: false, v: 200.22 }])
+      expect(r.vencido.n).toBeGreaterThanOrEqual(3)
+      // a régua do CARD (a dos cards: buildPayableListWhere + VENCIDA) lê o MESMO conjunto
+      const card = await prisma.transaction.aggregate({ where: { AND: [whereDasAbertasDosCards(companyId), whereDoStatus('VENCIDA', NOW)] }, _count: true, _sum: { amount: true } })
+      expect([card._count, r2(card._sum.amount ?? 0)]).toEqual([r.vencido.n, r.vencido.v])
+    } finally {
+      await prisma.transaction.delete({ where: { id: extra } })
+    }
   })
 })

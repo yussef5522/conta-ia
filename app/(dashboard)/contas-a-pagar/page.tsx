@@ -52,9 +52,9 @@ import {
   avisoDoTeto,
   type SelecaoDoFiltro,
 } from '@/lib/contas-pagar/selecao-do-filtro'
-import { DeOutrasTelas, FolhaEmLote, HistoricoDaConta } from '@/components/contas-pagar/lei/PecasDaLei'
+import { FolhaEmLote, HistoricoDaConta } from '@/components/contas-pagar/lei/PecasDaLei'
 // ⭐⭐⭐ v1.3 "A MESA VIVA" (10/12, lei docs/cap-referencia-v1-3.html) — as peças novas
-import { CartoesDoTopo, RadarDasContas, PainelDoDia, Acao, QuandoVenceCard, BannerVarrer, PainelVarrer, PorFornecedorCard, RecorrenciaEFolha } from '@/components/contas-pagar/lei/MesaViva'
+import { CartoesDoTopo, RadarDasContas, PainelDoDia, Acao, diaDasVencidas, DIA_DAS_VENCIDAS, QuandoVenceCard, BannerVarrer, PainelVarrer, PorFornecedorCard, RecorrenciaEFolha } from '@/components/contas-pagar/lei/MesaViva'
 import type { Radar, DiaDoRadar } from '@/lib/contas-pagar/radar'
 import type { QuandoVence } from '@/lib/contas-pagar/quando-vence'
 import type { LinhaDoFornecedor } from '@/lib/contas-pagar/por-fornecedor'
@@ -394,7 +394,10 @@ function ContasAPagarInner() {
   useEffect(() => {
     if (!empresaId || !diaAberto) { setLinhasDoDia(null); return }
     let vivo = true
-    const qs = new URLSearchParams({ empresaId, soLinhas: '1', escopo: diaAberto.hoje ? 'VENCE_HOJE' : 'A_PAGAR', dataDe: diaAberto.dia, dataAte: diaAberto.dia, limit: '100', ordem: 'lei' })
+    // ⭐ v1.4 — o painel das VENCIDAS (o "resolver →" do card): a mesma porta, escopo VENCIDA, sem recorte de dia
+    const qs = diaAberto.dia === DIA_DAS_VENCIDAS
+      ? new URLSearchParams({ empresaId, soLinhas: '1', escopo: 'VENCIDA', limit: '100', ordem: 'lei' })
+      : new URLSearchParams({ empresaId, soLinhas: '1', escopo: diaAberto.hoje ? 'VENCE_HOJE' : 'A_PAGAR', dataDe: diaAberto.dia, dataAte: diaAberto.dia, limit: '100', ordem: 'lei' })
     setLinhasDoDia(null)
     void fetchJson<{ items: PayableRow[] }>(`/api/contas-a-pagar?${qs}`).then((r) => { if (vivo && r.ok && r.data) setLinhasDoDia(r.data.items) })
     return () => { vivo = false }
@@ -1262,6 +1265,12 @@ function ContasAPagarInner() {
   const triade = { conciliadas: kpis.countPagasConciliadas, noCaixa: kpis.countPagasNoCaixa, aguardando: kpis.countPagasAguardando }
   const totalEmAberto = kpis.totalVenceHoje + kpis.totalPendente + kpis.totalVencido
   /** ⭐ o cartão/aba/caixa FILTRA e a lista abre ali — a mesma régua do cartão (o período SOBREVIVE; ver abaixo) */
+  // ⭐ v1.4 PELE ④ — "resolver →": abre o painel das VENCIDAS no radar e rola até ele (aberto)
+  const abrirVencidas = () => {
+    if (!radar || radar.vencido.n === 0) return
+    setDiaAberto(diaDasVencidas(radar))
+    requestAnimationFrame(() => document.getElementById('radar-das-contas')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
   const escolherEscopo = (e: EscopoEmAberto | undefined) => {
     /**
      * ⚠️ O cartão recorta o que está EM ABERTO, então ele manda `status: 'TODOS'` e **mata a faixa legada** —
@@ -1347,7 +1356,8 @@ function ContasAPagarInner() {
               ativo: filters.escopo?.startsWith('PAGA') ?? false,
               onEscolher: filtrarPagasDoMes,
             }}
-            semana={radar ? radar.semana : null}
+            radar={radar}
+            onResolver={abrirVencidas}
           />
 
           {/* ② O RADAR · 14 DIAS — clique abre o dia com as ações inline (R153) */}
@@ -1356,7 +1366,7 @@ function ContasAPagarInner() {
               radar={radar}
               diaAberto={diaAberto?.dia ?? null}
               onDia={(d) => setDiaAberto(diaAberto?.dia === d.dia ? null : d)}
-              onVencidas={() => escolherEscopo('VENCIDA')}
+              onVencidas={() => (diaAberto?.dia === DIA_DAS_VENCIDAS ? setDiaAberto(null) : abrirVencidas())}
               onAlem={() => { setFilters({ ...filters, escopo: 'A_PAGAR', faixa: undefined, status: 'TODOS', vencidasOnly: false, dataDe: radar.alem.de, dataAte: '' }); setPage(1); abrirGrupo('A_PAGAR'); irParaALista() }}
               painel={diaAberto && (
                 <PainelDoDia
@@ -1476,8 +1486,6 @@ function ContasAPagarInner() {
                 onDeclarar={declararNaLinha}
                 selecaoDoFiltro={{ estado: estadoDaSelecaoDoFiltro, marcarTodas: () => void marcarTodasDoFiltro(), limpar: () => setSelection({}) }}
               />
-              {/* ⭐ R89 — o que vence em OUTRAS telas, como linha de leitura (nunca vira conta) */}
-              <DeOutrasTelas empresaId={empresaId} />
             </div>
           )}
 
@@ -1493,6 +1501,15 @@ function ContasAPagarInner() {
               <FolhaEmLote empresaId={empresaId} categorias={categoryOptions.map((c) => ({ id: c.id, name: c.name, type: (c as { type?: string }).type }))}
                 aberta onAberta={setFolhaAberta} onLancou={() => recarregar()} />
             ) : null} />
+
+          {/* ⭐ v1.4 — a PONTE (R95 com a troca autorizada pelo dono): faturas e parcelas moram no FLUXO DE CAIXA
+              (o radar de tudo, R147). Cada tela com o seu assunto; a informação não sai do sistema. */}
+          <div className="flex flex-wrap items-center gap-2" data-rodape-mantidos>
+            <a href={`/empresas/${empresaId}/fluxo-caixa`} className="cap-vivo rounded-full px-3 py-[6px] text-[11px] font-extrabold"
+              style={{ background: 'var(--cap-card)', color: 'var(--cap-ink2)', boxShadow: 'var(--cap-sh)' }} data-testid="ponte-fluxo-de-caixa">
+              tudo que vence (faturas + empréstimos) → fluxo de caixa
+            </a>
+          </div>
         </div>
       )}
 

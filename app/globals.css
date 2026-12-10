@@ -1438,7 +1438,10 @@
   --cap-fio-p: #0E9F6E; --cap-zebra-p: #F7FCF9; --cap-valor-p: #0B6B4C; --cap-gh-p: #E3F4EC;
   --cap-mt-fio: #F1F2F7; --cap-mt-hover: rgba(99,102,241,.06);
   /* ⚠️ FORA DA LEI (o mock não tem vencida — Caçula 0): a vencida usa a família ROSE do fluxo v1.1 (--flx-rosa/--flx-fio) */
-  --cap-k-ros: linear-gradient(135deg,#FDF3F6,#FAE4EB); --cap-k-ros-borda: #F3CFDA; --cap-k-ros-ks: #A8325A;
+  /* v1.4 PELE ④ — o `.k.rosv` da lei, por valor (rose VIVO, fio no topo) + os chips `.kmini` + o painel das vencidas */
+  --cap-k-ros: linear-gradient(135deg,#FDEFF3,#F9D7E2); --cap-k-ros-borda: #F0B9CA; --cap-k-ros-ks: #A8325A; --cap-k-ros-kl: #9F1239; --cap-k-ros-fio: #BE123C;
+  --cap-kmini: rgba(255,255,255,.65); --cap-kmini-hero: rgba(255,255,255,.18); --cap-kmini-hero-ink: #E4E6FC;
+  --cap-dia-venc: linear-gradient(135deg,#FFF7F9,#FDEFF4); --cap-dia-venc-borda: rgba(190,18,60,.35);
   --cap-fio-v: #E11D48; --cap-zebra-v: #FFF7F9; --cap-valor-v: #BE123C; --cap-gh-v: #FCE9EE;
   --cap-venc-listra: repeating-linear-gradient(45deg,#FB7185,#FB7185 7px,#E3537A 7px,#E3537A 14px);
   --cap-pulsa: rgba(245,158,11,.22);
@@ -1469,7 +1472,9 @@
   --cap-fio-a: #818CF8; --cap-zebra-a: #171c33; --cap-valor-a: #C7CCF4; --cap-gh-a: #1f2347;
   --cap-fio-p: #34D399; --cap-zebra-p: #11241f; --cap-valor-p: #6EE7B7; --cap-gh-p: #0f2e24;
   --cap-mt-fio: #232945; --cap-mt-hover: rgba(129,140,248,.10);
-  --cap-k-ros: linear-gradient(135deg,#2a1520,#33182a); --cap-k-ros-borda: #4a2333; --cap-k-ros-ks: #F9A8C0;
+  --cap-k-ros: linear-gradient(135deg,#3a1522,#47182b); --cap-k-ros-borda: #6b2840; --cap-k-ros-ks: #F9A8C0; --cap-k-ros-kl: #FDA4AF; --cap-k-ros-fio: #FB7185;
+  --cap-kmini: rgba(255,255,255,.08); --cap-kmini-hero: rgba(255,255,255,.18); --cap-kmini-hero-ink: #E4E6FC;
+  --cap-dia-venc: linear-gradient(135deg,#2a1520,#33182a); --cap-dia-venc-borda: rgba(251,113,133,.35);
   --cap-fio-v: #FB7185; --cap-zebra-v: #26131b; --cap-valor-v: #FB7185; --cap-gh-v: #3a1720;
   --cap-venc-listra: repeating-linear-gradient(45deg,#FB7185,#FB7185 7px,#C2416A 7px,#C2416A 14px);
   --cap-pulsa: rgba(245,158,11,.30);
