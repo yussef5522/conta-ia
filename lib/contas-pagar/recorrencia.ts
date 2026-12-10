@@ -28,6 +28,9 @@ export interface CandidatoDeRecorrencia {
   aproximado: boolean
   dia: number
   categoryId: string | null
+  /** ⭐ R155① — a PROVA: quantas contas o dado viu e as datas (as 4 últimas), nunca só a palavra "detectado" */
+  vezes: number
+  datas: string[]
 }
 
 const r2 = (n: number) => Math.round(n * 100) / 100
@@ -71,6 +74,8 @@ export async function candidatosDeRecorrencia(db: PrismaClient, companyId: strin
       supplierId, fornecedor: hist[0].supplier?.nomeFantasia ?? hist[0].supplier?.razaoSocial ?? '(fornecedor)',
       meses: a.meses, certeiro: a.certeiro, valor: a.valor, aproximado: a.aproximado, dia: a.dia,
       categoryId: [...cats.entries()].sort((x, y) => y[1] - x[1])[0]?.[0] ?? null,
+      vezes: hist.length,
+      datas: hist.map((h) => h.dueDate!.toISOString().slice(0, 10)).sort().slice(-4),
     })
   }
   return out.sort((x, y) => y.meses - x.meses || y.valor - x.valor)
@@ -107,4 +112,28 @@ export async function ligarRecorrencia(
   void r
   const geradas = await db.transaction.count({ where: { recurringScheduleId: s.id } })
   return { scheduleId: s.id, geradas }
+}
+
+/** ⭐ R155② — as LIGADAS (o dono vê o que está ligado e pode desligar) */
+export interface RecorrenciaLigada { id: string; fornecedor: string; valor: number; dia: number | null; geradas: number }
+export async function recorrenciasLigadas(db: PrismaClient, companyId: string): Promise<RecorrenciaLigada[]> {
+  const rs = await db.recurringSchedule.findMany({
+    where: { companyId, active: true, type: 'PAYABLE' },
+    select: { id: true, description: true, amount: true, dayOfMonth: true, _count: { select: { transactions: true } } },
+    orderBy: { createdAt: 'asc' },
+  })
+  return rs.map((r) => ({ id: r.id, fornecedor: r.description, valor: r.amount, dia: r.dayOfMonth, geradas: r._count.transactions }))
+}
+
+/**
+ * ⭐ R155② — DESLIGAR existe. Para de gerar as próximas; as que já nasceram FICAM (são contas comuns,
+ * editáveis — o passado não se reprocessa). Rastro no AuditLog.
+ */
+export async function desligarRecorrencia(db: PrismaClient, ctx: AuthContext, input: { companyId: string; scheduleId: string }): Promise<{ desligada: boolean }> {
+  const s = await db.recurringSchedule.findFirst({ where: { id: input.scheduleId, companyId: input.companyId }, select: { id: true, active: true, supplierId: true } })
+  if (!s) throw new RecorrenciaError('Repetição não encontrada nesta empresa.', 'NAO_ACHOU')
+  if (!s.active) return { desligada: false }
+  await db.recurringSchedule.update({ where: { id: s.id }, data: { active: false } })
+  await logAudit(ctx, { action: 'UPDATE', entityType: 'RecurringSchedule', entityId: s.id, metadata: { gesto: 'DESLIGAR_RECORRENCIA', supplierId: s.supplierId } })
+  return { desligada: true }
 }

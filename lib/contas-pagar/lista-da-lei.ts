@@ -16,7 +16,7 @@
  * `set_account` do lote (`declararContaDeSaida`).
  */
 import type { EscopoDaLista, StatusDaConta } from './escopo'
-import { statusDaConta, diasAteVencer } from './escopo'
+import { statusDaConta, diasAteVencer, ehRecorteDasPagas } from './escopo'
 import { getSavedView } from './saved-views'
 import { origemDaConta } from './pele-das-contas'
 import { chaveDoDiaEmBrasilia, diaEmBrasilia } from '@/lib/datas/relogio-de-brasilia'
@@ -38,7 +38,7 @@ export const ABAS: ReadonlyArray<{ id: Aba; rotulo: string }> = [
 /** a aba a partir do recorte do filtro (o recorte das pagas — conciliadas/sem vínculo — é a aba PAGA) */
 export function abaDoEscopo(escopo: EscopoDaLista | undefined): Aba {
   if (!escopo) return 'TODAS'
-  if (escopo === 'PAGA_CONCILIADA' || escopo === 'PAGA_SEM_VINCULO') return 'PAGA'
+  if (ehRecorteDasPagas(escopo)) return 'PAGA'
   return escopo
 }
 
@@ -52,7 +52,7 @@ export function gruposDaAba(aba: Aba): Grupo[] {
  * repete nem pula linha no carregamento contínuo).
  */
 export function ordemDoGrupo(grupo: EscopoDaLista): Array<Record<string, unknown>> {
-  if (grupo === 'PAGA' || grupo === 'PAGA_CONCILIADA' || grupo === 'PAGA_SEM_VINCULO') {
+  if (grupo === 'PAGA' || ehRecorteDasPagas(grupo)) {
     return [{ paymentDate: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }]
   }
   // vencidas: dueDate mais ANTIGO = maior atraso primeiro · hoje/a vencer: mais próximas primeiro
@@ -186,7 +186,22 @@ export interface LinhaDaLei {
   declarar: boolean
   valor: string // "− 259,92" (aberta) | "105,00" (paga)
   valorNum: number
+  /** ⭐ R156 — a paga é UMA de três (a mesma régua do `whereDoStatus` dos recortes); null = aberta */
+  pagaComo: ComoFoiPaga | null
 }
+
+export type ComoFoiPaga = 'CONCILIADA' | 'NO_CAIXA' | 'AGUARDANDO'
+/**
+ * ⭐ R156 — a tríade NA LINHA, pela mesma régua dos recortes (`pedacoDoRecorte` em escopo.ts): vínculo com o
+ * extrato → CONCILIADA; conta de saída CASH → NO CAIXA (nunca terá extrato, não é pendência); o resto →
+ * AGUARDANDO EXTRATO (a única pendência real). O guard prende as duas réguas juntas.
+ */
+export function comoFoiPaga(r: { reconciledWithId?: string | null; bankAccount: { accountType?: string | null } | null }): ComoFoiPaga {
+  if (r.reconciledWithId) return 'CONCILIADA'
+  if (r.bankAccount?.accountType === 'CASH') return 'NO_CAIXA'
+  return 'AGUARDANDO'
+}
+export const PILL_DA_PAGA: Record<ComoFoiPaga, string> = { CONCILIADA: 'CONCILIADA ✓', NO_CAIXA: 'NO CAIXA ✓', AGUARDANDO: 'AGUARD. EXTRATO ⚠' }
 
 const PILL: Record<Grupo, string> = { VENCIDA: 'VENCIDA', VENCE_HOJE: 'VENCE HOJE', A_PAGAR: 'A VENCER', PAGA: 'PAGA' }
 
@@ -251,7 +266,8 @@ export function linhaDaLei(r: LinhaFonte, now: Date = new Date()): LinhaDaLei {
   return {
     id: r.id,
     estado,
-    pill: PILL[estado],
+    pill: paga ? PILL_DA_PAGA[comoFoiPaga(r)] : PILL[estado],
+    pagaComo: paga ? comoFoiPaga(r) : null,
     vence: ddmm(r.dueDate),
     atrasoDias: dias === null ? null : Math.max(1, -dias),
     favorecido,
@@ -280,22 +296,28 @@ const MESES = ['JANEIRO', 'FEVEREIRO', 'MARÇO', 'ABRIL', 'MAIO', 'JUNHO', 'JULH
 export interface Placar { nome: string; sub: string; icone: string }
 
 /** ⭐ o placar: nome forte + período visível (a data é do Brasil) */
-export function placarDoGrupo(g: Grupo, now: Date, extra?: { mes?: string; conciliadas?: number; semVinculo?: number }): Placar {
+export interface TriadeDasPagas { conciliadas: number; noCaixa: number; aguardando: number }
+/**
+ * ⭐ o placar: nome forte + período visível (a data é do Brasil).
+ * ⭐ R156 — o PAGAS diz a TRÍADE: banco N ✓ · caixa N ✓ · aguardando extrato N (⚠ só quando > 0).
+ * ⛔ PELE v1.1③ — zero prosa no placar ("maior atraso primeiro" e cia. saíram; a ordem mora no ⓘ).
+ */
+export function placarDoGrupo(g: Grupo, now: Date, extra?: { mes?: string; triade?: TriadeDasPagas }): Placar {
   const hoje = chaveDoDiaEmBrasilia(now)
   const dia = (d: Date) => `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`
   const ontem = new Date(hoje.getTime() - 86_400_000)
   const amanha = new Date(hoje.getTime() + 86_400_000)
-  if (g === 'VENCIDA') return { nome: 'VENCIDAS', sub: `até ${dia(ontem)} · maior atraso primeiro`, icone: '!' }
+  if (g === 'VENCIDA') return { nome: 'VENCIDAS', sub: `até ${dia(ontem)}`, icone: '!' }
   if (g === 'VENCE_HOJE') return { nome: 'VENCE HOJE', sub: `${DIAS_SEMANA[hoje.getUTCDay()]} · ${dia(hoje)}`, icone: '◷' }
-  if (g === 'A_PAGAR') return { nome: 'A VENCER', sub: `a partir de ${dia(amanha)} · mais próximas primeiro`, icone: '▤' }
+  if (g === 'A_PAGAR') return { nome: 'A VENCER', sub: `a partir de ${dia(amanha)}`, icone: '▤' }
   const mes = extra?.mes ?? diaEmBrasilia(now).slice(0, 7)
   const nomeMes = MESES[Number(mes.slice(5, 7)) - 1] ?? mes
-  const partes = [
-    extra?.conciliadas !== undefined ? `${extra.conciliadas} conciliadas` : null,
-    extra?.semVinculo ? `${extra.semVinculo} sem vínculo ⚠` : extra?.semVinculo === 0 ? '0 sem vínculo' : null,
-    'mais recentes primeiro',
-  ].filter(Boolean)
-  return { nome: `PAGAS · ${nomeMes}`, sub: partes.join(' · '), icone: '✓' }
+  return { nome: `PAGAS · ${nomeMes}`, sub: extra?.triade ? textoDaTriade(extra.triade) : '', icone: '✓' }
+}
+
+/** ⭐ R156 — a frase da tríade, UMA porta (card PAGAS e grupo da mesa dizem o mesmo) */
+export function textoDaTriade(t: TriadeDasPagas, curto = false): string {
+  return `banco ${t.conciliadas} ✓ · caixa ${t.noCaixa} ✓ · ${curto ? 'aguard.' : 'aguardando extrato'} ${t.aguardando}${t.aguardando > 0 ? ' ⚠' : ''}`
 }
 
 /** ⭐ R97 — os grupos lembram aberto/fechado (por navegador); padrão: todos abertos */

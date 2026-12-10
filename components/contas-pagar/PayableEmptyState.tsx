@@ -37,20 +37,17 @@ export function PayableEmptyState(props: Props) {
               className="mx-auto mb-3 text-primary/40"
               style={{ width: 60, height: 60 }}
             />
-            <h3 className="text-lg font-medium text-foreground mb-1">
-              Comece importando a planilha do seu contador
+            {/* ⭐ R152 (10/12) — empresa zerada é NÚMERO, não promessa: "0 contas · R$ 0,00" + importar */}
+            <h3 className="text-lg font-bold text-foreground mb-4 tabular-nums" data-zerada-numero>
+              0 contas · R$ 0,00
             </h3>
-            <p className="text-sm text-muted-foreground max-w-md mx-auto mb-5">
-              A IA cadastra fornecedores, funcionários e categorias
-              automaticamente — você só revisa e confirma.
-            </p>
             <div className="flex flex-col items-center gap-2">
               <Button asChild>
                 <Link
                   href={`/empresas/${props.empresaId}/contas-pagar/import`}
                 >
                   <Upload className="mr-1.5 h-3.5 w-3.5" />
-                  Importar planilha Excel
+                  importar planilha →
                 </Link>
               </Button>
               <Link
@@ -69,7 +66,7 @@ export function PayableEmptyState(props: Props) {
         <Card data-testid="empty-filtro">
           <CardContent className="py-12 text-center text-muted-foreground">
             <CheckCircle2 className="h-10 w-10 mx-auto mb-2 text-emerald-600" />
-            <p className="text-sm mb-3">Nenhuma conta no filtro atual.</p>
+            <p className="text-sm mb-3 tabular-nums">0 contas no filtro atual · R$ 0,00</p>
             <Button variant="outline" size="sm" onClick={props.onClearFilters}>
               <X className="mr-1.5 h-3.5 w-3.5" />
               Limpar filtros

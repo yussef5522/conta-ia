@@ -4,6 +4,7 @@
 // NÃO atualiza balance (lançamento pendente não afeta caixa).
 // NÃO chama auto-categorizer ainda (Sprint 4.0.2 — quando wizard pós-OFX rodar).
 
+import { categoriaPelaRegra } from '@/lib/contas-pagar/regra-do-fornecedor'
 import { prisma } from '@/lib/db'
 import { reAncorarContas } from '@/lib/balance/recalcular'
 import { logAudit } from '@/lib/audit'
@@ -118,6 +119,12 @@ export async function createContaPendente(
     throw new ContaCreateError('lifecycle não mapeia para CREDIT/DEBIT')
   }
 
+  // ⭐ R157③ (10/12) — a REGRA POR FORNECEDOR: conta a pagar com fornecedor e sem categoria nasce com a
+  // categoria que o DONO mandou lembrar (porta única `categoriaPelaRegra`; declarada pelo usuário manda)
+  const categoriaEfetiva = input.lifecycle === 'PAYABLE'
+    ? await categoriaPelaRegra(prisma, input.supplierId, input.categoryId)
+    : input.categoryId ?? null
+
   const transaction = await prisma.$transaction(async (tx) => {
     const created = await tx.transaction.create({
       data: {
@@ -137,7 +144,7 @@ export async function createContaPendente(
         origin: input.origin ?? 'MANUAL',
         // FKs — bankAccountId só preenchido se lança-já-paga
         bankAccountId: bankAccountIdEfetivo,
-        categoryId: input.categoryId ?? null,
+        categoryId: categoriaEfetiva,
         supplierId: input.supplierId ?? null,
         customerId: input.customerId ?? null,
         notes: input.notes ?? null,
@@ -178,7 +185,7 @@ export async function createContaPendente(
   // do estoque passam todos por aqui). Só morde no "lança já paga" com categoria de
   // venda numa conta com regra — nos outros casos a tx nasce sem bankAccountId e o
   // motor nem enxerga. fail-soft: nunca derruba a criação da conta.
-  await recomputeVendasSeVenda(prisma, input.companyId, [input.categoryId], 'createContaPendente')
+  await recomputeVendasSeVenda(prisma, input.companyId, [categoriaEfetiva], 'createContaPendente')
 
   return transaction
 }

@@ -28,6 +28,7 @@
 //   * Retorno discrimina: created, duplicateSkipped, needsReviewSkipped,
 //     excludedSkipped, noFavorecidoSkipped → UI mostra mensagem precisa.
 
+import { categoriaPelaRegra } from '@/lib/contas-pagar/regra-do-fornecedor'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/db'
@@ -307,7 +308,8 @@ export async function POST(request: NextRequest, { params }: Params) {
             await tx.transaction.create({
               data: {
                 // bankAccountId nulo enquanto PAYABLE (Sprint 4.0.1.a)
-                categoryId,
+                // ⭐ R157③ — sem centro de custo, a regra por fornecedor (porta única) dá a categoria
+                categoryId: await categoriaPelaRegra(tx, supplierId, categoryId),
                 supplierId,
                 employeeId,
                 date: txDate,

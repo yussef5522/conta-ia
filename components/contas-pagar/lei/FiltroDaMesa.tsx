@@ -36,7 +36,7 @@ export interface FiltroDaMesaProps {
   onPeriodo: (p: { dataDe: string; dataAte: string }) => void
   status: StatusDoFiltro
   onStatus: (s: StatusDoFiltro) => void
-  /** sob a aba PAGAS o controle pergunta o RECORTE (todas · conciliadas · sem vínculo) */
+  /** sob a aba PAGAS o controle pergunta o RECORTE (todas · conciliadas · no caixa · aguardando — R156) */
   recorte?: EscopoDaLista
   onRecorte: (e: EscopoDaLista) => void
   visoes: CustomSavedView[]
@@ -50,7 +50,9 @@ export interface FiltroDaMesaProps {
   onLimpar: () => void
   todosRecolhidos: boolean
   onRecolher: () => void
-  total: { n: number; v: number } | null
+  total: { n: number; v: number }
+  /** ⭐ v1.3 — a Σ que o título confere: abertas + pagas do mês = o total da mesa (só na aba Todas) */
+  soma?: { abertas: number; pagas: number }
 }
 
 export function FiltroDaMesa(p: FiltroDaMesaProps) {
@@ -86,7 +88,7 @@ export function FiltroDaMesa(p: FiltroDaMesaProps) {
       <Popover>
         <PopoverTrigger asChild>
           <button type="button" className={`${sel} tabular-nums`} style={{ background: LINHA.mesa, color: PELE_CONTAS.ink2 }} data-periodo>
-            <b style={{ color: PELE_CONTAS.ink }}>{p.dataDe || p.dataAte ? `${br(p.dataDe) || '…'} → ${br(p.dataAte) || '…'}` : 'qualquer data'}</b> · hoje · 7d ⌄
+            <b style={{ color: PELE_CONTAS.ink }}>{p.dataDe || p.dataAte ? (p.dataDe && p.dataAte ? `${br(p.dataDe)} → ${br(p.dataAte)}` : p.dataDe ? `de ${br(p.dataDe)} →` : `até ${br(p.dataAte)}`) : 'todas as datas'}</b> · hoje · 7d ⌄
           </button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-[300px] rounded-[16px] p-3">
@@ -103,7 +105,7 @@ export function FiltroDaMesa(p: FiltroDaMesaProps) {
           </div>
           <div className="mt-3 flex gap-2">
             <button type="button" onClick={() => p.onPeriodo({ dataDe: de, dataAte: ate })} className="rounded-full px-4 py-[7px] text-[12px] font-extrabold text-white" style={{ background: PELE_CONTAS.ind }} data-periodo-aplicar>aplicar</button>
-            <button type="button" onClick={() => { setDe(''); setAte(''); p.onPeriodo({ dataDe: '', dataAte: '' }) }} className="rounded-full px-3 py-[7px] text-[12px] font-bold" style={{ color: PELE_CONTAS.ink2 }}>qualquer data</button>
+            <button type="button" onClick={() => { setDe(''); setAte(''); p.onPeriodo({ dataDe: '', dataAte: '' }) }} className="rounded-full px-3 py-[7px] text-[12px] font-bold" style={{ color: PELE_CONTAS.ink2 }}>todas as datas</button>
           </div>
           <div className="mt-2 text-[11px]" style={{ color: PELE_CONTAS.ink3 }}>o período recorta pelo vencimento</div>
         </PopoverContent>
@@ -118,7 +120,7 @@ export function FiltroDaMesa(p: FiltroDaMesaProps) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
           {p.aba === 'PAGA'
-            ? (['PAGA', 'PAGA_CONCILIADA', 'PAGA_SEM_VINCULO'] as const).map((e) => <DropdownMenuItem key={e} onSelect={() => p.onRecorte(e)}>{ROTULO_RECORTE[e]}</DropdownMenuItem>)
+            ? (['PAGA', 'PAGA_CONCILIADA', 'PAGA_NO_CAIXA', 'PAGA_AGUARDANDO'] as const).map((e) => <DropdownMenuItem key={e} onSelect={() => p.onRecorte(e)}>{ROTULO_RECORTE[e]}</DropdownMenuItem>)
             : (['PENDING', 'RECONCILED', 'IGNORED', 'TODOS'] as StatusDoFiltro[]).map((s) => <DropdownMenuItem key={s} onSelect={() => p.onStatus(s)}>{ROTULO_STATUS[s]}</DropdownMenuItem>)}
         </DropdownMenuContent>
       </DropdownMenu>
@@ -132,7 +134,7 @@ export function FiltroDaMesa(p: FiltroDaMesaProps) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-64">
           <DropdownMenuLabel>visões salvas</DropdownMenuLabel>
-          {p.visoes.length === 0 && <div className="px-2 pb-1 text-[12px]" style={{ color: PELE_CONTAS.ink3 }}>nenhuma ainda</div>}
+          {p.visoes.length === 0 && <div className="px-2 pb-1 text-[12px] tabular-nums" style={{ color: PELE_CONTAS.ink3 }}>0 visões salvas</div>}
           {p.visoes.map((v) => (
             <div key={v.id} className="flex items-center">
               <DropdownMenuItem className="flex-1" onSelect={() => p.onVisao(v)} data-visao={v.id}>{v.id === p.visaoAtiva ? '✓ ' : ''}{v.name}</DropdownMenuItem>
@@ -152,9 +154,19 @@ export function FiltroDaMesa(p: FiltroDaMesaProps) {
         {p.todosRecolhidos ? '+ abrir grupos' : '− recolher grupos'}
       </button>
 
-      <span className="ml-auto whitespace-nowrap text-[13px] tabular-nums" style={{ color: PELE_CONTAS.ink2 }} data-testid="filters-total">
-        {p.total ? <><b style={{ color: PELE_CONTAS.ink }}>{p.total.n} {p.total.n === 1 ? 'conta' : 'contas'}</b> · {brl(p.total.v)}</> : '…'}
-      </span>
+      {/* ⭐ v1.3 — o total da mesa vira o TÍTULO dela (gabarito: "AS CONTAS · 232 · R$ 317.129,89") */}
+      <div className="mt-3 flex w-full flex-wrap items-center gap-[10px]">
+        <span className="text-[12px] font-extrabold tracking-[.08em] tabular-nums" style={{ color: 'var(--cap-ink)' }} data-testid="filters-total">
+          AS CONTAS · {p.total.n} · {brl(p.total.v)}
+        </span>
+        <span className="flex-1" />
+        {p.soma && (() => {
+          const confere = Math.abs(p.soma.abertas + p.soma.pagas - p.total.v) < 0.02
+          return <span className="rounded-full px-[10px] py-1 text-[10.5px] font-bold tabular-nums" style={confere ? { background: 'var(--cap-verbg)', color: 'var(--cap-k-verde-kv)' } : { background: 'var(--cap-rosbg)', color: 'var(--cap-ros)' }} data-soma-da-mesa>
+            abertas {brl(p.soma.abertas).replace('R$ ', '')} + pagas {brl(p.soma.pagas).replace('R$ ', '')} · Σ {confere ? 'confere ✓' : 'não fecha ⛔'}
+          </span>
+        })()}
+      </div>
     </div>
   )
 }

@@ -15,6 +15,7 @@
 // Em todos os casos, a staged_row é PRESERVADA (não deleta) — fica o histórico
 // pra auditoria.
 
+import { categoriaPelaRegra } from '@/lib/contas-pagar/regra-do-fornecedor'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/db'
@@ -195,7 +196,8 @@ export async function POST(request: NextRequest, { params }: Params) {
 
         const created = await tx.transaction.create({
           data: {
-            categoryId,
+            // ⭐ R157③ — a regra por fornecedor (porta única) quando a linha não trouxe categoria
+            categoryId: await categoriaPelaRegra(tx, supplierId, categoryId),
             supplierId,
             employeeId,
             date: txDate,

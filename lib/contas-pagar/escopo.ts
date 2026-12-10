@@ -45,11 +45,30 @@ export type StatusDaConta = 'VENCIDA' | 'VENCE_HOJE' | 'A_PAGAR' | 'PAGA'
  * ⛔ **Elas são PARTIÇÃO de `PAGA`, nunca um 5º card** — a lição do *"a vencer (3d)"*: card
  * que é pedaço de outro faz a Σ contar a mesma conta 2×. Aqui vivem no **dropdown**.
  */
-export type RecorteDasPagas = 'PAGA_CONCILIADA' | 'PAGA_SEM_VINCULO'
+/**
+ * ⭐⭐⭐ R156 (09/12/2026, lei `docs/cap-referencia-v1-3.html`) — A VERDADE DO PAGAMENTO: a paga é UMA de três,
+ * com nome honesto — CONCILIADA ✓ (casada com linha do extrato) · NO CAIXA ✓ (paga do cofre: conta CASH
+ * vira RECONCILED na hora, `pagar.ts` `statusAoPagar`; NUNCA terá extrato, não é pendência) · AGUARDANDO
+ * EXTRATO ⚠ (paga por banco — ou sem conta declarada — ainda sem casar: a ÚNICA pendência real).
+ * ⛔ As três PARTICIONAM `PAGA` (a soma fecha). `PAGA_SEM_VINCULO` (= caixa + aguardando) fica só pro link
+ * antigo: o rótulo "sem vínculo ⚠" morreu, ele punha susto nas 24 do cofre.
+ */
+export type RecorteDasPagas = 'PAGA_CONCILIADA' | 'PAGA_NO_CAIXA' | 'PAGA_AGUARDANDO' | 'PAGA_SEM_VINCULO'
+export const RECORTES_DA_TRIADE = ['PAGA_CONCILIADA', 'PAGA_NO_CAIXA', 'PAGA_AGUARDANDO'] as const
 export type EscopoDaLista = StatusDaConta | RecorteDasPagas
 
 export const ehRecorteDasPagas = (e: EscopoDaLista): e is RecorteDasPagas =>
-  e === 'PAGA_CONCILIADA' || e === 'PAGA_SEM_VINCULO'
+  e === 'PAGA_CONCILIADA' || e === 'PAGA_NO_CAIXA' || e === 'PAGA_AGUARDANDO' || e === 'PAGA_SEM_VINCULO'
+
+/** o pedaço de cada recorte além do mês (a conta de saída CASH é o que separa caixa de aguardando) */
+const DO_CAIXA = { bankAccount: { is: { accountType: 'CASH' } } }
+const FORA_DO_CAIXA = { OR: [{ bankAccountId: null }, { bankAccount: { is: { accountType: { not: 'CASH' } } } }] }
+function pedacoDoRecorte(r: RecorteDasPagas): Record<string, unknown> {
+  if (r === 'PAGA_CONCILIADA') return { reconciledWithId: { not: null } }
+  if (r === 'PAGA_NO_CAIXA') return { AND: [{ reconciledWithId: null }, DO_CAIXA] }
+  if (r === 'PAGA_AGUARDANDO') return { AND: [{ reconciledWithId: null }, FORA_DO_CAIXA] }
+  return { reconciledWithId: null }
+}
 
 /**
  * ⭐ QUEM É FLUXO E QUEM É ESTOQUE — a régua da casa, num lugar só.
@@ -129,7 +148,7 @@ export function whereDoStatus(
     return {
       AND: [
         whereDoStatus('PAGA', now, mes),
-        status === 'PAGA_CONCILIADA' ? { reconciledWithId: { not: null } } : { reconciledWithId: null },
+        pedacoDoRecorte(status),
       ],
     }
   }

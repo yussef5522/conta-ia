@@ -68,3 +68,49 @@ export async function darNomeAsContas(
   })
   return { gravadas: velhas.map((v) => ({ contaId: v.id, antes: v.categoryId })), categoria: { id: cat.id, nome: cat.name } }
 }
+
+/**
+ * ⭐⭐ R157③ (10/12/2026) — DESFAZER o "dar nome" (o VARRER oferece desfazer na cara).
+ *
+ * ⛔ O "antes" vem do RASTRO (o último `UPDATE` de categoria daquela conta no AuditLog), NUNCA do cliente: o
+ * cliente pede "desfaz estas contas", o servidor sabe o que elas eram. E só devolve quem AINDA está com a
+ * categoria que aquele gesto deu — se alguém mexeu depois, a conta fica (desfazer não atropela gesto novo).
+ * A devolução também deixa rastro (o histórico da linha conta as duas idas).
+ */
+export async function devolverNome(
+  db: PrismaClient,
+  ctx: AuthContext,
+  input: { companyId: string; ids: string[]; request?: Request },
+): Promise<{ devolvidas: NomeDado[]; ficaram: string[] }> {
+  const ids = [...new Set(input.ids)]
+  const atuais = await db.transaction.findMany({ where: whereContaQueGanhaNome(input.companyId, ids), select: { id: true, categoryId: true } })
+  const rastros = await db.auditLog.findMany({
+    where: { companyId: input.companyId, entityType: 'Transaction', entityId: { in: atuais.map((a) => a.id) }, action: 'UPDATE', fieldsChanged: { contains: '"categoryId"' } },
+    orderBy: { timestamp: 'desc' }, select: { entityId: true, fieldsChanged: true },
+  })
+  const ultimo = new Map<string, { before: string | null; after: string | null }>()
+  for (const r of rastros) {
+    if (ultimo.has(r.entityId)) continue
+    try {
+      const f = JSON.parse(r.fieldsChanged ?? '{}') as { categoryId?: { before: string | null; after: string | null } }
+      if (f.categoryId) ultimo.set(r.entityId, f.categoryId)
+    } catch { /* rastro torto não devolve nada */ }
+  }
+  const devolvidas: NomeDado[] = []
+  const ficaram: string[] = []
+  await db.$transaction(async (tx) => {
+    for (const a of atuais) {
+      const u = ultimo.get(a.id)
+      if (!u || u.after !== a.categoryId) { ficaram.push(a.id); continue }
+      await tx.transaction.update({ where: { id: a.id }, data: { categoryId: u.before } })
+      await logAudit(ctx, {
+        action: 'UPDATE', entityType: 'Transaction', entityId: a.id,
+        fieldsChanged: { categoryId: { before: a.categoryId, after: u.before } },
+        metadata: { bulkAction: 'set_category', gesto: 'DESFAZER_NOME' }, request: input.request as never,
+      }, tx)
+      devolvidas.push({ contaId: a.id, antes: a.categoryId })
+    }
+  })
+  for (const id of ids) if (!atuais.some((a) => a.id === id)) ficaram.push(id)
+  return { devolvidas, ficaram }
+}

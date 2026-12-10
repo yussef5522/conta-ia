@@ -127,6 +127,7 @@ model SavedView {
 
 model Company {
   baixasDoRadar        BaixaDoRadar[]
+  regrasDoFornecedor   RegraDoFornecedor[]
   chequeEspecialRegras ChequeEspecialRegra[]
   id                   String                @id @default(cuid())
   cnpj                 String                @unique
@@ -6380,6 +6381,27 @@ model ChequeEspecialRegra {
 // (encargos, ponte da fatura) continua nas portas do Cartão e dos Empréstimos.
 // Desfazer = carimbo `desfeitaEm` (a linha fica: é o rastro). UMA viva por alvo e UMA por débito é
 // IMPOSSIBILIDADE, não disciplina: `ativa`/`txAtiva` = a chave enquanto viva, NULL quando desfeita.
+/// ⭐ R157③ (10/12/2026, lei docs/cap-referencia-v1-3.html) — REGRA POR FORNECEDOR: "lembrar para as
+/// próximas". As próximas contas a pagar deste fornecedor nascem com esta categoria (porta única
+/// `categoriaPelaRegra`, lib/contas-pagar/regra-do-fornecedor.ts). NUNCA nasce sozinha: só pelo gesto do dono.
+/// Desfazer carimba `desfeitaEm` (o rastro fica); UMA viva por fornecedor (`ativa` = supplierId).
+model RegraDoFornecedor {
+  id          String    @id @default(cuid())
+  companyId   String
+  supplierId  String
+  categoryId  String
+  porUserId   String?
+  criadaEm    DateTime  @default(now())
+  desfeitaEm  DateTime?
+  desfeitaPor String?
+  ativa       String?   @unique
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@map("regras_do_fornecedor")
+}
+
 model BaixaDoRadar {
   id          String    @id @default(cuid())
   companyId   String

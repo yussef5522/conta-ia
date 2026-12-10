@@ -105,7 +105,7 @@ export const listPayableSchema = z.object({
    * ⭐⭐ E as duas SUB-opções de PAGA (*"se eu quiser separar"*): o cartão conta TODAS, e
    * quem quer o recorte escolhe no dropdown.
    */
-  escopo: z.enum(['VENCIDA', 'VENCE_HOJE', 'A_PAGAR', 'PAGA', 'PAGA_CONCILIADA', 'PAGA_SEM_VINCULO']).optional(),
+  escopo: z.enum(['VENCIDA', 'VENCE_HOJE', 'A_PAGAR', 'PAGA', 'PAGA_CONCILIADA', 'PAGA_NO_CAIXA', 'PAGA_AGUARDANDO', 'PAGA_SEM_VINCULO']).optional(),
   /**
    * ⚠️ **LEGADO (21/10 → 23/10)** — os chips de faixa morreram e o cartão «A VENCER» voltou.
    * O parâmetro sobrevive **só pra link velho não quebrar**, traduzido em

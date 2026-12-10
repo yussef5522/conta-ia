@@ -150,7 +150,25 @@ describe('R147 — as 4 fontes da casa A', () => {
   it('PORTA ÚNICA das contas: o radar de tudo bate com o radar do Contas a Pagar nos mesmos 7 dias', async () => {
     const t = await lerTelaDoFluxo(A, {}, AGORA, db)
     const cp = await lerRadar(db, A, HOJE)
-    expect(t.radar.dias.slice(0, 7).map((d) => d.porFonte.conta)).toEqual(cp.dias.map((d) => d.v))
+    expect(t.radar.dias.slice(0, 7).map((d) => d.porFonte.conta)).toEqual(cp.dias.slice(0, 7).map((d) => d.v))
+  })
+
+  /**
+   * ⭐⭐⭐ R153③ (10/12, lei docs/cap-referencia-v1-3.html) — TESTE PERENE: o radar do Contas a Pagar ≡ a fonte
+   * CONTAS do fluxo — nos 14 dias, no VENCIDO e no TOTAL em aberto (em prod hoje: 90 · 163.317,55 nos dois).
+   */
+  it('⭐ R153 — radar das contas ≡ fonte contas do fluxo: 14 dias, vencido e total ao centavo', async () => {
+    const t = await lerTelaDoFluxo(A, {}, AGORA, db)
+    const cp = await lerRadar(db, A, HOJE)
+    expect(cp.dias).toHaveLength(14)
+    expect(t.radar.dias).toHaveLength(14)
+    expect(t.radar.dias.map((d) => d.porFonte.conta)).toEqual(cp.dias.map((d) => d.v))
+    expect(t.radar.vencido.porFonte.conta).toBe(cp.vencido.v)
+    const { itens } = await lerItensDoRadar(A, HOJE, '2099-12-31', db)
+    const contas = itens.filter((i) => i.fonte === 'conta')
+    expect(contas.length).toBe(cp.total.n - cp.semVencimento.n)
+    expect(Math.round(contas.reduce((s, i) => s + i.valor, 0) * 100) / 100).toBe(Math.round((cp.total.v - cp.semVencimento.v) * 100) / 100)
+    expect(cp.vencido).toEqual({ n: 1, v: 400 })
   })
 })
 

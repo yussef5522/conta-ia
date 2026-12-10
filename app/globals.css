@@ -1403,6 +1403,112 @@
   --vnd-hero-sombra: 0 10px 30px rgba(67,56,202,.45);
 }
 
+/* ⭐⭐⭐ --cap-* — CONTAS A PAGAR v1.3 "A MESA VIVA" (10/12/2026, docs/cap-referencia-v1-3.html R152–R158).
+   Claro POR VALOR da lei (o guard cap-v1-3-bate-com-a-lei abre o HTML e compara cada um). Band = o --band-* do
+   Fluxo (mesmo produto, mesma cara). Escuro: a mesma família do .dark do fluxo. */
+:root {
+  --cap-sky: radial-gradient(1000px 460px at 12% 140px,rgba(79,70,229,.17),transparent 62%),radial-gradient(900px 420px at 88% 180px,rgba(124,58,237,.13),transparent 60%),linear-gradient(180deg,#E3E7F5 0%,#E9ECF7 430px,#E8EBF4 100%);
+  --cap-sh: 0 1px 2px rgba(16,19,28,.05),0 10px 28px rgba(37,42,80,.11);
+  --cap-sh-hover: 0 2px 4px rgba(16,19,28,.06),0 14px 34px rgba(37,42,80,.16);
+  --cap-card: #fff; --cap-ink: #10131C; --cap-ink2: #444B5E; --cap-ink3: #8A92A6; --cap-line: #E7E9F0;
+  --cap-ver: #0E9F6E; --cap-verbg: #E7F6EF; --cap-amb: #B45309; --cap-ambbg: #FDF1DF;
+  --cap-ros: #BE123C; --cap-rosbg: #FCE9EE; --cap-ind: #4F46E5; --cap-indbg: #EEF0FD;
+  --cap-inf-bg: #EDF0F7; --cap-inf-ink: #5B6377;
+  --cap-amo: #fff;
+  /* os 4 cartões */
+  --cap-k-verde: linear-gradient(135deg,#E7F9F0,#CFF0DF); --cap-k-verde-borda: #B9E6CE; --cap-k-verde-kv: #0B7A55; --cap-k-verde-ks: #1F7A58;
+  --cap-k-amb: linear-gradient(135deg,#FEF7EA,#FBEBCE); --cap-k-amb-borda: #F1DCAE; --cap-k-amb-ks: #946A28;
+  --cap-k-hero: linear-gradient(135deg,#4F46E5,#6D28D9); --cap-k-hero-kl: #C9CCF5; --cap-k-hero-ks: #D9DBFA; --cap-k-hero-kv: #fff;
+  --cap-pill-v: rgba(255,255,255,.75);
+  /* o radar */
+  --cap-rbar: linear-gradient(180deg,#6366F1,#4F46E5); --cap-rbar-alem: linear-gradient(180deg,#A5B4FC,#818CF8); --cap-rbar-alem-borda: #6366F1;
+  --cap-dia-aberto: linear-gradient(135deg,#F6F7FE,#EEF0FD); --cap-dia-aberto-borda: #C7CCF4; --cap-dia-fio: #DDE0F0;
+  --cap-act: #F1F3FA; --cap-act-ink: #4A5268; --cap-act-borda: #E3E6F2;
+  --cap-act-verde-borda: #BFE8D4; --cap-act-rose-borda: #F3CBD7;
+  /* quando vence · fornecedores · recorrência */
+  --cap-abar: #EEF0F6; --cap-abox-hoje: linear-gradient(135deg,#FFFDF7,#FDF6E7); --cap-abox-hoje-ink: #8A5A10;
+  --cap-hoje: #F59E0B; --cap-aberta: #6366F1;
+  --cap-ligar-ink: #3730A3; --cap-ligar-borda: #D4D9F7;
+  /* banner + varrer */
+  --cap-banner: linear-gradient(135deg,#FEF7EA,#FBEBCE); --cap-banner-borda: #F1DCAE;
+  --cap-varrer: linear-gradient(135deg,#FFFDF7,#FDF6E7); --cap-varrer-fio: #EFDFC0; --cap-sel-borda: #E3D6B8;
+  /* a mesa protagonista: fio, zebra, valor e cabeçalho de grupo pela cor do estado */
+  --cap-fio-h: #F59E0B; --cap-zebra-h: #FFFBF2; --cap-valor-h: #8A5A10; --cap-gh-h: #FDF3DD;
+  --cap-fio-a: #6366F1; --cap-zebra-a: #FAFBFF; --cap-valor-a: #3730A3; --cap-gh-a: #E9EBFC;
+  --cap-fio-p: #0E9F6E; --cap-zebra-p: #F7FCF9; --cap-valor-p: #0B6B4C; --cap-gh-p: #E3F4EC;
+  --cap-mt-fio: #F1F2F7; --cap-mt-hover: rgba(99,102,241,.06);
+  /* ⚠️ FORA DA LEI (o mock não tem vencida — Caçula 0): a vencida usa a família ROSE do fluxo v1.1 (--flx-rosa/--flx-fio) */
+  --cap-k-ros: linear-gradient(135deg,#FDF3F6,#FAE4EB); --cap-k-ros-borda: #F3CFDA; --cap-k-ros-ks: #A8325A;
+  --cap-fio-v: #E11D48; --cap-zebra-v: #FFF7F9; --cap-valor-v: #BE123C; --cap-gh-v: #FCE9EE;
+  --cap-venc-listra: repeating-linear-gradient(45deg,#FB7185,#FB7185 7px,#E3537A 7px,#E3537A 14px);
+  --cap-pulsa: rgba(245,158,11,.22);
+}
+.dark {
+  --cap-sky: radial-gradient(1000px 460px at 12% 140px,rgba(129,140,248,.12),transparent 62%),radial-gradient(900px 420px at 88% 180px,rgba(167,139,250,.10),transparent 60%),linear-gradient(180deg,#121628 0%,#0F1220 430px,#0F1220 100%);
+  --cap-sh: 0 1px 2px rgba(0,0,0,.3),0 10px 28px rgba(0,0,0,.35);
+  --cap-sh-hover: 0 2px 4px rgba(0,0,0,.35),0 14px 34px rgba(0,0,0,.45);
+  --cap-card: #171B2E; --cap-ink: #E8EAF2; --cap-ink2: #B4BAD0; --cap-ink3: #8089A3; --cap-line: #2A3050;
+  --cap-ver: #34D399; --cap-verbg: #0f2e24; --cap-amb: #F59E0B; --cap-ambbg: #33240f;
+  --cap-ros: #FB7185; --cap-rosbg: #3a1720; --cap-ind: #818CF8; --cap-indbg: #1f2347;
+  --cap-inf-bg: #242a45; --cap-inf-ink: #B4BAD0;
+  --cap-amo: #1f2440;
+  --cap-k-verde: linear-gradient(135deg,#0f2e24,#13392d); --cap-k-verde-borda: #1d4a3a; --cap-k-verde-kv: #34D399; --cap-k-verde-ks: #6EE7B7;
+  --cap-k-amb: linear-gradient(135deg,#33240f,#3d2b10); --cap-k-amb-borda: #5a4018; --cap-k-amb-ks: #FCD34D;
+  --cap-k-hero: linear-gradient(135deg,#4F46E5,#6D28D9); --cap-k-hero-kl: #C9CCF5; --cap-k-hero-ks: #D9DBFA; --cap-k-hero-kv: #fff;
+  --cap-pill-v: rgba(255,255,255,.85);
+  --cap-rbar: linear-gradient(180deg,#818CF8,#6366F1); --cap-rbar-alem: linear-gradient(180deg,#3b3f7a,#4c51a0); --cap-rbar-alem-borda: #818CF8;
+  --cap-dia-aberto: linear-gradient(135deg,#1a2036,#1f2347); --cap-dia-aberto-borda: #2f356a; --cap-dia-fio: #2f356a;
+  --cap-act: #242a45; --cap-act-ink: #C7CCE0; --cap-act-borda: #313860;
+  --cap-act-verde-borda: #1d4a3a; --cap-act-rose-borda: #4a2333;
+  --cap-abar: #242a45; --cap-abox-hoje: linear-gradient(135deg,#2a2112,#33240f); --cap-abox-hoje-ink: #FCD34D;
+  --cap-hoje: #F59E0B; --cap-aberta: #818CF8;
+  --cap-ligar-ink: #C7CCF4; --cap-ligar-borda: #2f356a;
+  --cap-banner: linear-gradient(135deg,#33240f,#3d2b10); --cap-banner-borda: #5a4018;
+  --cap-varrer: linear-gradient(135deg,#221a0d,#2a2112); --cap-varrer-fio: #4a3a1c; --cap-sel-borda: #5a4018;
+  --cap-fio-h: #F59E0B; --cap-zebra-h: #221a0d; --cap-valor-h: #FCD34D; --cap-gh-h: #33240f;
+  --cap-fio-a: #818CF8; --cap-zebra-a: #171c33; --cap-valor-a: #C7CCF4; --cap-gh-a: #1f2347;
+  --cap-fio-p: #34D399; --cap-zebra-p: #11241f; --cap-valor-p: #6EE7B7; --cap-gh-p: #0f2e24;
+  --cap-mt-fio: #232945; --cap-mt-hover: rgba(129,140,248,.10);
+  --cap-k-ros: linear-gradient(135deg,#2a1520,#33182a); --cap-k-ros-borda: #4a2333; --cap-k-ros-ks: #F9A8C0;
+  --cap-fio-v: #FB7185; --cap-zebra-v: #26131b; --cap-valor-v: #FB7185; --cap-gh-v: #3a1720;
+  --cap-venc-listra: repeating-linear-gradient(45deg,#FB7185,#FB7185 7px,#C2416A 7px,#C2416A 14px);
+  --cap-pulsa: rgba(245,158,11,.30);
+}
+/* ⭐⭐ R158 — O MOVIMENTO (copiado do gabarito: só roda quando o viewer aceita movimento). Só transform/opacity/
+   filter (+ o fundo da linha no hover, como na lei). ⛔ UM ponto vivo por tela: a pílula HOJE (o único infinite
+   deste bloco). ⛔ Partícula, flash e re-animar no scroll: proibidos por lei — a cascata roda UMA vez no load
+   (animação CSS de montagem; recarregar dado não remonta). */
+@media (prefers-reduced-motion: no-preference) {
+  .cap-cascata > * { opacity: 0; transform: translateY(14px); animation: cap-sobe .5s cubic-bezier(.2,.7,.3,1) forwards }
+  .cap-cascata > :nth-child(1) { animation-delay: .02s } .cap-cascata > :nth-child(2) { animation-delay: .07s }
+  .cap-cascata > :nth-child(3) { animation-delay: .13s } .cap-cascata > :nth-child(4) { animation-delay: .19s }
+  .cap-cascata > :nth-child(5) { animation-delay: .25s } .cap-cascata > :nth-child(6) { animation-delay: .31s }
+  .cap-cascata > :nth-child(7) { animation-delay: .37s } .cap-cascata > :nth-child(8) { animation-delay: .43s }
+  .cap-cascata > :nth-child(9) { animation-delay: .49s } .cap-cascata > :nth-child(10) { animation-delay: .55s }
+  .cap-cascata > :nth-child(11) { animation-delay: .61s }
+  @keyframes cap-sobe { to { opacity: 1; transform: none } }
+  .cap-rbar { transform-origin: bottom; animation: cap-cresce .65s cubic-bezier(.2,.7,.3,1) backwards }
+  .cap-rd:nth-child(1) .cap-rbar { animation-delay: .30s } .cap-rd:nth-child(2) .cap-rbar { animation-delay: .36s }
+  .cap-rd:nth-child(3) .cap-rbar { animation-delay: .42s } .cap-rd:nth-child(4) .cap-rbar { animation-delay: .48s }
+  .cap-rd:nth-child(5) .cap-rbar { animation-delay: .54s } .cap-rd:nth-child(6) .cap-rbar { animation-delay: .60s }
+  .cap-rd:nth-child(7) .cap-rbar { animation-delay: .66s } .cap-rd:nth-child(8) .cap-rbar { animation-delay: .72s }
+  .cap-rd:nth-child(9) .cap-rbar { animation-delay: .78s } .cap-rd:nth-child(10) .cap-rbar { animation-delay: .84s }
+  .cap-rd:nth-child(11) .cap-rbar { animation-delay: .90s } .cap-rd:nth-child(12) .cap-rbar { animation-delay: .96s }
+  .cap-rd:nth-child(n+13) .cap-rbar { animation-delay: 1.02s }
+  @keyframes cap-cresce { from { transform: scaleY(0) } }
+  .cap-hbar { transform-origin: left; animation: cap-crescex .6s .45s cubic-bezier(.2,.7,.3,1) backwards }
+  @keyframes cap-crescex { from { transform: scaleX(0) } }
+  .cap-hoje { animation: cap-pulsa 2s ease-in-out infinite }
+  @keyframes cap-pulsa { 50% { box-shadow: 0 0 0 5px var(--cap-pulsa) } }
+  .cap-vivo { transition: transform .18s ease, box-shadow .18s ease }
+  .cap-vivo:hover { transform: translateY(-2px); box-shadow: var(--cap-sh-hover) }
+  .cap-mt-linha:hover > * { background: var(--cap-mt-hover) }
+  .cap-rd:hover .cap-rbar { filter: brightness(1.1) }
+  .cap-act { transition: transform .12s ease, filter .15s ease }
+  .cap-act:hover { filter: brightness(.96) }
+  .cap-act:active { transform: scale(.96) }
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════════════════════
    ⭐⭐ O TOPO (FRENTE C de 14/10/2026) — cópia 1:1 do `.topo` de
    `docs/cara-do-sistema-referencia.html`, a referência aprovada pelo dono em 14/10.
@@ -1412,6 +1518,7 @@
    mora em `__tests__/regras-ui/dois-temas-na-raiz.test.ts`. Escrito por token, o topo ganha o
    tema escuro de graça; escrito por hex, ele vira uma faixa branca no escuro (a cicatriz de
    04/10, quando a barra global tinha `bg-card` cravado).
+
 
    ⛔ A BUSCA ⌘K (`.busca`/`kbd` da referência) **NÃO ENTRA NESTA FASE** — não existe registro de
    telas pra ligar nela, e campo morto é proibido (FRENTE C item 8). Ela fica pra fase 2, e o

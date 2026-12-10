@@ -12,6 +12,7 @@
 //   - node-cron diário (lib/recurrence/scheduler.ts)
 //   - Endpoint manual /api/recorrentes/generate-now (smoke test)
 
+import { categoriaPelaRegra } from '@/lib/contas-pagar/regra-do-fornecedor'
 import { prisma } from '@/lib/db'
 import {
   calculateNextDueDates,
@@ -93,7 +94,8 @@ export async function generateRecurringTransactions(options?: {
               recurringScheduleId: schedule.id,
               supplierId: schedule.supplierId,
               customerId: schedule.customerId,
-              categoryId: schedule.categoryId,
+              // ⭐ R157③ — a regra por fornecedor (porta única); a do agendamento, se declarada, manda
+              categoryId: lifecycle === 'PAYABLE' ? await categoriaPelaRegra(prisma, schedule.supplierId, schedule.categoryId) : schedule.categoryId,
               notes: schedule.notes,
             },
           })

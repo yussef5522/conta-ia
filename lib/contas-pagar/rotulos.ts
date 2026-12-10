@@ -49,5 +49,9 @@ export const ROTULO_TODOS = 'Em aberto e pagas sem vínculo'
 export const ROTULO_RECORTE = {
   PAGA: 'Todas as pagas do mês',
   PAGA_CONCILIADA: 'Só conciliadas com o banco',
-  PAGA_SEM_VINCULO: 'Só sem vínculo',
+  // ⭐ R156 (09/12) — a tríade: "no caixa" é paga de verdade, "aguardando extrato" é a única pendência
+  PAGA_NO_CAIXA: 'Só no caixa',
+  PAGA_AGUARDANDO: 'Só aguardando extrato',
+  // ⚠️ link antigo (caixa + aguardando) — não aparece no menu; o "sem vínculo" morreu (R156②)
+  PAGA_SEM_VINCULO: 'Caixa e aguardando extrato',
 } as const

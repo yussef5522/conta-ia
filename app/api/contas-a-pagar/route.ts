@@ -160,7 +160,7 @@ export async function GET(request: NextRequest) {
 
     const [
       items, total, totalDoFiltro, kpiPagas, kpiPendentes, kpiVencidas, kpiVenceHoje,
-      kpiConciliadas, kpiSemVinculo, medidasDoTempo, saldoCaixa,
+      kpiConciliadas, kpiNoCaixa, kpiAguardando, medidasDoTempo, saldoCaixa,
     ] = await Promise.all([
         prisma.transaction.findMany({
           where: whereList,
@@ -261,8 +261,14 @@ export async function GET(request: NextRequest) {
           _sum: { amount: true },
           _count: { _all: true },
         }),
+        // ⭐ R156 (09/12) — a tríade: o "sem vínculo" virou CAIXA ✓ + AGUARDANDO EXTRATO ⚠ (partição de PAGA)
         prisma.transaction.aggregate({
-          where: { AND: [whereBasePagas, whereDoStatus('PAGA_SEM_VINCULO', now, mesDoRecorte)] },
+          where: { AND: [whereBasePagas, whereDoStatus('PAGA_NO_CAIXA', now, mesDoRecorte)] },
+          _sum: { amount: true },
+          _count: { _all: true },
+        }),
+        prisma.transaction.aggregate({
+          where: { AND: [whereBasePagas, whereDoStatus('PAGA_AGUARDANDO', now, mesDoRecorte)] },
           _sum: { amount: true },
           _count: { _all: true },
         }),
@@ -371,7 +377,8 @@ export async function GET(request: NextRequest) {
         countVenceHoje: kpiVenceHoje._count._all,
         /** ⭐ a divisão que vai na linha pequena embaixo do total do cartão PAGAS */
         countPagasConciliadas: kpiConciliadas._count._all,
-        countPagasSemVinculo: kpiSemVinculo._count._all,
+        countPagasNoCaixa: kpiNoCaixa._count._all,
+        countPagasAguardando: kpiAguardando._count._all,
       },
       /**
        * ⭐⭐ OS TRÊS ESTADOS DE ABERTO — contagem, total e RÓTULO de cada um, medidos pelo

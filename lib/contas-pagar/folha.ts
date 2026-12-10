@@ -124,3 +124,26 @@ export async function lancarFolha(db: PrismaClient, ctx: AuthContext, input: Lan
     return { criadas: criadas.length, funcionariosNovos: novos, total: r2(itens.reduce((s, i) => s + i.valor, 0)), loteId }
   })
 }
+
+/**
+ * ⭐ R155③ — a FOLHA EM LOTE vira porta com NÚMERO ("dez · 0 folhas · nov · 0"), não promessa.
+ * Uma "folha" = um LOTE lançado (o `loteId` do rastro `FOLHA_EM_LOTE`), contado pelo mês de competência.
+ */
+export async function usosDaFolha(db: PrismaClient, companyId: string, meses: string[]): Promise<Array<{ mes: string; folhas: number; contas: number }>> {
+  const rastros = await db.auditLog.findMany({
+    where: { companyId, entityType: 'Transaction', action: 'CREATE', metadata: { contains: '"FOLHA_EM_LOTE"' } },
+    select: { metadata: true },
+  })
+  const porMes = new Map<string, { lotes: Set<string>; contas: number }>()
+  for (const r of rastros) {
+    try {
+      const m = JSON.parse(r.metadata ?? '{}') as { gesto?: string; loteId?: string; mes?: string }
+      if (m.gesto !== 'FOLHA_EM_LOTE' || !m.mes) continue
+      const x = porMes.get(m.mes) ?? { lotes: new Set<string>(), contas: 0 }
+      if (m.loteId) x.lotes.add(m.loteId)
+      x.contas++
+      porMes.set(m.mes, x)
+    } catch { /* rastro torto não conta */ }
+  }
+  return meses.map((mes) => ({ mes, folhas: porMes.get(mes)?.lotes.size ?? 0, contas: porMes.get(mes)?.contas ?? 0 }))
+}

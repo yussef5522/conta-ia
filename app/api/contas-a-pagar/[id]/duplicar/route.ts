@@ -7,6 +7,7 @@
 //   - dedupHash = null (não pareia com import OFX)
 //   - origin = 'MANUAL' (perde traço de IMPORT_EXCEL/OFX)
 
+import { categoriaPelaRegra } from '@/lib/contas-pagar/regra-do-fornecedor'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { getAuthContext } from '@/lib/auth/rbac'
@@ -75,7 +76,8 @@ export async function POST(request: NextRequest, { params }: Params) {
       const created = await tx.transaction.create({
         data: {
           // bankAccountId fica NULL (PAYABLE pendente)
-          categoryId: original.categoryId,
+          // ⭐ R157③ — a original sem nome herda a regra por fornecedor (porta única)
+          categoryId: await categoriaPelaRegra(tx, original.supplierId, original.categoryId),
           supplierId: original.supplierId,
           employeeId: original.employeeId,
           date: novaDueDate,

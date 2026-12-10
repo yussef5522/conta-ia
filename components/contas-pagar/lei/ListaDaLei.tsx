@@ -20,9 +20,9 @@ import { fetchJson } from '@/lib/http/fetch-json'
 import { fetchComTimeout } from '@/lib/http/fetch-com-timeout'
 import {
   LOTE_DA_ROLAGEM, aindaTem, linhaDaLei, placarDoGrupo, paramsDoGrupo,
-  type Grupo, type LinhaDaLei as Linha, type LinhaFonte, type ColunaDaLei,
+  type Grupo, type LinhaDaLei as Linha, type LinhaFonte, type ColunaDaLei, type TriadeDasPagas,
 } from '@/lib/contas-pagar/lista-da-lei'
-import { PELE_CONTAS, PLACAR, PLACAR_BRILHO, PLACAR_CONTAGEM_SOMBRA, PILULA, CHIP_DE_ORIGEM, LINHA, DECLARA, PECAS } from '@/lib/contas-pagar/pele-das-contas'
+import { PELE_CONTAS, CHIP_DE_ORIGEM, LINHA, DECLARA, PECAS } from '@/lib/contas-pagar/pele-das-contas'
 import type { EscopoDaLista } from '@/lib/contas-pagar/escopo'
 import type { SelecaoDoFiltro } from '@/lib/contas-pagar/selecao-do-filtro'
 import type { AtoDaHistoria } from '@/lib/contas-pagar/historia'
@@ -61,7 +61,10 @@ export interface ListaDaLeiProps extends GestosDaLinha {
   /** as linhas que chegaram (pra exportar a seleção com o retrato de cada uma) */
   onLinhas: (rows: PayableRow[]) => void
   onTotal: (g: Grupo, t: { n: number; v: number } | null) => void
-  pagasMeta: { mes: string; conciliadas: number; semVinculo: number }
+  /** ⭐ R156 — o PAGAS da mesa diz a tríade (banco ✓ · caixa ✓ · aguardando) */
+  pagasMeta: { mes: string; triade: TriadeDasPagas }
+  /** ⭐ R152 — o número do grupo ANTES da lista chegar é o do cartão (nunca '…') */
+  totaisIniciais?: Partial<Record<Grupo, { n: number; v: number }>>
   categorias: Array<{ id: string; name: string; type?: string }>
   contas: Array<{ id: string; name: string }>
   /** ⭐ R95 — "selecionar todas do filtro" (era o checkbox do cabeçalho da tabela velha) */
@@ -86,7 +89,7 @@ export function ListaDaLei(p: ListaDaLeiProps) {
       data-selecionar-todas-do-filtro aria-label="Selecionar todas do filtro">
       <span className="flex h-[15px] w-[15px] flex-none items-center justify-center rounded-full text-[10px]"
         style={sf.estado === 'NENHUMA' ? { border: `1.5px solid ${PECAS.hdot}` } : { background: PELE_CONTAS.ind, color: PECAS.tintaClara }}>
-        {sf.estado === 'CARREGANDO' ? '…' : sf.estado === 'TODAS' ? '✓' : sf.estado === 'PARCIAL' ? '−' : ''}
+        {sf.estado === 'CARREGANDO' ? '◌' : sf.estado === 'TODAS' ? '✓' : sf.estado === 'PARCIAL' ? '−' : ''}
       </span>
       {sf.estado === 'NENHUMA' ? 'TODAS DO FILTRO' : 'LIMPAR SELEÇÃO'}
     </button>
@@ -165,8 +168,9 @@ function GrupoDaLei(p: ListaDaLeiProps & { grupo: Grupo }) {
     return () => io.disconnect()
   }, [aberto, temMais, carregando, carregar])
 
-  const cor = PLACAR[g]
   const placar = placarDoGrupo(g, new Date(), g === 'PAGA' ? p.pagasMeta : undefined)
+  const letra = LETRA_DO_GRUPO[g]
+  const tot = total ?? p.totaisIniciais?.[g] ?? { n: 0, v: 0 }
   const marcadasDoGrupo = linhas.filter((l) => p.selection[l.id]).length
   const [marcando, setMarcando] = useState(false)
   async function marcarGrupo() {
@@ -187,41 +191,30 @@ function GrupoDaLei(p: ListaDaLeiProps & { grupo: Grupo }) {
 
   return (
     <section className="mt-[10px]" data-grupo={g} id={`grupo-${g}`}>
-      {/* ⭐ a faixa É placar */}
+      {/* ⭐ PELE v1.1② — o cabeçalho do grupo PINTADO da cor do grupo: nome · N · total · período (zero prosa) */}
       <div role="button" tabIndex={0} onClick={() => p.onAlternar(g)} onKeyDown={(e) => { if (e.key === 'Enter') p.onAlternar(g) }}
-        className="relative mb-1 flex cursor-pointer items-center gap-3 overflow-hidden rounded-[16px] px-4 py-[13px]"
-        style={{ background: cor.fundo, outline: cor.contorno, boxShadow: PELE_CONTAS.sh }} data-placar={g} data-recolher={g} aria-expanded={aberto}>
-        <span aria-hidden className="pointer-events-none absolute right-[60px] top-[-130px] h-[260px] w-[260px] rounded-full" style={{ background: PLACAR_BRILHO }} />
+        className="relative mb-1 flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-[12px] px-3 py-[9px] text-[10.5px] font-extrabold tracking-[.05em] md:text-[11.5px]"
+        style={{ background: `var(--cap-gh-${letra})`, color: `var(--cap-valor-${letra})` }} data-placar={g} data-recolher={g} aria-expanded={aberto}>
         <button type="button" onClick={(e) => { e.stopPropagation(); void marcarGrupo() }} aria-label={`Selecionar o grupo ${placar.nome}`} data-marcar-grupo={g}
           className="relative z-[1] h-[17px] w-[17px] flex-none rounded-full text-[10px] font-extrabold"
-          style={marcadasDoGrupo ? { background: PELE_CONTAS.ind, color: PECAS.tintaClara } : { border: '1.5px solid rgba(10,15,30,.25)', background: 'rgba(255,255,255,.6)' }}>
-          {marcando ? '…' : marcadasDoGrupo ? '✓' : ''}
+          style={marcadasDoGrupo ? { background: 'var(--cap-ind)', color: 'var(--cap-k-hero-kv)' } : { border: '1.5px solid currentColor', opacity: 0.55 }}>
+          {marcando ? '◌' : marcadasDoGrupo ? '✓' : ''}
         </button>
-        <span className="relative z-[1] flex h-[34px] w-[34px] flex-none items-center justify-center rounded-full text-[14px] font-extrabold text-white" style={{ background: cor.icone, boxShadow: cor.iconeSombra }}>{placar.icone}</span>
-        <span className="relative z-[1] flex min-w-0 flex-col">
-          <span className="text-[14.5px] font-extrabold tracking-[-.01em]" style={{ color: cor.cor }}>{placar.nome}</span>
-          <span className="truncate text-[10.5px] font-bold tabular-nums" style={{ color: PELE_CONTAS.ink2 }}>{placar.sub}</span>
-        </span>
-        <span className="relative z-[1] ml-auto whitespace-nowrap rounded-full bg-white px-3 py-[5px] text-[11.5px] font-extrabold tabular-nums" style={{ color: PELE_CONTAS.ink2, boxShadow: PLACAR_CONTAGEM_SOMBRA }} data-contagem-do-grupo={g}>
-          {total ? `${total.n} ${total.n === 1 ? 'conta' : 'contas'}` : '…'}
-        </span>
-        <span className="relative z-[1] whitespace-nowrap text-right text-[17px] font-extrabold tabular-nums tracking-[-.02em] md:text-[22px]" style={{ color: cor.cor }} data-total-do-grupo={g}>
-          {total ? `R$ ${brl(total.v)}` : ''}
-        </span>
-        <span className="relative z-[1] text-[15px] font-extrabold" style={{ color: PELE_CONTAS.ink2 }}>{aberto ? '⌃' : '⌄'}</span>
+        <span className="tabular-nums" data-contagem-do-grupo={g}>{placar.nome} · {tot.n} · <span data-total-do-grupo={g}>{brl(tot.v)}</span></span>
+        {placar.sub && <span className="truncate font-bold tabular-nums opacity-80">· {placar.sub}</span>}
+        <span className="ml-auto text-[13px] font-extrabold">{aberto ? '⌃' : '⌄'}</span>
       </div>
 
       {aberto && (
         <div>
           {linhas.map((r) => <LinhaDaLeiView key={r.id} row={r} {...p} />)}
           {erro && <div className="px-3 py-2 text-[12.5px]" style={{ color: PELE_CONTAS.ros }}>não consegui ler este grupo · <button type="button" className="font-extrabold underline" onClick={() => void carregar(linhas.length === 0)}>tentar de novo</button></div>}
-          {total && total.n === 0 && !carregando && <div className="px-3 py-3 text-[12.5px]" style={{ color: PELE_CONTAS.ink3 }} data-grupo-vazio={g}>nenhuma conta aqui neste filtro</div>}
+          {total && total.n === 0 && !carregando && <div className="px-3 py-3 text-[12.5px] font-bold tabular-nums" style={{ color: 'var(--cap-ink3)' }} data-grupo-vazio={g}>0 contas · R$ 0,00</div>}
           {temMais && (
             <div ref={fim} className="px-3 py-[11px] text-[13px] font-bold tabular-nums" style={{ color: PELE_CONTAS.ind }} data-rolagem-continua={g}>
               <button type="button" onClick={() => void carregar(false)} disabled={carregando}>
                 {carregando ? 'trazendo as próximas…' : `abrir as outras ${total!.n - linhas.length} aqui mesmo ⌄`}
               </button>
-              <span className="font-semibold" style={{ color: PELE_CONTAS.ink3 }}> · rolagem contínua, sem páginas</span>
             </div>
           )}
           {!temMais && carregando && <div className="px-3 py-2 text-[12px]" style={{ color: PELE_CONTAS.ink3 }}>lendo…</div>}
@@ -231,9 +224,13 @@ function GrupoDaLei(p: ListaDaLeiProps & { grupo: Grupo }) {
   )
 }
 
+/** ⭐ PELE v1.1② — o status em CHIP CHEIO da cor do estado (`.st.h/.a/.p` da lei; vencida rose) */
 function Pilula({ estado, texto }: { estado: Grupo; texto: string }) {
-  return <span className="inline-block whitespace-nowrap rounded-full px-[11px] py-1 text-[10.5px] font-extrabold tracking-[.05em] text-white" style={{ background: PILULA[estado].fundo, boxShadow: PILULA[estado].sombra }} data-pilula={estado}>{texto}</span>
+  return <span className="inline-block whitespace-nowrap rounded-full px-[10px] py-1 text-[9.5px] font-extrabold tracking-[.04em]" style={{ background: `var(--cap-fio-${LETRA_DO_GRUPO[estado]})`, color: 'var(--cap-k-hero-kv)' }} data-pilula={estado}>{texto}</span>
 }
+
+/** a letra do estado nos tokens da mesa (`--cap-fio-*`, `--cap-zebra-*`, `--cap-valor-*`, `--cap-gh-*`) */
+export const LETRA_DO_GRUPO: Record<Grupo, 'v' | 'h' | 'a' | 'p'> = { VENCIDA: 'v', VENCE_HOJE: 'h', A_PAGAR: 'a', PAGA: 'p' }
 
 function ChipDaLinha({ c }: { c: Linha['chips'][number] }) {
   const t = CHIP_DE_ORIGEM[c.tipo]
@@ -256,7 +253,8 @@ export function LinhaDaLeiView(p: ListaDaLeiProps & { row: PayableRow }) {
   const [salvando, setSalvando] = useState(false)
   const marcada = !!p.selection[r.id]
   const paga = l.estado === 'PAGA'
-  const corDoValor = paga ? PELE_CONTAS.ink : PELE_CONTAS.ros
+  const letra = LETRA_DO_GRUPO[l.estado]
+  const corDoValor = `var(--cap-valor-${letra})`
   const alternar = () => { const n = { ...p.selection }; if (marcada) delete n[r.id]; else n[r.id] = true; p.onSelection(n) }
   const cats = p.categorias.filter((c) => (!c.type || c.type === 'EXPENSE') && c.name.toLowerCase().includes(busca.toLowerCase())).slice(0, 12)
   async function escolherCategoria(id: string) { setSalvando(true); try { await p.onCategoria(r, id); setPainel(null) } finally { setSalvando(false) } }
@@ -304,32 +302,32 @@ export function LinhaDaLeiView(p: ListaDaLeiProps & { row: PayableRow }) {
   )
   const quem = (
     <span className="min-w-0">
-      <b className="block truncate text-[14px]" data-favorecido>{l.favorecido}</b>
+      <b className="block truncate text-[13px] font-extrabold" data-favorecido>{l.favorecido}</b>
       <span className="mt-px flex flex-wrap items-center gap-[6px] text-[11.5px]" style={{ color: PELE_CONTAS.ink3 }}>
         {l.chips.map((c, i) => <ChipDaLinha key={i} c={c} />)}
         {l.descricao && <span className="truncate" data-descricao>{l.descricao}</span>}
       </span>
     </span>
   )
-  const valor = <span className="whitespace-nowrap text-right text-[16px] font-extrabold tabular-nums" style={{ color: corDoValor }} data-valor-da-linha>{l.valor}</span>
+  const valor = <span className="whitespace-nowrap text-right text-[13.5px] font-extrabold tabular-nums" style={{ color: corDoValor }} data-valor-da-linha>{l.valor}</span>
 
   return (
     <div data-linha-da-lei={r.id} data-estado={l.estado}>
       {/* telão: as 8 colunas da lei */}
       <div onClick={() => p.onAbrirLinha(aberta ? null : r.id)}
-        className="relative hidden cursor-pointer items-center gap-[11px] rounded-[12px] border-b px-3 py-[10px] hover:bg-[var(--lrow-hover)] md:grid"
-        style={{ gridTemplateColumns: LINHA.colunas, borderColor: PELE_CONTAS.line, boxShadow: l.estado === 'VENCIDA' ? LINHA.filete : undefined, ['--lrow-hover' as string]: LINHA.hover }}>
+        className="cap-mt-linha relative hidden cursor-pointer items-center gap-[11px] border-b px-3 py-[11px] md:grid"
+        style={{ gridTemplateColumns: LINHA.colunas, borderColor: 'var(--cap-mt-fio)', background: `var(--cap-zebra-${letra})`, borderLeft: `3px solid var(--cap-fio-${letra})` }} data-fio={letra}>
         <span><Pilula estado={l.estado} texto={l.pill} /></span>
         {vence}
         {quem}
-        <span className="text-center text-[12.5px] tabular-nums" style={{ color: PELE_CONTAS.ink3 }} data-pagamento>{l.pagamento ?? '—'}</span>
+        <span className="text-center text-[12.5px] tabular-nums" style={{ color: PELE_CONTAS.ink3 }} data-pagamento>{l.pagamento ?? 'aberta'}</span>
         <span className="min-w-0" onClick={(e) => e.stopPropagation()}>{categoria}</span>
         <span className="min-w-0"><ContaDeSaida l={l} /></span>
         {valor}
         {acoes}
       </div>
       {/* celular: a linha compacta da lei (`.prow`) */}
-      <div onClick={() => p.onAbrirLinha(aberta ? null : r.id)} className="flex items-center gap-[10px] border-b px-1 py-[11px] md:hidden" style={{ borderColor: PELE_CONTAS.line }}>
+      <div onClick={() => p.onAbrirLinha(aberta ? null : r.id)} className="flex items-center gap-[10px] border-b px-2 py-[11px] md:hidden" style={{ borderColor: 'var(--cap-mt-fio)', background: `var(--cap-zebra-${letra})`, borderLeft: `3px solid var(--cap-fio-${letra})` }}>
         <span className="min-w-0 flex-1">
           <b className="block truncate text-[13.5px]">{l.favorecido}</b>
           <span className="mt-px flex flex-wrap items-center gap-[6px] text-[11px] tabular-nums" style={{ color: PELE_CONTAS.ink3 }}>
@@ -350,7 +348,7 @@ export function LinhaDaLeiView(p: ListaDaLeiProps & { row: PayableRow }) {
         <div className="mx-1 mb-2 flex flex-wrap gap-2 rounded-[14px] border bg-white p-[10px]" style={{ borderColor: PELE_CONTAS.line, boxShadow: PELE_CONTAS.sh }} data-menu-dar-nome={r.id}>
           <input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="buscar categoria…" className="rounded-full px-[13px] py-[7px] text-[12.5px] outline-none" style={{ background: PELE_CONTAS.indbg }} />
           {cats.map((c) => <button key={c.id} type="button" disabled={salvando} onClick={() => void escolherCategoria(c.id)} className="rounded-full px-[13px] py-[7px] text-[12.5px] font-bold" style={{ background: LINHA.mesa }} data-opcao-categoria={c.id}>{c.name}</button>)}
-          {cats.length === 0 && <span className="py-[7px] text-[12px]" style={{ color: PELE_CONTAS.ink3 }}>nenhuma com esse nome</span>}
+          <span className="py-[7px] text-[12px] font-bold tabular-nums" style={{ color: 'var(--cap-ink3)' }} data-contagem-categorias>{cats.length} de {p.categorias.filter((c) => !c.type || c.type === 'EXPENSE').length} categorias</span>
         </div>
       )}
       {painel === 'declarar' && (

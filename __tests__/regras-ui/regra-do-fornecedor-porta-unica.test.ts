@@ -1,0 +1,68 @@
+/**
+ * ⛔⛔ R157③ — A REGRA POR FORNECEDOR É PORTA ÚNICA DE CRIAÇÃO (10/12/2026).
+ *
+ * "Lembrar para as próximas" só vale se TODA conta a pagar que nasce com fornecedor e sem categoria passa por
+ * `categoriaPelaRegra`. *"N caminhos, 1 esquecido"* — o guard:
+ *   1. VARRE lib/ e app/: todo arquivo que cria Transaction e fala em PAYABLE tem que estar DECLARADO aqui
+ *      (um criador novo, sem declaração, fica vermelho);
+ *   2. cada criador COM fornecedor USA `await categoriaPelaRegra(` — lido SEM comentário (menção ≠ uso).
+ */
+import { describe, it, expect } from 'vitest'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join, relative } from 'node:path'
+
+const RAIZ = join(__dirname, '..', '..')
+const semComentario = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/([^:])\/\/.*$/gm, '$1')
+const ler = (p: string) => semComentario(readFileSync(join(RAIZ, p), 'utf8'))
+
+/** os criadores de conta a pagar COM fornecedor possível — todos chamam a regra */
+const USAM_A_REGRA = [
+  'lib/contas-ap-ar/create.ts', // nova avulsa · ponte do estoque (NF e entrada manual) · restaurar da lixeira
+  'lib/recurrence/generator.ts',
+  'app/api/contas-a-pagar/[id]/duplicar/route.ts',
+  'app/api/empresas/[id]/contas-pagar/import/[batchId]/confirm/route.ts',
+  'app/api/empresas/[id]/contas-pagar/import/[batchId]/resolve-row/route.ts',
+]
+/** os que criam transaction e citam PAYABLE, mas NÃO nascem conta a pagar com fornecedor — com o porquê */
+const ISENTOS: Record<string, string> = {
+  'lib/contas-pagar/folha.ts': 'folha: funcionário (employeeId), nunca fornecedor; categoria obrigatória',
+  'lib/reconciliation/import-orchestrator.ts': 'extrato: nasce EFFECTED',
+  'app/api/contas-bancarias/[id]/importar-ofx/route.ts': 'extrato: nasce EFFECTED',
+}
+
+function varrer(dir: string, out: string[] = []): string[] {
+  for (const n of readdirSync(join(RAIZ, dir))) {
+    if (n === 'node_modules' || n === '__tests__' || n.startsWith('.')) continue
+    const p = join(dir, n)
+    const st = statSync(join(RAIZ, p))
+    if (st.isDirectory()) varrer(p, out)
+    else if (/\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n)) out.push(relative(RAIZ, join(RAIZ, p)))
+  }
+  return out
+}
+
+describe('⛔⛔ R157③ — toda criação de conta a pagar passa pela regra por fornecedor', () => {
+  it('nenhum criador de Transaction que fala em PAYABLE fica sem declaração', () => {
+    const criadores = [...varrer('lib'), ...varrer('app')].filter((p) => {
+      const s = ler(p)
+      return /\.transaction\.(create|createMany|upsert)\(/.test(s) && /PAYABLE/.test(s)
+    })
+    const naoDeclarados = criadores.filter((p) => !USAM_A_REGRA.includes(p) && !(p in ISENTOS))
+    expect(naoDeclarados).toEqual([])
+    // a lista não tem linha morta
+    for (const p of [...USAM_A_REGRA, ...Object.keys(ISENTOS)]) expect(criadores, p).toContain(p)
+  })
+
+  it('cada criador com fornecedor USA `await categoriaPelaRegra(` (sem comentário)', () => {
+    for (const p of USAM_A_REGRA) expect(ler(p), p).toMatch(/await categoriaPelaRegra\(/)
+  })
+
+  it('a regra só nasce pelo GESTO: `regraDoFornecedor.create` mora SÓ em `lembrarRegra`', () => {
+    const quemCria = [...varrer('lib'), ...varrer('app')].filter((p) => /regraDoFornecedor\.create\(/.test(ler(p)))
+    expect(quemCria).toEqual(['lib/contas-pagar/regra-do-fornecedor.ts'])
+    const lib = ler('lib/contas-pagar/regra-do-fornecedor.ts')
+    const corpo = lib.slice(lib.indexOf('export async function lembrarRegra'), lib.indexOf('export async function desfazerRegra'))
+    expect(corpo).toMatch(/regraDoFornecedor\.create\(/)
+    expect(lib.replace(corpo, '')).not.toMatch(/regraDoFornecedor\.create\(/)
+  })
+})

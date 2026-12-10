@@ -52,9 +52,13 @@ import {
   avisoDoTeto,
   type SelecaoDoFiltro,
 } from '@/lib/contas-pagar/selecao-do-filtro'
-import { HeroDasContas } from '@/components/contas-pagar/lei/HeroDasContas'
-import { BannerSemCategoria, DeOutrasTelas, PainelRecorrenciaFolha, HistoricoDaConta } from '@/components/contas-pagar/lei/PecasDaLei'
-import type { Radar } from '@/lib/contas-pagar/radar'
+import { DeOutrasTelas, FolhaEmLote, HistoricoDaConta } from '@/components/contas-pagar/lei/PecasDaLei'
+// ⭐⭐⭐ v1.3 "A MESA VIVA" (10/12, lei docs/cap-referencia-v1-3.html) — as peças novas
+import { CartoesDoTopo, RadarDasContas, PainelDoDia, Acao, QuandoVenceCard, BannerVarrer, PainelVarrer, PorFornecedorCard, RecorrenciaEFolha } from '@/components/contas-pagar/lei/MesaViva'
+import type { Radar, DiaDoRadar } from '@/lib/contas-pagar/radar'
+import type { QuandoVence } from '@/lib/contas-pagar/quando-vence'
+import type { LinhaDoFornecedor } from '@/lib/contas-pagar/por-fornecedor'
+import type { Varrer } from '@/lib/contas-pagar/regra-do-fornecedor'
 import { PECAS, PELE_CONTAS } from '@/lib/contas-pagar/pele-das-contas'
 import {
   DropdownMenu as MenuDaNova, DropdownMenuContent as MenuDaNovaConteudo, DropdownMenuItem as MenuDaNovaItem, DropdownMenuTrigger as MenuDaNovaGatilho,
@@ -82,8 +86,8 @@ import { fetchJson } from '@/lib/http/fetch-json'
 import { FiltroDaMesa } from '@/components/contas-pagar/lei/FiltroDaMesa'
 import { ListaDaLei } from '@/components/contas-pagar/lei/ListaDaLei'
 import {
-  abaDoEscopo, gruposDaAba, contagemDasAbas, corpoDoDeclarar, lerFechados, paramsDoGrupo, CHAVE_DOS_GRUPOS,
-  type Aba, type Grupo, type ColunaDaLei,
+  abaDoEscopo, gruposDaAba, contagemDasAbas, corpoDoDeclarar, lerFechados, paramsDoGrupo, CHAVE_DOS_GRUPOS, linhaDaLei,
+  type Aba, type Grupo, type ColunaDaLei, type LinhaFonte,
 } from '@/lib/contas-pagar/lista-da-lei'
 // Sprint 5.0.3.0b — Power features
 import { BulkActionsBar } from '@/components/contas-pagar/BulkActionsBar'
@@ -140,7 +144,8 @@ interface KPIs {
   countVenceHoje: number
   /** ⭐ 26/09 — a divisão honesta das pagas, na linha pequena do cartão */
   countPagasConciliadas: number
-  countPagasSemVinculo: number
+  countPagasNoCaixa: number
+  countPagasAguardando: number
   totalVencido: number
   countVencido: number
   /**
@@ -175,7 +180,8 @@ const EMPTY_KPIS: KPIs = {
   totalVenceHoje: 0,
   countVenceHoje: 0,
   countPagasConciliadas: 0,
-  countPagasSemVinculo: 0,
+  countPagasNoCaixa: 0,
+  countPagasAguardando: 0,
   totalVencido: 0,
   countVencido: 0,
 }
@@ -348,6 +354,13 @@ function ContasAPagarInner() {
   const [bulkMarkPaidOpen, setBulkMarkPaidOpen] = useState(false)
   // ⭐ lei v3 (30/11) — o radar, o histórico da linha, a folha e os gestos novos da barra
   const [radar, setRadar] = useState<Radar | null>(null)
+  // ⭐ v1.3 (10/12) — as leituras novas da mesa viva
+  const [aging, setAging] = useState<{ quandoVence: QuandoVence; porFornecedor: LinhaDoFornecedor[]; mes: string } | null>(null)
+  const [varrer, setVarrer] = useState<Varrer | null>(null)
+  const [varrerAberto, setVarrerAberto] = useState(false)
+  const [diaAberto, setDiaAberto] = useState<DiaDoRadar | null>(null)
+  const [linhasDoDia, setLinhasDoDia] = useState<PayableRow[] | null>(null)
+  const [caixaAtiva, setCaixaAtiva] = useState<string | null>(null)
   const [historico, setHistorico] = useState<PayableRow | null>(null)
   const [folhaAberta, setFolhaAberta] = useState(false)
   const [barraV3, setBarraV3] = useState<'conta' | 'categoria' | null>(null)
@@ -372,8 +385,20 @@ function ContasAPagarInner() {
     if (!empresaId) return
     let vivo = true
     void fetchJson<Radar>(`/api/empresas/${empresaId}/contas-pagar/radar`).then((r) => { if (vivo && r.ok && r.data) setRadar(r.data) })
+    // ⭐ R154 — QUANDO VENCE + POR FORNECEDOR (a rota aging deixou de ser órfã) · R157 — o total do VARRER (o banner)
+    void fetchJson<{ quandoVence: QuandoVence; porFornecedor: LinhaDoFornecedor[]; mes: string }>(`/api/empresas/${empresaId}/contas-pagar/aging`).then((r) => { if (vivo && r.ok && r.data) setAging(r.data) })
+    void fetchJson<Varrer>(`/api/empresas/${empresaId}/contas-pagar/varrer`).then((r) => { if (vivo && r.ok && r.data) setVarrer(r.data) })
     return () => { vivo = false }
-  }, [empresaId, items])
+  }, [empresaId, items, versao])
+  // ⭐ R153① — o painel do DIA do radar: as contas abertas daquele dia (a régua dos cards: hoje ou a vencer)
+  useEffect(() => {
+    if (!empresaId || !diaAberto) { setLinhasDoDia(null); return }
+    let vivo = true
+    const qs = new URLSearchParams({ empresaId, soLinhas: '1', escopo: diaAberto.hoje ? 'VENCE_HOJE' : 'A_PAGAR', dataDe: diaAberto.dia, dataAte: diaAberto.dia, limit: '100', ordem: 'lei' })
+    setLinhasDoDia(null)
+    void fetchJson<{ items: PayableRow[] }>(`/api/contas-a-pagar?${qs}`).then((r) => { if (vivo && r.ok && r.data) setLinhasDoDia(r.data.items) })
+    return () => { vivo = false }
+  }, [empresaId, diaAberto, versao])
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false)
   const { toast } = useToast()
 
@@ -1183,9 +1208,11 @@ function ContasAPagarInner() {
     if (filters.dataAte) sp.set('dataAte', filters.dataAte)
     if (filters.status !== 'PENDING') sp.set('status', filters.status)
     if (filters.escopo) sp.set('escopo', filters.escopo)
+    // ⭐ R156③ (10/12) — o export das PAGAS leva o MÊS que o cartão contou (sem ele, exportava "desde sempre")
+    if (filters.escopo?.startsWith('PAGA')) sp.set('mes', mes)
     if (filters.vencidasOnly) sp.set('vencidasOnly', 'true')
     return sp.toString()
-  }, [filters])
+  }, [filters, mes])
 
   /**
    * ⭐⭐⭐ O NÚMERO É O FILTRO (13/09) — decisão do dono: *"card diz 34, lista mostra 34"*.
@@ -1230,168 +1257,164 @@ function ContasAPagarInner() {
     [loading, items.length, filters, kpis],
   )
 
+  const selecionadas = Object.keys(selection).filter((k) => selection[k])
+  const naBand = { background: 'var(--flx-band-pill)', border: '1px solid var(--flx-band-pill-borda)', color: 'var(--flx-band-titulo)' }
+  const triade = { conciliadas: kpis.countPagasConciliadas, noCaixa: kpis.countPagasNoCaixa, aguardando: kpis.countPagasAguardando }
+  const totalEmAberto = kpis.totalVenceHoje + kpis.totalPendente + kpis.totalVencido
+  /** ⭐ o cartão/aba/caixa FILTRA e a lista abre ali — a mesma régua do cartão (o período SOBREVIVE; ver abaixo) */
+  const escolherEscopo = (e: EscopoEmAberto | undefined) => {
+    /**
+     * ⚠️ O cartão recorta o que está EM ABERTO, então ele manda `status: 'TODOS'` e **mata a faixa legada** —
+     * deixar as duas ligadas recortaria duas vezes (a divergência de 13/09).
+     * ⛔⛔ E **`dataDe`/`dataAte`/`mes` SOBREVIVEM**: o `kpiBaseInput` mede os cartões DENTRO do período.
+     */
+    setFilters({ ...filters, escopo: e, faixa: undefined, status: 'TODOS', vencidasOnly: false, q: '' })
+    setPage(1)
+    if (e) { abrirGrupo(e); irParaALista() }
+  }
+  const porGrupo: Record<Grupo, { n: number; v: number }> = {
+    VENCIDA: { n: kpis.countVencido, v: kpis.totalVencido },
+    VENCE_HOJE: { n: kpis.countVenceHoje, v: kpis.totalVenceHoje },
+    A_PAGAR: { n: kpis.countPendente, v: kpis.totalPendente },
+    PAGA: { n: kpis.countPagas, v: kpis.totalPagas },
+  }
+  const totalDosCartoes = gruposDaAba(aba).reduce((t, g) => ({ n: t.n + porGrupo[g].n, v: t.v + porGrupo[g].v }), { n: 0, v: 0 })
+  const linhaDoDia = (id: string) => linhasDoDia?.find((r) => r.id === id) ?? null
+
   return (
-    <div className="space-y-6 pb-20">
-      {/* ⭐ R96a (lei v5) — título LIMPO: o "X contas no filtro" morreu daqui; o total do filtro mora
-          na mesa da tabela, do lado dos filtros que o produzem */}
-      <Header
-        title="Contas a Pagar"
-        description={empresaId ? undefined : 'Selecione uma empresa pra ver as contas a pagar'}
-      >
-        {/* ⭐⭐ A PORTA DA LIXEIRA (20/09) — e ela fica SEMPRE, não só quando há algo
-            removido: *fila zerada esconde o TRABALHO, nunca a FERRAMENTA* (12/09). Foi a
-            ausência dela que deixou o dono dias sem saber se tinha apagado 26 contas. */}
-        <a href="/contas-a-pagar/removidas"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">
-          contas removidas
-        </a>
-        {/* Sprint 5.0.3.1 (UX #1) — Toolbar minimal: removidos DensityToggle
-            e ColumnsButton. Componentes mantidos no projeto pra reuso futuro. */}
-        <ExportButton
-          empresaId={empresaId}
-          filtersQS={filtersQS}
-          disabled={!empresaId}
-        />
-        <PrintButton disabled={!empresaId} />
-        <Button size="sm" variant="outline" asChild disabled={!empresaId}>
-          <Link
-            href={
-              empresaId
-                ? `/empresas/${empresaId}/contas-pagar/import`
-                : '#'
-            }
-            aria-label="Importar Excel"
-          >
-            <Upload className="h-3.5 w-3.5 sm:mr-1.5" />
-            <span className="hidden sm:inline">Importar Excel</span>
-          </Link>
-        </Button>
-        {/* ⭐ lei v3 (30/11) — "+ Nova conta · avulsa · folha em lote · recorrente ⌄" (a avulsa é a de hoje) */}
-        <MenuDaNova>
-          <MenuDaNovaGatilho asChild>
-            <Button size="sm" disabled={!empresaId} aria-label="Nova conta a pagar" data-testid="nova-conta-menu"
-              style={{ background: PECAS.novaConta, color: PECAS.tintaClara }}>
-              <Plus className="h-3.5 w-3.5 sm:mr-1.5" />
-              <span className="hidden sm:inline">Nova conta <span className="font-semibold opacity-80">· avulsa · folha em lote · recorrente ⌄</span></span>
-            </Button>
-          </MenuDaNovaGatilho>
-          <MenuDaNovaConteudo align="end" className="w-56">
-            <MenuDaNovaItem asChild data-testid="nova-avulsa">
-              <Link href={`/contas-a-pagar/nova${empresaId ? `?empresaId=${empresaId}` : ''}`}>Nova conta a pagar (avulsa)</Link>
-            </MenuDaNovaItem>
-            <MenuDaNovaItem data-testid="nova-folha" onSelect={() => { setFolhaAberta(true); setTimeout(() => document.getElementById('folha-em-lote')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50) }}>Folha em lote</MenuDaNovaItem>
-            <MenuDaNovaItem data-testid="nova-recorrente" onSelect={() => document.getElementById('painel-recorrencia')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Recorrente</MenuDaNovaItem>
-          </MenuDaNovaConteudo>
-        </MenuDaNova>
-      </Header>
+    // ⭐⭐⭐ v1.3 "A MESA VIVA" (lei docs/cap-referencia-v1-3.html) — a PELE do fluxo: wash --sky na tela inteira
+    // (sangra até a borda da área útil, sem max-w — S24) e o BAND escuro atrás do título; os cartões flutuam
+    // metade dentro dele. ORDEM da emenda v1.2: cartões → radar → quando vence → banner+varrer → AS CONTAS →
+    // por fornecedor → recorrência/folha.
+    <div data-tela="contas-a-pagar" className="relative -mx-4 -mb-6 -mt-6 min-h-full px-4 pb-24 pt-6 lg:-mx-6 lg:-mb-8 lg:-mt-8 lg:px-6 lg:pt-8" style={{ color: 'var(--cap-ink)', background: 'var(--cap-sky)' }}>
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[188px] sm:h-[168px]" style={{ background: 'var(--flx-band)' }} data-band />
+      {/* ⭐ R96a — título LIMPO, claro sobre o band; as portas de hoje atravessam (R95) */}
+      <header className="relative mb-4 mt-1 flex flex-wrap items-center gap-2.5" data-cabecalho>
+        <h2 className="m-0 text-[22px] font-bold tracking-[-0.02em] md:text-[26px]" style={{ color: 'var(--flx-band-titulo)' }}>Contas a Pagar</h2>
+        {!empresaId && <span className="rounded-full px-3 py-1 text-[11.5px] font-extrabold" style={naBand}>Selecione uma empresa pra ver as contas a pagar</span>}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {/* ⭐⭐ A PORTA DA LIXEIRA (20/09) — SEMPRE: *fila zerada esconde o TRABALHO, nunca a FERRAMENTA* */}
+          <a href="/contas-a-pagar/removidas" className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold" style={naBand}>
+            contas removidas
+          </a>
+          {/* ⭐ R156③ — o export leva a SELEÇÃO quando há (e o mês sob as pagas, no filtersQS) */}
+          <ExportButton empresaId={empresaId} filtersQS={filtersQS} disabled={!empresaId} selectedIds={selecionadas.length ? selecionadas : undefined} />
+          <PrintButton disabled={!empresaId} />
+          <Button size="sm" variant="outline" asChild disabled={!empresaId}>
+            <Link href={empresaId ? `/empresas/${empresaId}/contas-pagar/import` : '#'} aria-label="Importar Excel">
+              <Upload className="h-3.5 w-3.5 sm:mr-1.5" />
+              <span className="hidden sm:inline">Importar Excel</span>
+            </Link>
+          </Button>
+          {/* ⭐ lei v3 (30/11) — "+ Nova conta · avulsa · folha em lote · recorrente ⌄" */}
+          <MenuDaNova>
+            <MenuDaNovaGatilho asChild>
+              <Button size="sm" disabled={!empresaId} aria-label="Nova conta a pagar" data-testid="nova-conta-menu"
+                style={{ background: PECAS.novaConta, color: PECAS.tintaClara }}>
+                <Plus className="h-3.5 w-3.5 sm:mr-1.5" />
+                <span className="hidden sm:inline">Nova conta <span className="font-semibold opacity-80">· avulsa · folha em lote · recorrente ⌄</span></span>
+              </Button>
+            </MenuDaNovaGatilho>
+            <MenuDaNovaConteudo align="end" className="w-56">
+              <MenuDaNovaItem asChild data-testid="nova-avulsa">
+                <Link href={`/contas-a-pagar/nova${empresaId ? `?empresaId=${empresaId}` : ''}`}>Nova conta a pagar (avulsa)</Link>
+              </MenuDaNovaItem>
+              <MenuDaNovaItem data-testid="nova-folha" onSelect={() => { setFolhaAberta(true); setTimeout(() => document.getElementById('folha-em-lote')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50) }}>Folha em lote</MenuDaNovaItem>
+              <MenuDaNovaItem data-testid="nova-recorrente" onSelect={() => document.getElementById('painel-recorrencia')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Recorrente</MenuDaNovaItem>
+            </MenuDaNovaConteudo>
+          </MenuDaNova>
+        </div>
+      </header>
 
-      {/* Sprint 5.0.3.2 — UI das tabs Saved Views ESCONDIDA em /contas-a-pagar
-          a pedido do Yussef (UX limpa, dropdown de status já cobre o caso).
-          Sprint 5.0.4.0 RELATÓRIOS vai reativar o componente em outra tela —
-          basta flipar a flag pra true. Todo o backend (model SavedView, 5
-          endpoints CRUD, hooks, modais NewView/RenameView) continua intacto. */}
-      {/* ⛔ R96b (lei v5) — a fileira de abas soltas do topo (Todas · Vencidas · A vencer 7d · Pagas no mês ·
-          + Nova · filtro custom) MORREU DAQUI: virou o segmentado da mesa da tabela (`FiltroDaMesa`). As visões
-          salvas e o filtro custom vivem no "mais ⌄"; o "A vencer 7d" é o atalho "7d" do período; o "+ Nova"
-          duplicado morreu (a função vive no "+ Nova conta"). */}
-
-      {/* ⛔⛔⛔ A TABELA DE AGING SAIU DA TELA (13/09/2026) — decisão do dono.
-          *"Meu negócio paga em DIAS, não carrego dívida de 90 dias — 100% sempre vai estar
-          no 0-30. O card VENCIDAS (9 · 20.635,54) já diz tudo que preciso, e clicar nele já
-          filtra."* ⭐ **Móvel que mostra sempre a mesma coisa ocupa dobra e treina o dono a
-          não olhar** — a régua que tirou o card de dupla contagem zerado da Conciliação.
-          ⚠️ O MOTOR FICA: `lib/contas-pagar/aging.ts` e a rota seguem vivos e testados — o
-          dia em que ele vender com prazo longo, o aging volta como OPÇÃO. Saiu a VITRINE,
-          não a régua. */}
-
-      {/* Sprint 5.0.3.1 (Bug #4) — Dropdown empresa removido. Seletor
-          global em workspace-switcher (topo do app) é o canônico. */}
-
-      {/* Loading state */}
       {loading && empresaId && <PayableSkeleton />}
 
-      {/* Conteúdo principal */}
       {empresaId && !loading && (
-        <>
-          {/*
-            ⭐⭐⭐ 26/09 — **A TELA AGE, NÃO SE EXPLICA** (decisão do dono).
-            Morreram daqui:
-            · a frase *"Esta tela mostra o que está em aberto… as já conciliadas estão em
-              Movimentações →"* — legenda de construção; quem precisa de conciliada acha em
-              Movimentações sozinho;
-            · o **seletor de mês do topo** (`NavegadorDeMes`) — a tela **sempre abre no mês
-              corrente**, e quem quer outra época usa o *"Selecionar período"* de baixo, que
-              já faz isso. ***Um controle por pergunta, não dois.***
-            ⛔ E a RÉGUA continua igual: o mês corrente recorta as PAGAS; VENCE HOJE, A PAGAR
-            e VENCIDAS mostram tudo que está em aberto. *Isso é comportamento, não legenda.*
-          */}
-          {/* ⭐⭐⭐ UMA FAMÍLIA SÓ (21/10, fatia 1.1) — veredito do dono: *"cards repetidos,
-              mesma informação 2 vezes em 2 modelos"*. Morreram daqui os 4 cartões antigos
-              (VENCE HOJE e VENCIDAS apareciam EM DOBRO com os chips, com número IDÊNTICO —
-              são o MESMO corte por construção) e os 5 chips de faixa.
-              ⛔ O *"A pagar"* morreu como CARTÃO porque ele é a Σ das faixas seguintes:
-              mantê-lo ao lado delas seria a mesma conta contada 2× — o defeito que matou o
-              *"a vencer (3d)"* em 13/09. O total em aberto segue à vista (é a Σ dos cartões).
-              ⭐ O rótulo adulto (nome + data) vem MEDIDO do servidor; a tela ecoa. */}
-          <HeroDasContas
+        // ⭐ R158① — a cascata: as seções entram UMA vez no load (classe `cap-cascata`, CSS de montagem)
+        <div className="cap-cascata relative flex flex-col gap-3">
+          {/* ① os 4 cartões — o cartão É o filtro; VENCIDAS zerada é vitória (R152②) */}
+          <CartoesDoTopo
             medidas={medidasDoTempo}
-            totalEmAberto={kpis.totalVenceHoje + kpis.totalPendente + kpis.totalVencido}
+            totalEmAberto={totalEmAberto}
             escopoAtivo={filters.escopo}
-            onEscolherEscopo={(e) => {
-              /**
-               * ⚠️ O cartão recorta o que está EM ABERTO, então ele manda `status: 'TODOS'`
-               * e **mata a faixa legada** — deixar as duas ligadas recortaria duas vezes, e
-               * o cartão diria 25 com a lista mostrando 3 (a divergência de 13/09).
-               *
-               * ⛔⛔ E **`dataDe`/`dataAte`/`mes` SOBREVIVEM**: o `kpiBaseInput` mede os
-               * cartões DENTRO do período, então resetar pra `EMPTY_FILTERS` aqui faria a
-               * lista mostrar MAIS do que o cartão contou — a doença de 13/09 (o card dizia
-               * 34 e a tabela pintava 9).
-               */
-              setFilters({
-                ...filters,
-                escopo: e,
-                faixa: undefined,
-                status: 'TODOS',
-                vencidasOnly: false,
-                q: '',
-              })
-              setPage(1)
-              // ⭐ R96c/R97 — o cartão FILTRA e abre o grupo inteiro, aqui mesmo
-              if (e) { abrirGrupo(e); irParaALista() }
-            }}
+            onEscolherEscopo={escolherEscopo}
             pagas={{
-              // ⭐ o rótulo diz o RECORTE: cartão de fluxo sem o período é um número que não
-              // se sabe de quando
+              // ⭐ o rótulo diz o RECORTE (fluxo sem período é número que não se sabe de quando)
               label: `Pagas · ${rotuloDoMes(mes)}`,
               total: kpis.totalPagas,
               contagem: kpis.countPagas,
-              /**
-               * ⭐⭐ 26/09 — a RESSALVA como DETALHE, dentro do cartão (decisão do dono).
-               * ⛔ Ela é APENSADA à contagem, nunca substituta: deixar o detalhe tomar o
-               * lugar dela abriria a porta pros dois números divergirem.
-               */
-              // ⭐ lei v3 — "X conciliadas · Y sem vínculo" (nada promete o que não entrega)
-              conciliadas: kpis.countPagasConciliadas,
-              semVinculo: kpis.countPagasSemVinculo,
+              // ⭐ R156 — a tríade: banco ✓ · caixa ✓ · aguardando (o "sem vínculo ⚠" morreu)
+              triade,
               ativo: filters.escopo?.startsWith('PAGA') ?? false,
               onEscolher: filtrarPagasDoMes,
             }}
-            radar={radar}
+            semana={radar ? radar.semana : null}
           />
-          {/* ⭐ R85 — "dar nome": as abertas sem categoria; a categoria se dá AQUI, na linha */}
+
+          {/* ② O RADAR · 14 DIAS — clique abre o dia com as ações inline (R153) */}
           {radar && (
-            <BannerSemCategoria n={radar.semCategoria.n} v={radar.semCategoria.v}
-              onDarNome={() => { setFilters({ ...filters, escopo: undefined, faixa: undefined, status: 'PENDING', semCategoria: true, q: '' }); setPage(1) }} />
+            <RadarDasContas
+              radar={radar}
+              diaAberto={diaAberto?.dia ?? null}
+              onDia={(d) => setDiaAberto(diaAberto?.dia === d.dia ? null : d)}
+              onVencidas={() => escolherEscopo('VENCIDA')}
+              onAlem={() => { setFilters({ ...filters, escopo: 'A_PAGAR', faixa: undefined, status: 'TODOS', vencidasOnly: false, dataDe: radar.alem.de, dataAte: '' }); setPage(1); abrirGrupo('A_PAGAR'); irParaALista() }}
+              painel={diaAberto && (
+                <PainelDoDia
+                  dia={diaAberto}
+                  carregando={!linhasDoDia}
+                  linhas={linhasDoDia?.map((r) => { const l = linhaDaLei(r as unknown as LinhaFonte); return { id: r.id, favorecido: l.favorecido, semNome: !l.categoria, valor: l.valorNum } }) ?? null}
+                  onFechar={() => setDiaAberto(null)}
+                  acoes={(id) => {
+                    const row = linhaDoDia(id)
+                    if (!row) return null
+                    return (
+                      <span className="flex flex-wrap items-center gap-[6px]">
+                        <Acao tom="verde" onClick={() => setMarkPaid(row)} testid="dia-paga">✓ paga</Acao>
+                        <Acao href={`/conciliacao?conta=${id}`} testid="dia-extrato">⌕ extrato</Acao>
+                        <Acao onClick={() => setEditar(row)} testid="dia-editar">✎</Acao>
+                        <Acao onClick={() => setEfetivar({ id: row.id, description: row.description, amount: row.amount, bankAccount: row.bankAccount ? { id: row.bankAccount.id } : null })} testid="dia-efetivar">efetivar</Acao>
+                        <Acao onClick={() => void handleDuplicate(row)} testid="dia-duplicar">⧉</Acao>
+                        <Acao tom="rose" onClick={() => setConfirmDelete(row)} testid="dia-excluir">excluir</Acao>
+                      </span>
+                    )
+                  }}
+                />
+              )}
+            />
           )}
 
-          {/* ⭐⭐⭐ R96 + R97 + R98 (lei v5) — o filtro MORA NA MESA DA TABELA e a lista é os 4 grupos-placar
-              empilhados, cada um aberto INTEIRO por rolagem contínua; toda linha é a linha da lei.
-              ⛔ A tabela velha e a paginação "1/12" morreram desta tela (a antiga vive em /antiga até 07/12). */}
+          {/* ③ QUANDO VENCE · semanas do mês — cada caixa filtra a mesa pelo vencimento (R154) */}
+          {aging && (
+            <QuandoVenceCard
+              q={aging.quandoVence}
+              totalEmAberto={totalEmAberto}
+              ativa={caixaAtiva}
+              onCaixa={(c) => {
+                if (caixaAtiva === c.id) { setCaixaAtiva(null); setFilters({ ...filters, dataDe: '', dataAte: '' }); return }
+                setCaixaAtiva(c.id)
+                setFilters({ ...filters, escopo: undefined, faixa: undefined, status: 'PENDING', vencidasOnly: false, dataDe: c.de ?? '', dataAte: c.ate ?? '' })
+                setPage(1); irParaALista()
+              }}
+            />
+          )}
+
+          {/* ④ banner + VARRER — categoria sem sair da mesa (R157); some quando zera */}
+          {varrer && varrer.total.n > 0 && (
+            <div>
+              <BannerVarrer total={varrer.total} maior={varrer.linhas[0] ?? null} aberto={varrerAberto} onAbrir={() => setVarrerAberto((v) => !v)} />
+              {varrerAberto && (
+                <PainelVarrer empresaId={empresaId}
+                  categorias={categoryOptions.map((c) => ({ id: c.id, name: c.name, type: (c as { type?: string }).type }))}
+                  onMudou={() => recarregar()} onFechar={() => setVarrerAberto(false)} />
+              )}
+            </div>
+          )}
+
+          {/* ⑤ AS CONTAS — a mesa protagonista (R96 + R97 + R98, pele v1.1②) */}
           {empresaZerada ? (
             <PayableEmptyState kind="zerada" empresaId={empresaId} />
           ) : (
-            <div id="lista-da-lei" className="rounded-[20px] bg-white px-3 pb-4 pt-[14px] md:rounded-[24px] md:px-[22px] md:pt-[18px]" style={{ boxShadow: PELE_CONTAS.sh }}>
+            <div id="lista-da-lei" className="rounded-[18px] px-3 pb-4 pt-[14px] md:px-[18px] md:pt-4" style={{ background: 'var(--cap-card)', boxShadow: 'var(--cap-sh)' }}>
               <FiltroDaMesa
                 aba={aba}
                 contagens={contagemDasAbas(medidasDoTempo, { contagem: kpis.countPagas, total: kpis.totalPagas })}
@@ -1400,7 +1423,7 @@ function ContasAPagarInner() {
                 onQ={(q) => setFilters({ ...filters, q })}
                 dataDe={filters.dataDe}
                 dataAte={filters.dataAte}
-                onPeriodo={(x) => setFilters({ ...filters, ...x })}
+                onPeriodo={(x) => { setCaixaAtiva(null); setFilters({ ...filters, ...x }) }}
                 status={filters.status}
                 onStatus={(st) => setFilters({ ...filters, status: st })}
                 recorte={filters.escopo}
@@ -1413,10 +1436,12 @@ function ContasAPagarInner() {
                 onDuplicarVisao={async (v) => { const dup = await savedViewsApi.duplicate(v.id); if (dup) toast({ title: 'Visão duplicada' }) }}
                 onApagarVisao={(v) => setConfirmDeleteView(v)}
                 ativo={isFilterActive(filters)}
-                onLimpar={clearFilters}
+                onLimpar={() => { setCaixaAtiva(null); clearFilters() }}
                 todosRecolhidos={gruposDaAba(aba).every((g) => fechados.has(g))}
                 onRecolher={recolherOuAbrir}
-                total={totalDoFiltro}
+                // ⭐ R152 — enquanto a lista não fecha a conta, o total é o dos CARTÕES dos grupos visíveis (nunca '…')
+                total={totalDoFiltro ?? totalDosCartoes}
+                soma={aba === 'TODAS' && !isFilterActive(filters) ? { abertas: totalEmAberto, pagas: kpis.totalPagas } : undefined}
               />
               <ListaDaLei
                 empresaId={empresaId}
@@ -1434,7 +1459,8 @@ function ContasAPagarInner() {
                 onValores={guardarValores}
                 onLinhas={guardarLinhas}
                 onTotal={guardarTotal}
-                pagasMeta={{ mes, conciliadas: kpis.countPagasConciliadas, semVinculo: kpis.countPagasSemVinculo }}
+                pagasMeta={{ mes, triade }}
+                totaisIniciais={porGrupo}
                 categorias={categoryOptions.map((c) => ({ id: c.id, name: c.name, type: (c as { type?: string }).type }))}
                 contas={bankAccounts.map((b) => ({ id: b.id, name: b.name }))}
                 abrirLinha={linhaAberta}
@@ -1450,15 +1476,24 @@ function ContasAPagarInner() {
                 onDeclarar={declararNaLinha}
                 selecaoDoFiltro={{ estado: estadoDaSelecaoDoFiltro, marcarTodas: () => void marcarTodasDoFiltro(), limpar: () => setSelection({}) }}
               />
+              {/* ⭐ R89 — o que vence em OUTRAS telas, como linha de leitura (nunca vira conta) */}
+              <DeOutrasTelas empresaId={empresaId} />
             </div>
           )}
 
-          {/* ⭐ R89 — o que vence em OUTRAS telas, como linha de leitura (nunca vira conta) */}
-          <DeOutrasTelas empresaId={empresaId} />
-          {/* ⭐ R91 — o mês que se repete: repetição oferecida + folha em lote */}
-          <PainelRecorrenciaFolha empresaId={empresaId} categorias={categoryOptions.map((c) => ({ id: c.id, name: c.name, type: (c as { type?: string }).type }))}
-            onMudou={() => recarregar()} folhaAberta={folhaAberta} onFolhaAberta={setFolhaAberta} />
-        </>
+          {/* ⑥ POR FORNECEDOR · mês — clique vira busca na mesa (R154②) */}
+          {aging && (
+            <PorFornecedorCard linhas={aging.porFornecedor} mes={aging.mes}
+              onBuscar={(l) => { setFilters({ ...filters, escopo: undefined, faixa: undefined, status: 'TODOS', vencidasOnly: false, q: l.busca }); setPage(1); irParaALista() }} />
+          )}
+
+          {/* ⑦ o mês que se repete + a folha com número (R155) */}
+          <RecorrenciaEFolha empresaId={empresaId} onMudou={() => recarregar()} onAbrirFolha={() => setFolhaAberta(!folhaAberta)}
+            folha={folhaAberta ? (
+              <FolhaEmLote empresaId={empresaId} categorias={categoryOptions.map((c) => ({ id: c.id, name: c.name, type: (c as { type?: string }).type }))}
+                aberta onAberta={setFolhaAberta} onLancou={() => recarregar()} />
+            ) : null} />
+        </div>
       )}
 
       {historico && empresaId && (

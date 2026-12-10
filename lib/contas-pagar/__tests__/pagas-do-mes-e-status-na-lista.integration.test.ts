@@ -307,12 +307,13 @@ describe('⛔⛔ E A ROTA USA A PORTA — os KPIs de pagas não montam base pró
   const rota = readFileSync(join(process.cwd(), 'app/api/contas-a-pagar/route.ts'), 'utf-8')
     .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
 
-  it('⭐ os três aggregates de pagas usam a base DAS PAGAS', () => {
+  // ⭐ R156 (10/12) — o "sem vínculo" virou a TRÍADE: conciliadas · no caixa · aguardando extrato (4 aggregates)
+  it('⭐ os quatro aggregates de pagas (total + a tríade R156) usam a base DAS PAGAS', () => {
     const usos = (rota.match(/whereBasePagas/g) ?? []).length
-    // 1 declaração + os 3 aggregates (total, conciliadas, sem vínculo)
+    // 1 declaração + os 4 aggregates (total, conciliadas, no caixa, aguardando)
     expect(usos, 'um dos KPIs de pagas voltou pra base de aberto e esconde as conciliadas')
-      .toBeGreaterThanOrEqual(4)
-    for (const e of ['PAGA', 'PAGA_CONCILIADA', 'PAGA_SEM_VINCULO']) {
+      .toBeGreaterThanOrEqual(5)
+    for (const e of ['PAGA', 'PAGA_CONCILIADA', 'PAGA_NO_CAIXA', 'PAGA_AGUARDANDO']) {
       const i = rota.indexOf(`whereDoStatus('${e}'`)
       expect(i, `o KPI de ${e} não existe na rota`).toBeGreaterThan(-1)
       // ⭐ a base tem que estar no MESMO `AND` — é o que o aggregate realmente executa
