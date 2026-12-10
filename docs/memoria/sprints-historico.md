@@ -6865,3 +6865,45 @@ Lei v1.2/v1.3/v1.4 (md5 4ffb6f18…, PINOS 14/14). Só tela; gate 5/5 EXIT=0.
 - **Provas em prod:** gate 5/5 lido do log, EXIT=0; pg_dump 18.934.963 B, 216=216; sonda read-only: sicredi nov INTACTA no
   vencido com 3 portas (destino dez; 8 débitos parciais na janela), 0 rolagens, chip "baixas · 2 ✓". Suíte 15.031 verdes,
   6 perenes conhecidos. REGRA 11: motor 7 + tela 7 + CHECK 1 → vermelho.
+
+## CONTAS A PAGAR v1.3 — "A MESA VIVA" R152–R158 (09–10/12/2026) · commits 83f85b90 + 10ad602a · build TxVi9QUabAs5qmmYsWJs2
+- **Lei:** `docs/cap-referencia-v1-3.html` (md5 c94da454…, PINOS 17/17; título "CONTAS A PAGAR (a mesa viva) — referência v1.3
+  APROVADA"). Base = dossiê só-leitura de 09/12 20:19. Guard `cap-v1-3-bate-com-a-lei` (19): título+md5+17/17, OURO da lei nos
+  MOTORES, tokens `--cap-*` por VALOR (5 fora-da-lei nomeados = família rose do fluxo v1.1), movimento, R152, ordem, os 36 R95.
+- **Motores:** radar 7→**14 dias** + vencido + além agregado (`dias` somados) + total (`DIAS_DO_RADAR_DAS_CONTAS` = o do fluxo,
+  teste prende) · `quando-vence.ts` (S1–S5 + mês seguinte; ANTES/SEM DATA só quando há → Σ ≡ cards POR CONSTRUÇÃO; faixas
+  0–7/8–14/15–30/31+ como apoio) · `por-fornecedor.ts` (pagas do mês ∪ abertas com venc. no mês; **chave = razão social** —
+  ⛔ DOCEOLI tem 2 cadastros com o mesmo nome: por id dava 10.773,12, o dossiê 15.319,09; pego na sonda pós-deploy, 2º deploy)
+  · tríade R156 no `whereDoStatus` (`PAGA_NO_CAIXA` = sem vínculo + conta CASH; `PAGA_AGUARDANDO` = resto; `PAGA_SEM_VINCULO`
+  só pra link velho) e na linha (`comoFoiPaga`) · a rota **aging** virou a do QUANDO VENCE + POR FORNECEDOR (porta da lista;
+  a cópia de 4 ramos sem `customer` morreu).
+- **R157 VARRER + REGRA POR FORNECEDOR:** tabela `regras_do_fornecedor` (migration ADITIVA 216→217, CHECK
+  `chk_regras_do_fornecedor_lei`, UMA viva por fornecedor via `ativa`=supplierId; desfazer carimba `desfeitaEm`). ⛔ Por que não
+  `Supplier.categoryId`: 15/112 já preenchidos, origem desconhecida, e NENHUMA porta o aplicava — ligar ele = 15 regras que o dono
+  nunca clicou. Porta das próximas `categoriaPelaRegra` em TODO criador de PAYABLE (createContaPendente ⇒ nova/estoque NF/
+  entrada manual/lixeira; gerador de recorrência; Excel confirm + resolve-row; duplicar) — guard ESTRUTURAL varre lib/app
+  (criador novo sem declaração = vermelho; folha e extrato isentos com o porquê). Desfazer o nome lê o "antes" do RASTRO
+  (`devolverNome`), nunca do cliente, e não atropela gesto posterior. Sugestão só com história (em prod: 25/25 fornecedores
+  das 62 têm passado categorizado → 62 com sugestão, MEDIDO).
+- **R155:** o "nada se repete" era mentira desde sempre — o detector R91 dá **45 detectados · 14 certeiros** em prod (o "2"
+  do mock veio só do recorte do dossiê); agora cada um com PROVA (visto N× · meses · 4 datas), ligadas + desligar
+  (as geradas ficam), folha = lotes por mês do rastro `FOLHA_EM_LOTE` (dez 0 · nov 0).
+- **Tela:** band+sky do fluxo, ordem v1.2 (cartões → radar → quando vence → banner+VARRER → AS CONTAS → por fornecedor →
+  recorrência/folha), mesa protagonista (fio/zebra/valor `--cap-*-{v,h,a,p}`, grupo pintado, chip cheio, valor 13.5px),
+  painel do DIA com ✓ paga · ⌕ · ✎ · efetivar · ⧉ · excluir pelos MESMOS handlers da lista. `HeroDasContas`/`BannerSemCategoria`/
+  `PainelRecorrenciaFolha` APAGADOS (+ as constantes de pele que só eles usavam). R158 = CSS do gabarito em `@media
+  (no-preference)` (1 infinite: o HOJE) + `<Conta>` count-up (700+i·25ms, 1−(1−p)³, só na montagem; servidor desenha o fato).
+- ⚠️ O bloco CSS novo NÃO pode ir pro fim do `globals.css`: o guard do topo lê do `.topo {` ATÉ O FIM (173 hex). E inserir
+  "antes do .topo" caiu DENTRO de um comentário com linha em branco — entra antes do `/*` que abre o comentário.
+- **Provas em prod:** pg_dump 18.957.573 B (216 TABLE DATA = 216); migrate deploy → 217, tabela 0 linhas, CHECK presente;
+  gate 5/5 ×2 lido do log, EXIT=0. Sonda tsx read-only (SHOW=on, UPDATE…WHERE false recusado), Caçula: radar 14d hoje 2 ·
+  1.202,98 · semana 33 · 45.416,65 · total 90 · 163.317,55 **≡ fonte contas do fluxo** · semanas S1 0 ✓ · S2 30 · 36.036,44
+  (= pino P16) · S3 27 · 62.420,33 · S4 9 · 13.671,08 · S5 8 · 15.445,06 · JAN 16 · 35.744,64 = Σ 90 · 163.317,55 · tríade 142 =
+  118 + 24 + 0 · varrer 62 · 117.476,84 · top 8 = OURO da lei ao centavo. Profit: tudo 0 (número, nunca palavra).
+  FOTO COM IDS antes × depois: escopo Caçula 1.653 md5 3c014f86… IDÊNTICO; ids das 90 abertas md5 83b50f3f… IDÊNTICO;
+  0 regras, 0 gestos — zero escrita do CC.
+- REGRA 13 no PGlite (migration real): 5/5 tortos recusados, 2/2 bons, único segura 2 vivas, desfazer libera; sem o CHECK 0/5.
+  REGRA 11: radar 7d · 'nada' no cartão · tríade CHECKING · count-up sem reduced-motion · Σ sem caixa sem-data · regra
+  fora do duplicar · DOCEOLI por id → vermelho. Suíte 15.060 verdes, 6 perenes conhecidos (cupons-v3 ×1, cartão encerrado
+  ×4, laço ×1 — vermelhos IGUAIS no HEAD); +1 perene curado (atraso "12 dias" cravado no relógio). ESLint do repo quebrado
+  de antes (config circular), não rodou.

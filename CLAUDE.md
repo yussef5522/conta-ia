@@ -166,6 +166,9 @@ retry só cartão, na MESMA fatura; D+15 suspende `sistema:cobranca` e só isso 
 **v3 (R141, 08/12):** Cupons = Sala 8 `/admin/sala-de-cupons`. Resgate = UMA porta (`redeemCoupon`: resgate+efeito na assinatura+rastro, 1 tx, awaitado; sem TRIAL não gasta). Benefício entra em fatura SÓ por `beneficiosDaAssinatura` (cupom com plano só no plano); duração ancora no 1º ciclo PAGO; checkout = `decidirCheckout` (0 → `ativarSemGateway`, CORTESIA); contrato guarda o CHEIO (`|cheio:`).
 (a fatura copia); estorno REABRE, nunca cancela; cliente lê `lerCobrancaDoCliente` (tela do suspenso paga a que SUSPENDEU).
 
+**CONTAS A PAGAR v1.3 (R152–R158, 10/12)** — lei `docs/cap-referencia-v1-3.html`. Zero é número; radar 14d ≡ fonte contas do fluxo;
+semanas do mês Σ ≡ cards; tríade CONCILIADA/NO CAIXA/AGUARDANDO; regra por fornecedor só por gesto (`categoriaPelaRegra` em TODO criador de PAYABLE).
+
 **VENDAS 1 (R142–R146, 08/12)** — lei `docs/vendas-referencia-v1.html`; dona única `VendaDiaria` (PDV por `venda-do-pdv.ts`, leitura `lerDiasDeVenda`,
 meio por `lib/vendas/meio.ts`). Caso e fichados: `sprints-historico.md` (08/12).
 
