@@ -7049,3 +7049,24 @@ Lei `docs/admin-referencia-v4.html` (título "v4 APROVADA", PINOS 27/27; a v3 sa
   Restrict de volta), exceção da Sala 2 — todos vermelhos com o defeito, verdes restaurados (md5). Gate 5/5 `EXIT=0`. Smoke: `/admin/clientes`
   → 308 → `/admin/empresas`; pills por SQL = 10 · 7 · 4 · 3. **ZERO exclusão em prod** (foto com IDs antes/depois: só as 3 FKs mudaram).
 - ⚠️ A tela (seção USUÁRIOS e ritual) só se vê logado no admin — o clique de conferência é do dono (REGRA 2).
+
+## ADMIN v5 — R164 CLIENTE ≠ EQUIPE + R165 FITA VIVA + CURA DA SENHA (11/12/2026 ~19h30→20h05) · commit 4f423ea4 · build Owj-pQl4dnK-VKbBwRFnd
+Lei `docs/admin-referencia-v5.html` (PINOS 31/31; v4 só no git). Pente do dono 19:07 (lista misturava cliente com gerente da
+Caçula) + 19:26 (fita fraca + senha do painel "não valida").
+- **A régua do vínculo virou porta única** `lib/admin/vinculo.ts` (DUAS tabelas; dono = OWNER/ADMIN em qualquer uma). Usada por
+  Sala 2, ficha, porta LGPD e salas.ts. Sala 2 topo = só clientes; equipe na ficha (DONO + EQUIPE · N, remover da equipe).
+- **Machado × membro** (dossiê quem-é-quem): 4 FKs de autoria → SET NULL (ofx_imports — arrastava imported_identities —,
+  recurring_schedules, pj_to_pf_bridges, category_restore_log); chips/views = preferência pessoal, seguem Cascade (DECISÃO DO DONO
+  11/12, contra a letra da lei que listava 6). Empresa morre só quando o alvo é o ÚNICO DONO. Rastro do membro anonimizado em toda
+  empresa que fica (antes: 0 — 554 linhas ficariam com nome). Guard v2: `PELO_USUARIO` (26 FKs pro usuário, cada uma com destino
+  conferido contra o onDelete) + CASCADE "via X" só com FK Cascade obrigatória.
+- **A senha (causa MEDIDA):** nginx 19:25:40 → 1 POST socorro 401 de **37 bytes** = `{"erro":"Senha do painel incorreta."}` (a
+  sessão estava válida — o 401 da guarda tem 27). bcrypt contra o hash do ÚNICO gerenciador, o mesmo que validou o login das 00:24,
+  mesma lib (bcryptjs), mesmo tratamento do texto → o texto digitado não era a senha do painel (digitação ou preenchimento automático
+  do navegador no campo `current-password`). O código estava certo; a LEI tirou o campo: socorro sem re-auth.
+- Migration `20261211220000_admin_v5_cliente_equipe`: 4× DROP NOT NULL + FK SET NULL, `company_invites.acceptedById` (+FK SET NULL).
+  218 → 218. Dumps: pré 19.220.311 B · pós 19.220.942 B (218). Foto com ids antes/depois: só as FKs/colunas declaradas mudaram.
+- Gate 5/5 do log, EXIT=0. Pills por SQL em prod: 10 contas · 3 donos · 4 assinantes sem empresa (2 EXPIRED) · 0 soltos · equipe 3.
+- REGRA 11: 10 defeitos repostos → 10 vermelhos (o das pills ficou VERDE na 1ª — faltava fixture de membro só-convite; ganhou).
+- Suíte 1154 arquivos · 15.184 verdes · 0 vermelhos (1ª rodada teve 2 vermelhos: o guard ⑥ do teardown — count() global fora da
+  raia, curado — e 1 do estoque causado por EU ter rodado uma 2ª suíte em paralelo; rodada sozinha: verde).
