@@ -6987,3 +6987,47 @@ Contexto detalhado de qualquer sprint acima → `CLAUDE_HISTORY.md`.
 **Relógio simulado (`RELOGIO_DA_SUITE`):** `Date` falso por worker (deslocamento aleatório no mesmo minuto, monotônico, passo 1 ms) + todo `PrismaClient` estendido carimba `createdAt`/`updatedAt` pelo mesmo relógio (`lib/testing/relogio-da-suite.ts`) — sem isso 30 "vermelhos" eram dois relógios, não bomba (medido). `libfaketime` foi negado pelo classificador de permissões; o mtime de arquivo segue real (a trava do ao-vivo ganhou `utimesSync` = o agora do teste). Runner com `TZ=America/Sao_Paulo`.
 
 **Dieta:** CLAUDE.md 32.297 → 25.935 chars. Texto integral movido VERBATIM: conciliação v2→v12, CAP v3→v1.7, ADMIN 1–3 → `arquitetura-modulos.md` § "LEIS VIVAS — texto integral (dieta 10/12)"; Estado de 01/07 → aqui; Padrão de Relatórios → `leis-de-tela.md`; log/links → `infra-deploy.md`. Corrigido o fato velho do deploy (4/4 → 5/5 lido do log, swap ≥3 GB, 217 tabelas). D18 ganhou ponteiro (`docs/DECISOES.md`). "Senha nunca em argumento" NÃO existia em lugar nenhum do repo — não foi inventada.
+
+## CRIAR CONTA v1.2 — R161 A PORTA RÁPIDA (10/12 23:40 → 11/12/2026 ~00h15) · commit f9e6e7ae · build gaIhfKIKfGpeT8bDv56tB
+
+**Origem:** dossiê só-leitura de 10/12 23:15 (os 4 achados) → lei `docs/criar-referencia-v1-2.html` (md5 1b97923f…, PINOS 13/13, aprovada 23:35).
+**Achados curados:** A — o dropdown de fornecedor estava MORTO desde 23/05 (a tela lia `data?.fornecedores`, a API responde `items`, e mesmo
+assim viriam 10 de 112): 256/256 avulsas de nov+dez sem fornecedor, regra nunca mordeu. B — 100 das 256 pagas no mesmo dia (2 passos).
+C — "conta bancária prevista" enviada e DESCARTADA, e só ela passava na trava (órfã possível). D — a mesa buscava "nº da nota" que a avulsa não gravava.
+
+**⛔ Decisão do dono no meio do sprint (medida antes):** a lei mandava gravar a prevista em `bankAccountId`. Medido em prod: o cofre CASH da
+Caçula calcula saldo em `SUM_TODAS` (soma toda linha com bankAccountId, sem olhar lifecycle — `recalcular.ts:48`), 0 PAYABLE com banco no
+banco inteiro, 25 leitores por conta sem filtro de lifecycle. Gravar a prevista ali baixaria o saldo do cofre ANTES de pagar. Perguntado → dono
+escolheu **coluna própria `contaPrevistaId`** (bankAccountId segue = paga). Projeção de saldo POR conta a partir da prevista: fichada.
+
+**Modelo (migration `20261211010000_criar_v1_2_porta_rapida`, 217 → 218):** `transactions.categoriaRegraId` (rastro ⑨, simétrico ao meio) ·
+`contaPrevistaId` · `numeroNota` (normalizado pelo `numeroDeNota` da busca) · `grupoDaNota` (+índice) · tabela `anexos_de_conta` (bytea — herda
+o pg_dump; CHECK: 0<tamanho≤10 MB, octet_length=tamanho, mime ∈ pdf/jpeg/png, nome, conta OU grupo; sem FK na transação: apagar a conta não apaga a nota).
+REGRA 13 no PGlite com a migration real: bons 4/4 (inclui o teto exato), tortos 6/6 recusados; sem o CHECK 0/6.
+
+**Portas:** `criarPelaPorta` (`lib/contas-pagar/porta-rapida.ts`) → SEMPRE `criarContaEm` (núcleo do create.ts, dentro de UM `$transaction`):
+única · rateio (N irmãs, Σ em centavos inteiros) · parcelada (installmentGroupId; resto do centavo na 1ª; dia preso ao fim do mês) · repete
+(RecurringSchedule + a 1ª conta é da série + `generateRecurringTransactions` gera as próximas, dedup por (série, vencimento)). JÁ PAGUEI →
+`pagarContasEm` (núcleo extraído do `pagarContas`, mesma regra R90: banco = aguardando extrato, cofre = RECONCILED; caixa sem dinheiro recusa e
+NADA nasce). Trava = categoria OU fornecedor (`temVinculo`). `categoriaPelaRegra` agora devolve `{categoryId, categoriaRegraId}` → os 5 criadores
+herdam o rastro. Leituras (`porta-leituras.ts`): fornecedores ATIVOS sem paginar; DO COSTUME (183 dias, nome normalizado — "frete"/"frete "
+viram 1; PF = nome de funcionário OU dreGroup DESPESAS_PESSOAL/DISTRIBUICAO_LUCROS, nunca palpite de texto); parecida (mesmo fornecedor + valor
+em aberto; avisa, nunca bloqueia). Anexo: `lib/contas-pagar/anexo.ts` (tipo pelos bytes mágicos).
+
+**Tela:** `/contas-a-pagar/nova` reescrita na PELE v1.2 (`globals.css` § R161, classes `cc-*`, ANTES do `.topo` — o guard do topo recorta até o
+fim do arquivo). Mesa: irmãs agrupadas (`blocosDaNota`), chips 📎 nº / parcela, "prevista · <conta>" na coluna da saída, `?conta=` abre a linha
+(lido 1× antes do replace da URL; não veio no lote → a busca acha pelo id), "📎 abrir a nota" no acordeão; editar com nota = lado a lado + anexar.
+Data da nota NÃO é gravada (só calcula o vencimento; competência segue = vencimento → DRE intocada).
+
+**Provas:** guard `criar-v1-2-bate-com-a-lei` (37: lei md5+pinos, tokens por VALOR, a tela RENDERIZADA tem os rótulos e 0 prosa fora do ⓘ, contrato
+fornecedor itens/total, R95 por uso) + integração `porta-rapida.integration.test.ts` (16). ⚠️ achado no próprio teste: `buildPayableListWhere`
+recebe `(input, now)` — eu passei `(companyId, input, now)` e a busca "achava" sem filtrar (verde falso); corrigido + caso NEGATIVO.
+REGRA 11: 17 defeitos repostos → 17 vermelhos, restaurados por md5. Suíte 1.151 arquivos · 15.165 verdes · 0 vermelhos. TS 0.
+**Prod (só leitura):** pg_dump 19.144.255 B (217 TABLE DATA = 217); gate 5/5 EXIT=0; tabelas 218; migration finished; anexos 0 linhas, CHECK
+presente, 4 colunas, 0 preenchidas; foto antes × depois IDÊNTICA: entrada da DRE 10.254 linhas md5 5a079a51…, avulsas 256 · 254.034,56 md5
+6be1789c…, 0 transações/0 CREATE AccountPayable desde 11/12 00h (ZERO conta criada pelo CC), PAYABLE com banco 0. Rotas novas 401 sem login.
+`scripts/pg-env.sh` subiu a prod neste deploy (o dump já foi por ele).
+
+**Clique do dono:** smoke PC + celular — fornecedor busca/cria/limpa; atalho preenche; já paguei no cofre; rateio; parcelada; repete; nota lado a lado;
+"abrir a existente →". Fichados: backfill de fornecedor nas 256 antigas (trabalho do dono); projeção por conta prevista; o comentário de create.ts
+sobre o duplicar foi corrigido (duplicar NÃO passa pelo create).
