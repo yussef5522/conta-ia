@@ -3307,3 +3307,21 @@ Nasceu do episódio de 24-25/08: o `next build` foi morto pelo OOM killer **trê
 
 **N1 não acumula sobre N3:** máquina sem swap dispara só o N3 — uma causa, um alerta (senão o e-mail vira ruído e o dono para de ler). 8 testes, incluindo a leitura REAL do servidor antes e depois do swap.
 
+
+
+## DIETA DO CLAUDE.md (10/12/2026) — texto INTEGRAL movido de lá
+
+### Log de sessões + Links úteis
+
+## Log de sessões
+
+Cronologia 29/04→05/06 em **`CLAUDE_HISTORY.md`** (grep); de 06/06 em diante, `docs/memoria/sprints-historico.md`.
+
+## Links úteis
+
+- Pluggy: <https://docs.pluggy.ai> · <https://meu.pluggy.ai>
+- Claude API: <https://docs.claude.com>
+- Reforma Tributária: <https://www.gov.br/fazenda/reforma-tributaria>
+- NF-e 2026: <https://www.nfe.fazenda.gov.br>
+- shadcn/ui: <https://ui.shadcn.com> · BrasilAPI: <https://brasilapi.com.br>
+

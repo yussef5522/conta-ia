@@ -6,10 +6,10 @@ import { fecharDiaNaMao, FechandoAgoraError } from '../fechar-dia'
 import { tentarTravar, soltar } from '../trava-arquivo'
 import { gravarPedido } from '../sync'
 import { diaOperacional } from '../espelho'
-import { somarDias } from '../regua-sombra'
+import { somarDias, HORA_VIRADA_DIA } from '../regua-sombra'
 import { CORTE_API } from '../cortes'
 import type { ClienteSuitLeitura, PedidoCru } from '../cliente-leitura'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -159,6 +159,7 @@ describe('⭐ V11 · FECHAR O DIA: idempotente, travado, e o dia volta a falar d
   it.skipIf(D < CORTE_API)('⛔ clique durante outro fechamento (trava ocupada) → "fechando", nada gravado', async () => {
     const t = trava()
     expect(tentarTravar(t)).toBe(true)
+    utimesSync(t, new Date(), new Date()) // a trava foi tomada AGORA no relógio do teste (o mtime é do relógio do disco)
     await expect(fecharDiaNaMao(prisma, fake([cru(1, antes(50), 'delivered')]), companyId, AGORA, t)).rejects.toThrow(FechandoAgoraError)
     soltar(t)
     expect(await prisma.suitDiaMaterializado.count({ where: { companyId } })).toBe(0)
@@ -262,8 +263,16 @@ describe('⭐⭐ FECHAR O DIA EM ~5 s (19/11, opção A): detalhe SÓ do pedido 
 
   it.skipIf(D < CORTE_API)('dia cheio: 265 já espelhados + 4 de cara mudada + 2 novos → 6 detalhes (~3,3 s de Suit), e o que mudou ENTRA', async () => {
     const N = 265
-    const ps = Array.from({ length: N }, (_, i) => cru(i + 1, antes(600 - i * 2), 'delivered'))
-    const espelhado = antes(5)
+    /**
+     * ⛔ BOMBA DE CALENDÁRIO desarmada (ESTABILIZAR, 10/12/2026): os pedidos nasciam em `AGORA − 600 min`. Antes das
+     * ~13h10 de Brasília o começo caía ANTES da virada do dia operacional (06:00Z) — os pedidos 11 e 21 iam pro dia
+     * anterior e o teste ficava vermelho das 03h10 às 13h10. Agora todos nascem DENTRO do dia de D, a qualquer hora,
+     * na MESMA ordem relativa (pedidos → espelho → os 2 novos).
+     */
+    const inicioD = Date.parse(`${D}T${HORA_VIRADA_DIA}Z`)
+    const noDia = (k: number) => new Date(inicioD + Math.floor(((AGORA.getTime() - inicioD) * k) / (N + 10)))
+    const ps = Array.from({ length: N }, (_, i) => cru(i + 1, noDia(i + 1), 'delivered'))
+    const espelhado = noDia(N + 5)
     for (const p of ps) await gravarPedido(prisma, companyId, p, espelhado) // o laço de 2 min já viu todos
     // depois do último ciclo: um mudou de STATUS, um SÓ de TOTAL (taxa), um de PAGAMENTO, um SÓ de PRODUTOS
     // (o desconto compensa — total igual), e nasceram 2. ⚠️ Cada campo da régua num pedido só dele.
@@ -271,7 +280,7 @@ describe('⭐⭐ FECHAR O DIA EM ~5 s (19/11, opção A): detalhe SÓ do pedido 
     ps[20] = { ...ps[20], delivery_fee: '5.00', total: '35.00' }
     ps[30] = { ...ps[30], paid: false }
     ps[40] = { ...ps[40], products_total: '45.00', discount: '15.00', items: [{ ...ps[40].items[0], unit_price: '45.00', price: '45.00', base_price: '45.00' }] }
-    ps.push(cru(N + 1, antes(3), 'ready'), cru(N + 2, antes(2), 'ready'))
+    ps.push(cru(N + 1, noDia(N + 7), 'ready'), cru(N + 2, noDia(N + 8), 'ready'))
 
     const { c, pedidosDetalhados } = contador(ps)
     const t0 = performance.now()

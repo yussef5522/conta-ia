@@ -20,6 +20,11 @@ import { escritaEmEmpresaSuspensa } from '@/lib/admin/suspensao'
 import { TelaDoSuspenso } from '@/components/cobranca/tela-do-suspenso'
 import { BannerDaCobranca } from '@/components/cobranca/banner-da-cobranca'
 import type { GatewayDeCobranca, NovaCobranca, ResultadoDoCartao } from '@/lib/cobranca/gateway'
+import { raiaExclusiva } from '@/lib/testing/raia-exclusiva'
+
+// ⛔ ESTABILIZAR (10/12) — este arquivo chama crons GLOBAIS da cobrança: roda SOZINHO na raia (ver lib/testing/raia-exclusiva.ts)
+raiaExclusiva('cron-da-cobranca')
+
 
 const TOKEN = `wh-v2-${Date.now()}`
 process.env.ASAAS_WEBHOOK_TOKEN = TOKEN
@@ -29,6 +34,12 @@ const P = `v2-${Date.now()}-${process.pid}`
 const NUMERO_DE_TESTE = '4539656048392220' // o cartão de teste do sandbox — NUNCA pode aparecer no banco
 const users: string[] = []
 const empresas: string[] = []
+/**
+ * ⭐ ESTABILIZAR (10/12) — o `emitir` com ESCOPO (o parâmetro que a porta já tem): só as assinaturas DESTE arquivo.
+ * Sem isto, emitir num ano à frente gerava as faturas atrasadas de OUTRO arquivo com o gateway deste.
+ */
+const emitirAqui = async (g: Parameters<typeof emitir>[1], agora: Date) =>
+  emitir(prisma, g, agora, { subscriptionIds: (await prisma.subscription.findMany({ where: { userId: { in: users } }, select: { id: true } })).map((s) => s.id) })
 let dono = { id: '', nome: 'Dono v2' }
 let seq = 0
 
@@ -85,10 +96,14 @@ const req = (body: unknown) => new NextRequest('http://localhost/api/webhooks/as
 beforeAll(async () => {
   const g = await prisma.gerenciador.create({ data: { email: `${P}@dev.local`, name: dono.nome, role: 'OWNER', passwordHash: await bcrypt.hash('x', 4) } })
   dono = { id: g.id, nome: dono.nome }
-  const velhas = await prisma.faturaPlataforma.findMany({ where: { periodoInicio: { gte: new Date('2093-01-01'), lt: new Date('2094-01-01') } }, select: { id: true } })
+  // resíduo de uma rodada anterior DESTE arquivo que morreu no meio — escopo: as empresas "E v2-…" e as réguas que os
+  // gerenciadores "v2-…" criaram (nunca a janela de 2093 inteira: o cupons-v3 também vive lá)
+  const minhas = (await prisma.company.findMany({ where: { name: { startsWith: 'E v2-' } }, select: { id: true } })).map((c) => c.id)
+  const velhas = await prisma.faturaPlataforma.findMany({ where: { companyId: { in: minhas } }, select: { id: true } })
   await prisma.eventoDaFatura.deleteMany({ where: { faturaId: { in: velhas.map((f) => f.id) } } })
   await prisma.faturaPlataforma.deleteMany({ where: { id: { in: velhas.map((f) => f.id) } } })
-  await prisma.reguaDaCobranca.deleteMany({ where: { validFrom: { gte: new Date('2093-01-01') } } })
+  const meusGerentes = (await prisma.gerenciador.findMany({ where: { email: { startsWith: 'v2-' } }, select: { id: true } })).map((x) => x.id)
+  await prisma.reguaDaCobranca.deleteMany({ where: { criadoPor: { in: meusGerentes } } })
 })
 
 afterAll(async () => {
@@ -97,7 +112,7 @@ afterAll(async () => {
   await prisma.faturaPlataforma.deleteMany({ where: { companyId: { in: empresas } } })
   await prisma.aviso.deleteMany({ where: { companyId: { in: empresas } } })
   await prisma.webhookEvent.deleteMany({ where: { asaasEventId: { startsWith: P } } })
-  await prisma.reguaDaCobranca.deleteMany({ where: { validFrom: { gte: new Date('2093-01-01') } } })
+  await prisma.reguaDaCobranca.deleteMany({ where: { criadoPor: dono.id } })
   await prisma.gerenciadorAuditLog.deleteMany({ where: { OR: [{ gerenciadorId: dono.id }, { entityId: { in: [...empresas, ...fs.map((f) => f.id)] } }, { metadata: { contains: P } }] } })
   await prisma.subscription.deleteMany({ where: { userId: { in: users } } })
   await prisma.userCompany.deleteMany({ where: { companyId: { in: empresas } } })
@@ -117,7 +132,7 @@ describe('R134 · o cartão guardado', () => {
     // o próximo ciclo: a régua emite e cobra COM o token (ninguém redigita cartão)
     await prisma.subscription.update({ where: { id: e.subId }, data: { currentPeriodEnd: instanteDoDia('2093-01-10'), precoContratado: 99, cicloContratado: 'MONTHLY' } })
     const { g, cobrancas } = gatewayFalso()
-    await emitir(prisma, g, dia('2093-01-06'))
+    await emitirAqui(g, dia('2093-01-06'))
     await cobrarCartoes(prisma, g, dia('2093-01-10'))
     const f = (await faturasDe(e.companyId)).find((x) => x.periodoInicio.toISOString() === instanteDoDia('2093-01-10').toISOString())!
     expect(cobrancas.filter((c) => c.paymentId === f.gatewayPaymentId).map((c) => c.token)).toEqual([`tok_${P}_r134_webhook`])
@@ -165,7 +180,7 @@ describe('R135 · recusa definitiva não re-tenta', () => {
   test('DEFINITIVA → 0 retry, marco RECUSA_DEFINITIVA, cartão vira inválido (lembrete), banner pede cartão novo NA HORA', async () => {
     const e = await empresaNoCartao('def', { fim: '2093-02-10' })
     const { g, cobrancas } = gatewayFalso({ def: [CANCELADO] })
-    await emitir(prisma, g, dia('2093-02-06'))
+    await emitirAqui(g, dia('2093-02-06'))
     for (const d of ['2093-02-10', '2093-02-11', '2093-02-13', '2093-02-17']) await cobrarCartoes(prisma, g, dia(d))
     const [f] = await faturasDe(e.companyId)
     expect(cobrancas.filter((c) => c.paymentId === f.gatewayPaymentId)).toHaveLength(1)
@@ -186,7 +201,7 @@ describe('R135 · recusa definitiva não re-tenta', () => {
     const e = await empresaNoCartao('inval', { fim: '2093-02-20' })
     await prisma.subscription.update({ where: { id: e.subId }, data: { cartaoInvalidoEm: dia('2093-01-20') } })
     const { g, cobrancas } = gatewayFalso()
-    await emitir(prisma, g, dia('2093-02-16'))
+    await emitirAqui(g, dia('2093-02-16'))
     const [f] = await faturasDe(e.companyId)
     expect([f.status, f.recusaDefinitiva]).toEqual(['EMITIDA', false])
     await cobrarCartoes(prisma, g, dia('2093-02-20'))
@@ -198,7 +213,7 @@ describe('R135 · recusa definitiva não re-tenta', () => {
   test('PASSAGEIRA → D+1 · D+3 · D+7 na MESMA fatura; fora do mapa conta como passageira e fica listado', async () => {
     const e = await empresaNoCartao('pas', { fim: '2093-03-10' })
     const { g, cobrancas } = gatewayFalso({ pas: [SEM_LIMITE, ESTRANHO, SEM_LIMITE, true] })
-    await emitir(prisma, g, dia('2093-03-06'))
+    await emitirAqui(g, dia('2093-03-06'))
     for (const d of ['2093-03-10', '2093-03-11', '2093-03-13', '2093-03-17']) await cobrarCartoes(prisma, g, dia(d))
     const [f] = await faturasDe(e.companyId)
     expect(new Set(cobrancas.filter((c) => c.paymentId === f.gatewayPaymentId).map((c) => c.paymentId)).size).toBe(1)
@@ -215,7 +230,7 @@ describe('R136 · o cliente sabe na hora', () => {
   test('falhou → sininho NA HORA + banner; pagou → os dois somem sozinhos', async () => {
     const e = await empresaNoCartao('aviso', { fim: '2093-04-10' })
     const { g } = gatewayFalso({ aviso: [SEM_LIMITE] })
-    await emitir(prisma, g, dia('2093-04-06'))
+    await emitirAqui(g, dia('2093-04-06'))
     await cobrarCartoes(prisma, g, dia('2093-04-10'))
     const [f] = await faturasDe(e.companyId)
     const aviso = await prisma.aviso.findFirstOrThrow({ where: { companyId: e.companyId, origem: 'COBRANCA_FALHA', alvo: f.id } })
@@ -253,7 +268,7 @@ describe('R137 · a tela do suspenso', () => {
   test('suspensa pela régua → tela própria com as DUAS portas; a rota de pagar segue livre na trava de só-leitura', async () => {
     const e = await empresaNoCartao('susp', { fim: '2093-06-10', forma: 'PIX', token: null })
     const { g } = gatewayFalso()
-    await emitir(prisma, g, dia('2093-06-07'))
+    await emitirAqui(g, dia('2093-06-07'))
     await vencer(prisma, dia('2093-06-11'))
     await suspender(prisma, dia('2093-06-25'))
     expect((await prisma.company.findUniqueOrThrow({ where: { id: e.companyId } })).suspensaPor).toBe(SUSPENSO_POR_COBRANCA)
@@ -277,12 +292,12 @@ describe('R137 · a tela paga a fatura QUE SUSPENDEU (cicatriz da prova viva 08/
   test('2 faturas abertas (a que suspendeu + uma mais nova): o Pix sai na que segura a suspensão', async () => {
     const e = await empresaNoCartao('duas', { fim: '2093-06-10', forma: 'PIX', token: null })
     const { g } = gatewayFalso()
-    await emitir(prisma, g, dia('2093-06-07'))
+    await emitirAqui(g, dia('2093-06-07'))
     await vencer(prisma, dia('2093-06-11')); await suspender(prisma, dia('2093-06-25'))
     const [velha] = await faturasDe(e.companyId)
     // uma 2ª fatura aberta, de vencimento MAIS NOVO (ex.: reemitida depois de um estorno)
     await prisma.subscription.update({ where: { id: e.subId }, data: { currentPeriodEnd: instanteDoDia('2093-06-28') } })
-    await emitir(prisma, g, dia('2093-06-25'))
+    await emitirAqui(g, dia('2093-06-25'))
     const fs = await faturasDe(e.companyId)
     expect(fs).toHaveLength(2)
     const c = (await lerCobrancaDoCliente(e.userId, e.companyId, prisma))!
@@ -297,7 +312,7 @@ describe('R139 · estorno desfaz', () => {
   test('webhook de estorno → fatura REABRE (ESTORNADA), PAGA de antes intacta, assinatura NÃO cancelada, régua volta a correr do estorno', async () => {
     const e = await empresaNoCartao('estorno', { fim: '2093-07-10', forma: 'PIX', token: null })
     const { g, criadas } = gatewayFalso()
-    await emitir(prisma, g, dia('2093-07-07'))
+    await emitirAqui(g, dia('2093-07-07'))
     const [f0] = await faturasDe(e.companyId)
     await webhook(req({ id: `${P}-evt-pg`, event: 'PAYMENT_RECEIVED', payment: { id: f0.gatewayPaymentId, customer: 'c', subscription: null, value: 99, billingType: 'PIX', status: 'RECEIVED', externalReference: `fatura:${f0.id}` } }))
     await webhook(req({ id: `${P}-evt-est`, event: 'PAYMENT_REFUNDED', payment: { id: f0.gatewayPaymentId, customer: 'c', subscription: null, value: 99, billingType: 'PIX', status: 'REFUNDED', externalReference: `fatura:${f0.id}` } }))
@@ -310,7 +325,7 @@ describe('R139 · estorno desfaz', () => {
     expect((await prisma.subscription.findUniqueOrThrow({ where: { id: e.subId } })).status).toBe('PAST_DUE')
     // a régua volta: cobrança NOVA no gateway, mesma fatura, vencimento = o dia do estorno
     const reaberta = f1.reabertaEm!
-    await emitir(prisma, g, reaberta)
+    await emitirAqui(g, reaberta)
     const f2 = (await faturasDe(e.companyId))[0]
     expect([f2.id, f2.status]).toEqual([f0.id, 'EMITIDA'])
     expect(f2.gatewayPaymentId).not.toBe(f0.gatewayPaymentId)
@@ -334,7 +349,7 @@ describe('R140 · a régua é do dono', () => {
     const a = await empresaNoCartao('min499', { fim: '2093-08-10', preco: 4.99, forma: 'PIX', token: null })
     const b = await empresaNoCartao('min500', { fim: '2093-08-10', preco: 5, forma: 'PIX', token: null })
     const { g } = gatewayFalso()
-    await emitir(prisma, g, dia('2093-08-06'))
+    await emitirAqui(g, dia('2093-08-06'))
     const [fa] = await faturasDe(a.companyId)
     const [fb] = await faturasDe(b.companyId)
     expect([fa.status, Number(fa.valor), Number(fa.desconto), fa.pagaOrigem, fa.pagaPor]).toEqual(['CORTESIA', 0, 4.99, 'CORTESIA', 'régua:abaixo-do-minimo'])
@@ -345,7 +360,7 @@ describe('R140 · a régua é do dono', () => {
   test('régua editada vale só pra frente: fatura antiga segue nos dias dela; a nova copia os novos; rastro de→para', async () => {
     const antiga = await empresaNoCartao('regA', { fim: '2093-09-10' })
     const { g } = gatewayFalso({ regA: [SEM_LIMITE] })
-    await emitir(prisma, g, dia('2093-09-06'))
+    await emitirAqui(g, dia('2093-09-06'))
     const r = await mudarRegua(prisma, autor(), { diasRetry: [2, 5], diaSuspensao: 20 }, dia('2093-09-07'))
     expect(r.ok).toBe(true)
     expect((await lerReguaVigente(prisma, dia('2093-09-08'))).diasRetry).toEqual([2, 5])
@@ -353,7 +368,7 @@ describe('R140 · a régua é do dono', () => {
     const [fa] = await faturasDe(antiga.companyId)
     expect([fa.diasRetry, fa.diaSuspensao, diaDe(fa.proximaTentativaEm!)]).toEqual(['1,3,7', 15, '2093-09-11'])
     const nova = await empresaNoCartao('regB', { fim: '2093-09-14' })
-    await emitir(prisma, g, dia('2093-09-10'))
+    await emitirAqui(g, dia('2093-09-10'))
     const [fn] = await faturasDe(nova.companyId)
     expect([fn.diasRetry, fn.diaSuspensao]).toEqual(['2,5', 20])
     const l = await prisma.gerenciadorAuditLog.findFirstOrThrow({ where: { gerenciadorId: dono.id, action: 'REGUA_NOVA_VERSAO' } })
@@ -371,7 +386,7 @@ describe('R138 · a central lê o banco (P-5) e os controles carimbam', () => {
     // uma recusa DEFINITIVA fresca (ainda não suspensa): fora do "em retry", com estado próprio
     const defC = await empresaNoCartao('defC', { fim: '2093-09-12' })
     const gd = gatewayFalso({ defC: [CANCELADO] })
-    await emitir(prisma, gd.g, dia('2093-09-08'))
+    await emitirAqui(gd.g, dia('2093-09-08'))
     await cobrarCartoes(prisma, gd.g, dia('2093-09-12'))
     const c = await lerCentral(prisma, agora)
     const mes = '2093-09'
@@ -406,7 +421,7 @@ describe('R138 · a central lê o banco (P-5) e os controles carimbam', () => {
   test('pausar → o cron não tenta; retomar → tenta; cobrar agora → pago carimbado com o gerenciador', async () => {
     const e = await empresaNoCartao('ctl', { fim: '2093-10-10' })
     const { g, cobrancas } = gatewayFalso({ ctl: [SEM_LIMITE, true] })
-    await emitir(prisma, g, dia('2093-10-06'))
+    await emitirAqui(g, dia('2093-10-06'))
     await cobrarCartoes(prisma, g, dia('2093-10-10'))
     const [f] = await faturasDe(e.companyId)
     expect(await controlarFatura(prisma, g, autor(), { faturaId: f.id, acao: 'PAUSAR' }, dia('2093-10-10'))).toMatchObject({ ok: true })

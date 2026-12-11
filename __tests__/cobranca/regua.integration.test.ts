@@ -16,6 +16,11 @@ import { ativarPeloCheckout } from '@/lib/cobranca/checkout'
 import { SUSPENSO_POR_COBRANCA, instanteDoDia } from '@/lib/cobranca/regua'
 import { comTrava } from '@/lib/cobranca/trava'
 import type { GatewayDeCobranca, NovaCobranca } from '@/lib/cobranca/gateway'
+import { raiaExclusiva } from '@/lib/testing/raia-exclusiva'
+
+// ⛔ ESTABILIZAR (10/12) — este arquivo chama crons GLOBAIS da cobrança: roda SOZINHO na raia (ver lib/testing/raia-exclusiva.ts)
+raiaExclusiva('cron-da-cobranca')
+
 
 const TOKEN = `wh-regua-${Date.now()}`
 process.env.ASAAS_WEBHOOK_TOKEN = TOKEN
@@ -24,6 +29,12 @@ const { POST: webhook } = await import('@/app/api/webhooks/asaas/route')
 const P = `regua-${Date.now()}-${process.pid}`
 const users: string[] = []
 const empresas: string[] = []
+/**
+ * ⭐ ESTABILIZAR (10/12) — o `emitir` com ESCOPO (o parâmetro que a porta já tem): só as assinaturas DESTE arquivo.
+ * Sem isto, emitir num ano à frente gerava as faturas atrasadas de OUTRO arquivo com o gateway deste.
+ */
+const emitirAqui = async (g: Parameters<typeof emitir>[1], agora: Date) =>
+  emitir(prisma, g, agora, { subscriptionIds: (await prisma.subscription.findMany({ where: { userId: { in: users } }, select: { id: true } })).map((s) => s.id) })
 
 let seqDoGateway = 0 // ⚠️ global: ids de cobrança únicos entre instâncias (o banco os quer @unique)
 /** gateway falso: cria cobrança com id sequencial; cartão decide pelo roteiro (true = paga) */
@@ -90,9 +101,9 @@ describe('P-2 · emissor 2× no mesmo ciclo → 1 fatura', () => {
   test('rodar 2× (e um 3º com o gateway caído no meio) não duplica fatura nem cobrança', async () => {
     const e = await empresaAssinante('p2', { forma: 'PIX', fim: '2091-01-12' })
     const { g, criadas } = gatewayFalso()
-    await emitir(prisma, g, dia('2091-01-08'))
-    await emitir(prisma, g, dia('2091-01-08', 18))
-    await emitir(prisma, g, dia('2091-01-09'))
+    await emitirAqui(g, dia('2091-01-08'))
+    await emitirAqui(g, dia('2091-01-08', 18))
+    await emitirAqui(g, dia('2091-01-09'))
     const fs = await faturasDe(e.companyId)
     expect(fs).toHaveLength(1)
     expect(fs[0].status).toBe('EMITIDA')
@@ -102,7 +113,7 @@ describe('P-2 · emissor 2× no mesmo ciclo → 1 fatura', () => {
 
   test('ainda longe do vencimento (> 5 dias) → nada nasce', async () => {
     const e = await empresaAssinante('p2b', { forma: 'PIX', fim: '2091-01-30' })
-    await emitir(prisma, gatewayFalso().g, dia('2091-01-08'))
+    await emitirAqui(gatewayFalso().g, dia('2091-01-08'))
     expect(await faturasDe(e.companyId)).toHaveLength(0)
   })
 
@@ -110,9 +121,9 @@ describe('P-2 · emissor 2× no mesmo ciclo → 1 fatura', () => {
     const e = await empresaAssinante('p2c', { forma: 'BOLETO', fim: '2091-01-12' })
     const { g, criadas } = gatewayFalso()
     const cai: GatewayDeCobranca = { ...g, async criarCobranca(c) { await g.criarCobranca(c); throw new Error('rede caiu na volta') } }
-    await emitir(prisma, cai, dia('2091-01-08'))
+    await emitirAqui(cai, dia('2091-01-08'))
     expect((await faturasDe(e.companyId))[0].status).toBe('AGENDADA')
-    await emitir(prisma, g, dia('2091-01-08', 13))
+    await emitirAqui(g, dia('2091-01-08', 13))
     const fs = await faturasDe(e.companyId)
     expect([fs.length, fs[0].status]).toEqual([1, 'EMITIDA'])
     expect(fs[0].gatewayPaymentId).toBe((await g.buscarPorReferencia(`fatura:${fs[0].id}`))!.id)
@@ -125,7 +136,7 @@ describe('P-3 · cartão falhou → retry D+1 · D+3 · D+7 na MESMA fatura', ()
   test('4 tentativas, 1 fatura, 1 paymentId; a 3ª re-tentativa paga e carimba RETRY', async () => {
     const e = await empresaAssinante('p3', { forma: 'CREDIT_CARD', fim: '2091-02-10', token: 'tok_cartao_teste' })
     const { g, cobrancasDoCartao } = gatewayFalso([false, false, false, true])
-    await emitir(prisma, g, dia('2091-02-06'))
+    await emitirAqui(g, dia('2091-02-06'))
     const [f0] = await faturasDe(e.companyId)
     // dia D (10) → falha; D+1 (11) → falha; D+3 (13) → falha; D+7 (17) → paga. Dias no meio: ninguém tenta.
     for (const d of ['2091-02-09', '2091-02-10', '2091-02-11', '2091-02-12', '2091-02-13', '2091-02-15', '2091-02-17']) {
@@ -151,7 +162,7 @@ describe('P-3 · cartão falhou → retry D+1 · D+3 · D+7 na MESMA fatura', ()
   test('as 4 falharam → não há 5ª tentativa (a fatura espera pagamento ou a suspensão)', async () => {
     const e = await empresaAssinante('p3b', { forma: 'CREDIT_CARD', fim: '2091-02-10', token: 'tok_cartao_teste' })
     const { g, cobrancasDoCartao } = gatewayFalso([false, false, false, false, false])
-    await emitir(prisma, g, dia('2091-02-06'))
+    await emitirAqui(g, dia('2091-02-06'))
     for (const d of ['2091-02-10', '2091-02-11', '2091-02-13', '2091-02-17', '2091-02-20', '2091-02-24']) await cobrarCartoes(prisma, g, dia(d))
     const [f] = await faturasDe(e.companyId)
     expect(cobrancasDoCartao.filter((x) => x === f.gatewayPaymentId)).toHaveLength(4)
@@ -162,7 +173,7 @@ describe('P-3 · cartão falhou → retry D+1 · D+3 · D+7 na MESMA fatura', ()
   test('Pix/boleto NUNCA entram no retry (lei R106: só lembrete)', async () => {
     const e = await empresaAssinante('p3c', { forma: 'PIX', fim: '2091-02-10' })
     const { g, cobrancasDoCartao } = gatewayFalso([true])
-    await emitir(prisma, g, dia('2091-02-06'))
+    await emitirAqui(g, dia('2091-02-06'))
     await cobrarCartoes(prisma, g, dia('2091-02-11'))
     const [f] = await faturasDe(e.companyId)
     expect(cobrancasDoCartao).not.toContain(f.gatewayPaymentId)
@@ -175,26 +186,26 @@ describe('P-4 · desconto e meses grátis no valor emitido, ao centavo', () => {
   test('20% → 99,00 vira 79,20 (desconto 19,80) e o gateway recebe 79,20', async () => {
     const e = await empresaAssinante('p4a', { forma: 'PIX', fim: '2091-03-10', descontoTipo: 'PERCENT', descontoValor: 20 })
     const { g, criadas } = gatewayFalso()
-    await emitir(prisma, g, dia('2091-03-06'))
+    await emitirAqui(g, dia('2091-03-06'))
     const [f] = await faturasDe(e.companyId)
     expect([Number(f.precoBase), Number(f.desconto), Number(f.valor)]).toEqual([99, 19.8, 79.2])
     expect(criadas.find((c) => c.customerId === `cus_${P}_p4a`)!.valor).toBe(79.2)
   })
   test('FIXO 12,34/mês no ANUAL (990) → 990 − 148,08 = 841,92', async () => {
     const e = await empresaAssinante('p4b', { forma: 'BOLETO', fim: '2091-03-10', preco: 990, ciclo: 'YEARLY', descontoTipo: 'FIXO', descontoValor: 12.34 })
-    await emitir(prisma, gatewayFalso().g, dia('2091-03-06'))
+    await emitirAqui(gatewayFalso().g, dia('2091-03-06'))
     const [f] = await faturasDe(e.companyId)
     expect([Number(f.desconto), Number(f.valor)]).toEqual([148.08, 841.92])
   })
   test('desconto que acabou antes do ciclo → preço cheio', async () => {
     const e = await empresaAssinante('p4c', { forma: 'PIX', fim: '2091-03-10', descontoTipo: 'PERCENT', descontoValor: 50, descontoAte: instanteDoDia('2091-03-01') })
-    await emitir(prisma, gatewayFalso().g, dia('2091-03-06'))
+    await emitirAqui(gatewayFalso().g, dia('2091-03-06'))
     expect(Number((await faturasDe(e.companyId))[0].valor)).toBe(99)
   })
   test('meses grátis cobrindo o ciclo → CORTESIA 0,00 carimbada, nada no gateway, e o ciclo anda', async () => {
     const e = await empresaAssinante('p4d', { forma: 'PIX', fim: '2091-03-10', mesesGratisAte: instanteDoDia('2091-04-20') })
     const { g, criadas } = gatewayFalso()
-    await emitir(prisma, g, dia('2091-03-06'))
+    await emitirAqui(g, dia('2091-03-06'))
     const [f] = await faturasDe(e.companyId)
     expect([f.status, Number(f.valor), Number(f.desconto), f.pagaOrigem, f.pagaPor]).toEqual(['CORTESIA', 0, 99, 'CORTESIA', 'cron:emissor'])
     expect(criadas.find((c) => c.customerId === `cus_${P}_p4d`)).toBeUndefined()
@@ -209,7 +220,7 @@ describe('P-6 · D+15 suspende (só-leitura) · o webhook PAGO reativa sozinho',
     const { g } = gatewayFalso()
     for (const d of ['2091-04-06', '2091-04-07', '2091-04-10', '2091-04-11', '2091-04-13', '2091-04-24', '2091-04-25', '2091-04-25']) {
       const agora = dia(d)
-      await emitir(prisma, g, agora); await vencer(prisma, agora); await lembrar(prisma, agora)
+      await emitirAqui(g, agora); await vencer(prisma, agora); await lembrar(prisma, agora)
       if (d === '2091-04-24') {
         await suspender(prisma, agora)
         expect((await prisma.company.findUniqueOrThrow({ where: { id: e.companyId } })).suspensaEm, 'D+14 já suspendeu').toBeNull()
@@ -240,7 +251,7 @@ describe('P-6 · D+15 suspende (só-leitura) · o webhook PAGO reativa sozinho',
 
   test('⛔ suspensão MANUAL do dono: o pagamento NÃO desfaz', async () => {
     const e = await empresaAssinante('p6b', { forma: 'PIX', fim: '2091-04-10' })
-    await emitir(prisma, gatewayFalso().g, dia('2091-04-07'))
+    await emitirAqui(gatewayFalso().g, dia('2091-04-07'))
     await prisma.company.update({ where: { id: e.companyId }, data: { suspensaEm: new Date(), suspensaMotivo: 'pedido do dono', suspensaPor: 'gerenciador-x' } })
     const [f] = await faturasDe(e.companyId)
     await pagarFatura(prisma, { faturaId: f.id, origem: 'WEBHOOK', por: `webhook:${P}-x`, em: dia('2091-04-12'), eventoOrigem: 'WEBHOOK' })
@@ -253,7 +264,7 @@ describe('P-7 · Pix, boleto e cartão no webhook: mesmo caminho, mesmo carimbo'
   for (const billingType of ['PIX', 'BOLETO', 'CREDIT_CARD'] as const) {
     test(`${billingType} → PAGA · WEBHOOK · webhook:<evento>; aviso repetido não muda nada`, async () => {
       const e = await empresaAssinante(`p7${billingType}`, { forma: billingType === 'CREDIT_CARD' ? 'CREDIT_CARD' : billingType, fim: '2091-05-10' })
-      await emitir(prisma, gatewayFalso().g, dia('2091-05-07'))
+      await emitirAqui(gatewayFalso().g, dia('2091-05-07'))
       const [f] = await faturasDe(e.companyId)
       const corpo = (id: string) => ({ id, event: 'PAYMENT_CONFIRMED', payment: { id: f.gatewayPaymentId, customer: `cus_${P}_x`, subscription: null, value: Number(f.valor), billingType, status: 'CONFIRMED', externalReference: `fatura:${f.id}`, ...(billingType === 'CREDIT_CARD' ? { creditCard: { creditCardToken: 'tok_do_webhook' } } : {}) } })
       await webhook(req(corpo(`${P}-evt-${billingType}`)))
@@ -270,7 +281,7 @@ describe('P-7 · Pix, boleto e cartão no webhook: mesmo caminho, mesmo carimbo'
 
   test('webhook SEM externalReference (o Asaas nem sempre devolve) → acha a fatura pelo paymentId', async () => {
     const e = await empresaAssinante('p7semref', { forma: 'PIX', fim: '2091-05-10' })
-    await emitir(prisma, gatewayFalso().g, dia('2091-05-07'))
+    await emitirAqui(gatewayFalso().g, dia('2091-05-07'))
     const [f] = await faturasDe(e.companyId)
     await webhook(req({ id: `${P}-evt-semref`, event: 'PAYMENT_RECEIVED', payment: { id: f.gatewayPaymentId, customer: `cus_${P}_p7semref`, subscription: null, value: 99, billingType: 'PIX', status: 'RECEIVED', externalReference: null } }))
     const f2 = (await faturasDe(e.companyId))[0]
@@ -302,7 +313,7 @@ describe('P-7 · Pix, boleto e cartão no webhook: mesmo caminho, mesmo carimbo'
 describe('P-8 · nenhum pago sem carimbo — os caminhos que põem PAGA/CORTESIA', () => {
   test('a porta recusa pagamento sem "quem"', async () => {
     const e = await empresaAssinante('p8', { forma: 'PIX', fim: '2091-06-10' })
-    await emitir(prisma, gatewayFalso().g, dia('2091-06-07'))
+    await emitirAqui(gatewayFalso().g, dia('2091-06-07'))
     const [f] = await faturasDe(e.companyId)
     expect(await pagarFatura(prisma, { faturaId: f.id, origem: 'MANUAL', por: '  ', em: new Date(), eventoOrigem: 'ADMIN' })).toMatchObject({ ok: false })
     expect((await faturasDe(e.companyId))[0].status).toBe('EMITIDA')
@@ -339,8 +350,9 @@ describe('a trava dos crons: dois não rodam juntos', () => {
 })
 
 beforeAll(async () => {
-  // limpa resíduo de uma rodada anterior que morreu no meio (só 2091)
-  const velhas = await prisma.faturaPlataforma.findMany({ where: { periodoInicio: { gte: new Date('2091-01-01'), lt: new Date('2092-01-01') } }, select: { id: true } })
+  // limpa resíduo de uma rodada anterior DESTE arquivo que morreu no meio — escopo: as empresas "E regua-…" (nunca a janela de ano inteira)
+  const minhas = (await prisma.company.findMany({ where: { name: { startsWith: 'E regua-' } }, select: { id: true } })).map((c) => c.id)
+  const velhas = await prisma.faturaPlataforma.findMany({ where: { companyId: { in: minhas } }, select: { id: true } })
   await prisma.eventoDaFatura.deleteMany({ where: { faturaId: { in: velhas.map((f) => f.id) } } })
   await prisma.faturaPlataforma.deleteMany({ where: { id: { in: velhas.map((f) => f.id) } } })
 })

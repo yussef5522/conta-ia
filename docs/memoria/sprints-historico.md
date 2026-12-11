@@ -6959,3 +6959,31 @@ Lei v1.2/v1.3/v1.4 (md5 4ffb6f18…, PINOS 14/14). Só tela; gate 5/5 EXIT=0.
 **Lição:** `git add` com um caminho já removido do índice aborta TUDO e o commit sobe só o que estava staged (91977181 saiu com a troca da lei e o rename, sem o corpo) — conferir `git show --stat` antes do push; o complemento veio em de3bf4ca antes do servidor puxar.
 
 **Clique do dono:** smoke PC + celular (cards limpos, semanas seg→dom, filtro de período na mesa sem mexer nos cards).
+
+
+## DIETA DO CLAUDE.md (10/12/2026) — texto INTEGRAL movido de lá
+
+### Estado atual (01/07/2026)
+
+## Estado atual (01/07/2026)
+
+- **PJ:** Sprint 0.5 + 1 + 3.0.4 + 5.0.4.0a/b/c1 + Gestão de Conta + Asaas 3A/B/C + Reformulação Conciliação Xero B.1/B.2/B.3/B.4 deployados.
+- **PF:** Fatia 1 (Fundação) + 2 (Cartão) + 3 (OFX+IA) + 3.5 (PDF Vision GATED) + 4 (Bridge PJ→PF) + Dashboard PF deployados.
+- **Suite:** 6.029 testes verdes · TS strict 0.
+
+Contexto detalhado de qualquer sprint acima → `CLAUDE_HISTORY.md`.
+
+
+## ESTABILIZAR A SUÍTE + DIETA DO CLAUDE.md (10/12/2026 ~22h→01h)
+
+**Placar:** antes = 15.098 verdes + 6 vermelhos fixos (cartão-encerrado ×4, laço ×1, cupons-v3 ×1) + 0–3 tremidos de cobrança "em dupla". Depois = **15.112 verdes, 0 vermelhos em 5 rodadas reais seguidas e em 3 rodadas com relógio simulado** (15/12 12h · 15/12 21h30 · 31/12 23h59, Brasília). Diff de produto VAZIO.
+
+**Bombas de calendário (cura = relógio injetado, fixo, no passado):** cartão-encerrado (o PATCH carimba `encerradoEm` com o relógio real → a quitação de nov deixou de nascer em dez; `vi.setSystemTime(23/11)`) · laço (D = "ontem" real; a janela de recuperação de 7 dias passou a ter 6 dias pendentes legítimos → 7 requisições; D = CORTE_API) · ao-vivo (pedidos em AGORA−600 min caíam antes da virada operacional das 06:00Z de 03h10 a ~13h10; agora nascem DENTRO do dia de D) · cupons-v3 (o teste esperava o dia UTC e a descrição — certa — diz o dia do Brasil (`diaBR`): vermelho toda noite depois das 21h; e `Date.now()+66 anos` ia cair em 2093, a janela do admin-v2; agora instante fixo 20/11/2026 23h59 BRT, a borda explícita).
+
+**Tremidos de paralelismo:** os crons da cobrança são globais por desenho → `lib/testing/raia-exclusiva.ts` (trava `mkdir` entre processos, dono morto = tomada) em regua/admin-v2/salas-3/cupons-v3; `emitir` sempre com escopo (as assinaturas do arquivo); limpeza por janela de ano (2091/2093/2099) virou escopo do arquivo (prefixo/rastro do gerenciador); `pagar.integration` media `transaction.count()` do banco inteiro → escopo da empresa; catálogo (global) → raia `catalogo-de-planos`; sefaz apagava por `emitNome 'FORNECEDOR X'` → CNPJ do arquivo. Prova: regua+admin-v2 juntos 5× = 5 verdes; sem raia/escopo, 3 rodadas = [4, 1, 2] falhas.
+
+**Guard novo:** `__tests__/estabilizar/teardown-escopado.test.ts` (①janela de data em delete ②findMany por janela → delete ③literal de delete compartilhado ④cron global sem raia ⑤emitir sem escopo ⑥`count()` global sem raia). REGRA 11: 10 defeitos repostos (5 do guard, 4 bombas, a dupla) → 10 vermelhos, restaurados por md5.
+
+**Relógio simulado (`RELOGIO_DA_SUITE`):** `Date` falso por worker (deslocamento aleatório no mesmo minuto, monotônico, passo 1 ms) + todo `PrismaClient` estendido carimba `createdAt`/`updatedAt` pelo mesmo relógio (`lib/testing/relogio-da-suite.ts`) — sem isso 30 "vermelhos" eram dois relógios, não bomba (medido). `libfaketime` foi negado pelo classificador de permissões; o mtime de arquivo segue real (a trava do ao-vivo ganhou `utimesSync` = o agora do teste). Runner com `TZ=America/Sao_Paulo`.
+
+**Dieta:** CLAUDE.md 32.297 → 25.935 chars. Texto integral movido VERBATIM: conciliação v2→v12, CAP v3→v1.7, ADMIN 1–3 → `arquitetura-modulos.md` § "LEIS VIVAS — texto integral (dieta 10/12)"; Estado de 01/07 → aqui; Padrão de Relatórios → `leis-de-tela.md`; log/links → `infra-deploy.md`. Corrigido o fato velho do deploy (4/4 → 5/5 lido do log, swap ≥3 GB, 217 tabelas). D18 ganhou ponteiro (`docs/DECISOES.md`). "Senha nunca em argumento" NÃO existia em lugar nenhum do repo — não foi inventada.

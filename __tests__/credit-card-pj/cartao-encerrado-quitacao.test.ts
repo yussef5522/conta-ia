@@ -24,6 +24,14 @@ let contaId = ''
 let mp = ''
 let ativo = ''
 const NOV = '2026-11-23'
+/**
+ * ⛔⛔ BOMBA DE CALENDÁRIO desarmada (ESTABILIZAR, 10/12/2026): o PATCH "encerrado" carimba `encerradoEm` com o
+ * relógio de quem roda. O teste nasceu em 24/11 (encerradoEm ≈ NOV); a partir de dezembro o encerramento ficou
+ * DEPOIS da fatura de novembro e a quitação (corretamente) não nascia mais — 4 vermelhos "perenes" que eram
+ * só o calendário andando. Agora o relógio do arquivo é INJETADO no dia do caso (o dono cancelou em 23/11).
+ */
+vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true, advanceTimeDelta: 1 })
+vi.setSystemTime(new Date(`${NOV}T12:00:00-03:00`))
 const req = (url: string, body?: unknown, method = 'POST') =>
   new NextRequest(`http://x${url}`, { method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
 const ctx = (cardId: string) => ({ params: Promise.resolve({ id: companyId, cardId }) })

@@ -17,7 +17,8 @@ const doc = (chave: string, dataEmissao: string, tipo: SefazDoc['tipo'] = 'resum
 })
 
 beforeAll(async () => {
-  await prisma.stockNfe.deleteMany({ where: { emitNome: 'FORNECEDOR X' } })
+  // ⛔ ESTABILIZAR (10/12) — escopo: as notas das empresas DESTE arquivo (o CNPJ exclusivo), nunca o nome do emitente (genérico)
+  await prisma.stockNfe.deleteMany({ where: { companyId: { in: (await prisma.company.findMany({ where: { cnpj: CNPJ }, select: { id: true } })).map((c) => c.id) } } })
   await prisma.company.deleteMany({ where: { cnpj: CNPJ } })
   const c = await prisma.company.create({ data: { cnpj: CNPJ, name: 'EMPRESA SEFAZ TESTE', state: 'RS' } })
   companyId = c.id

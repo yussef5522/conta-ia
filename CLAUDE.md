@@ -22,6 +22,7 @@
 | **`arquitetura-modulos.md`** | modelo de dados, decisões de arquitetura por módulo e regras de negócio integrais. |
 | **`leis-de-tela.md`** | referências visuais versionadas, leis de layout/densidade e as telas. |
 | **`pendencias-debitos.md`** | pendências, débitos técnicos e frentes abertas. |
+| `docs/DECISOES.md` | as decisões numeradas (D1…D19+): ex. **D18** — migração one-shot PIX/Stone/Conta Única da Caçula (602 tx → Receita de Vendas). |
 
 ⛔ **NUNCA ler um desses inteiro** (vários passam de 300k). O jeito certo:
 `grep -n '^#' docs/memoria/<tema>.md` pra achar a seção → `sed -n 'A,Bp'` pra ler só ela.
@@ -76,10 +77,11 @@ decisão vira **função com dono**; cópia é bug (já custou 7 detectores de p
 buscar o NOME, a CONSTANTE e o COMPORTAMENTO. *"N caminhos, 1 esquecido"* é a doença mais
 caras desta casa.
 
-**DEPLOY BLUE-GREEN 4/4 — `bash scripts/deploy.sh`.** O build nunca encosta no diretório
-vivo; o symlink só troca depois do artefato provado. **Gate 4/4:** BUILD_ID servido ==
-buildado · pm2 `online` com o MESMO PID depois de 10s · TODOS os CSS do HTML em 200 do build
-novo · **POST no login com credencial inválida → 401** (500 = banco inalcançável).
+**DEPLOY BLUE-GREEN 5/5 — `bash scripts/deploy.sh`** (não faz pull: `git pull` + conferir o hash ANTES). O build nunca encosta no
+diretório vivo; o symlink só troca depois do artefato provado. **Gate 5/5, LIDO DO LOG** (`/var/log/conta-ia/deploy-*.log`, termina em
+`EXIT=0`): BUILD_ID servido == buildado · pm2 `online` com o MESMO PID depois de 10s · CSS do HTML em 200 do build novo · **POST no login
+com credencial inválida → 401** (500 = banco inalcançável) · commit no ar == esperado. Swap ≥ 3 GB (o script recusa abaixo); teto do V8
+3072 e não mais (o build checa tipos por `tsconfig.build.json`). Banco: **217 tabelas** (10/12) — o `pg_dump` se confere contra a contagem ATUAL.
 ⛔ Falha de build é **não-evento**: prod segue no build anterior. Rollback:
 `bash scripts/rollback.sh`. ⚠️ **Deploy cujo gate eu não li é deploy não provado.**
 **NUNCA** `npm run build | head/grep -m` (SIGPIPE mata o build no meio). Antes do pull:
@@ -117,65 +119,32 @@ mora em `paid*`); o 1:1 é só legado de leitura. Tela que lista contrato filtra
 limite bancário (par "OPERACAO DE CRED", mesma conta, D/D+1) ficam FORA, declaradas. A porta `whereFluxoCaixa` é
 **async** — ⛔ nunca espalhar sem `await` (spread de Promise vira `{}` e o `tsc` não acusa). Lei: `docs/fluxo-referencia.html`.
 
-**CONCILIAÇÃO v2 — A MESA (R76–R87, 29/11)** — lei `docs/conciliacao-referencia.html`. A casca muda, as portas não:
-todo gesto da mesa monta o corpo por `corpoDoGesto` e grava pelo `/api/conciliacao/resolver` (prova:
-`equivalencia-da-mesa.integration.test.ts`, banco campo a campo). Par de transferência = UM pareador
-(`pareador-de-lei.ts`) em TODA chegada (OFX/PDF/manual); automático só camada 1 e sempre logado.
-**v3 (R99, 30/11 21h13):** saída SEM palpite oferece DUAS portas (contas primeiro, categoria depois): quase-palpite POR NOME
-(`quase-palpite.ts`, corte = palavra DISTINTIVA do nome — razão social "COMERCIO/REPRESENTACOES" não identifica ninguém, medido)
-é OFERTA, abre o quadro R88; grava pela porta de sempre. Busca acha por nº da nota. Etiqueta de MODO no lugar do rótulo repetido.
-**v4 (R100–R102, 30/11 22h01):** resposta nasce FECHADA — rádio-lista (`.opt`: bolinha · texto · número/Δ) com as portas como
-últimas opções; busca/categoria só abrem no clique (lista ≤240px); troca 1–9 mora no ⌄ da etiqueta (texto morto). Sub-tela abre
-NA LINHA: painel do sócio = `socio-na-mesa` (mesmo `buildPontePayload` → `/api/pontes`; tipos em `lib/withdrawals/tipos-da-retirada.ts`).
-**v5 (R112–R113, 01/12):** clique (ou tecla 1/2) no quase-palpite abre o CASAMENTO daquela conta (cartão único ✓ · soma · quadro R88
-aberto com motivo SUGERIDO · DAR NOME se a conta não tem categoria, frequentes do credor primeiro), NUNCA a lista geral (só "trocar conta →");
-corpo = `corpoDoCasamento` (`lib/conciliacao/casamento.ts`) ≡ busca manual, provado no banco (equivalência R87).
-**v6 (R114–R115, 01/12):** as conciliadas moram NA mesa (`?vista=conciliadas`, `lerConciliadas` — unidade = LINHA do banco, grupo
-inteiro, avulsa sempre, lote 100 com cursor). Desfazer devolve TUDO: o casar guarda `antes` (data/categoria/nota anexada) +
-`ofxBefore.status` no metadata do rastro; casamento antigo declara `naoDevolvido`. Categoria FICA na conta. Zero `confirm()` na vista.
-**v7 (R116–R118, 01/12):** as PONTES têm porta: o rádio da saída traz SEMPRE fatura · parcela · aporte (`pontesDaLinha`: nomeada só
-com candidato ÚNICO ao centavo; ordem pelo cheiro; sem candidato abre o seletor contido); fatura a maior → ACRÉSCIMO da fatura (motivo
-OUTRO, sem despesa financeira). Conta garantida: pedaços do dia = UM cartão (`gruposDaContaGarantida`, a regex de 19/10) → rota do contrato.
-A vista conta os 7 tipos (`tipoDaLinha`, um tipo por linha; porta = Σ chips). O carimbo sai com o vínculo (`descarimbarSemVinculo` nos desfazeres).
-**v8 (R119, 02/12):** toda conta da coluna tem PÍLULA de categoria (busca/SOMA FECHA/cartão R112/palpite R88); nome grava por
-`darNomeAsContas` (nunca o PUT: em conta aberta vira RECONCILED); OK da busca só por `buscaPodeGravar` (soma/quadro + todas com nome).
-**v9 (R120–R122, 03/12):** UM gesto ensina (`aprenderDoGesto`: pagador declarado → CONTRAPARTE, senão conta+descrição; nunca valor);
-o índice lê CONTRAPARTE (`casarContraparte`, só pelo campo); pagador = a própria empresa (`pagadorEhAPropriaEmpresa`) → palpite transferência,
-a regra nunca a vê. O L abre a PRÉVIA (`previa-do-lote.ts`: grupos por regra, outlier desmarcado, fatias de 200) — nunca grava às cegas.
-**v10 (R123–R124, 03/12):** a FAMÍLIA (`lib/conciliacao/familia.ts`: prefixo DECLARADO + conta + direção, medido no Sicredi) é o 2º
-nível do APRENDER; palpite dela é SEMPRE MÉDIA e só entra pela prévia (`daFamiliaNoLote`; `ehPronto` a recusa). Farol VALOR (≥5, >3× mediana) desmarca; nunca em transferência/sweep (`farolDoValorVale`, 07/12).
-**v11 (R125–R127, 03/12):** sweep do CDB (`lib/cdb/detect.ts`: 3 textos DECLARADOS, `sweepDaLinha`) NUNCA é venda: palpite do bolso toma o lugar de
-qualquer outro; RECEITA em sweep só com a dupla (`vendaEmSweep`, recusa no resolver/fila/PUT); regra nunca nasce de sweep+venda. Menu da mesa = `secoesDaMesa`
-(+TRANSFERÊNCIAS E APLICAÇÕES). Bolso = conta INVESTMENT, vínculo `relatedPartyType='BOLSO_CDB'`, saldo = âncora do dono + Σ pernas (`lib/cdb/bolso.ts`).
+**CONCILIAÇÃO (R76–R133, 29/11→07/12)** — leis `docs/conciliacao-referencia.html` + `docs/conciliacao-referencia-v12.html`.
+Todo gesto da mesa monta o corpo por `corpoDoGesto`/`corpoDoCasamento` e grava pelo `/api/conciliacao/resolver` (equivalência no banco);
+par de transferência = UM pareador (`pareador-de-lei.ts`); nome de conta só por `darNomeAsContas` (nunca o PUT); UM gesto ensina
+(`aprenderDoGesto`, nunca valor), família só pela prévia; sweep do CDB nunca é venda (`sweepDaLinha`/`vendaEmSweep`); conta garantida do
+Sicredi = pedaços do dia num cartão (`gruposDaContaGarantida`, **a regex de 19/10**); desfazer devolve TUDO (`antes` no rastro) ou declara
+`naoDevolvido`. Texto integral v2→v12: `docs/memoria/arquitetura-modulos.md` § "LEIS VIVAS — texto integral (dieta 10/12)".
 
-**v12 (R128–R133, 07/12):** lei `docs/conciliacao-referencia-v12.html` (49 pinos). `saiuDaCaixa` é LIDO da estação relida (`estacaoRelida`; `executarGesto` nem tem o campo); categoria que não resolve → o OK é avulsa/casar (`okQueResolve`); fila serial por linha (`fila-de-gestos.ts`), saída otimista, recarga em fundo. "⊘ não são par" = gesto `NAO_SAO_PAR` na porta única (grava IGNORED); texto pesa CONTRA o par (CNPJ de terceiro, BOLETO×PIX). Filtro de direção (`filtro-de-direcao.ts`). Pagador = a casa só é transferência COM perna espelho (`espelho-da-casa.ts`); venda limpa `pendingTransfer`. Nome do pagador sem a operação (`nomeSemOperacao`); família com pagador em campo próprio (`familiaDaLinha`). Alfabeto na porta do import (`lib/import/alfabeto.ts`: cp1252, � PARA). Espelho da resposta no card do banco (R133).
+**ADMIN + COBRANÇA (R105–R141, 02–08/12)** — lei `docs/admin-referencia.html`. Preço é DADO (`plano_catalogo`; mudar = INSERIR versão
+por `mudarCatalogo`); salas guardadas por `exigirOwnerNaPagina`, rastro só por `gravarRastro`; NÓS emitimos (`faturas_plataforma` única por
+empresa+ciclo); ⛔ "PAGA" só por `pagarFatura`/`ativarPeloCheckout`/`cortesiaNaFatura`; resgate de cupom = `redeemCoupon`; ASAAS = SANDBOX.
+Integral: `arquitetura-modulos.md` § dieta 10/12.
 
-**CONTAS A PAGAR v3 (R88–R95, 30/11)** — lei `docs/contas-referencia.html`. PAGAR tem UMA porta (`lib/contas-pagar/pagar.ts`
-`pagarContas`: EFFECTED + conta de saída OBRIGATÓRIA; banco = "aguardando extrato" casável, cofre = RECONCILED; desfazer na
-cara). Juros/multa declarados viram DESPESA FINANCEIRA (filho `dif-<conta>` da linha: DRE conta, saldo não). Parcela/fatura na
-lista só por LEITURA (`de-outras-telas.ts`, nunca cria conta). Prova de equivalência cobre as SUB-TELAS, não só a gravação.
-**v5 (R96–R98, 30/11 15h16):** a lista é os 4 grupos-placar (vencidas→hoje→a vencer→pagas) por rolagem contínua, sem
-página; grupo e "todas do filtro" pedem pela MESMA porta (`paramsDoGrupo` em `lista-da-lei.ts`); toda linha é `linhaDaLei`.
-
-**ADMIN 1–3 (02–07/12)** — lei `docs/admin-referencia.html`. Preço é DADO (`plano_catalogo`, versão por `validFrom`; mudar = INSERIR
-versão por `mudarCatalogo`, nunca UPDATE); assinatura GUARDA o contratado. Cookie de empresa só com `VinculoProvado`. Salas: guarda
-`exigirOwnerNaPagina` em TODA página (o proxy não as protege); rastro SÓ por `gravarRastro`. **Cobrança (R106):** NÓS emitimos —
-`faturas_plataforma` única por empresa+ciclo; ⛔ "PAGA" só por `pagarFatura`/`ativarPeloCheckout`/`cortesiaNaFatura` (CHECK carimbo);
-retry só cartão, na MESMA fatura; D+15 suspende `sistema:cobranca` e só isso o pago desfaz. ASAAS = SANDBOX.
-**v2 (08/12):** cartão = token+últimos 4+bandeira; recusa classificada (`recusas.ts`, definitiva = 0 retry); régua é DADO
-**v3 (R141, 08/12):** Cupons = Sala 8 `/admin/sala-de-cupons`. Resgate = UMA porta (`redeemCoupon`: resgate+efeito na assinatura+rastro, 1 tx, awaitado; sem TRIAL não gasta). Benefício entra em fatura SÓ por `beneficiosDaAssinatura` (cupom com plano só no plano); duração ancora no 1º ciclo PAGO; checkout = `decidirCheckout` (0 → `ativarSemGateway`, CORTESIA); contrato guarda o CHEIO (`|cheio:`).
-(a fatura copia); estorno REABRE, nunca cancela; cliente lê `lerCobrancaDoCliente` (tela do suspenso paga a que SUSPENDEU).
-
-**CONTAS A PAGAR v1.3 (R152–R158, 10/12)** — lei `docs/cap-referencia-v1-3.html`. Zero é número; radar 14d ≡ fonte contas do fluxo;
-semanas do mês Σ ≡ cards; tríade CONCILIADA/NO CAIXA/AGUARDANDO; regra por fornecedor só por gesto (`categoriaPelaRegra` em TODO criador de PAYABLE).
-**v1.4 (10/12):** lei `cap-referencia-v1-4.html`. VENCIDAS na MESMA régua dos dias (cor destaca, altura obedece; R$ 0 = "0" sem barra); chips dos cards = leitura do radar; faturas/parcelas moram no FLUXO (DeOutrasTelas morreu, ponte no rodapé).
-**v1.5 R159 (10/12):** o MEIO (`lib/contas-pagar/meio.ts`): `meioPlanejado` null = sem meio (nunca default); grava SÓ o gesto (`dar-meio.ts`) ou a regra no nascimento (`meioPelaRegra` em TODO criador, rastro `meioRegraId`); paga no caixa = dinheiro DERIVADO na leitura (`meioDaLinha`), nunca backfill.
-**v1.7 R160 + PELE ⑤ (10/12):** lei `cap-referencia-v1-7.html`. Semana = seg→dom (`semanasCivisDoMes`/`semanaCivilDe`), rolante morta; os 4 cards SOBERANOS (`baseSoberanaDosCards`, lista branca; rótulo fixo `rotuloDoCard`); card = rótulo + número + "N contas · ver →" (só o PAGAS tem a tríade).
+**CONTAS A PAGAR (R88–R160)** — lei VIGENTE `docs/cap-referencia-v1-7.html` (v3: `docs/contas-referencia.html`). PAGAR = UMA porta
+(`pagarContas`: conta de saída obrigatória; banco = aguardando extrato, cofre = RECONCILED); juros/multa → filho `dif-<conta>`; a lista são os
+4 grupos por `paramsDoGrupo`/`linhaDaLei`; regra por fornecedor só por gesto (`categoriaPelaRegra`/`meioPelaRegra` em TODO criador de PAYABLE);
+o MEIO null = sem meio, grava só `dar-meio.ts`, paga no caixa = dinheiro DERIVADO (`meioDaLinha`, nunca backfill); semana = seg→dom
+(`semanasCivisDoMes`); os 4 cards SOBERANOS (`baseSoberanaDosCards`, rótulo `rotuloDoCard`); card = só o número. Integral: `arquitetura-modulos.md` § dieta 10/12.
 
 **VENDAS 1 (R142–R146, 08/12)** — lei `docs/vendas-referencia-v1.html`; dona única `VendaDiaria` (PDV por `venda-do-pdv.ts`, leitura `lerDiasDeVenda`,
 meio por `lib/vendas/meio.ts`). Caso e fichados: `sprints-historico.md` (08/12).
 
-**VITEST EM SÉRIE (07/12)** — 2 rodadas simultâneas se apagam (o teardown global remove as empresas da OUTRA): vermelho de integração com rodada concorrente não é atribuível. Faxina: `sprints-historico.md` (07/12).
+**SUÍTE ESTÁVEL (10/12)** — vermelho = DEFEITO, sempre. ⛔ teste de data usa relógio INJETADO (`vi.setSystemTime`/o `agora` da porta),
+fixo e no PASSADO, nunca o relógio real; runner em `TZ=America/Sao_Paulo`; prova de bomba: `RELOGIO_DA_SUITE=<ISO> npx vitest run`.
+⛔ TEARDOWN ESCOPADO (guard `__tests__/estabilizar/teardown-escopado.test.ts`): apaga só o que o arquivo criou (ids/prefixo/CNPJ dele),
+nunca por janela de data; cron GLOBAL (cobrança) e `count()` sem filtro só dentro de `raiaExclusiva(...)`. 2 rodadas simultâneas
+ainda se apagam (o teardown global do `vitest.global-setup`): rode UMA por vez.
 
 **REGRA 1** teste que falha antes e passa depois · **REGRA 2** feature só está pronta se o
 dono VÊ na tela (o clique é dele) · **REGRA 3** teste EXECUTA o comportamento, nunca grep de
@@ -221,13 +190,9 @@ coluna nullable é lógica de TRÊS valores (`IS NOT NULL` explícito e PRIMEIRO
 
 Next.js 16.2.4 (App Router) · TypeScript 5 strict · Prisma 5.22 · SQLite dev / Postgres 16 prod · Tailwind 3.4 + shadcn/ui · React 18.3.1 · JWT `jose` + `bcrypt` (rounds 12) · Zod 3 · Vitest 2 · Recharts 3.8 · Framer Motion 12. Path alias `@/*` = raiz. Textos UI em pt-BR.
 
-## Estado atual (01/07/2026)
+## Estado
 
-- **PJ:** Sprint 0.5 + 1 + 3.0.4 + 5.0.4.0a/b/c1 + Gestão de Conta + Asaas 3A/B/C + Reformulação Conciliação Xero B.1/B.2/B.3/B.4 deployados.
-- **PF:** Fatia 1 (Fundação) + 2 (Cartão) + 3 (OFX+IA) + 3.5 (PDF Vision GATED) + 4 (Bridge PJ→PF) + Dashboard PF deployados.
-- **Suite:** 6.029 testes verdes · TS strict 0.
-
-Contexto detalhado de qualquer sprint acima → `CLAUDE_HISTORY.md`.
+O que está no ar, sprint a sprint: `docs/memoria/sprints-historico.md` (o "Estado de 01/07" velho foi pra lá na dieta de 10/12).
 
 ## Servidores / IPs
 
@@ -308,9 +273,9 @@ Sprint não é "entregue" sem TODOS: (1) unit/integration tests passando, (2) bu
 
 Toda migration além de "100% aditiva pura" (CREATE TABLE, ADD COLUMN nullable ou com default em tabela SEM dados) exige seção **"⚠️ ALTERs em tabelas com DADOS REAIS"** no plano com tabela: tabela | operação | tipo | linhas afetadas | risco | mitigação. Confirmação pós-migration com evidência objetiva: COUNT antes/depois, `is_nullable`, distribuição, FKs/índices intactos, query típica retornando dados certos. Risco Alto: DROP COLUMN, RENAME, backfill não-idempotente, migração entre tabelas.
 
-## Padrão de Relatórios CAIXAOS (Sprint 5.0.4.0a)
+## Padrão de Relatórios
 
-Todos os relatórios financeiros em `/empresas/:id/relatorios/<nome>`. `/relatorios` global redirect per-empresa via cookie. Estrutura: Breadcrumb "← Voltar pra Relatórios" · Header título+subtítulo · Filtros (período/comparações/tipo) · 3-4 stats cards · Conteúdo (tabela/gráfico) · Drill-down clicando linhas. Cores semânticas: receitas `emerald-600` · despesas `red-600` · positivos `emerald` bold · negativos `red` bold · estável `slate` · crescimento `↑↑ red >+50%` / `↑ amber +15-50%` / `━ slate ±15%` / `↓ sky -15-50%` / `↓↓ sky escuro <-50%` · novidade `🆕 purple` · sumiu `✕ slate-400`. DRE existente (`lib/dre/*`) é REUSADO — mesma fonte da verdade.
+Todo relatório financeiro em `/empresas/:id/relatorios/<nome>`, reusando a fonte única (`lib/dre/*`); estrutura e cores: `docs/memoria/leis-de-tela.md` § dieta 10/12.
 
 ## Convenções de código
 
@@ -329,17 +294,9 @@ TypeScript strict em tudo · commits semânticos (feat/fix/refactor/docs/test/ch
 - **⛔ SAÍDA ENXUTA do primeiro comando ao último** — suíte com reporter resumido (contagem + vermelhos, nunca os verdes), log/grep/SQL só nas linhas-prova, arquivo grande por trecho, sonda com veredito e sem dump. Ver **REGRA DA SESSÃO ENXUTA** no bloco de regras.
 - **Fim de sprint:** encerrar os shells de fundo e fechar o relatório com **`— pronto pra /clear —`**.
 
-## Log de sessões
+## Log de sessões · links
 
-Cronologia 29/04→05/06 em **`CLAUDE_HISTORY.md`** (grep); de 06/06 em diante, `docs/memoria/sprints-historico.md`.
-
-## Links úteis
-
-- Pluggy: <https://docs.pluggy.ai> · <https://meu.pluggy.ai>
-- Claude API: <https://docs.claude.com>
-- Reforma Tributária: <https://www.gov.br/fazenda/reforma-tributaria>
-- NF-e 2026: <https://www.nfe.fazenda.gov.br>
-- shadcn/ui: <https://ui.shadcn.com> · BrasilAPI: <https://brasilapi.com.br>
+Cronologia: `CLAUDE_HISTORY.md` (até 05/06) e `docs/memoria/sprints-historico.md`. Pluggy · Claude API · Reforma Tributária · NF-e · shadcn · BrasilAPI: `docs/memoria/infra-deploy.md` § dieta 10/12.
 
 ---
 

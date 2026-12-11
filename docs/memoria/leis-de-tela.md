@@ -722,3 +722,13 @@ Comparação do dono com o Vuca: "eles usam cada canto; as nossas têm coluna es
 - **MOBILE INTOCADO** — os blocos `sm:hidden` de cards empilhados não entram no passe.
 - **Aplicado (em prod):** molde + 11 telas do estoque (Posição=referência, Catálogo, Movimentos, Recebimentos, Vendas, Perdas, Produção, Cardápio, Fichas, Ficha do produto, Ordem) + 7 financeiras que estavam estreitas de fato, **só largura, zero lógica/golden** (vendas, juiz, auditoria, import-warnings, monitor-alerts, transferencias/ignoradas, dashboard). **Contas a Pagar/Receber, Conciliação e Empréstimos NÃO têm `max-w` próprio** — herdaram o molde (1152→1600) sem nenhum arquivo delas ser tocado; se o dono quiser congelar alguma no tamanho antigo, é `max-w-6xl` no container dela.
 
+
+
+## DIETA DO CLAUDE.md (10/12/2026) — texto INTEGRAL movido de lá
+
+### Padrão de Relatórios CAIXAOS (5.0.4.0a)
+
+## Padrão de Relatórios CAIXAOS (Sprint 5.0.4.0a)
+
+Todos os relatórios financeiros em `/empresas/:id/relatorios/<nome>`. `/relatorios` global redirect per-empresa via cookie. Estrutura: Breadcrumb "← Voltar pra Relatórios" · Header título+subtítulo · Filtros (período/comparações/tipo) · 3-4 stats cards · Conteúdo (tabela/gráfico) · Drill-down clicando linhas. Cores semânticas: receitas `emerald-600` · despesas `red-600` · positivos `emerald` bold · negativos `red` bold · estável `slate` · crescimento `↑↑ red >+50%` / `↑ amber +15-50%` / `━ slate ±15%` / `↓ sky -15-50%` / `↓↓ sky escuro <-50%` · novidade `🆕 purple` · sumiu `✕ slate-400`. DRE existente (`lib/dre/*`) é REUSADO — mesma fonte da verdade.
+

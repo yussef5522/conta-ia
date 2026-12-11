@@ -11,13 +11,17 @@ import { guardarDia } from '../guarda'
 import { decidirDia } from '../decisao'
 import { cicloDoLaco } from '../laco'
 import { agregarApi, agregarXls, veredito, somarDias } from '../regua-sombra'
-import { diaOperacional } from '../espelho'
 import { processarVendas, DiaDaApiError } from '../../stock/vendas/baixa-venda'
 
 const CNPJ = '15111511000115'
-// ⛔ o dia do teste é RELATIVO ao relógio de quem roda (nunca data fixa no futuro): D = ontem
-// (dia operacional) — sempre ≥ corte (09/11) e dentro dos 14 dias que a sanidade da esteira lê.
-const D = [CORTE_API, somarDias(diaOperacional(new Date().toISOString().slice(0, 19)), -1)].sort().at(-1)!
+/**
+ * ⛔⛔ BOMBA DE CALENDÁRIO desarmada (ESTABILIZAR, 10/12/2026): D era "ontem" pelo relógio REAL. O ciclo varre a
+ * janela de recuperação (7 dias, ≥ corte): em 10/11 (quando o teste nasceu) ela só tinha D — 1 requisição; em 10/12
+ * ela tinha 03→09/12, seis dias pendentes LEGÍTIMOS, e "a recusa do dia D custa 1 requisição" virou 7.
+ * Agora o relógio é INJETADO e FIXO: D = o dia do corte (09/11), `agora` = os instantes `em(...)` do dia seguinte —
+ * a janela tem só D, a qualquer hora que a suíte rode. (Nada aqui é "no futuro": é o passado da Suit, fixo.)
+ */
+const D = CORTE_API
 const DESLOCA = Math.round((Date.parse(`${D}T00:00:00Z`) - Date.parse('2026-11-08T00:00:00Z')) / 86_400_000)
 /** um instante do dia SEGUINTE a D, em UTC ("06:10" = 03:10 de Brasília) */
 const em = (hhmm: string) => new Date(`${somarDias(D, 1)}T${hhmm}:00Z`)

@@ -9,6 +9,10 @@ import { prisma } from '@/lib/db'
 import { signAdminToken, ADMIN_COOKIE_NAME } from '@/lib/admin-auth/jwt'
 import { lerCentral } from '@/lib/cobranca/central'
 import { instanteDoDia, SUSPENSO_POR_COBRANCA } from '@/lib/cobranca/regua'
+import { raiaExclusiva } from '@/lib/testing/raia-exclusiva'
+
+// ⛔ ESTABILIZAR (10/12) — este arquivo chama crons GLOBAIS da cobrança: roda SOZINHO na raia (ver lib/testing/raia-exclusiva.ts)
+raiaExclusiva('cron-da-cobranca')
 
 vi.hoisted(() => { process.env.JWT_SECRET_ADMIN ??= 'segredo-admin-de-teste-nao-e-de-producao-32+' })
 

@@ -21,11 +21,15 @@ import { decidirCheckout, ativarPeloCheckout } from '@/lib/cobranca/checkout'
 import { emitir } from '@/lib/cobranca/ciclo'
 import { pagarFatura } from '@/lib/cobranca/fatura'
 import { contratoNaAtivacao } from '@/lib/planos/contrato'
-import { beneficiosDaAssinatura, somarMeses, instanteDoDia } from '@/lib/cobranca/regua'
+import { beneficiosDaAssinatura, somarMeses, instanteDoDia, diaBR } from '@/lib/cobranca/regua'
 import { createTrialSubscription } from '@/lib/subscription/create-trial'
 import { darDesconto, type Autor } from '@/lib/admin/acoes'
 import type { PlanoVigente } from '@/lib/planos/vitrine'
 import type { GatewayDeCobranca } from '@/lib/cobranca/gateway'
+import { raiaExclusiva } from '@/lib/testing/raia-exclusiva'
+
+// ⛔ ESTABILIZAR (10/12) — este arquivo chama crons GLOBAIS da cobrança: roda SOZINHO na raia (ver lib/testing/raia-exclusiva.ts)
+raiaExclusiva('cron-da-cobranca')
 
 const TOKEN = `wh-cupons-${Date.now()}`
 process.env.ASAAS_WEBHOOK_TOKEN = TOKEN
@@ -117,7 +121,14 @@ describe('P-2 · 20% · 3 meses · plano Controle — do cadastro à 4ª fatura'
     expect(JSON.parse(rr.metadata!)).toMatchObject({ origem: `CUPOM:${code}`, subscriptionId: e.subId, plano: 'controle', duracao: 'MESES' })
 
     // checkout: plano errado paga cheio; Controle paga 79,20 e declara o cheio
-    const agora = new Date(Date.now() + 66 * 365 * 86_400_000)
+    /**
+     * ⛔⛔ DUAS BOMBAS desarmadas (ESTABILIZAR, 10/12/2026): (1) `Date.now() + 66 anos` caía em 2092 HOJE e em 2093 a
+     * partir de ~2027 — a janela que o `admin-v2` limpava no beforeAll; (2) a data esperada era o dia UTC, e a
+     * descrição (certa) escreve o dia do BRASIL: vermelho toda noite depois das 21h. Agora o instante é FIXO e é a
+     * BORDA de propósito: 23h59 de Brasília = dia SEGUINTE em UTC — a régua do dia tem que ser a do Brasil.
+     * ⚠️ No PASSADO (o guard `sem-data-fixa-no-futuro`: data fixa em posição de agora nunca é contagem regressiva).
+     */
+    const agora = new Date('2026-11-20T23:59:00-03:00')
     expect(await decidirCheckout(prisma, sub, INTELIGENCIA, 'MONTHLY', 'teste', agora)).toMatchObject({ vai: 'GATEWAY', valor: 199, cheio: 199, beneficio: null })
     const d = await decidirCheckout(prisma, sub, CONTROLE, 'MONTHLY', 'teste', agora)
     expect(d).toMatchObject({ vai: 'GATEWAY', valor: 79.2, cheio: 99 })
@@ -148,7 +159,11 @@ describe('P-2 · 20% · 3 meses · plano Controle — do cadastro à 4ª fatura'
     expect(fs.map((f) => Number(f.valor))).toEqual([79.2, 79.2, 79.2, 99, 99])
     expect(fs[0]).toMatchObject({ descontoDescricao: expect.stringContaining(`CUPOM:${code}`) })
     expect(fs[0].descontoDescricao).not.toContain('pra sempre') // achado vivo 08/12: a 1ª fatura dizia "pra sempre" num cupom de 3 meses
-    expect(fs[0].descontoDescricao).toContain(`até ${ativa.descontoAte!.toISOString().slice(0, 10)}`)
+    // a borda: o fim do desconto cai às 23h59 de Brasília — no UTC já é o dia seguinte; a descrição diz o dia do BRASIL
+    expect(ativa.descontoAte!.toISOString().slice(0, 10)).toBe('2027-02-21')
+    expect(diaBR(ativa.descontoAte!)).toBe('2027-02-20')
+    expect(fs[0].descontoDescricao).toContain('até 2027-02-20')
+    expect(fs[0].descontoDescricao).not.toContain('até 2027-02-21')
     expect(d.vai === 'GATEWAY' && d.beneficio).toContain('até ')
     expect(Number(fs[0].precoBase)).toBe(99)
     expect(Number(fs[0].desconto)).toBe(19.8)
@@ -186,7 +201,7 @@ describe('P-3 · 100% → fatura CORTESIA carimbada, sem gateway', () => {
     const e = await donoEmTrial('p3')
     expect((await redeemCoupon(code, e.userId)).success).toBe(true)
     const sub = await prisma.subscription.findUniqueOrThrow({ where: { id: e.subId } })
-    const agora = new Date(Date.now() + (66 * 365 + 40) * 86_400_000)
+    const agora = new Date('2026-11-30T12:00:00-03:00') // FIXO e no PASSADO (era Date.now() + 66 anos: em ~2027 caía em 2093, a janela do admin-v2)
     const d = await decidirCheckout(prisma, sub, INTELIGENCIA, 'MONTHLY', 'checkout:pix', agora)
     expect(d).toMatchObject({ vai: 'ATIVADO_SEM_GATEWAY', valor: 0, cheio: 199 })
     // 2º clique não ativa de novo

@@ -9,6 +9,10 @@ import { signAdminToken, ADMIN_COOKIE_NAME } from '@/lib/admin-auth/jwt'
 import { lerCatalogoVigente, planoVigente } from '@/lib/planos/catalogo'
 import { precoParaCobrar } from '@/lib/planos/contrato'
 import { mudarCatalogo, lerCatalogoEditavel, anualDe, ACAO_CATALOGO, type PlanoEditavel } from '@/lib/planos/editar-catalogo'
+import { raiaExclusiva } from '@/lib/testing/raia-exclusiva'
+
+// ⛔ ESTABILIZAR (10/12) — o catálogo é GLOBAL por desenho e este arquivo mede/escreve nele (`count()` sem filtro): roda SOZINHO na raia
+raiaExclusiva('catalogo-de-planos')
 
 vi.hoisted(() => { process.env.JWT_SECRET_ADMIN ??= 'segredo-admin-de-teste-nao-e-de-producao-32+' })
 
@@ -40,7 +44,11 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  await prisma.planoCatalogo.deleteMany({ where: { validFrom: { gte: new Date('2099-01-01') } } })
+  // ⛔ ESTABILIZAR (10/12) — só as versões que ESTE arquivo criou (o rastro do gerenciador "cat3-…" guarda o id de cada uma),
+  // nunca a janela de 2099 inteira; inclui as de uma rodada anterior deste arquivo que morreu no meio
+  const meusGerentes = (await prisma.gerenciador.findMany({ where: { email: { startsWith: 'cat3-' } }, select: { id: true } })).map((g) => g.id)
+  const minhasVersoes = (await prisma.gerenciadorAuditLog.findMany({ where: { gerenciadorId: { in: meusGerentes }, entityType: 'PLANO_CATALOGO' }, select: { entityId: true } })).map((r) => r.entityId)
+  await prisma.planoCatalogo.deleteMany({ where: { id: { in: minhasVersoes as string[] } } })
   await prisma.gerenciadorAuditLog.deleteMany({ where: { gerenciadorId: dono.id } })
   await prisma.subscription.deleteMany({ where: { id: subId } })
   await prisma.user.deleteMany({ where: { id: userId } })

@@ -2,6 +2,13 @@ import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import path from 'path'
 
+/**
+ * ⭐⭐ ESTABILIZAR (10/12/2026) — O FUSO DO RUNNER É DECLARADO, nunca herdado da máquina: America/Sao_Paulo.
+ * A data de negócio é o dia do BRASIL; um runner em UTC (CI, servidor) acharia "outro hoje" depois das 21h.
+ * ⚠️ Setado AQUI (antes do pool subir) porque os workers herdam o `process.env` do processo principal.
+ */
+process.env.TZ = 'America/Sao_Paulo'
+
 export default defineConfig({
   plugins: [react()],
   test: {

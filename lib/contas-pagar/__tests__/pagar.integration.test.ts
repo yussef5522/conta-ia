@@ -121,14 +121,17 @@ describe('⭐⭐⭐ R90 — pagar tem UM efeito só', () => {
     const trancada = async (amount: number, banco: string) => (await prisma.transaction.create({ data: { type: 'DEBIT', amount, description: 'efetivada velha', date: dia, dueDate: new Date('2026-11-10T00:00:00Z'), paymentDate: dia, lifecycle: 'EFFECTED', status: 'RECONCILED', origin: 'MANUAL', bankAccountId: banco, categoryId: m.cat }, select: { id: true } })).id
     const noBanco = await trancada(300, m.banco)
     const noCofre = await trancada(70, m.cofre)
-    const antes = await prisma.transaction.count()
+    // ⛔ ESTABILIZAR (10/12) — "nada se recria" é sobre ESTA empresa (o resgate recebe o companyId): o `count()` sem filtro
+    // contava as transações que os OUTROS arquivos criam/apagam em paralelo (vermelho medido só na suíte cheia)
+    const daEmpresa = { OR: [{ bankAccount: { companyId: m.companyId } }, { category: { companyId: m.companyId } }] }
+    const antes = await prisma.transaction.count({ where: daEmpresa })
     expect(await resgatarPagasTrancadas(prisma, m.companyId, { gravar: false })).toEqual({ candidatas: 1, valor: 300, gravadas: 0 })
     expect((await ler(noBanco)).status).toBe('RECONCILED')
     expect(await resgatarPagasTrancadas(prisma, m.companyId, { gravar: true })).toEqual({ candidatas: 1, valor: 300, gravadas: 1 })
     expect(await resgatarPagasTrancadas(prisma, m.companyId, { gravar: true })).toEqual({ candidatas: 0, valor: 0, gravadas: 0 })
     expect(await ler(noBanco)).toMatchObject({ status: 'PENDING', lifecycle: 'EFFECTED' })
     expect((await ler(noCofre)).status).toBe('RECONCILED')
-    expect(await prisma.transaction.count()).toBe(antes)
+    expect(await prisma.transaction.count({ where: daEmpresa })).toBe(antes)
     expect((await lerExtrasDaMesa(prisma, m.companyId)).abertas.find((x) => x.id === noBanco)?.aguardandoExtrato).toBe(true)
   })
 })

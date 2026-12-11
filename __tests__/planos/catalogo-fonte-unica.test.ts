@@ -21,6 +21,10 @@ import {
 } from '@/prisma/seeds/catalogo-planos'
 import { lerCatalogoVigente, planoVigente } from '@/lib/planos/catalogo'
 import { precoParaCobrar, contratoNaAtivacao } from '@/lib/planos/contrato'
+import { raiaExclusiva } from '@/lib/testing/raia-exclusiva'
+
+// ⛔ ESTABILIZAR (10/12) — o catálogo é GLOBAL por desenho e este arquivo mede/escreve nele (`count()` sem filtro): roda SOZINHO na raia
+raiaExclusiva('catalogo-de-planos')
 
 const RAIZ = path.resolve(__dirname, '..', '..')
 const P = `cat-${Date.now()}-${process.pid}`
