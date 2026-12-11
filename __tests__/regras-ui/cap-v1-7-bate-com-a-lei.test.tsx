@@ -591,8 +591,13 @@ describe('8 · R159 — O MEIO DA CONTA (emenda v1.5), no motor e na tela', () =
     expect(e).toContain('sugestão · visto 3×')
     expect(renderToStaticMarkup(<EscolhaDoMeio valor={null} onEscolher={NADA} regra="boleto" />)).toContain('pela regra · boleto')
     expect(renderToStaticMarkup(<EscolhaDoMeio valor={null} onEscolher={NADA} />)).not.toMatch(/sugestão|pela regra/)
-    expect(ler('app/(dashboard)/contas-a-pagar/nova/page.tsx')).toContain('sugestao={baseDoMeio.sugestao} regra={baseDoMeio.regra} />')
-    expect(ler('app/(dashboard)/contas-a-pagar/nova/page.tsx')).toContain('meioPlanejado: meio,')
+    // ⭐ R161 (lei docs/criar-referencia-v1-2.html, 10/12 23:35) — a AVULSA ganhou a PELE v1.2 (chips com ponto de cor,
+    // ativo cheio); o CONTRATO da R159 continua: os 4 meios, a regra e a sugestão MARCADAS, o meio no corpo do POST.
+    const avulsa = ler('app/(dashboard)/contas-a-pagar/nova/page.tsx')
+    for (const m of ["id: 'boleto'", "id: 'pix'", "id: 'dinheiro'", "id: 'cartao'"]) expect(avulsa).toContain(m)
+    expect(avulsa).toContain('data-testid="porta-meio-pela-regra">pela regra · {')
+    expect(avulsa).toContain('data-sugestao-de-meio={e.meio}>sugestão · visto {sugestaoMeio.vezes}×')
+    expect(ler('lib/contas-pagar/porta-form.ts')).toContain('meioPlanejado: e.meio,')
     expect(ler('components/contas-pagar/lei/PecasDaLei.tsx')).toMatch(/<EscolhaDoMeio valor=\{meio\} onEscolher=\{setMeio\} testid="meio-da-folha"/)
     expect(ler('components/contas-pagar/lei/PecasDaLei.tsx')).toContain("itens, meio })")
     expect(ler('app/(dashboard)/empresas/[id]/contas-pagar/import/import-excel-client.tsx')).toMatch(/<MeioNaLinha meio=\{meios\[r\.id\] \?\? /)

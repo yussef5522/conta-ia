@@ -9,7 +9,10 @@ import { prisma } from '@/lib/db'
 import { getAuthContext } from '@/lib/auth/rbac'
 import { handleApiError } from '@/lib/api/handle-error'
 import { contaAPagarCreateSchema } from '@/lib/validations/contas-ap-ar'
-import { createContaPendente, ContaCreateError } from '@/lib/contas-ap-ar/create'
+import { ContaCreateError } from '@/lib/contas-ap-ar/create'
+import { criarPelaPorta, PortaError } from '@/lib/contas-pagar/porta-rapida'
+import { PagarError } from '@/lib/contas-pagar/pagar'
+import { notasDasLinhas } from '@/lib/contas-pagar/anexo'
 import {
   buildPayableListWhere, baseDosKpisDePagas, baseSoberanaDosCards,
   buildPayableOrderBy,
@@ -34,18 +37,28 @@ export async function POST(request: NextRequest) {
     const ctx = await getAuthContext(request, data.companyId)
     ctx.requirePermission('transaction.create')
 
-    const transaction = await createContaPendente(
-      {
-        ...data,
-        lifecycle: 'PAYABLE',
-      },
-      ctx,
-    )
+    // ⭐ R161 — a PORTA RÁPIDA: única · rateio · parcelada · repete, com ou sem "já paguei".
+    // Legado: `paymentDate` + `bankAccountId` no topo = o mesmo "já paguei".
+    const jaPaguei = data.jaPaguei
+      ?? (data.paymentDate && data.bankAccountId ? { paymentDate: data.paymentDate, bankAccountId: data.bankAccountId } : null)
+    const r = await criarPelaPorta(prisma, ctx, {
+      companyId: data.companyId, description: data.description, amount: data.amount, dueDate: data.dueDate,
+      supplierId: data.supplierId ?? null, categoryId: data.categoryId ?? null, meioPlanejado: data.meioPlanejado ?? null,
+      contaPrevistaId: data.contaPrevistaId ?? null, notes: data.notes ?? null, numeroNota: data.numeroNota ?? null,
+      jaPaguei, modo: data.modo,
+    })
 
-    return NextResponse.json({ transaction }, { status: 201 })
+    return NextResponse.json({ transaction: r.criadas[0], ...r }, { status: 201 })
   } catch (error) {
+    // ⭐ R161 ⑦ — o erro diz QUAL campo (a tela vira chip "faltou: …")
+    if (error instanceof PortaError) {
+      return NextResponse.json({ erro: error.message, code: error.code, campos: error.campo ? { [error.campo]: error.message } : {} }, { status: error.status })
+    }
+    if (error instanceof PagarError) {
+      return NextResponse.json({ erro: error.message, code: error.code, campos: { jaPaguei: error.message } }, { status: error.status })
+    }
     if (error instanceof ContaCreateError) {
-      return NextResponse.json({ erro: error.reason }, { status: error.status })
+      return NextResponse.json({ erro: error.reason, campos: error.campo ? { [error.campo]: error.reason } : {} }, { status: error.status })
     }
     return handleApiError(error)
   }
@@ -102,8 +115,23 @@ export async function GET(request: NextRequest) {
         const ids = linhas.filter((t) => t.origin === 'ESTOQUE_NF').map((t) => t.id)
         if (ids.length) notasG = await notasDeOrigem(empresaId, ids, prisma)
       } catch { /* sem link, nunca sem lista */ }
+      // ⭐ R161 — a nota anexada (📎) e a conta PREVISTA da aberta; falha macia: sem elas, nunca sem lista
+      let anexosG = new Map<string, { href: string }>()
+      let previstasG = new Map<string, { id: string; name: string }>()
+      try {
+        anexosG = await notasDasLinhas(prisma, empresaId, linhas)
+        const pids = [...new Set(linhas.map((t) => t.contaPrevistaId).filter((x): x is string => !!x))]
+        if (pids.length) {
+          const cs = await prisma.bankAccount.findMany({ where: { id: { in: pids }, companyId: empresaId }, select: { id: true, name: true, bankName: true } })
+          previstasG = new Map(cs.map((c) => [c.id, { id: c.id, name: c.bankName ?? c.name }]))
+        }
+      } catch { /* sem nota, nunca sem lista */ }
       return NextResponse.json({
-        items: linhas.map((t) => ({ ...t, notaOrigem: notasG.get(t.id) ?? null })),
+        items: linhas.map((t) => ({
+          ...t, notaOrigem: notasG.get(t.id) ?? null,
+          notaAnexo: anexosG.get(t.id) ?? null,
+          contaPrevista: t.contaPrevistaId ? previstasG.get(t.contaPrevistaId) ?? null : null,
+        })),
         paginacao: { total: totalG, totalValor: somaG._sum.amount ?? 0, page: input.page, limit: input.limit, totalPages: Math.max(1, Math.ceil(totalG / input.limit)) },
       })
     }

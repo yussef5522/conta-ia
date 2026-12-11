@@ -45,6 +45,20 @@ export const contaAPagarCreateSchema = z.object({
   paymentDate: z.coerce.date().optional().nullable(),
   // ⭐ R159① (10/12) — "como vamos pagar": boleto · pix · dinheiro · cartao; vazio = a regra decide (ou sem meio)
   meioPlanejado: z.enum(MEIOS).optional().nullable(),
+  // ⭐ R161 (11/12) — A PORTA RÁPIDA (lei docs/criar-referencia-v1-2.html)
+  contaPrevistaId: z.string().cuid().optional().nullable(),
+  numeroNota: z.string().max(60).optional().nullable(),
+  jaPaguei: z.object({ paymentDate: z.coerce.date(), bankAccountId: z.string().cuid('Conta de saída obrigatória') }).optional().nullable(),
+  modo: z.discriminatedUnion('tipo', [
+    z.object({ tipo: z.literal('unica') }),
+    z.object({ tipo: z.literal('rateio'), linhas: z.array(z.object({
+      categoryId: z.string().cuid('Categoria da linha obrigatória'),
+      descricao: z.string().max(120).optional().nullable(),
+      valor: z.coerce.number().positive('Valor da linha deve ser positivo'),
+    })).min(2).max(20) }),
+    z.object({ tipo: z.literal('parcelada'), n: z.coerce.number().int().min(2).max(48) }),
+    z.object({ tipo: z.literal('repete') }),
+  ]).optional(),
 })
 
 export type ContaAPagarCreateInput = z.infer<typeof contaAPagarCreateSchema>

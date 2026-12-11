@@ -200,7 +200,7 @@ export async function POST(request: NextRequest, { params }: Params) {
         const created = await tx.transaction.create({
           data: {
             // ⭐ R157③ — a regra por fornecedor (porta única) quando a linha não trouxe categoria
-            categoryId: await categoriaPelaRegra(tx, supplierId, categoryId),
+            ...(await categoriaPelaRegra(tx, supplierId, categoryId)),
             ...(await meioPelaRegra(tx, supplierId, input.action === 'IMPORT_EDITED' && overrides.meio !== undefined ? overrides.meio : row.meio)),
             supplierId,
             employeeId,

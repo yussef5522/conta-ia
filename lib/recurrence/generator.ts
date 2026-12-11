@@ -101,7 +101,7 @@ export async function generateRecurringTransactions(options?: {
               supplierId: schedule.supplierId,
               customerId: schedule.customerId,
               // ⭐ R157③ — a regra por fornecedor (porta única); a do agendamento, se declarada, manda
-              categoryId: lifecycle === 'PAYABLE' ? await categoriaPelaRegra(prisma, schedule.supplierId, schedule.categoryId) : schedule.categoryId,
+              ...(lifecycle === 'PAYABLE' ? await categoriaPelaRegra(prisma, schedule.supplierId, schedule.categoryId) : { categoryId: schedule.categoryId }),
               ...meioDaSerie,
               notes: schedule.notes,
             },

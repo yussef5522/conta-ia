@@ -78,7 +78,7 @@ export async function POST(request: NextRequest, { params }: Params) {
         data: {
           // bankAccountId fica NULL (PAYABLE pendente)
           // ⭐ R157③ — a original sem nome herda a regra por fornecedor (porta única)
-          categoryId: await categoriaPelaRegra(tx, original.supplierId, original.categoryId),
+          ...(await categoriaPelaRegra(tx, original.supplierId, original.categoryId)),
           // ⭐ R159 — a cópia leva o meio da original (declarado manda), senão a regra
           ...(await meioPelaRegra(tx, original.supplierId, original.meioPlanejado)),
           supplierId: original.supplierId,

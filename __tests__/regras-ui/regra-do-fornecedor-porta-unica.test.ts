@@ -81,6 +81,10 @@ describe('⛔⛔ R159 — o MEIO pela mesma porta (lei docs/cap-referencia-v1-7.
       'lib/contas-pagar/como-vamos-pagar.ts': 'leitura: a faixa',
       'lib/validations/contas-ap-ar.ts': 'o schema do POST da avulsa (vai pela porta do create)',
       'app/(dashboard)/contas-a-pagar/nova/page.tsx': 'corpo do POST (vai pela porta do create)',
+      'lib/contas-pagar/porta-rapida.ts': 'R161: repassa o meio DECLARADO ao `criarContaEm` (nascimento pela porta do create)',
+      'lib/contas-pagar/porta-leituras.ts': 'R161 ②: leitura (o meio mais usado do favorecido vira SUGESTÃO; nada grava)',
+      'app/api/contas-a-pagar/route.ts': 'R161: o corpo do POST vai pela porta rápida → create',
+      'lib/contas-pagar/porta-form.ts': 'R161: monta o corpo do POST da avulsa (vai pela porta do create)',
       'app/(dashboard)/empresas/[id]/contas-pagar/import/import-excel-client.tsx': 'nada (o tipo vem como meio)',
     }
     const citam = [...varrer('lib'), ...varrer('app'), ...varrer('components')].filter((p) => /meioPlanejado/.test(ler(p)))

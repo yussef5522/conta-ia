@@ -312,7 +312,7 @@ export async function POST(request: NextRequest, { params }: Params) {
               data: {
                 // bankAccountId nulo enquanto PAYABLE (Sprint 4.0.1.a)
                 // ⭐ R157③ — sem centro de custo, a regra por fornecedor (porta única) dá a categoria
-                categoryId: await categoriaPelaRegra(tx, supplierId, categoryId),
+                ...(await categoriaPelaRegra(tx, supplierId, categoryId)),
                 // ⭐ R159① — o meio: o da revisão manda, senão o do arquivo, senão a regra (com rastro)
                 ...(await meioPelaRegra(tx, supplierId, override?.meio !== undefined ? override.meio : row.meio)),
                 supplierId,

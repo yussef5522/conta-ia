@@ -211,7 +211,9 @@ function GrupoDaLei(p: ListaDaLeiProps & { grupo: Grupo }) {
 
       {aberto && (
         <div>
-          {linhas.map((r) => <LinhaDaLeiView key={r.id} row={r} {...p} />)}
+          {blocosDaNota(linhas).map((b) => (b.irmas.length > 1
+            ? <IrmasDaNota key={`nota-${b.chave}`} irmas={b.irmas} {...p} />
+            : <LinhaDaLeiView key={b.irmas[0]!.id} row={b.irmas[0]!} {...p} />))}
           {erro && <div className="px-3 py-2 text-[12.5px]" style={{ color: PELE_CONTAS.ros }}>não consegui ler este grupo · <button type="button" className="font-extrabold underline" onClick={() => void carregar(linhas.length === 0)}>tentar de novo</button></div>}
           {total && total.n === 0 && !carregando && <div className="px-3 py-3 text-[12.5px] font-bold tabular-nums" style={{ color: 'var(--cap-ink3)' }} data-grupo-vazio={g}>0 contas · R$ 0,00</div>}
           {temMais && (
@@ -228,6 +230,49 @@ function GrupoDaLei(p: ListaDaLeiProps & { grupo: Grupo }) {
   )
 }
 
+/**
+ * ⭐ R161 ⑬ — as IRMÃS do rateio (uma nota, N contas de categoria) andam JUNTAS na mesa: o bloco nasce na posição
+ * da 1ª irmã do lote e expande para as linhas comuns (cada uma segue selecionável, pagável, com o seu histórico).
+ * Irmã sozinha no lote (a outra caiu em outro grupo/página) é linha comum — nunca um bloco de 1.
+ */
+export function blocosDaNota<T extends { id: string; grupoDaNota?: string | null }>(linhas: readonly T[]): Array<{ chave: string; irmas: T[] }> {
+  const por = new Map<string, T[]>()
+  for (const r of linhas) if (r.grupoDaNota) por.set(r.grupoDaNota, [...(por.get(r.grupoDaNota) ?? []), r])
+  const vistos = new Set<string>()
+  const out: Array<{ chave: string; irmas: T[] }> = []
+  for (const r of linhas) {
+    const g = r.grupoDaNota
+    if (g && (por.get(g)?.length ?? 0) > 1) {
+      if (vistos.has(g)) continue
+      vistos.add(g); out.push({ chave: g, irmas: por.get(g)! })
+    } else out.push({ chave: r.id, irmas: [r] })
+  }
+  return out
+}
+
+function IrmasDaNota(p: ListaDaLeiProps & { irmas: PayableRow[] }) {
+  const [aberto, setAberto] = useState(false)
+  const r0 = p.irmas[0]!
+  const l0 = linhaDaLei(r0 as unknown as LinhaFonte)
+  const total = p.irmas.reduce((s, r) => s + Math.round(r.amount * 100), 0) / 100
+  const nota = r0.numeroNota ? ` · nº ${r0.numeroNota}` : ''
+  return (
+    <div data-irmas-da-nota={r0.grupoDaNota}>
+      <button type="button" onClick={() => setAberto((x) => !x)} aria-expanded={aberto}
+        className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-[12px] px-3 py-[9px] text-left text-[12.5px] font-bold"
+        style={{ background: LINHA.acordeao, color: PELE_CONTAS.ink }}>
+        <span className="text-[13px] font-extrabold" style={{ color: PELE_CONTAS.ind }}>{aberto ? '⌃' : '⌄'}</span>
+        <span className="truncate">{l0.favorecido}{nota}</span>
+        <span className="inline-flex whitespace-nowrap rounded-full px-[9px] py-[3px] text-[10.5px] font-extrabold" style={{ background: CHIP_DE_ORIGEM.NOTA.fundo, color: CHIP_DE_ORIGEM.NOTA.tinta }} data-irmas-n={p.irmas.length}>
+          {r0.notaAnexo ? '📎 ' : ''}{p.irmas.length} linhas
+        </span>
+        <span className="ml-auto tabular-nums font-extrabold" data-irmas-total>{l0.vence ? `${l0.vence} · ` : ''}− {brl(total)}</span>
+      </button>
+      {aberto && p.irmas.map((r) => <LinhaDaLeiView key={r.id} row={r} {...p} />)}
+    </div>
+  )
+}
+
 /** ⭐ PELE v1.1② — o status em CHIP CHEIO da cor do estado (`.st.h/.a/.p` da lei; vencida rose) */
 function Pilula({ estado, texto }: { estado: Grupo; texto: string }) {
   return <span className="inline-block whitespace-nowrap rounded-full px-[10px] py-1 text-[9.5px] font-extrabold tracking-[.04em]" style={{ background: `var(--cap-fio-${LETRA_DO_GRUPO[estado]})`, color: 'var(--cap-k-hero-kv)' }} data-pilula={estado}>{texto}</span>
@@ -239,12 +284,14 @@ export const LETRA_DO_GRUPO: Record<Grupo, 'v' | 'h' | 'a' | 'p'> = { VENCIDA: '
 function ChipDaLinha({ c }: { c: Linha['chips'][number] }) {
   const t = CHIP_DE_ORIGEM[c.tipo]
   const el = <span className="inline-flex items-center gap-[5px] whitespace-nowrap rounded-full px-[9px] py-[3px] text-[10.5px] font-extrabold tracking-[.04em]" style={{ background: t.fundo, color: t.tinta }} data-chip-origem={c.tipo}>{c.texto}</span>
-  return c.href ? <a href={c.href} onClick={(e) => e.stopPropagation()} title="ver a nota que gerou esta conta">{el}</a> : el
+  return c.href ? <a href={c.href} target={c.tipo === 'NOTA' ? '_blank' : undefined} rel={c.tipo === 'NOTA' ? 'noopener' : undefined} onClick={(e) => e.stopPropagation()} title={c.tipo === 'NOTA' ? 'abrir a nota anexada' : 'ver a nota que gerou esta conta'}>{el}</a> : el
 }
 
 /** ⭐ R98 — a conta de saída: o aviso "⚠ sem banco" mora AQUI e só aqui (uma vez por linha) */
 function ContaDeSaida({ l }: { l: Linha }) {
   if (l.contaDeSaida.tipo === 'conta') return <span className="whitespace-nowrap text-[12px] tabular-nums" style={{ color: PELE_CONTAS.ink2 }} data-conta-saida>{l.contaDeSaida.nome}{l.contaDeSaida.confere ? ' ✓' : ''}</span>
+  // ⭐ R161 ④ — a PREVISTA: de onde vai sair (sem ✓: nada saiu ainda)
+  if (l.contaDeSaida.tipo === 'prevista') return <span className="whitespace-nowrap text-[12px] tabular-nums" style={{ color: PELE_CONTAS.ink3 }} data-conta-saida="prevista">prevista · {l.contaDeSaida.nome}</span>
   return <span className="inline-flex whitespace-nowrap rounded-full px-[9px] py-[3px] text-[10.5px] font-extrabold" style={{ background: CHIP_DE_ORIGEM.AVISO.fundo, color: CHIP_DE_ORIGEM.AVISO.tinta }} data-conta-saida="sem-banco" data-testid="selo-sem-banco">⚠ sem banco</span>
 }
 
@@ -390,6 +437,9 @@ function Acordeao({ empresaId, row, l }: { empresaId: string; row: PayableRow; l
         <b style={{ color: PELE_CONTAS.ink }}>{row.description}</b>
         {row.notes ? <> · {row.notes}</> : null}
         {' · '}valor <b className="tabular-nums" style={{ color: PELE_CONTAS.ink }}>{brl(l.valorNum)}</b>
+        {row.numeroNota ? <> · nº <b className="tabular-nums" style={{ color: PELE_CONTAS.ink }}>{row.numeroNota}</b></> : null}
+        {/* ⭐ R161 ⑪ — a nota mora na conta: abre do histórico */}
+        {row.notaAnexo ? <> · <a href={row.notaAnexo.href} target="_blank" rel="noopener" className="font-extrabold underline" style={{ color: PELE_CONTAS.ind }} data-abrir-nota={row.id}>📎 abrir a nota</a></> : null}
       </div>
       <div className="text-[12px] leading-[1.8]" style={{ color: PELE_CONTAS.ink2 }} data-historia>
         {erro && <span style={{ color: PELE_CONTAS.ros }}>não consegui ler o rastro</span>}

@@ -165,10 +165,19 @@ export interface LinhaFonte {
   notaOrigem?: { nNF: string | null; href: string } | null
   /** ⭐ R159 — o meio planejado (null = sem meio) */
   meioPlanejado?: string | null
+  /** ⭐ R161 — a porta rápida: nº da nota, as irmãs do rateio, a parcela, a conta PREVISTA e a nota anexada */
+  numeroNota?: string | null
+  grupoDaNota?: string | null
+  installmentNumber?: number | null
+  installmentTotal?: number | null
+  contaPrevista?: { id: string; name: string } | null
+  notaAnexo?: { href: string } | null
 }
 
 export type ContaDeSaida =
   | { tipo: 'conta'; nome: string; confere: boolean }
+  /** ⭐ R161 ④ — aberta com a conta PREVISTA declarada: mostra de onde vai sair, sem ✓ (nada saiu ainda) */
+  | { tipo: 'prevista'; nome: string }
   | { tipo: 'sem-banco' }
 
 export interface LinhaDaLei {
@@ -179,7 +188,9 @@ export interface LinhaDaLei {
   atrasoDias: number | null // só nas vencidas
   favorecido: string
   descricao: string | null // null quando só repetiria o favorecido
-  chips: Array<{ tipo: 'NF' | 'MANUAL' | 'FOLHA' | 'REPETE'; texto: string; href?: string }>
+  chips: Array<{ tipo: 'NF' | 'MANUAL' | 'FOLHA' | 'REPETE' | 'NOTA' | 'PARCELA'; texto: string; href?: string }>
+  /** ⭐ R161 ⑬ — as irmãs do rateio se agrupam na mesa por esta chave */
+  grupoDaNota: string | null
   pagamento: string | null // dd/mm
   categoria: string | null // null = "dar nome"
   contaDeSaida: ContaDeSaida
@@ -263,10 +274,15 @@ export function linhaDaLei(r: LinhaFonte, now: Date = new Date()): LinhaDaLei {
   else if (o === 'FOLHA') chips.push({ tipo: 'FOLHA', texto: 'FOLHA · LOTE' })
   else if (o === 'REPETE') chips.push({ tipo: 'REPETE', texto: 'REPETE' })
   else chips.push({ tipo: 'MANUAL', texto: 'MANUAL' })
+  // ⭐ R161 ⑥ ⑪ — a nota da conta: anexada abre (📎); só o número, chip de fato
+  if (r.notaAnexo) chips.push({ tipo: 'NOTA', texto: r.numeroNota ? `📎 nº ${r.numeroNota}` : '📎 nota', href: r.notaAnexo.href })
+  else if (r.numeroNota && o !== 'NF') chips.push({ tipo: 'NOTA', texto: `nº ${r.numeroNota}` })
+  if (r.installmentNumber && r.installmentTotal) chips.push({ tipo: 'PARCELA', texto: `${r.installmentNumber}/${r.installmentTotal}` })
   const paga = estado === 'PAGA'
   const dias = estado === 'VENCIDA' ? diasAteVencer(r.dueDate, now) : null
   const contaDeSaida: ContaDeSaida = r.bankAccount
     ? { tipo: 'conta', nome: r.bankAccount.name, confere: paga }
+    : !paga && r.contaPrevista ? { tipo: 'prevista', nome: r.contaPrevista.name }
     : { tipo: 'sem-banco' }
   return {
     id: r.id,
@@ -279,6 +295,7 @@ export function linhaDaLei(r: LinhaFonte, now: Date = new Date()): LinhaDaLei {
     favorecido,
     descricao,
     chips,
+    grupoDaNota: r.grupoDaNota ?? null,
     pagamento: paga ? ddmm(r.paymentDate) : null,
     categoria: r.category?.name ?? null,
     contaDeSaida,

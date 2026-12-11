@@ -62,6 +62,34 @@ export function EditarContaDialog({
     notes: '',
   })
 
+  // ⭐ R161 ⑪ — a nota da conta (a própria ou a das irmãs/parcelas)
+  const [nota, setNota] = useState<{ href: string; mime: string } | null>(null)
+  const [subindo, setSubindo] = useState(false)
+  const lerNota = async (id: string) => {
+    const r = await fetch(`/api/contas-a-pagar/${id}/anexo`, { credentials: 'include' }).catch(() => null)
+    const d = r && r.ok ? await r.json().catch(() => null) : null
+    const a = d?.anexos?.[0] as { id: string; mime: string } | undefined
+    setNota(a ? { href: `/api/contas-a-pagar/${id}/anexo/${a.id}`, mime: a.mime } : null)
+  }
+  useEffect(() => {
+    setNota(null)
+    if (open && conta?.id) void lerNota(conta.id)
+  }, [open, conta?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  async function anexar(f: File | undefined) {
+    if (!f || !conta) return
+    setSubindo(true)
+    const fd = new FormData(); fd.append('arquivo', f)
+    const r = await fetch(`/api/contas-a-pagar/${conta.id}/anexo`, { method: 'POST', credentials: 'include', body: fd }).catch(() => null)
+    setSubindo(false)
+    if (!r || !r.ok) {
+      const d = r ? await r.json().catch(() => ({})) : {}
+      toast({ variant: 'destructive', title: 'A nota não subiu', description: (d as { erro?: string }).erro ?? 'Falha de rede.' })
+      return
+    }
+    toast({ title: 'Nota anexada', description: f.name })
+    void lerNota(conta.id)
+  }
+
   // Hydrata form quando conta muda
   useEffect(() => {
     if (conta) {
@@ -126,7 +154,7 @@ export function EditarContaDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !loading && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className={nota ? 'max-w-5xl' : 'max-w-lg'}>
         <DialogHeader>
           <DialogTitle>Editar conta a pagar</DialogTitle>
           <DialogDescription>
@@ -135,6 +163,15 @@ export function EditarContaDialog({
           </DialogDescription>
         </DialogHeader>
 
+        {/* ⭐ R161 ⑪ — com nota anexada: PAINEL LADO A LADO (nota à esquerda · campos à direita) */}
+        <div className={nota ? 'grid gap-4 md:grid-cols-2' : ''} data-edit-lado-a-lado={nota ? '1' : undefined}>
+        {nota && (
+          <div className="overflow-hidden rounded-xl border" data-testid="edit-painel-nota">
+            {nota.mime === 'application/pdf'
+              ? <iframe src={nota.href} title="nota" className="h-[60vh] w-full border-0" />
+              : <img src={nota.href} alt="nota" className="block h-auto w-full" />}
+          </div>
+        )}
         <div className="space-y-3 py-2">
           <div className="space-y-1.5">
             <Label htmlFor="edit-description">Descrição</Label>
@@ -207,6 +244,13 @@ export function EditarContaDialog({
               data-testid="edit-notes"
             />
           </div>
+          {/* ⭐ R161 ⑪ — a nota mora na conta: anexar daqui também (PDF · JPG · PNG, até 10 MB) */}
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-nota">Nota {nota ? '· anexada ✓' : ''}</Label>
+            <Input id="edit-nota" type="file" accept="application/pdf,image/jpeg,image/png" disabled={subindo} data-testid="edit-nota"
+              onChange={(e) => { void anexar(e.target.files?.[0]); e.target.value = '' }} />
+          </div>
+        </div>
         </div>
 
         <DialogFooter className="gap-2">

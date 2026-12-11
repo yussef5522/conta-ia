@@ -183,8 +183,8 @@ describe('⭐⭐⭐ R157 — VARRER e a REGRA POR FORNECEDOR', () => {
 
   it('"lembrar" → a PRÓXIMA nasce com a categoria (porta de criação); declarada manda; desfazer a regra → volta a nascer sem', async () => {
     const r = await lembrarRegra(prisma, ctx, { companyId, supplierId: ids.box, categoryId: ids.emb })
-    expect(await categoriaPelaRegra(prisma, ids.box)).toBe(ids.emb)
-    expect(await categoriaPelaRegra(prisma, ids.box, ids.mp)).toBe(ids.mp)
+    expect((await categoriaPelaRegra(prisma, ids.box)).categoryId).toBe(ids.emb)
+    expect((await categoriaPelaRegra(prisma, ids.box, ids.mp)).categoryId).toBe(ids.mp)
     const a = await createContaPendente({ companyId, lifecycle: 'PAYABLE', description: 'box', amount: 5, dueDate: dia('2027-02-10'), supplierId: ids.box }, ctx)
     expect(a.categoryId).toBe(ids.emb)
     // ⛔ o passado não se reprocessa: as abertas sem nome do fornecedor continuam sem (só o "aplicar" as toca)

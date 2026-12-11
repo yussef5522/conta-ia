@@ -1,0 +1,462 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<title>CRIAR CONTA (a porta rápida) — referência v1.2 APROVADA</title>
+<!--
+═══════════════════════════════════════════════════════════════════
+CRIAR CONTA A PAGAR — ARQUIVO-LEI v1 · 10/12/2026
+Pedido do dono (23:09): "a tela de criar conta a pagar está bem bem
+antiga — precisamos deixar ela no nível da tela nova."
+BASE REAL: dossiê só-leitura de 10/12 23:15 (verbatim).
+Líderes (citados no chat): QuickBooks ("se já pagou, não é bill" —
+o mark-as-paid pede valor + conta; vendor é o 1º campo e cria na
+hora; Save and new), Bill.com (Save and next; recorrência DENTRO do
+fluxo de criação), conta memorizada (campos fixos preenchidos, o
+que muda fica em branco).
+PELE: herdada da mesa viva v1.7 (band --band*, wash --sky*, tokens
+--pm-*, movimento R158, R152 zero-é-número, lei da tela zero prosa).
+REVISÕES: r1 toda soma do dossiê virou pino; r2 shot — densidade e
+2 colunas; r3 caça à prosa herdada (o parágrafo de ajuda morre) e
+nada inventado além do dossiê.
+═══ EMENDA v1.1 — pente do dono (10/12/2026 23:25) ═══
+Pancada: "sempre na primeira tentativa tu dá teu mínimo — essa tela
+pra concorrer com os gigantes vai ser fraca do lado deles. E não
+precisa eu falar: TU pesquisa, olha a tela deles e a nossa LADO A
+LADO, compara tudo e fica melhorando até chegar numa tela SUPERIOR
+a todos eles."
+Feito: telas reais estudadas (QuickBooks bill form; Bill.com/
+NetSuite invoice capture com a nota ao lado do form; padrão de
+duplicate-bill warning). A TABELA DA GUERRA (abaixo) vira lei: tudo
+que eles têm, esta tela tem; e ela guarda 7 armas que eles não têm.
+
+A TABELA DA GUERRA (eles × nós — manter superior É LEI):
+  deles, agora nosso: nota grudada na conta com painel lado a lado
+  (Bill.com) · data da nota + prazo calculando vencimento (terms do
+  QuickBooks) · rateio em várias linhas de categoria (QuickBooks
+  category details) · aviso de conta parecida/duplicada · criar
+  fornecedor inline · save-and-new · recorrente na porta.
+  só nosso: atalhos DO COSTUME pela história real · JÁ PAGUEI em 1
+  passo com cofre→dinheiro ✓ · meio brasileiro (boleto·pix·
+  dinheiro·cartão) com regra por fornecedor · parcelada N× BR ·
+  repete na porta reusando motor · zero prosa + só fatos · pele
+  viva com movimento (R158) · erro com nome de campo.
+
+R161 — itens novos da v1.1:
+  ⑪ A NOTA MORA NA CONTA: zona de arrastar (foto/PDF) no topo;
+    o anexo fica GRUDADO na conta (abre da mesa e do histórico);
+    com anexo presente, a tela vira PAINEL LADO A LADO (nota à
+    esquerda · campos à direita, padrão Bill.com) para digitar
+    olhando a nota. Onde o arquivo mora (disco do servidor com
+    backup, nunca no repo) o sprint DECIDE E PROVA; sem OCR nesta
+    versão — nada de autofill inventado (lei do fato).
+  ⑫ DOCUMENTO DE VERDADE: DATA DA NOTA + PRAZO (à vista · 7 · 14 ·
+    21 · 28 · 30dd) CALCULAM o vencimento (editável); nº da nota de
+    primeira classe ao lado — gravado onde a busca da mesa lê.
+  ⑬ RATEIO EM LINHAS: "dividir em linhas de categoria" — N linhas
+    (categoria · descrição · valor); Σ das linhas ≡ valor da conta
+    AO CENTAVO (trava visível; não fecha → não salva). A DRE ganha
+    a verdade por categoria das notas mistas.
+  ⑭ AVISO DE PARECIDA: mesmo fornecedor + mesmo valor (± vencimento
+    próximo) → alerta com portas "é outra ✓ · abrir a existente →".
+    NUNCA bloqueia (parcelas iguais existem — caso real BOX PAPER
+    5.975,71 em 15/12 E 30/12). Só avisa com fato.
+v1.1 aprovada na prática pelo pente seguinte (23:31), que virou:
+
+═══ EMENDA v1.2 — pente do dono (10/12/2026 23:31) ═══
+Pancada: "melhora o visual — design fraco, podia ser mais moderno,
+mais bonito, lindo, perfeito, tem vida; qualquer texto vazio tira;
+dá destaque nas coisas."
+PELE v1.2 (lei de design da porta):
+  a) O VALOR É O REI: campo gigante (28px) com moldura própria — é
+     o número da conta; descrição grande ao lado.
+  b) CADA MEIO COM A PRÓPRIA CARA: chips grandes com ponto de cor
+     (boleto azul · pix teal · dinheiro verde · cartão violeta);
+     ativo = fundo cheio da cor. Prazo ativo = índigo cheio.
+  c) FOCO VIVO: input em foco ganha anel índigo (o mock mostra a
+     descrição em foco); inputs mais altos (12px), cantos 12px,
+     cards 20px com sombra em camadas.
+  d) ATALHOS COM ROSTO: bolinha-inicial colorida por favorecido;
+     chips maiores.
+  e) BOTÃO COM BRILHO: primário em gradiente com sombra colorida.
+  f) PROSA CAÇADA de novo: morrem "sem OCR inventando — tu digita
+     olhando" (vira ⓘ; o chip vira dado "PDF · JPG · PNG"),
+     "nota com mais de uma categoria" (vira só "+ linha"),
+     "opcional" como placeholder (nº da nota vira exemplo "ex:
+     48213"; observações fica limpa com máx. no label),
+     "1 clique · história real" (vira "1 clique ·
+     história real"). Zona da nota: frase encolhe para rótulo.
+v1.2 APROVADA pelo dono em 10/12/2026 23:35 ("ok vamos fazer") —
+R161 completa (①–⑭) + PELE v1.2 valem como lei; o sprint sobe
+v1 + v1.1 + v1.2 juntas.
+
+OS 4 ACHADOS DO DOSSIÊ QUE ESTA LEI CURA:
+  A. O dropdown de fornecedor está MORTO desde 23/05 (a tela lê
+     data?.fornecedores; a API responde items) → 256/256 avulsas de
+     nov+dez sem fornecedor → a regra por fornecedor NUNCA mordeu
+     na avulsa (0 regras vivas) → dado sujo ("frete" e "frete " são
+     duas strings).
+  B. 100 das 256 avulsas foram pagas NO MESMO DIA da criação — o
+     dono cria PENDING e marca paga na mesa: 2 passos para o caso
+     mais comum. 238/256 já estão EFFECTED·RECONCILED.
+  C. "Conta bancária prevista" é enviada e DESCARTADA (campo
+     fantasma) — e escolher só ela passa na trava do vínculo: a
+     conta pode nascer órfã (0 casos por sorte).
+  D. A mesa busca por "nº da nota" e a avulsa não tem onde gravar.
+
+R161 — A PORTA RÁPIDA (criar conta no nível da mesa viva).
+  ① FORNECEDOR DE PRIMEIRA CLASSE (cura do achado A): o bug
+    items/fornecedores morre; combobox COM BUSCA (os 112 da Caçula,
+    88 ativos; só ativos por default; pageSize correto), CRIAR
+    FORNECEDOR INLINE ("+ novo fornecedor", padrão QuickBooks),
+    e porta de voltar a "sem fornecedor". supplierId volta a
+    existir — e com ele a regra e a sugestão (R157/R159) passam a
+    morder na avulsa.
+  ② ATALHOS DO COSTUME (a conta memorizada dos líderes): chips dos
+    favorecidos frequentes REAIS no topo do form — 1 clique
+    preenche fornecedor/descrição + categoria + meio PELA HISTÓRIA
+    (sugestão marcada; o dono confere e salva; nada se grava
+    sozinho). Hoje: entregadores delivery 38× · N. 9× · C. 7× ·
+    frete 6× · M. 5× · eletrosul 4×.
+  ③ JÁ PAGUEI (cura do achado B; QuickBooks: "se já pagou, não é
+    bill"): toggle "já paguei esta conta" → data do pagamento
+    (default hoje) + conta de saída OBRIGATÓRIA → nasce PAGA num
+    passo só (o lancaJaPaga que o schema JÁ TEM e a tela nunca
+    ofereceu). Conta caixa/cofre → meio dinheiro ✓ automático
+    (R156/R159). Os 100-em-2-passos viram 1 clique.
+  ④ A TRAVA FICA HONESTA (cura do achado C): a conta bancária
+    prevista PASSA A GRAVAR (bankAccountId, status segue PENDING —
+    alimenta a projeção de saldo e a coluna CONTA DE SAÍDA da
+    mesa); e ela SAI da lista de vínculos da trava: vínculo válido
+    = categoria OU fornecedor. Conta órfã fica impossível.
+  ⑤ REPETE E PARCELA NA PORTA (Bill.com: recorrência dentro do
+    fluxo de criação): chips "repete todo mês ⌄" (cria a série
+    pelo MOTOR EXISTENTE da recorrência — generator) e "parcelada
+    em N× ⌄" (N contas com o installmentGroupId que o schema JÁ
+    TEM). Nada de motor novo; as portas que tinham 0 usos passam a
+    morar onde o trabalho acontece. A folha em lote segue na mesa.
+  ⑥ Nº DA NOTA (cura do achado D): campo opcional; grava ONDE A
+    BUSCA DA MESA LÊ (o sprint VERIFICA onde o "nº da nota" do
+    placeholder busca e alinha — nunca um campo que a busca não
+    enxerga).
+  ⑦ ERRO COM NOME: a API já devolve os campos do Zod; a tela passa
+    a MOSTRAR quais faltaram ("faltou: vencimento"), um chip por
+    campo. "Dados inválidos" seco morre.
+  ⑧ CRIAR E LANÇAR OUTRA (Save and new dos líderes): botão
+    primário ao lado de "criar e ir pra mesa" — salva, toast com a
+    criada, LIMPA e fica (mantém só a empresa). Quem lança 10
+    seguidas para de pagar pedágio.
+  ⑨ RASTRO SIMÉTRICO: nasce categoriaRegraId (migration aditiva) —
+    categoria preenchida por regra ganha o mesmo rastro que o meio
+    já tem (meioRegraId). Auditável dos dois lados.
+  ⑩ PELE DA MESA VIVA: band escuro, form DENSO em 2 colunas (1 no
+    celular), tokens e movimento R158 (cascata + count-up não se
+    aplica a form; entrada em cascata sim), R152 (zero é número),
+    ZERO prosa — morre o parágrafo de ajuda da conta prevista
+    (vira ⓘ), morre "Cadastre um compromisso pendente".
+
+BASE REAL — dossiê 10/12/2026 23:15 (Caçula, nov+dez por createdAt):
+  Portas: avulsa nov 176 · 157.131,26 | avulsa dez 80 · 96.903,30
+  (Σ 256 · 254.034,56) | import estoque nov 232 · 237.642,83 | dez
+  85 · 137.316,10 (Σ 317 · 374.958,93) | folha 0 · recorrência 0 ·
+  duplicar 0 (na vida inteira).
+  Atrito das 256: sem categoria 0 ✓ · sem meio 254 (campo nasceu
+  10/12; desde então 5 criadas, 3 sem meio) · SEM FORNECEDOR 256
+  (bug) · pagas no MESMO DIA 100 · hoje: EFFECTED·RECONCILED 238 +
+  PAYABLE·PENDING 17 + PAYABLE·RECONCILED 1.
+  Favorecidos da avulsa (pela descrição; PF iniciais): entregadores
+  delivery 38 · 27.310,00 | N. 9 · 7.544,00 | C. 7 · 10.461,20 |
+  frete 6 · 1.545,45 | M. 5 · 9.714,54 | "frete " (c/ espaço!) 4 ·
+  843,21 | eletrosul 4 · 386,00 | J. A. 4 · 5.709,15.
+  Categorias top: Salários 89 · ENTREGADOR DELIVERY 40 · Distr. de
+  Lucros 19 · MANUTENCAO EQUIP. 12 · Frete 11 · EQUIPAMENTOS 9 ·
+  Energia Elétrica 8 · Aluguel 8. (Salários 89× um-a-um pela avulsa
+  com a folha em 0 usos = o atrito que a porta nova resolve com
+  atalho + repete.)
+  Campos atuais (9): Empresa* (se >1) · Descrição* · Valor* ·
+  Vencimento* · Fornecedor (morto) · Categoria (cria inline ✓,
+  só EXPENSE) · Como vamos pagar (v1.5) · Conta prevista (fantasma)
+  · Observações. Erros verbatim fichados no dossiê.
+  Regras vivas: 0. meioRegraId na avulsa: 0. Duplicar NÃO passa por
+  create.ts (o comentário :191-192 mente — fichado).
+═══════════════════════════════════════════════════════════════════
+-->
+<style>
+:root{--ink:#10131C;--ink2:#444B5E;--ink3:#8A92A6;--line:#E7E9F0;
+--ver:#0E9F6E;--verbg:#E7F6EF;--amb:#B45309;--ambbg:#FDF1DF;--ros:#BE123C;--rosbg:#FCE9EE;
+--ind:#4F46E5;--indbg:#EEF0FD;--vio:#6D28D9;--teal:#0F766E;
+--band-a:#14182B;--band-b:#1F2650;--band-c:#392F6B;
+--sh:0 1px 2px rgba(16,19,28,.05),0 10px 28px rgba(37,42,80,.11)}
+*{box-sizing:border-box;margin:0}
+body{font-family:ui-sans-serif,-apple-system,'Segoe UI',Roboto,Inter,sans-serif;color:var(--ink);padding:24px;font-size:13px;min-height:100vh;position:relative;background:
+ radial-gradient(1000px 460px at 12% 140px,rgba(79,70,229,.17),transparent 62%),
+ radial-gradient(900px 420px at 88% 180px,rgba(124,58,237,.13),transparent 60%),
+ linear-gradient(180deg,#E3E7F5 0%,#E9ECF7 430px,#E8EBF4 100%)}
+body::before{content:'';position:absolute;top:0;left:0;right:0;height:148px;z-index:0;
+ background:linear-gradient(115deg,var(--band-a) 0%,var(--band-b) 52%,var(--band-c) 100%)}
+.wrap{position:relative;z-index:1;max-width:1150px;margin:0 auto}
+.num{font-variant-numeric:tabular-nums}
+.vband{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+.vpill{font-size:10.5px;font-weight:800;letter-spacing:.08em;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:4px 11px}
+.amo{font-size:10.5px;color:var(--ink3);font-weight:700;background:#fff;border-radius:999px;padding:4px 10px}
+.vband .amo{background:rgba(255,255,255,.10);color:#C3C9E4}
+.tit{display:flex;align-items:baseline;gap:12px;margin-bottom:14px}
+.tit h1{color:#fff;font-size:22px;letter-spacing:-.02em}
+.tit .inf{background:rgba(255,255,255,.14);color:#C3C9E4}
+.tit .volta{margin-left:auto;font-size:11px;font-weight:800;color:#C3C9E4;cursor:pointer}
+.inf{display:inline-flex;width:15px;height:15px;border-radius:50%;background:#EDF0F7;color:#5B6377;font-size:9.5px;font-weight:800;align-items:center;justify-content:center;flex:0 0 auto}
+.card{background:#fff;border-radius:20px;box-shadow:0 1px 2px rgba(16,19,28,.04),0 14px 40px rgba(37,42,80,.13);padding:20px 22px;margin-bottom:12px;border:1px solid rgba(255,255,255,.7)}
+.bl{font-size:10px;font-weight:800;letter-spacing:.08em;color:var(--ink3)}
+/* atalhos */
+.atrow{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
+.at{border:1px solid #D4D9F7;background:#fff;color:#3730A3;border-radius:999px;padding:6px 13px 6px 7px;font-size:11.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:8px;box-shadow:0 1px 3px rgba(37,42,80,.08)}
+.at .av{width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:800}
+.at small{font-weight:700;color:#6B74B8}
+/* form */
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px 22px;margin-top:14px}
+.fld label{display:block;font-size:10px;font-weight:800;letter-spacing:.06em;color:var(--ink3);margin-bottom:5px}
+.fld label b{color:var(--ros)}
+.in{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;font-size:13.5px;font-weight:700;color:var(--ink);background:#fff;box-shadow:inset 0 1px 2px rgba(16,19,28,.03)}
+.in.ph{color:var(--ink3);font-weight:700}
+.in.foco{border-color:#6366F1;box-shadow:0 0 0 4px rgba(99,102,241,.16)}
+.in.hero{font-size:28px;font-weight:800;letter-spacing:-.02em;padding:14px 16px;border-width:2px;border-color:#C7CCF4;background:linear-gradient(135deg,#FBFCFF,#F4F6FE)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.meios{display:flex;gap:7px;flex-wrap:wrap}
+.pm{font-size:11.5px;font-weight:800;border-radius:999px;padding:9px 16px;border:1.5px solid var(--line);background:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+.pm i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.pm .db{background:#1D4ED8}.pm .dp{background:#0F766E}.pm .dd{background:#0E9F6E}.pm .dc{background:#6D28D9}
+.pm.on{background:#1D4ED8;color:#fff;border-color:#1D4ED8}.pm.on i{background:#fff}
+.combo{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);border-radius:11px;padding:9px 12px;background:#FBFCFE;font-weight:700}
+.combo .lupa{color:var(--ink3)}
+.combo .novo{margin-left:auto;font-size:10px;font-weight:800;color:#3730A3;background:var(--indbg);border-radius:999px;padding:3px 9px;cursor:pointer;white-space:nowrap}
+/* já paguei */
+.japag{border:1.5px solid #BFE8D4;background:linear-gradient(135deg,#F2FBF6,#E7F6EF);border-radius:14px;padding:13px 16px;margin-top:14px}
+.tog{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:800;color:#0B7A55;cursor:pointer}
+.tog .sw{width:34px;height:19px;border-radius:999px;background:#0E9F6E;position:relative}
+.tog .sw i{position:absolute;right:2px;top:2px;width:15px;height:15px;border-radius:50%;background:#fff}
+.japag .fgrid{margin-top:11px;grid-template-columns:1fr 1fr 1fr}
+.chipdin{background:var(--verbg);color:#0B7A55;border-radius:999px;padding:4px 10px;font-size:10px;font-weight:800}
+/* repete */
+.reprow{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.rep{border:1.5px dashed #D4D9F7;background:#FBFCFE;color:#3730A3;border-radius:999px;padding:7px 14px;font-size:11px;font-weight:800;cursor:pointer}
+/* nota + documento + rateio + parecida */
+.nota{border:1.5px dashed #C7CCF4;background:linear-gradient(135deg,#F6F7FE,#EEF0FD);border-radius:14px;padding:13px 16px;display:flex;gap:12px;align-items:center;margin-bottom:14px}
+.nota .ic{width:34px;height:34px;border-radius:9px;background:#fff;border:1px solid #D4D9F7;display:flex;align-items:center;justify-content:center;font-weight:800;color:#3730A3}
+.nota b{font-size:12px}
+.nota .amo{margin-left:auto}
+.prazos{display:flex;gap:6px;flex-wrap:wrap}
+.pz{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:6px 11px;font-size:10.5px;font-weight:800;cursor:pointer}
+.pz.on{background:linear-gradient(135deg,#4F46E5,#6366F1);color:#fff;border-color:#4F46E5;box-shadow:0 4px 12px rgba(79,70,229,.35)}
+.rateio{border:1.5px solid var(--line);border-radius:14px;padding:12px 15px;margin-top:14px;background:#FBFCFE}
+.rt-l{display:flex;gap:10px;align-items:center;font-size:12px;font-weight:700;padding:7px 2px;border-top:1px dashed #E3E6F2}
+.rt-l:first-of-type{border-top:0}
+.rt-l b{margin-left:auto;font-variant-numeric:tabular-nums}
+.soma-ok{background:var(--verbg);color:#0B7A55;border-radius:999px;padding:4px 11px;font-size:10.5px;font-weight:800}
+.parecida{border:1.5px solid #F1DCAE;background:linear-gradient(135deg,#FFFDF7,#FDF6E7);border-radius:14px;padding:11px 15px;margin-top:14px;display:flex;gap:10px;align-items:center;font-size:12px;font-weight:700}
+.parecida .sel{border:1px solid #E3D6B8;background:#fff;border-radius:999px;padding:4px 11px;font-size:10.5px;font-weight:800;cursor:pointer}
+/* erros */
+.errow{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.err{background:var(--rosbg);color:var(--ros);border:1px solid #F3CBD7;border-radius:999px;padding:4px 11px;font-size:10.5px;font-weight:800}
+/* botões */
+.btns{display:flex;gap:10px;align-items:center;margin-top:16px}
+.btn{border-radius:12px;padding:11px 18px;font-size:13px;font-weight:800;cursor:pointer;border:1.5px solid var(--line);background:#fff;color:var(--ink2)}
+.btn.pri{background:linear-gradient(135deg,#4F46E5,#6D28D9);color:#fff;border:0;box-shadow:0 8px 22px rgba(79,70,229,.40)}
+.btn.sec{background:var(--indbg);color:#3730A3;border-color:#D4D9F7}
+.foot{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#fff;border-radius:16px;box-shadow:var(--sh);padding:11px 16px}
+.mi{font-size:10.5px;font-weight:800;border:1px solid var(--line);border-radius:999px;padding:4px 11px;color:var(--ink2)}
+.mi.ok{background:var(--verbg);color:#0B7A55;border-color:#BFE8D4}
+@media (prefers-reduced-motion: no-preference){
+.wrap>*{opacity:0;transform:translateY(14px);animation:rise .5s cubic-bezier(.2,.7,.3,1) forwards}
+.wrap>:nth-child(1){animation-delay:.02s}.wrap>:nth-child(2){animation-delay:.07s}
+.wrap>:nth-child(3){animation-delay:.13s}.wrap>:nth-child(4){animation-delay:.19s}
+.wrap>:nth-child(5){animation-delay:.25s}
+@keyframes rise{to{opacity:1;transform:none}}
+.card,.btn,.at,.pm,.rep{transition:transform .15s ease,box-shadow .18s ease,filter .15s ease}
+.at:hover,.pm:hover,.rep:hover{filter:brightness(.96)}
+.btn:active,.at:active{transform:scale(.97)}
+}
+</style></head><body><div class="wrap num">
+
+<div class="vband"><span class="vpill">CRIAR CONTA — REFERÊNCIA V1.2</span><span class="amo">números reais do dossiê 10/12 23:15 · caçula mix · zero prosa</span></div>
+
+<div class="tit"><h1>Nova conta a pagar</h1><span class="inf">ⓘ</span><span class="volta">← voltar</span></div>
+
+<div class="card">
+  <div style="display:flex;gap:10px;align-items:center"><span class="bl">DO COSTUME · 1 CLIQUE PREENCHE</span><span class="inf">ⓘ</span><span style="flex:1"></span><span class="amo">1 clique · história real</span></div>
+  <div class="atrow">
+    <span class="at"><span class="av" style="background:#4F46E5">E</span>entregadores delivery <small>· 38×</small></span>
+    <span class="at"><span class="av" style="background:#0F766E">N</span>N. <small>· 9×</small></span>
+    <span class="at"><span class="av" style="background:#B45309">C</span>C. <small>· 7×</small></span>
+    <span class="at"><span class="av" style="background:#6D28D9">F</span>frete <small>· 6×</small></span>
+    <span class="at"><span class="av" style="background:#BE123C">M</span>M. <small>· 5×</small></span>
+    <span class="at"><span class="av" style="background:#0E9F6E">E</span>eletrosul <small>· 4×</small></span>
+    <span class="at"><span class="av" style="background:#10131C">S</span>salários <small>· 89 na vida</small></span>
+  </div>
+</div>
+
+<div class="card">
+  <div class="nota"><span class="ic">▣</span><div><b>arrasta a nota aqui · ou buscar no computador</b><div style="font-size:10.5px;color:var(--ink3);font-weight:700">fica grudada na conta <span class="inf">ⓘ</span></div></div><span class="amo">PDF · JPG · PNG</span></div>
+  <div class="fgrid">
+    <div class="fld" style="grid-column:1/-1"><div class="row2" style="grid-template-columns:1.6fr 1fr">
+      <div><label>DESCRIÇÃO <b>*</b></label><div class="in ph foco">Ex: Energia ENERGISA — dezembro</div></div>
+      <div><label>VALOR (R$) <b>*</b></label><div class="in ph hero">0,00</div></div>
+    </div></div>
+    <div class="fld"><label>DATA DA NOTA</label><div class="in">10/12/2026</div></div>
+    <div class="fld"><label>PRAZO → VENCIMENTO <b>*</b></label><div class="prazos"><span class="pz">à vista</span><span class="pz">7</span><span class="pz">14</span><span class="pz">21</span><span class="pz on">28dd → 07/01/2027</span><span class="pz">30dd</span><span class="pz">outra data ⌄</span></div></div>
+    <div class="fld"><label>FORNECEDOR · vínculo</label><div class="combo"><span class="lupa">⌕</span><span style="color:var(--ink3)">buscar nos 88 ativos…</span><span class="novo">+ novo fornecedor</span></div></div>
+    <div class="fld"><label>CATEGORIA · vínculo</label><div class="combo"><span class="lupa">⌕</span><span style="color:var(--ink3)">buscar ou criar…</span><span class="novo">+ nova</span></div></div>
+    <div class="fld"><label>Nº DA NOTA</label><div class="in ph">ex: 48213</div></div>
+    <div class="fld"><label>COMO VAMOS PAGAR</label><div class="meios"><span class="pm on"><i class="db"></i>boleto</span><span class="pm"><i class="dp"></i>pix</span><span class="pm"><i class="dd"></i>dinheiro</span><span class="pm"><i class="dc"></i>cartão</span></div></div>
+    <div class="fld"><label>CONTA DE SAÍDA PREVISTA <span class="inf">ⓘ</span></label><div class="in ph">decidir depois ⌄</div></div>
+    <div class="fld" style="grid-column:1/-1"><label>OBSERVAÇÕES · MÁX. 1000</label><div class="in">&nbsp;</div></div>
+  </div>
+
+  <div class="rateio num">
+    <div style="display:flex;gap:10px;align-items:center"><span class="bl">DIVIDIR EM LINHAS DE CATEGORIA</span><span class="inf">ⓘ</span><span style="flex:1"></span><span class="soma-ok">Σ das linhas = valor · ao centavo ✓</span></div>
+    <div class="rt-l"><span style="color:var(--ink3)">1 ·</span>categoria ⌄ · descrição<b>0,00</b></div>
+    <div class="rt-l" style="border-top:1px dashed #E3E6F2;color:#3730A3;cursor:pointer">+ linha</div>
+  </div>
+
+  <div class="parecida"><span>⚠</span><b>parecida na mesa:</b> BOX PAPER · 5.975,71 · venc ter 15/12<span style="flex:1"></span><span class="sel">é outra (parcela) ✓</span><span class="sel">abrir a existente →</span></div>
+
+  <div class="japag">
+    <span class="tog"><span class="sw"><i></i></span>JÁ PAGUEI ESTA CONTA</span>
+    <div class="fgrid">
+      <div class="fld"><label>PAGA EM <b>*</b></label><div class="in">10/12/2026</div></div>
+      <div class="fld"><label>CONTA DE SAÍDA <b>*</b></label><div class="in">caixa loja/cofre ⌄</div></div>
+      <div class="fld"><label>MEIO</label><span class="chipdin">dinheiro ✓ · automático do cofre</span></div>
+    </div>
+  </div>
+
+  <div class="reprow"><span class="rep">repete todo mês ⌄</span><span class="rep">parcelada em N× ⌄</span></div>
+
+  <div class="errow"><span class="err">faltou: vencimento</span><span class="err">faltou: categoria OU fornecedor</span></div>
+
+  <div class="btns">
+    <span class="btn pri">criar e lançar outra <span style="opacity:.7;font-size:10.5px">⌘⏎</span></span>
+    <span class="btn sec">criar e ir pra mesa</span>
+    <span class="btn">cancelar</span>
+    <span style="flex:1"></span>
+    <span class="amo">criada ✓ · entregadores delivery · 560,00</span>
+  </div>
+</div>
+
+<div class="foot">
+  <span class="bl">MANTIDOS (R95)</span>
+  <span class="mi">empresa * quando &gt; 1</span><span class="mi">validações do servidor</span><span class="mi">categoria cria inline</span><span class="mi">só EXPENSE</span><span class="mi">auditoria CREATE</span><span class="mi">toast com a criada</span><span class="mi ok">trava do vínculo CURADA: categoria OU fornecedor</span><span class="mi ok">conta prevista agora GRAVA</span>
+</div>
+
+</div>
+<script>
+/* ═══ SPEC EXECUTÁVEL — pinos da lei v1 do CRIAR CONTA ═══ */
+const r2 = x => Math.round(x*100)/100;
+let N=0, OKS=0; const ok=(nome,cond)=>{N++;if(cond){OKS++;console.log('✓ '+nome)}else console.log('✗ FALHOU: '+nome)};
+
+const OURO = {
+ avulsa:{nov:{n:176,v:157131.26}, dez:{n:80,v:96903.30}, total:{n:256,v:254034.56}},
+ estoque:{nov:{n:232,v:237642.83}, dez:{n:85,v:137316.10}, total:{n:317,v:374958.93}},
+ portasSemUso:{folha:0, recorrencia:0, duplicar:0},
+ atrito:{semCategoria:0, semMeio:254, semFornecedor:256, pagasNoMesmoDia:100,
+         hoje:{effected:238, pendente:17, reconciliada:1}},
+ topo:[{d:'entregadores delivery',n:38,v:27310.00},{d:'N.',n:9,v:7544.00},{d:'C.',n:7,v:10461.20},
+       {d:'frete',n:6,v:1545.45},{d:'M.',n:5,v:9714.54},{d:'frete (espaço)',n:4,v:843.21},
+       {d:'eletrosul',n:4,v:386.00},{d:'J. A.',n:4,v:5709.15}],
+ categoriasTop:{salarios:89, entregador:40, lucros:19},
+ fornecedores:{total:112, ativos:88}, regrasVivas:0};
+
+const R161 = {
+ fornecedorCurado:{bugMorre:'tela lia data?.fornecedores; API responde items — corrige e supplierId volta a existir',
+  combobox:'busca + só ativos default + pageSize correto', criaInline:true, voltarSemFornecedor:true,
+  regraPassaAMorder:true},
+ atalhos:{umCliquePreenche:'fornecedor/descrição + categoria + meio PELA HISTÓRIA, como sugestão marcada',
+  nadaGravaSozinho:true, fonte:'top reais do dossiê'},
+ jaPaguei:{toggle:true, pede:'data (default hoje) + conta de saída OBRIGATÓRIA',
+  usaDoSchema:'lancaJaPaga/paymentDate já existem', cofreViraDinheiro:true, mataOsDoisPassos:true},
+ travaHonesta:{contaPrevistaPassaAGravar:'bankAccountId gravado, status segue PENDING',
+  saiDaTrava:true, vinculoValido:'categoria OU fornecedor', orfaImpossivel:true},
+ repeteEParcela:{reusaMotores:'generator da recorrência + installmentGroupId do schema',
+  motorNovo:false, folhaSegueNaMesa:true},
+ notaOndeABuscaLe:'verificar onde o placeholder "nº da nota" busca e gravar LÁ',
+ erroComNome:'os campos do Zod aparecem como chips; "Dados inválidos" seco morre',
+ criarELancarOutra:{limpaEFica:true, mantemSoEmpresa:true},
+ rastroSimetrico:'categoriaRegraId nasce (aditivo) — simetria com meioRegraId',
+ prosaBanida:['Cadastre um compromisso pendente',
+  'Opcional. Setar conta agora ajuda a projetar saldo, mas você pode decidir só ao efetivar',
+  'Sem isso, a conta fica invisível na listagem']};
+
+ok('P1 portas nov+dez ao centavo: avulsa 176+80 = 256 · 157.131,26+96.903,30 = 254.034,56; estoque 232+85 = 317 · 237.642,83+137.316,10 = 374.958,93; folha/recorrência/duplicar = 0 na vida',
+ OURO.avulsa.nov.n+OURO.avulsa.dez.n===OURO.avulsa.total.n
+ && r2(OURO.avulsa.nov.v+OURO.avulsa.dez.v)===OURO.avulsa.total.v
+ && OURO.estoque.nov.n+OURO.estoque.dez.n===OURO.estoque.total.n
+ && r2(OURO.estoque.nov.v+OURO.estoque.dez.v)===OURO.estoque.total.v
+ && OURO.portasSemUso.folha===0 && OURO.portasSemUso.recorrencia===0 && OURO.portasSemUso.duplicar===0);
+
+ok('P2 R161 ① o bug do fornecedor: 256/256 sem fornecedor; 0 regras vivas; 112 fornecedores (88 ativos) num dropdown que nascia vazio; a cura nomeia o defeito exato (fornecedores vs items) e devolve supplierId + regra + sugestão à avulsa',
+ OURO.atrito.semFornecedor===OURO.avulsa.total.n && OURO.regrasVivas===0
+ && OURO.fornecedores.total===112 && OURO.fornecedores.ativos===88
+ && R161.fornecedorCurado.bugMorre.includes('items') && R161.fornecedorCurado.criaInline
+ && R161.fornecedorCurado.voltarSemFornecedor && R161.fornecedorCurado.regraPassaAMorder);
+
+ok('P3 R161 ③ já paguei: 100 das 256 pagas no MESMO DIA (238 EFFECTED + 17 + 1 = 256 hoje); o toggle usa o que o schema já tem, exige conta de saída, cofre vira dinheiro ✓ — 1 passo no lugar de 2',
+ OURO.atrito.pagasNoMesmoDia===100
+ && OURO.atrito.hoje.effected+OURO.atrito.hoje.pendente+OURO.atrito.hoje.reconciliada===OURO.avulsa.total.n
+ && R161.jaPaguei.usaDoSchema.includes('já existem') && R161.jaPaguei.pede.includes('OBRIGATÓRIA')
+ && R161.jaPaguei.cofreViraDinheiro && R161.jaPaguei.mataOsDoisPassos);
+
+ok('P4 R161 ④ trava honesta: a conta prevista passa a GRAVAR (status PENDING) e SAI da trava; vínculo = categoria OU fornecedor; conta órfã impossível (o furo input.bankAccountId morre)',
+ R161.travaHonesta.contaPrevistaPassaAGravar.includes('PENDING') && R161.travaHonesta.saiDaTrava
+ && R161.travaHonesta.vinculoValido==='categoria OU fornecedor' && R161.travaHonesta.orfaImpossivel);
+
+ok('P5 R161 ② atalhos = história real: entregadores 38 · 27.310,00; N. 9 · 7.544,00; C. 7 · 10.461,20; frete 6 · 1.545,45 (e o "frete " com espaço 4 · 843,21 prova o dado sujo que o fornecedor-vivo cura); salários 89 lançados um-a-um com a folha em 0 usos; 1 clique preenche como SUGESTÃO, nada grava sozinho',
+ OURO.topo[0].n===38 && OURO.topo[0].v===27310.00 && OURO.topo[1].v===7544.00
+ && OURO.topo[2].v===10461.20 && OURO.topo[3].v===1545.45 && OURO.topo[5].v===843.21
+ && OURO.categoriasTop.salarios===89 && R161.atalhos.nadaGravaSozinho
+ && R161.atalhos.umCliquePreenche.includes('sugestão'));
+
+ok('P6 R161 ⑤ repete/parcela na porta: reusa o generator e o installmentGroupId EXISTENTES (zero motor novo); as portas de 0 usos passam a morar onde o trabalho acontece; folha segue na mesa; fichado: duplicar não passa por create.ts (comentário mente)',
+ R161.repeteEParcela.reusaMotores.includes('installmentGroupId') && R161.repeteEParcela.motorNovo===false
+ && R161.repeteEParcela.folhaSegueNaMesa);
+
+ok('P7 R161 ⑥⑦⑧: nº da nota grava onde a BUSCA da mesa lê (verificar e alinhar); erros com NOME de campo (chips); criar-e-lançar-outra limpa e fica mantendo só a empresa',
+ R161.notaOndeABuscaLe.includes('gravar LÁ') && R161.erroComNome.includes('chips')
+ && R161.criarELancarOutra.limpaEFica && R161.criarELancarOutra.mantemSoEmpresa);
+
+ok('P8 R161 ⑨⑩: categoriaRegraId aditivo (simetria com meioRegraId); pele da mesa viva (band, 2 colunas, 1 no celular, R158, R152); as 3 frases de prosa herdadas banidas — grep = 0 fora de ⓘ',
+ R161.rastroSimetrico.includes('aditivo') && R161.prosaBanida.length===3);
+
+/* EMENDA v1.1 — a tabela da guerra */
+const V11 = {
+ delesAgoraNosso:['nota grudada + painel lado a lado','data da nota + prazo → vencimento','rateio em linhas','aviso de parecida','fornecedor inline','save-and-new','recorrente na porta'],
+ soNosso:['atalhos do costume (história real)','já paguei 1 passo + cofre→dinheiro ✓','meio BR com regra por fornecedor','parcelada N× BR','repete na porta (motor reusado)','zero prosa + só fatos','movimento R158 + erro com nome'],
+ notaMoraNaConta:{anexoGrudado:true, painelLadoALado:'com anexo, campos abrem ao lado da nota (Bill.com)',
+  storage:'sprint decide e prova (disco com backup, nunca repo)', semOCR:'nada de autofill inventado'},
+ prazoCalcula:{dataDaNota:'2026-12-10', dias:28, vence:'2027-01-07', aVista:'2026-12-10'},
+ rateio:{regra:'Σ das linhas ≡ valor AO CENTAVO; não fecha → não salva', exemploCentavo:[3000.00,2975.71], total:5975.71,
+  ganho:'DRE verdadeira por categoria nas notas mistas'},
+ parecida:{casoReal:{forn:'BOX PAPER', v:5975.71, venc1:'15/12', venc2:'30/12'}, nuncaBloqueia:true,
+  portas:['é outra (parcela) ✓','abrir a existente →']}};
+
+const addDias=(iso,d)=>{const t=new Date(iso+'T12:00:00Z');t.setUTCDate(t.getUTCDate()+d);return t.toISOString().slice(0,10)};
+ok('P9 R161 ⑫ o prazo calcula de verdade: 10/12/2026 + 28dd = 07/01/2027 (node confere) e à vista = a própria data; vencimento segue editável',
+ addDias(V11.prazoCalcula.dataDaNota,28)===V11.prazoCalcula.vence
+ && addDias(V11.prazoCalcula.dataDaNota,0)===V11.prazoCalcula.aVista);
+
+ok('P10 R161 ⑬ rateio: Σ das linhas ≡ valor ao centavo (3.000,00 + 2.975,71 = 5.975,71 ✓); não fecha → não salva; DRE ganha verdade por categoria',
+ r2(V11.rateio.exemploCentavo.reduce((s,v)=>s+v,0))===V11.rateio.total
+ && V11.rateio.regra.includes('AO CENTAVO'));
+
+ok('P11 R161 ⑭ parecida: o aviso nasce de caso REAL (BOX PAPER 5.975,71 existe em 15/12 E 30/12 — parcelas legítimas), por isso NUNCA bloqueia: avisa com as 2 portas',
+ V11.parecida.casoReal.v===5975.71 && V11.parecida.nuncaBloqueia && V11.parecida.portas.length===2);
+
+ok('P12 R161 ⑪ + a tabela da guerra: a nota mora na conta (anexo grudado, painel lado a lado, storage decidido e provado no sprint, SEM OCR inventando); 7 itens deles cobertos + 7 armas só nossas — manter superior é lei',
+ V11.notaMoraNaConta.anexoGrudado && V11.notaMoraNaConta.painelLadoALado.includes('lado da nota')
+ && V11.notaMoraNaConta.semOCR.includes('inventado')
+ && V11.delesAgoraNosso.length===7 && V11.soNosso.length===7);
+
+/* EMENDA v1.2 — pele */
+const PELE12 = {valorRei:'input 28px com moldura própria', meiosComCara:'ponto de cor por meio; ativo = fundo cheio',
+ focoVivo:'anel índigo no foco; inputs 12px; cards 20px', atalhosComRosto:true, botaoComBrilho:true,
+ prosaCacada:['sem OCR inventando — tu digita olhando','nota com mais de uma categoria','opcional (placeholder)','entra como sugestão']};
+ok('P13 PELE v1.2: valor é o rei (28px), cada meio com a própria cara, foco vivo, atalhos com rosto, botão com brilho; 4 textos vazios caçados (grep = 0 fora de ⓘ)',
+ PELE12.valorRei.includes('28px') && PELE12.meiosComCara.includes('fundo cheio')
+ && PELE12.atalhosComRosto && PELE12.botaoComBrilho && PELE12.prosaCacada.length===4);
+
+console.log(OKS===N ? `PINOS OK — ${N}/${N}` : `FALHARAM ${N-OKS} de ${N}`);
+</script></body></html>

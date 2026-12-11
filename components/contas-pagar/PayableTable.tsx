@@ -110,6 +110,13 @@ export interface PayableRow {
   /** ⭐ lei v3 (30/11) — de onde veio (R94); só a tela nova lê */
   origin?: string | null
   recurringScheduleId?: string | null
+  /** ⭐ R161 — a porta rápida: nº da nota, irmãs do rateio, parcela, conta prevista e a nota anexada */
+  numeroNota?: string | null
+  grupoDaNota?: string | null
+  installmentNumber?: number | null
+  installmentTotal?: number | null
+  contaPrevista?: { id: string; name: string } | null
+  notaAnexo?: { href: string } | null
 }
 
 /**

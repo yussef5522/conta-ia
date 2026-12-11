@@ -138,6 +138,12 @@ Integral: `arquitetura-modulos.md` § dieta 10/12.
 o MEIO null = sem meio, grava só `dar-meio.ts`, paga no caixa = dinheiro DERIVADO (`meioDaLinha`, nunca backfill); semana = seg→dom
 (`semanasCivisDoMes`); os 4 cards SOBERANOS (`baseSoberanaDosCards`, rótulo `rotuloDoCard`); card = só o número. Integral: `arquitetura-modulos.md` § dieta 10/12.
 
+**CRIAR CONTA v1.2 — A PORTA RÁPIDA (R161, 11/12)** — lei `docs/criar-referencia-v1-2.html`. Toda conta da avulsa nasce por
+`criarPelaPorta` → `criarContaEm` (única · rateio = N irmãs por `grupoDaNota`, Σ ao centavo · parcelada · repete pelo generator); JÁ PAGUEI
+paga pela porta única (`pagarContasEm`, mesma transação); trava = categoria OU fornecedor; a conta PREVISTA mora em `contaPrevistaId`
+— ⛔ NUNCA em `bankAccountId` de conta aberta (o cofre é SUM_TODAS: baixaria o saldo). `categoriaPelaRegra` devolve o rastro
+(`categoriaRegraId`). Nota anexada = bytea em `anexos_de_conta` (10 MB, tipo pelos bytes). Caso: `sprints-historico.md` (11/12).
+
 **VENDAS 1 (R142–R146, 08/12)** — lei `docs/vendas-referencia-v1.html`; dona única `VendaDiaria` (PDV por `venda-do-pdv.ts`, leitura `lerDiasDeVenda`,
 meio por `lib/vendas/meio.ts`). Caso e fichados: `sprints-historico.md` (08/12).
 

@@ -128,6 +128,7 @@ model SavedView {
 model Company {
   baixasDoRadar        BaixaDoRadar[]
   regrasDoFornecedor   RegraDoFornecedor[]
+  anexosDeConta        AnexoDeConta[]
   chequeEspecialRegras ChequeEspecialRegra[]
   id                   String                @id @default(cuid())
   cnpj                 String                @unique
@@ -411,6 +412,15 @@ model Transaction {
   // caixa = dinheiro) é derivado na LEITURA (`meioDaLinha`), nunca gravado.
   meioPlanejado String?
   meioRegraId   String?
+  // ⭐ R161 (11/12/2026, lei docs/criar-referencia-v1-2.html) — A PORTA RÁPIDA.
+  // categoriaRegraId: rastro simétrico ao meio (⑨) — a categoria que a REGRA do fornecedor preencheu.
+  // contaPrevistaId: a conta de saída PREVISTA (④) — decisão do dono 11/12: coluna própria, porque
+  //   `bankAccountId` em conta aberta entraria no saldo (cofre em SUM_TODAS). `bankAccountId` segue = paga.
+  // numeroNota: o nº da nota (⑥) — a busca da mesa lê aqui (`orDaBusca`). grupoDaNota: as irmãs do rateio (⑬).
+  categoriaRegraId String?
+  contaPrevistaId  String?
+  numeroNota       String?
+  grupoDaNota      String?
   date          DateTime
   description   String
   amount        Float
@@ -698,6 +708,7 @@ model Transaction {
   // Sprint Cartao Credito PJ (24/06/2026)
   @@index([businessCreditCardId])
   @@index([installmentGroupId])
+  @@index([grupoDaNota])
   // Sprint Cartao PJ R4 (25/06/2026)
   @@index([businessCreditCardId, invoiceMonth])
   // Sprint Fatura-Paga-Por-Competencia (14/08/2026): "esta fatura foi paga?"
@@ -6444,4 +6455,29 @@ model BaixaDoRadar {
 
   @@index([companyId])
   @@map("baixas_do_radar")
+}
+
+// ⭐ R161 ⑪ (11/12/2026) — A NOTA MORA NA CONTA. Os bytes ficam NO BANCO (bytea): herdam o pg_dump/restore
+// que já existe, sem rotina nova de backup. `transactionId`/`grupo` sem FK de propósito: apagar a conta
+// (lixeira) NÃO apaga a nota — remoção sem realocação é perda. `grupo` = grupoDaNota/installmentGroupId
+// (uma nota, N contas irmãs). Teto 10 MB (aplicação + CHECK).
+model AnexoDeConta {
+  id            String   @id @default(cuid())
+  companyId     String
+  transactionId String?
+  grupo         String?
+  nome          String
+  mime          String
+  tamanho       Int
+  sha256        String
+  bytes         Bytes
+  criadoPorId   String?
+  criadoEm      DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([transactionId])
+  @@index([grupo])
+  @@map("anexos_de_conta")
 }

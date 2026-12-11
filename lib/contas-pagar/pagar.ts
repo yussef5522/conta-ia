@@ -30,7 +30,7 @@ export class PagarError extends Error {
 /** as origens de conta que podem estar pagas SEM linha de banco (o órfão que o reconcile casa) */
 export const ORIGENS_DE_CONTA = ['MANUAL', 'ESTOQUE_NF', 'IMPORT_EXCEL'] as const
 
-export type Via = 'individual' | 'lote' | 'efetivar' | 'por-fora'
+export type Via = 'individual' | 'lote' | 'efetivar' | 'por-fora' | 'ja-paguei'
 
 /** ⭐ o status de quem acabou de pagar: banco espera o extrato (casável); caixa/cofre está pronto */
 export function statusAoPagar(accountType: string | null | undefined): 'PENDING' | 'RECONCILED' {
@@ -75,6 +75,15 @@ export interface PagarInput {
 export interface PagarResultado { pagas: string[]; casaveis: number; conta: { id: string; nome: string; tipo: string } }
 
 export async function pagarContas(db: Db, ctx: AuthContext, input: PagarInput): Promise<PagarResultado> {
+  return db.$transaction((trx) => pagarContasEm(trx, ctx, input))
+}
+
+/**
+ * ⭐ R161 ③ — o NÚCLEO da porta única, dentro de uma transação que o chamador já abriu. Existe para o
+ * "JÁ PAGUEI" da criação: a conta nasce e é paga no MESMO `$transaction` (nunca uma conta criada e
+ * não paga por meia falha). A regra é a mesma de `pagarContas` — é a mesma função.
+ */
+export async function pagarContasEm(db: Prisma.TransactionClient, ctx: AuthContext, input: PagarInput): Promise<PagarResultado> {
   if (!input.ids.length) throw new PagarError('Nenhuma conta selecionada.', 'NADA')
   if (!input.bankAccountId) {
     throw new PagarError('Diga de qual conta o dinheiro saiu (banco ou caixa/cofre) — sem ela a conta não entra no DRE.', 'PEDE_CONTA_DE_SAIDA')
@@ -106,7 +115,8 @@ export async function pagarContas(db: Db, ctx: AuthContext, input: PagarInput): 
   }
   const status = statusAoPagar(conta.accountType)
 
-  await db.$transaction(async (trx) => {
+  {
+    const trx = db
     for (const c of contas) {
       await trx.transaction.update({
         where: { id: c.id },
@@ -127,7 +137,7 @@ export async function pagarContas(db: Db, ctx: AuthContext, input: PagarInput): 
       }, trx)
     }
     await reAncorarContas(trx, [conta.id, ...contas.map((c) => c.bankAccountId)])
-  })
+  }
   return { pagas: contas.map((c) => c.id), casaveis: status === 'PENDING' ? contas.length : 0, conta: { id: conta.id, nome: conta.name, tipo: conta.accountType } }
 }
 

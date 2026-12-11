@@ -373,6 +373,25 @@ function ContasAPagarInner() {
   const [versao, setVersao] = useState(0)
   const [coluna, setColuna] = useState<{ c: ColunaDaLei; dir: 'asc' | 'desc' } | null>(null)
   const [linhaAberta, setLinhaAberta] = useState<string | null>(null)
+  // ⭐ R161 ⑭ — `?conta=<id>` ("abrir a existente →" / "criar e ir pra mesa"): lido UMA vez, antes de o
+  // effect da URL reescrevê-la; abre ESSA linha e rola até ela. Não veio no lote → a busca pelo id a traz.
+  const contaDoLink = useRef<string | null>(searchParams.get('conta'))
+  useEffect(() => {
+    const id = contaDoLink.current
+    if (!id) return
+    contaDoLink.current = null
+    setLinhaAberta(id)
+    let n = 0
+    const t = setInterval(() => {
+      const el = document.querySelector(`[data-linha-da-lei="${id}"]`)
+      if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); clearInterval(t); return }
+      n++
+      if (n === 12) setFilters((f) => ({ ...f, q: id, status: 'TODOS' }))
+      if (n > 48) clearInterval(t)
+    }, 250)
+    return () => clearInterval(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const [fechados, setFechados] = useState<Set<Grupo>>(() => new Set())
   const [totaisDosGrupos, setTotaisDosGrupos] = useState<Partial<Record<Grupo, { n: number; v: number }>>>({})
   const linhasVistas = useRef(new Map<string, PayableRow>())

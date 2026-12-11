@@ -32,6 +32,9 @@ export const CHIP_DE_ORIGEM = {
   FATURA: { fundo: 'linear-gradient(135deg,#E7F0FE,#D3E3FD)', tinta: '#1D4ED8' },
   REPETE: { fundo: 'linear-gradient(135deg,#FEF3C7,#FCE7A8)', tinta: PELE_CONTAS.amb },
   AVISO: { fundo: 'linear-gradient(135deg,#FEF3C7,#FCE7A8)', tinta: PELE_CONTAS.amb },
+  // ⭐ R161 — a nota da conta (📎 nº) e a parcela (2/3)
+  NOTA: { fundo: 'linear-gradient(135deg,#EEF0FD,#E0E4FB)', tinta: '#3730A3' },
+  PARCELA: { fundo: '#EEF0F6', tinta: PELE_CONTAS.ink2 },
 } as const
 
 /** a barra de seleção (`.lfoot` v5: gradiente tinta + sombra; `.lbtn.go` verde com glow) */

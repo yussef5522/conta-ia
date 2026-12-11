@@ -3,7 +3,7 @@
  *
  * ⛔ O campo PROMETIA "fornecedor, descrição, nota…" e o nº da nota não achava nada — e valor e
  * vencimento também não. Agora a MESMA caixa de busca acha por nome, descrição, VALOR, VENCIMENTO
- * (dd/mm ou dd/mm/aaaa) e Nº DA NOTA (o nNF da chave de 44 dígitos do vínculo do estoque).
+ * (dd/mm ou dd/mm/aaaa) e Nº DA NOTA (o nNF da chave de 44 dígitos do vínculo do estoque) e — R161 ⑥ — o `numeroNota` gravado pela porta de criar.
  * Zero resultado diz PORQUÊ e oferece criar avulsa (a tela).
  */
 import type { PrismaClient } from '@prisma/client'
@@ -48,6 +48,13 @@ export async function idsDaNota(db: PrismaClient, companyId: string, q: string):
 export function orDaBusca(q: string, ids: readonly string[], agora: Date = new Date()): Record<string, unknown>[] {
   const out: Record<string, unknown>[] = []
   if (ids.length) out.push({ id: { in: [...ids] } })
+  // ⭐ R161 ⑭ — "abrir a existente →": o id da conta (cuid) acha ELA (o deep link cai aqui quando a linha não veio no lote)
+  if (/^c[a-z0-9]{20,32}$/.test(q.trim())) out.push({ id: q.trim() })
+  // ⭐ R161 ⑥ — o nº da nota que a PORTA grava (`numeroNota`, normalizado pelo MESMO `numeroDeNota`)
+  const n = numeroDeNota(q)
+  const cru = q.trim()
+  if (n) out.push({ numeroNota: n })
+  if (cru && cru !== n) out.push({ numeroNota: cru })
   const v = valorDaBusca(q)
   if (v != null) out.push({ amount: { gte: v - 0.005, lte: v + 0.005 } })
   const d = vencimentoDaBusca(q, agora)

@@ -30,11 +30,13 @@ export class RegraError extends Error {
  * ⭐ A PORTA DAS PRÓXIMAS: a categoria que a regra viva do fornecedor dá à conta que nasce sem categoria.
  * Devolve a categoria DECLARADA quando há uma (quem declarou manda), e null quando não há regra.
  */
-export async function categoriaPelaRegra(db: Db, supplierId: string | null | undefined, categoryIdDeclarada?: string | null): Promise<string | null> {
-  if (categoryIdDeclarada) return categoryIdDeclarada
-  if (!supplierId) return null
-  const r = await db.regraDoFornecedor.findUnique({ where: { ativa: supplierId }, select: { categoryId: true } })
-  return r?.categoryId ?? null
+export interface CategoriaDeNascimento { categoryId: string | null; categoriaRegraId: string | null }
+/** ⭐ R161 ⑨ — devolve TAMBÉM o rastro (`categoriaRegraId`), simétrico ao `meioRegraId`: auditável dos dois lados */
+export async function categoriaPelaRegra(db: Db, supplierId: string | null | undefined, categoryIdDeclarada?: string | null): Promise<CategoriaDeNascimento> {
+  if (categoryIdDeclarada) return { categoryId: categoryIdDeclarada, categoriaRegraId: null }
+  if (!supplierId) return { categoryId: null, categoriaRegraId: null }
+  const r = await db.regraDoFornecedor.findUnique({ where: { ativa: supplierId }, select: { id: true, categoryId: true } })
+  return r?.categoryId ? { categoryId: r.categoryId, categoriaRegraId: r.id } : { categoryId: null, categoriaRegraId: null }
 }
 
 /** ⭐ R159 — a regra guarda categoria, meio, ou os dois */
