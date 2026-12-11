@@ -1,5 +1,5 @@
 // ⛔⛔ CURA DE FERRO — select-and-redirect checa o vínculo ANTES de gravar o cookie de empresa
-// (Sprint Admin 1, 02/12/2026; lei docs/admin-referencia.html). Banco de teste real.
+// (Sprint Admin 1, 02/12/2026; lei docs/admin-referencia-v4.html). Banco de teste real.
 //
 // Executa as duas rotas que gravam `current_empresa_id` (porta única: `setCurrentEmpresaCookie`
 // só aceita `VinculoProvado`), com o `cookies()` do Next trocado por um pote que registra o set.

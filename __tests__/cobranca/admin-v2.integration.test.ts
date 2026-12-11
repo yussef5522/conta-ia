@@ -1,5 +1,5 @@
 // ⭐⭐ SPRINT ADMIN v2 — R134 a R140 provadas no banco de teste, com o gateway FALSO (recusas simuladas: o sandbox desta
-// conta APROVA os cartões "de recusa" da doc — medido 08/12) e o WEBHOOK de verdade. Lei docs/admin-referencia.html v2.
+// conta APROVA os cartões "de recusa" da doc — medido 08/12) e o WEBHOOK de verdade. Lei docs/admin-referencia-v4.html v2.
 // ⚠️ Datas em 2093 (os crons varrem a tabela inteira; nada de outro teste vive lá).
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { NextRequest } from 'next/server'

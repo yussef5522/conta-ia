@@ -1,6 +1,6 @@
 // ⛔⛔ CURA DE FERRO — O COOKIE DE EMPRESA SÓ NASCE COM VÍNCULO PROVADO (Sprint Admin 1, 02/12/2026).
 //
-// Lei: docs/admin-referencia.html ("select-and-redirect passa a checar acesso antes de gravar o
+// Lei: docs/admin-referencia-v4.html ("select-and-redirect passa a checar acesso antes de gravar o
 // cookie de empresa").
 //
 // O CASO: `GET /api/empresas/[id]/select-and-redirect` gravava `current_empresa_id` com QUALQUER

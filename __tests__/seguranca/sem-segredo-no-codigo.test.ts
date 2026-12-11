@@ -1,6 +1,6 @@
 // ⛔⛔ CURA DE FERRO — NENHUM SEGREDO CRAVADO NO REPO (Sprint Admin 1, 02/12/2026).
 //
-// Lei: docs/admin-referencia.html ("CURAS DE FERRO"). O caso: a senha inicial do painel de admin
+// Lei: docs/admin-referencia-v4.html ("CURAS DE FERRO"). O caso: a senha inicial do painel de admin
 // morava em `scripts/seed-gerenciador.ts` (e num doc de sprint); a do admin do app, em
 // `prisma/seed.ts` — que ainda a IMPRIMIA no console.
 //

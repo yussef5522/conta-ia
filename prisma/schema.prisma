@@ -994,7 +994,7 @@ model RecurringSchedule {
   supplier     Supplier?     @relation(fields: [supplierId], references: [id])
   customer     Customer?     @relation(fields: [customerId], references: [id])
   category     Category?     @relation(fields: [categoryId], references: [id])
-  createdBy    User          @relation(fields: [createdById], references: [id])
+  createdBy    User          @relation(fields: [createdById], references: [id], onDelete: Cascade) // R163④ (11/12): morre junto do usuário (era RESTRICT — travava a exclusão)
   transactions Transaction[]
 
   @@index([companyId, active])
@@ -1225,7 +1225,7 @@ model CategoryRestoreLog {
   details       String
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  user    User    @relation(fields: [userId], references: [id])
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade) // R163④ (11/12): era NO ACTION no banco (divergente) — alinhado
 
   @@index([companyId, timestamp])
   @@map("category_restore_log")
@@ -3057,7 +3057,7 @@ model PJtoPFBridge {
   company       Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
   profile       PersonalProfile     @relation(fields: [profileId], references: [id], onDelete: Cascade)
   socioPF       SocioPF?            @relation(fields: [socioPFId], references: [id], onDelete: SetNull)
-  createdBy     User                @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdBy     User                @relation(fields: [createdById], references: [id], onDelete: Cascade) // R163④ (11/12): era Restrict — travava a exclusão
 
   @@index([companyId, date])
   @@index([profileId, date])

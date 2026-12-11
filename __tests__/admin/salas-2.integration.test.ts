@@ -1,4 +1,4 @@
-// ⭐⭐ SPRINT ADMIN 2 — AS SALAS 1–3, PROVADAS ITEM A ITEM (02/12/2026; lei docs/admin-referencia.html).
+// ⭐⭐ SPRINT ADMIN 2 — AS SALAS 1–3, PROVADAS ITEM A ITEM (02/12/2026; lei docs/admin-referencia-v4.html).
 // Banco de teste real, as ROTAS de verdade (handlers) e o PROXY de verdade. Nada de mock de banco.
 //
 //   5.2 entrar-como · reset de uso único · cortesia · suspender/reativar · excluir órfã · sem dona ·

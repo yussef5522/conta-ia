@@ -1,6 +1,6 @@
 // ⭐ CORTESIA MANUAL COM RASTRO — a ponte até a ficha da SALA 3 existir (Sprint Admin 1, 02/12/2026).
 //
-// Lei: docs/admin-referencia.html R107 ("GRÁTIS PRA SEMPRE (= GRANTED, que hoje só nasce por
+// Lei: docs/admin-referencia-v4.html R107 ("GRÁTIS PRA SEMPRE (= GRANTED, que hoje só nasce por
 // script)... Tudo pede motivo e grava quem/quando/o quê"). Até o botão nascer (sprint 2+), o dono
 // libera alguém na hora por `scripts/dar-cortesia.ts`, que chama ESTE motor.
 //

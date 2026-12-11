@@ -1,4 +1,4 @@
-// ⭐⭐ ARQUIVO DE REFERÊNCIA = LEI — as salas 1–3 contra docs/admin-referencia.html (Sprint Admin 2, 02/12/2026).
+// ⭐⭐ ARQUIVO DE REFERÊNCIA = LEI — as salas 1–3 contra docs/admin-referencia-v4.html (Sprint Admin 2, 02/12/2026).
 // O guard ABRE a lei: título exato, PINOS 15/15 executados, tokens POR VALOR contra a pele das salas, o nav
 // das salas RENDERIZADO, a faixa roxa RENDERIZADA, os cabeçalhos do host admin, o checklist R95 (as 9
 // funções do Gerenciador, cada uma com endereço que EXISTE) e "nenhum link pro admin no app comum".
@@ -12,7 +12,7 @@ import { Cockpit } from '@/app/admin/_salas/ui'
 import { FaixaEntrarComo } from '@/components/layout/faixa-entrar-como'
 
 const R = process.cwd()
-const LEI = readFileSync(join(R, 'docs/admin-referencia.html'), 'utf8')
+const LEI = readFileSync(join(R, 'docs/admin-referencia-v4.html'), 'utf8')
 const CSS = readFileSync(join(R, 'app/admin/_salas/salas.module.css'), 'utf8')
 const CSS_SOCORRO = readFileSync(join(R, 'components/layout/socorro.module.css'), 'utf8')
 
@@ -33,12 +33,12 @@ function declaracao(css: string, sel: string, prop: string): string | null {
 }
 
 describe('a lei existe e é a aprovada', () => {
-  test('título EXATO e PINOS OK — 24/24 (executados, não lidos) · v3 aprovada 08/12', () => {
-    expect(LEI.match(/<title>([^<]*)<\/title>/)?.[1]).toBe('PAINEL DE ADMIN (plataforma) — referência v3 APROVADA')
+  test('título EXATO e PINOS OK — 27/27 (executados, não lidos) · v4 aprovada 11/12 (R162 + R163)', () => {
+    expect(LEI.match(/<title>([^<]*)<\/title>/)?.[1]).toBe('PAINEL DE ADMIN (plataforma) — referência v4 APROVADA')
     const script = LEI.split('<script>').pop()!.split('</script>')[0]
     const saida: string[] = []
     vm.runInNewContext(script, { console: { log: (x: string) => saida.push(String(x)) } })
-    expect(saida.join('\n')).toMatch(/PINOS OK — 24\/24$/)
+    expect(saida.join('\n')).toMatch(/PINOS OK — 27\/27$/)
   })
 })
 
@@ -115,9 +115,9 @@ describe('4.1 — R95: as 9 funções do Gerenciador atravessam VIVAS (endereço
     're-auth em ação sensível': ['lib/admin-clientes/re-auth.ts', 'app/api/admin/salas/usuarios/[id]/socorro/route.ts', 'app/api/admin/salas/empresas/[id]/excluir/route.ts'],
     'rate-limit 5/15min': ['lib/admin-auth/rate-limit.ts'],
     'cupons CRUD/pausar/retomar': ['app/admin/sala-de-cupons/page.tsx', 'app/api/admin/salas/cupons/route.ts', 'app/api/admin/salas/cupons/[id]/editar/route.ts', 'app/api/admin/salas/cupons/[id]/status/route.ts'],
-    'reset de senha': ['app/api/admin/salas/usuarios/[id]/socorro/route.ts', 'app/api/admin/clientes/[userId]/reset-password/route.ts'],
-    'trocar email': ['app/api/admin/salas/usuarios/[id]/socorro/route.ts', 'app/api/admin/clientes/[userId]/email/route.ts'],
-    'excluir (OWNER)': ['app/api/admin/salas/empresas/[id]/excluir/route.ts', 'app/api/admin/clientes/[userId]/route.ts'],
+    'reset de senha': ['app/api/admin/salas/usuarios/[id]/socorro/route.ts', 'app/admin/empresas/usuarios.tsx'],
+    'trocar email': ['app/api/admin/salas/usuarios/[id]/socorro/route.ts', 'app/admin/empresas/usuarios.tsx'],
+    'excluir (OWNER)': ['app/api/admin/salas/empresas/[id]/excluir/route.ts', 'app/api/admin/salas/usuarios/[id]/exclusao/route.ts', 'lib/admin/exclusao-lgpd/porta.ts'],
     'health do Asaas': ['app/api/admin/asaas/health/route.ts', 'app/admin/_salas/saude.tsx'],
     'dashboard de contagens': ['app/admin/visao/page.tsx'],
   }

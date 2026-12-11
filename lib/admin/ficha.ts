@@ -1,4 +1,4 @@
-// ⭐⭐ SALA 3 — A FICHA DA EMPRESA (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia.html R107 · R108 · R109).
+// ⭐⭐ SALA 3 — A FICHA DA EMPRESA (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia-v4.html R107 · R108 · R109).
 // Uma leitura monta a ficha inteira: assinatura (com o contrato guardado — grandfathering do sprint 1),
 // usuários e a LINHA DO TEMPO, lida do rastro REAL (gerenciador_audit_log + webhook_events + as datas de
 // nascimento da empresa e da assinatura). Nada aqui é escrito à mão.

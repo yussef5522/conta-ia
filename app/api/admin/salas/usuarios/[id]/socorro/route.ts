@@ -1,9 +1,11 @@
 // ⭐ SALA 3 — as 4 ferramentas do SOCORRO (Sprint Admin 2, 02/12/2026; lei R108, pino P11).
+// R162② (Admin v4, 11/12): RESET · TROCAR EMAIL · ENCERRAR SESSÕES são de OPERADOR e OWNER (a lista de usuários
+// da Sala 2 chama esta MESMA rota — a tela antiga permitia, nada regride). ENTRAR COMO continua só OWNER.
 // ENTRAR COMO · RESET (senha de uso único) · TROCAR EMAIL (re-auth + aviso ao antigo) · ENCERRAR SESSÕES.
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/db'
-import { exigirOwner, autorDe, lerCorpo, responder } from '@/lib/admin/guarda'
+import { exigirOwner, exigirGerenciador, autorDe, lerCorpo, responder } from '@/lib/admin/guarda'
 import { abrirEntrarComo, resetUsoUnico, trocarEmail, encerrarSessoes } from '@/lib/admin/socorro'
 import { reAuthGerenciador } from '@/lib/admin-clientes/re-auth'
 import { sendEmail } from '@/lib/email/send'
@@ -26,9 +28,12 @@ function urlDoApp(req: NextRequest): string {
 const escapar = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const g = await exigirOwner(req)
+  const corpo = await lerCorpo(req)
+  const ehEntrarComo = (corpo as { acao?: unknown } | null)?.acao === 'ENTRAR_COMO'
+  // a guarda decide pelo PAPEL antes de qualquer validação: ENTRAR_COMO só OWNER; o resto, OPERADOR ou OWNER
+  const g = ehEntrarComo ? await exigirOwner(req) : await exigirGerenciador(req)
   if (!g.ok) return g.response
-  const p = schema.safeParse(await lerCorpo(req))
+  const p = schema.safeParse(corpo)
   if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? 'Pedido inválido' }, { status: 400 })
   const { id: userId } = await params
   const autor = autorDe(g.dono)

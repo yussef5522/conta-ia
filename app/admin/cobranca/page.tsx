@@ -1,4 +1,4 @@
-// ⭐⭐ SALA 5 — A CENTRAL DE COBRANÇA (Sprint Admin v2, 08/12/2026; lei docs/admin-referencia.html v2, R138).
+// ⭐⭐ SALA 5 — A CENTRAL DE COBRANÇA (Sprint Admin v2, 08/12/2026; lei docs/admin-referencia-v4.html v2, R138).
 // Os 7 órgãos, todos do banco real (decisão do dono: nada de amostra em prod). A régua e o rastro de cobrança ficam embaixo.
 import { prisma } from '@/lib/db'
 import { exigirOwnerNaPagina } from '@/lib/admin/guarda'

@@ -1,5 +1,5 @@
 // ⭐⭐ SPRINT ADMIN 3 · PARTE 2 — A RÉGUA DA COBRANÇA, provada no banco de teste com o gateway FALSO
-// (falha simulada) e o WEBHOOK de verdade (handler). Lei docs/admin-referencia.html R106 · R109 · R110.
+// (falha simulada) e o WEBHOOK de verdade (handler). Lei docs/admin-referencia-v4.html R106 · R109 · R110.
 //
 //   P-2 emissor 2× no mesmo ciclo → 1 fatura          P-3 falha → retry D+1/D+3/D+7 na MESMA fatura
 //   P-4 desconto e meses grátis ao centavo            P-6 D+15 suspende · webhook PAGO reativa sozinho

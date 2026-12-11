@@ -1,4 +1,4 @@
-// ⭐⭐ SALA 8 — CUPONS (Sprint Admin v3, 08/12/2026; lei docs/admin-referencia.html v3, R141).
+// ⭐⭐ SALA 8 — CUPONS (Sprint Admin v3, 08/12/2026; lei docs/admin-referencia-v4.html v3, R141).
 //
 // A leitura e as ações da sala. R95: tudo da tela velha atravessa (lista · busca · filtros · criar · pausar ·
 // reativar · desativar · detalhe com resgates) + o que ela não tinha (duração · plano · EDITAR · expirado

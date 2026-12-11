@@ -1,4 +1,4 @@
-// ⭐⭐ R135 — O MAPA DE RECUSAS, DECLARADO (Sprint Admin v2, 08/12/2026; lei docs/admin-referencia.html v2).
+// ⭐⭐ R135 — O MAPA DE RECUSAS, DECLARADO (Sprint Admin v2, 08/12/2026; lei docs/admin-referencia-v4.html v2).
 //
 // "Recusa definitiva não re-tenta" (lei do Stripe). O gateway devolve um CÓDIGO genérico (o Asaas manda quase tudo como
 // `invalid_creditCard`) + um TEXTO; a classificação é por regra DETERMINÍSTICA sobre esses dois campos declarados — nunca

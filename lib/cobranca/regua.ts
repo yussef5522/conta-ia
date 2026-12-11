@@ -1,4 +1,4 @@
-// ⭐⭐ R106 — A RÉGUA DA COBRANÇA, a parte PURA (Sprint Admin 3, 07/12/2026; lei docs/admin-referencia.html SALA 5).
+// ⭐⭐ R106 — A RÉGUA DA COBRANÇA, a parte PURA (Sprint Admin 3, 07/12/2026; lei docs/admin-referencia-v4.html SALA 5).
 //
 //   AGENDADA → EMITIDA (idempotente por empresa+ciclo) → PAGA ✓
 //   cartão: cobra no dia D; FALHOU → retry na MESMA fatura D+1 · D+3 · D+7 (D = vencimento)

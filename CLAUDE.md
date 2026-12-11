@@ -127,10 +127,15 @@ par de transferência = UM pareador (`pareador-de-lei.ts`); nome de conta só po
 Sicredi = pedaços do dia num cartão (`gruposDaContaGarantida`, **a regex de 19/10**); desfazer devolve TUDO (`antes` no rastro) ou declara
 `naoDevolvido`. Texto integral v2→v12: `docs/memoria/arquitetura-modulos.md` § "LEIS VIVAS — texto integral (dieta 10/12)".
 
-**ADMIN + COBRANÇA (R105–R141, 02–08/12)** — lei `docs/admin-referencia.html`. Preço é DADO (`plano_catalogo`; mudar = INSERIR versão
+**ADMIN + COBRANÇA (R105–R141, 02–08/12)** — lei `docs/admin-referencia-v4.html`. Preço é DADO (`plano_catalogo`; mudar = INSERIR versão
 por `mudarCatalogo`); salas guardadas por `exigirOwnerNaPagina`, rastro só por `gravarRastro`; NÓS emitimos (`faturas_plataforma` única por
 empresa+ciclo); ⛔ "PAGA" só por `pagarFatura`/`ativarPeloCheckout`/`cortesiaNaFatura`; resgate de cupom = `redeemCoupon`; ASAAS = SANDBOX.
 Integral: `arquitetura-modulos.md` § dieta 10/12.
+
+**ADMIN v4 — USUÁRIOS + MACHADO LGPD (R162–R163, 11/12)** — lei VIGENTE `docs/admin-referencia-v4.html`. Todo login mora na Sala 2 (#s2u,
+`lerUsuarios`); socorro = OPERADOR+OWNER, machado = só OWNER. Excluir usuário = UMA porta (`excluirUsuarioLGPD`, admin E `auth/me`):
+Asaas PRIMEIRO → transação do MAPA ÚNICO (`lib/admin/exclusao-lgpd/mapa.ts`, destino de CADA tabela) → rastro FORA da transação.
+⛔ Tabela nova sem destino no mapa = suíte vermelha (`exclusao-lgpd-mapa.test.ts`) — decidir o destino NO MESMO commit.
 
 **CONTAS A PAGAR (R88–R160)** — lei VIGENTE `docs/cap-referencia-v1-7.html` (v3: `docs/contas-referencia.html`). PAGAR = UMA porta
 (`pagarContas`: conta de saída obrigatória; banco = aguardando extrato, cofre = RECONCILED); juros/multa → filho `dif-<conta>`; a lista são os

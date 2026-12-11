@@ -1,4 +1,4 @@
-// ⭐ Semeia a ESCADA APROVADA no catálogo (Sprint Admin 1, 02/12/2026; lei docs/admin-referencia.html R105).
+// ⭐ Semeia a ESCADA APROVADA no catálogo (Sprint Admin 1, 02/12/2026; lei docs/admin-referencia-v4.html R105).
 //
 // Uso (prod, uma vez, depois da migration 20261202120000_catalogo_de_planos):
 //   cd /opt/conta-ia && npx tsx scripts/semear-catalogo-planos.ts

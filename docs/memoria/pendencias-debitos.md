@@ -246,9 +246,12 @@ Entra **depois** que o dono validar o cartão PF em prod (importar a fatura + ca
 - E-mail de cobrança · migração de assinaturas entre versões do catálogo · sala de alertas · home "R$49" — seguem fichados (fora do bloco).
 
 ## 📌 FICHADO NO MINI "GERENCIADOR MORRE" (08/12/2026)
-- **USUÁRIOS no admin novo (bloqueia a morte de /admin/clientes):** a Sala 2 precisa de (a) busca por nome/email de USUÁRIO,
-  inclusive os sem empresa (7/10 em prod), e (b) excluir usuário com cascata LGPD (`deleteUserCascade` + re-auth + confirmar
-  email + rastro). Quando existirem: /admin/clientes entra em `lib/admin/rotas-mortas.ts`, e a AdminSidebar, as 4 APIs
-  /api/admin/clientes/* e o link "Usuários (tela antiga)" morrem. ⚠️ O R95 da lei casa "excluir (OWNER)" com excluir
-  EMPRESA, e isso não é a mesma função.
-- Reset/trocar email na tela velha de clientes DUPLICAM o socorro da Sala 3, porque são portas paralelas. Morrem junto com a de cima.
+- ✅ (11/12, Admin v4 R162–R163) USUÁRIOS no admin novo + machado LGPD — /admin/clientes MORREU (308 → Sala 2). Caso: `sprints-historico.md` (11/12).
+- **610 transações ÓRFÃS em prod (medido 11/12, leitura):** sem conta, sem cartão, sem categoria/fornecedor/cliente/funcionário/centro
+  de custo/conta prevista — 609 DEBIT RECONCILED criadas 27/05–05/06 + 1 CREDIT PENDING de 09/10. Não pertencem a empresa nenhuma
+  (provável resíduo de exclusões antigas, quando a cascata não via as transações sem conta). Nenhuma escrita feita — decidir com o dono.
+- **Nomes de autoria em empresa que FICA (LGPD, borda):** quando o excluído é co-dono, colunas soltas de autoria (`criadoPorId`,
+  `conferidoPorNome` das stock_*) ficam na empresa do sócio — o id não resolve mais, mas o `*Nome` é snapshot. Prod hoje: 0 empresas
+  multi-dono. Tratar se/quando a 1ª aparecer (ANONIMIZA no mapa).
+- **Asaas: token de cartão sem revogação na API** (doc oficial 11/12) — só morre com o customer (DELETE /customers). O 404 de um 2º
+  DELETE não é documentado; a porta lê 404 como "já não existia".

@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>PAINEL DE ADMIN (plataforma) — referência v3 APROVADA</title>
+<title>PAINEL DE ADMIN (plataforma) — referência v4 APROVADA</title>
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
 PAINEL DE ADMIN — ARQUIVO-LEI (referência v2) · 08/12/2026
@@ -55,6 +55,63 @@ com carimbo pela porta única; rastro com filtros por ação · empresa ·
 gerenciador · período.
 v3 APROVADA pelo dono em 08/12 15:30 ("ok vamos fazer") — R141 completa
 + a varrida da prosa como lei de tela pro admin inteiro.
+
+═══ EMENDA v4 — SALA 2 GANHA OS USUÁRIOS E O MACHADO LGPD (11/12) ═══
+Base: DOSSIÊ SALA 2 de 11/12 15:07 (verbatim). Achados:
+  - 7 dos 10 usuários de prod NÃO têm empresa — a Sala 2 (R104, "o
+    admin vê empresas") não os alcança; busca de login e exclusão
+    só existem na tela antiga /admin/clientes (a última viva).
+  - A cascata de exclusão atual é FURADA: 3 FKs travam o delete
+    (recurring_schedules RESTRICT · category_restore_log NO ACTION
+    divergente do schema · pj_to_pf_bridges Restrict — 2 usuários
+    reais travariam HOJE); o perfil PF sobrevive ÓRFÃO com dados
+    pessoais; webhook_events guarda o payload completo do Asaas;
+    NENHUMA chamada de cancelamento/delete no Asaas; a página de
+    privacidade promete anonimização em 5 anos SEM código que
+    cumpra; a autoexclusão (auth/me) não grava rastro; o delete de
+    empresa grava o log dentro do que a própria cascata apaga.
+
+R162 — TODO LOGIN TEM CASA NA SALA 2.
+  ① A Sala 2 ganha a seção USUÁRIOS: TODOS os logins, com e sem
+    empresa. Busca nome/e-mail, paginação NO SERVIDOR (50), colunas
+    com os contadores da tela antiga (empresas · cupons · imports
+    OFX · agendamentos · cadastrado · status).
+  ② SOCORRO por linha — reset senha · trocar e-mail · encerrar
+    sessões — para OPERADOR e OWNER (como a antiga; a R104 segue
+    para o dia a dia: empresa é a vista principal, usuário é a
+    lista de socorro). TUDO passa a gravar por gravarRastro (as 3
+    rotas antigas gravavam direto).
+  ③ R95 da tela antiga (6 itens) atravessa inteiro; morta a
+    exceção, /admin/clientes vira 308 → Sala 2 (rotas-mortas) e o
+    item "Usuários (tela antiga)" some do mastro.
+
+R163 — O MACHADO LGPD (exclusão de verdade, com espelho e mapa).
+  ① O ESPELHO ANTES DO MACHADO: o ritual abre mostrando O QUE
+    MORRE (empresas onde é o único vínculo · transações, anexos e
+    tudo da árvore · perfil PF se ficar órfão · assinatura) e O
+    QUE FICA (faturas da plataforma — fiscal · o rastro do ato ·
+    gerenciador_audit_log), com contagens vivas.
+  ② A CHAVE: só OWNER + re-auth + digitar o e-mail + motivo.
+  ③ O MAPA ÚNICO: nasce lib/admin/exclusao-lgpd com o destino de
+    CADA tabela (cascade natural · delete explícito · anonimizar ·
+    reter com base legal) — inclusive as colunas soltas sem FK
+    (sessoes_entrar_como, suit_*, venda_diaria, stock_* …) e o
+    lado PF. GUARD ANTI-ESQUECIMENTO: tabela nova sem destino
+    declarado no mapa → teste vermelho. A exclusão nunca mais
+    fica para trás do schema.
+  ④ AS 3 FKs TRAVADAS SÃO CURADAS (migration aditiva de ON DELETE;
+    o NO ACTION divergente alinha com o schema); o perfil PF órfão
+    MORRE JUNTO; webhook_events é ANONIMIZADO (o payload vira
+    resumo sem dado pessoal) — a promessa da página de privacidade
+    passa a ser cumprida por código.
+  ⑤ ASAAS PRIMEIRO: conferir na doc oficial e implementar —
+    cancelar a assinatura e apagar o customer REMOTO antes do
+    delete local; token de cartão morre junto. Sem isso o ritual
+    não conclui (erro honesto).
+  ⑥ UMA PORTA SÓ: a autoexclusão (auth/me) passa pela MESMA
+    cascata curada E grava rastro próprio. O rastro do machado é
+    gravado FORA da transação que apaga (nunca mais suicida).
+v4 APROVADA pelo dono em 11/12/2026 15:12 ("vamos fazeer") — pente sem ressalvas: R162 + R163 valem como lei.
 
 R141 — CUPOM É PROMESSA CUMPRIDA (a Sala 8 + o casamento com a régua).
       ① A SALA (R95 — tudo da tela velha atravessa): lista com busca
@@ -543,6 +600,57 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
     </div>
   </div>
 
+  <div id="s2u">
+  <div class="secl">SALA 2 · USUÁRIOS — TODOS OS LOGINS (R162)</div>
+  <div class="card num">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+      <span class="pill p-ind" style="font-size:11px">10 usuários</span>
+      <span class="pill p-amb" style="font-size:11px">7 sem empresa ⚠</span>
+      <span class="pill p-gry" style="font-size:11px">4 c/ assinatura sem empresa</span>
+      <span class="pill p-ver" style="font-size:11px">3 com empresa</span>
+      <span style="flex:1"></span>
+      <span class="chip" style="border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:11px;font-weight:700;color:var(--ink3)">⌕ nome ou e-mail</span>
+      <span class="chip" style="border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:11px;font-weight:800">50/página · servidor</span>
+    </div>
+    <div class="ehead" style="display:grid;grid-template-columns:1.55fr .5fr .45fr .4fr .45fr .6fr .95fr 2.1fr;gap:10px;align-items:center"><span>USUÁRIO</span><span style="text-align:right">EMPRESAS</span><span style="text-align:right">CUPONS</span><span style="text-align:right">OFX</span><span style="text-align:right">AGEND.</span><span>CADASTRADO</span><span>STATUS</span><span style="text-align:right">SOCORRO</span></div>
+    <div class="erow" style="display:grid;grid-template-columns:1.55fr .5fr .45fr .4fr .45fr .6fr .95fr 2.1fr;gap:10px;align-items:center">
+      <span class="nm"><b>•••</b><span>•••@••• — o mock não expõe gente real (LGPD); a forma é esta</span></span>
+      <span class="num2">1</span><span class="num2">—</span><span class="num2">—</span><span class="num2">—</span>
+      <span class="num2">mai/26</span>
+      <span><span class="pill p-ver">Ativo</span></span>
+      <span style="display:flex;gap:6px;justify-content:flex-end;white-space:nowrap"><span class="b" style="white-space:nowrap">reset senha</span><span class="b" style="white-space:nowrap">trocar e-mail</span><span class="b" style="white-space:nowrap">encerrar sessões</span><span class="abt ros" style="padding:4px 10px;font-size:10.5px;white-space:nowrap">excluir</span></span>
+    </div>
+    <div class="erow" style="display:grid;grid-template-columns:1.55fr .5fr .45fr .4fr .45fr .6fr .95fr 2.1fr;gap:10px;align-items:center">
+      <span class="nm"><b>•••</b><span>•••@•••</span></span>
+      <span class="num2" style="color:var(--amb)">0 ⚠</span><span class="num2">—</span><span class="num2">—</span><span class="num2">—</span>
+      <span class="num2">set/26</span>
+      <span><span class="pill p-amb">sem empresa · tem assinatura</span></span>
+      <span style="display:flex;gap:6px;justify-content:flex-end;white-space:nowrap"><span class="b" style="white-space:nowrap">reset senha</span><span class="b" style="white-space:nowrap">trocar e-mail</span><span class="b" style="white-space:nowrap">encerrar sessões</span><span class="abt ros" style="padding:4px 10px;font-size:10.5px;white-space:nowrap">excluir</span></span>
+    </div>
+  </div>
+
+  <div class="card" style="border:1.5px solid rgba(190,18,60,.35);background:linear-gradient(135deg,#FFF7F9,#FDEFF4)">
+    <div style="display:flex;gap:9px;align-items:center;margin-bottom:9px"><span class="secl" style="margin:0;color:var(--ros)">EXCLUIR USUÁRIO — O RITUAL (R163)</span><span style="flex:1"></span><span class="pill p-ver" style="font-size:10.5px">mapa único + guard: tabela nova sem destino = teste vermelho ✓</span></div>
+    <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:12px;font-size:11.5px;font-weight:700">
+      <div style="background:#fff;border-radius:12px;padding:11px 13px;border:1px solid #F3CBD7">
+        <div class="kl" style="color:var(--ros)">① O ESPELHO · ANTES</div>
+        <div style="margin-top:6px">morre: empresas onde é o único vínculo · transações, anexos e a árvore · perfil PF se ficar órfão · assinatura (Asaas cancela e apaga o customer PRIMEIRO)</div>
+        <div style="margin-top:6px;color:#0B6B4C">fica: faturas da plataforma (fiscal) · o rastro do ato · gerenciador_audit_log · webhooks ANONIMIZADOS</div>
+      </div>
+      <div style="background:#fff;border-radius:12px;padding:11px 13px;border:1px solid #F3CBD7">
+        <div class="kl" style="color:var(--ros)">② A CHAVE</div>
+        <div style="margin-top:6px">só OWNER · re-auth · digitar o e-mail · motivo</div>
+        <div style="margin-top:6px;color:var(--ink3)">socorro (reset · e-mail · sessões) é OPERADOR+OWNER</div>
+      </div>
+      <div style="background:#fff;border-radius:12px;padding:11px 13px;border:1px solid #F3CBD7">
+        <div class="kl" style="color:var(--ros)">③ O MACHADO</div>
+        <div style="margin-top:6px"><span class="abt ros" style="padding:6px 12px">excluir permanentemente</span></div>
+        <div style="margin-top:8px;color:var(--ink3)">rastro gravado FORA da transação · autoexclusão (auth/me) usa a MESMA porta, com rastro</div>
+      </div>
+    </div>
+  </div>
+
+  </div>
   <!-- FICHA -->
   <div class="secl">SALA 3 — A FICHA DA EMPRESA (R107 · R108)</div>
   <div class="fgrid">
@@ -1047,6 +1155,44 @@ function rodaPinos(){
     && R141.rastroPorGravarRastro && R141.resgatesPreservadosPorSnapshot
     && R141.menu.cuponsAbreSala8 && R141.menu.atalhoCatalogoMorre
     && R141.menu.linkGerenciadorMorre.includes('10/12'));
+
+
+ /* EMENDA v4 — Sala 2: usuários + machado LGPD */
+ const DOSSIE_S2 = {users:10, semEmpresa:7, comEmpresa:3, subsSemEmpresa:4,
+  coortes:{mai:4,jun:2,jul:1,ago:1,set:2}, travariamHoje:2,
+  fksQueTravam:['recurring_schedules.createdById RESTRICT','category_restore_log NO ACTION (diverge do schema)','pj_to_pf_bridges.createdById Restrict'],
+  perfilPF:{comPerfil:4, perfis:4, orfaosHoje:0}, asaasSemDelete:true, privacidadePrometeSemCodigo:true};
+ const R162 = {todosOsLogins:true, buscaNomeEmail:true, paginacaoServidor:50,
+  contadores:['empresas','cupons','imports OFX','agendamentos'],
+  socorroOperador:['reset senha','trocar e-mail','encerrar sessões'], machadoSoOwner:true,
+  tudoPorGravarRastro:true, r95DaTelaAntiga:6, mockNaoExpoeGenteReal:true};
+ const R163 = {espelhoAntes:true, chave:'OWNER + re-auth + e-mail digitado + motivo',
+  mapaUnico:'destino de CADA tabela: cascade · delete explícito · anonimiza · retém',
+  guardAntiEsquecimento:'tabela nova sem destino no mapa → teste vermelho',
+  fksCuradas:3, noActionAlinhado:true, perfilPFMorreSeOrfao:true, webhookAnonimizado:true,
+  retem:['faturas_plataforma (fiscal)','rastro do ato','gerenciador_audit_log'],
+  asaasPrimeiro:'doc oficial: cancelar assinatura + apagar customer ANTES do local; sem isso o ritual não conclui',
+  autoexclusaoMesmaPorta:'auth/me usa a mesma cascata E grava rastro',
+  rastroForaDaTransacao:true, telaAntigaMorre:'/admin/clientes → 308 → Sala 2'};
+
+ ok('P25 R162 todo login tem casa: 7 sem empresa + 3 com = 10 (coortes mai 4 · jun 2 · jul 1 · ago 1 · set 2 somam 10); busca nome/e-mail + paginação no servidor (50) + 4 contadores da tela antiga; socorro (3 ações) para OPERADOR; machado só OWNER; tudo por gravarRastro; R95 da antiga = 6 itens; o mock não expõe gente real',
+  DOSSIE_S2.semEmpresa+DOSSIE_S2.comEmpresa===DOSSIE_S2.users
+  && Object.values(DOSSIE_S2.coortes).reduce((a,b)=>a+b,0)===DOSSIE_S2.users
+  && R162.todosOsLogins && R162.buscaNomeEmail && R162.paginacaoServidor===50
+  && R162.contadores.length===4 && R162.socorroOperador.length===3
+  && R162.machadoSoOwner && R162.tudoPorGravarRastro && R162.r95DaTelaAntiga===6
+  && R162.mockNaoExpoeGenteReal);
+
+ ok('P26 R163 o machado de verdade: espelho antes · chave OWNER+re-auth+e-mail+motivo · MAPA ÚNICO com guard anti-esquecimento · as 3 FKs que travam HOJE (2 usuários reais travariam) curadas por migration aditiva + NO ACTION alinhado · perfil PF órfão morre junto · webhook anonimizado (a promessa da privacidade vira código) · Asaas PRIMEIRO (cancelar + apagar remoto, senão o ritual não conclui)',
+  R163.espelhoAntes && R163.chave.includes('re-auth') && R163.mapaUnico.includes('CADA tabela')
+  && R163.guardAntiEsquecimento.includes('teste vermelho')
+  && R163.fksCuradas===DOSSIE_S2.fksQueTravam.length && DOSSIE_S2.travariamHoje===2
+  && R163.noActionAlinhado && R163.perfilPFMorreSeOrfao && R163.webhookAnonimizado
+  && DOSSIE_S2.privacidadePrometeSemCodigo && R163.asaasPrimeiro.includes('ANTES'));
+
+ ok('P27 uma porta só e a morte da tela antiga: autoexclusão (auth/me) na MESMA cascata com rastro · rastro gravado FORA da transação (nunca mais suicida) · 3 retenções com base legal declaradas · /admin/clientes vira 308 → Sala 2 e sai do mastro',
+  R163.autoexclusaoMesmaPorta.includes('mesma cascata') && R163.rastroForaDaTransacao
+  && R163.retem.length===3 && R163.telaAntigaMorre.includes('308'));
 
  const falhas=P.filter(p=>p.startsWith('✗'));
  return P.join('\n')+'\n'+(falhas.length?'✗ '+falhas.length+' PINO(S) FALHARAM':'PINOS OK — '+P.length+'/'+P.length);

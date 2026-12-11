@@ -1,7 +1,7 @@
 // ⛔ O GERENCIADOR ANTIGO MORREU (mini de 08/12/2026 — o dono dispensou a convivência até quinta).
 // Executa o PROXY DE VERDADE (REGRA 3): o endereço velho, anônimo OU logado, cai na casa nova por redirect
 // PERMANENTE — e o caso NEGATIVO (REGRA 6): o app do cliente tem `/dashboard` e `/clientes` próprios, que
-// NUNCA podem ser engolidos; `/admin/clientes` segue VIVO (casa única de achar/excluir usuário — fichado).
+// NUNCA podem ser engolidos. R162③ (11/12): `/admin/clientes` também MORREU → 308 → Sala 2 (usuários em #s2u).
 
 import { describe, it, expect, beforeAll } from 'vitest'
 import { existsSync } from 'node:fs'
@@ -61,13 +61,16 @@ describe('⛔ o que NÃO pode ser engolido', () => {
   it('app do cliente: /admin/dashboard continua 404 (o admin não existe fora do host dele)', async () => {
     expect((await pedir(APP, '/admin/dashboard', true)).status).toBe(404)
   })
-  it('/admin/clientes (e o atalho /clientes do admin) segue VIVO — casa única de achar/excluir usuário', async () => {
+  it('R162③ — /admin/clientes (e o atalho /clientes do admin) MORREU: 308 → Sala 2, e a tela saiu do repo', async () => {
     for (const c of ['/admin/clientes', '/clientes', '/admin/clientes/u1']) {
       const r = await pedir(ADMIN, c, true)
-      expect(r.status).not.toBe(308)
-      expect(destinoDaRotaMorta(c.startsWith('/admin') ? c : `/admin${c}`)).toBeNull()
+      expect(r.status).toBe(308)
+      expect(new URL(r.headers.get('location')!).pathname).toBe('/admin/empresas')
     }
-    expect(existsSync(join(process.cwd(), 'app/admin/clientes/page.tsx'))).toBe(true)
+    expect(destinoDaRotaMorta('/admin/clientesX')).toBeNull() // primo de nome não casa
+    expect(existsSync(join(process.cwd(), 'app/admin/clientes/page.tsx'))).toBe(false)
+    expect(existsSync(join(process.cwd(), 'app/api/admin/clientes/route.ts'))).toBe(false)
+    expect(existsSync(join(process.cwd(), 'app/admin/components/admin-sidebar.tsx'))).toBe(false)
   })
   it('a Sala 8 e os primos de nome não casam com o prefixo morto', () => {
     for (const c of ['/admin/sala-de-cupons', '/admin/cuponsX', '/admin/dashboards', '/admin/visao']) {

@@ -1,4 +1,4 @@
-// ⭐⭐ R109 — O RASTRO DE PLATAFORMA TEM UMA PORTA (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia.html).
+// ⭐⭐ R109 — O RASTRO DE PLATAFORMA TEM UMA PORTA (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia-v4.html).
 //
 // "TODA ação admin grava ANTES de responder (mata o fire-and-forget do void prisma…)". Esta é a porta:
 //   - é `async` e o chamador AWAITA — se o rastro não grava, a ação não responde sucesso (lança);

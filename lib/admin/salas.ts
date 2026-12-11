@@ -1,4 +1,4 @@
-// ⭐⭐ SALAS 1 E 2 — OS NÚMEROS VERDADEIROS E A LISTA-MÃE (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia.html
+// ⭐⭐ SALAS 1 E 2 — OS NÚMEROS VERDADEIROS E A LISTA-MÃE (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia-v4.html
 // P1–P3 · R104). Tudo é CALCULADO DO BANCO nesta leitura — zero número decorativo — e cada número carrega a
 // RÉGUA que o produziu (o ⓘ da tela lê `regua`, nunca um texto escrito à parte).
 //

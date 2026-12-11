@@ -1,6 +1,6 @@
 // Sprint Landing Page (30/05/2026) — o TEXTO de venda dos planos CAIXAOS.
 //
-// ⛔⛔ SEM PREÇO, SEM LIMITE, SEM IA AQUI (Sprint Admin 1, 02/12/2026 — lei docs/admin-referencia.html
+// ⛔⛔ SEM PREÇO, SEM LIMITE, SEM IA AQUI (Sprint Admin 1, 02/12/2026 — lei docs/admin-referencia-v4.html
 // R105: "as 3 tabelas de preço conflitantes do código MORREM"). Este arquivo tinha 29,99/89,99/
 // 149,99/349,99 cravados; `lib/subscription/access.ts` repetia os limites num switch; o CLAUDE.md
 // dizia outra escada. Agora:

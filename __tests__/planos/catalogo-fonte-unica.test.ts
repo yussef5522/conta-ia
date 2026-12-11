@@ -1,6 +1,6 @@
 // ⭐⭐ R105 — O CATÁLOGO É DADO, FONTE ÚNICA, COM GRANDFATHERING (Sprint Admin 1, 02/12/2026).
 //
-// Lei: docs/admin-referencia.html (pinos P4 · P5 · P6). Banco de teste real.
+// Lei: docs/admin-referencia-v4.html (pinos P4 · P5 · P6). Banco de teste real.
 //   1. a escada do seed É a da lei (o guard ABRE o arquivo-lei e compara por VALOR)
 //   2. o seed é idempotente
 //   3. vigência: a versão vigente é a de maior validFrom <= agora
@@ -43,7 +43,7 @@ afterAll(async () => {
 
 // ───────────────────────────────────────────────────────────────────────────────────────────────
 describe('1 · a escada do seed É a da lei (arquivo-lei aberto, comparação por valor)', () => {
-  const html = readFileSync(path.join(RAIZ, 'docs/admin-referencia.html'), 'utf8')
+  const html = readFileSync(path.join(RAIZ, 'docs/admin-referencia-v4.html'), 'utf8')
   const ini = html.indexOf('const CATALOGO = {')
   const fim = html.indexOf(']};', ini) + 3
   const lei = vm.runInNewContext(`(${html.slice(ini + 'const CATALOGO = '.length, fim - 1)})`) as {

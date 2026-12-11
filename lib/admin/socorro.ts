@@ -1,4 +1,4 @@
-// ⭐⭐ R108 — SOCORRO COM CRACHÁ (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia.html, pino P11).
+// ⭐⭐ R108 — SOCORRO COM CRACHÁ (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia-v4.html, pino P11).
 //
 // As 4 ferramentas da ficha, cada uma com rastro na MESMA transação da mudança (R109):
 //   1. ENTRAR COMO — sessão de 30 min COMO o usuário (o poder é o dele; nunca o do admin). O admin

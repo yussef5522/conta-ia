@@ -1,13 +1,17 @@
 // GET /api/auth/me — sessão atual
 // DELETE /api/auth/me — exclui própria conta (autoatendimento)
 //   Sprint Gestão de Conta (31/05/2026)
+//   ⭐⭐ R163⑥ (Admin v4, 11/12/2026): UMA PORTA SÓ — a autoexclusão passa pela MESMA porta do machado do admin
+//   (lib/admin/exclusao-lgpd: mesmo mapa, Asaas primeiro, rastro de intenção e conclusão FORA da transação).
+//   Antes apagava sem rastro nenhum.
 
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import bcrypt from 'bcryptjs'
 import { getAuthUser, COOKIE_NAME } from '@/lib/auth'
 import { prisma } from '@/lib/db'
-import { deleteUserCascade } from '@/lib/admin-clientes/delete-user-cascade'
+import { excluirUsuarioLGPD } from '@/lib/admin/exclusao-lgpd/porta'
+import { origemDoPedido } from '@/lib/admin/rastro'
 
 export async function GET(request: NextRequest) {
   const user = await getAuthUser(request)
@@ -78,10 +82,19 @@ export async function DELETE(request: NextRequest) {
     )
   }
 
-  // Cascade atomic — REUSO da mesma função testada da Parte A.
-  await prisma.$transaction(async (tx) => {
-    await deleteUserCascade(tx, user.id)
-  })
+  // a porta única: Asaas primeiro → transação do mapa → rastro (gerenciadorId null = o próprio titular)
+  let r: Awaited<ReturnType<typeof excluirUsuarioLGPD>>
+  try {
+    r = await excluirUsuarioLGPD(prisma, {
+      userId: user.id,
+      quem: { tipo: 'AUTOEXCLUSAO', gerenciadorId: null, origem: origemDoPedido(request) },
+      motivo: 'autoexclusão pelo titular (Minha conta)',
+    })
+  } catch {
+    console.error('[auth/me] falha inesperada na autoexclusão (detalhe omitido)')
+    return NextResponse.json({ erro: 'Falha inesperada — sua conta NÃO foi excluída. Tente de novo.' }, { status: 500 })
+  }
+  if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status })
 
   // Limpa cookie de auth + responde sucesso
   const response = NextResponse.json({ success: true })

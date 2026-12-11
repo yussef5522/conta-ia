@@ -1,4 +1,4 @@
-// ⭐⭐ R140 — A RÉGUA É DO DONO (Sprint Admin v2, 08/12/2026; lei docs/admin-referencia.html v2).
+// ⭐⭐ R140 — A RÉGUA É DO DONO (Sprint Admin v2, 08/12/2026; lei docs/admin-referencia-v4.html v2).
 // Os dias de retry e o dia da suspensão são DADO com vigência (tabela regua_da_cobranca), editável no Catálogo.
 // ⛔ Mudar = INSERIR versão nova (nunca UPDATE). ⛔ NUNCA retroativo: a fatura COPIA a régua vigente quando nasce
 // (`faturas_plataforma.diasRetry/diaSuspensao`) e segue nela. Sem versão no banco → o PADRÃO (1,3,7 · 15) declarado.

@@ -1,4 +1,4 @@
-// ⭐⭐ R105 — GRANDFATHERING DE NASCENÇA (Sprint Admin 1, 02/12/2026; lei docs/admin-referencia.html).
+// ⭐⭐ R105 — GRANDFATHERING DE NASCENÇA (Sprint Admin 1, 02/12/2026; lei docs/admin-referencia-v4.html).
 //
 // "Mudança NUNCA é retroativa: vale do próximo ciclo e só pra assinatura nova; quem assina mantém o
 // preço até o dono migrar com aviso e data." Duas regras puras, uma porta cada:

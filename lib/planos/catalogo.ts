@@ -1,6 +1,6 @@
 // ⭐⭐ LEITURA DO CATÁLOGO — a fonte única de preço/limite/IA (Sprint Admin 1, 02/12/2026).
 //
-// Lei: docs/admin-referencia.html R105 — PREÇO É DADO COM VIGÊNCIA. A versão vigente de um plano é
+// Lei: docs/admin-referencia-v4.html R105 — PREÇO É DADO COM VIGÊNCIA. A versão vigente de um plano é
 // a linha de `plano_catalogo` com o MAIOR `validFrom` <= agora e `ativo`.
 //
 // ⛔ Catálogo vazio/sem versão vigente NÃO vira preço default: o plano simplesmente não está à

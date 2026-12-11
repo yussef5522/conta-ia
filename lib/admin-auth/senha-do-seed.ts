@@ -1,6 +1,6 @@
 // ⛔⛔ CURA DE FERRO — SENHA DE SEED NUNCA MORA NO CÓDIGO (Sprint Admin 1, 02/12/2026).
 //
-// Lei: docs/admin-referencia.html ("CURAS DE FERRO": senha-seed do gerenciador FORA do código).
+// Lei: docs/admin-referencia-v4.html ("CURAS DE FERRO": senha-seed do gerenciador FORA do código).
 //
 // O CASO: `scripts/seed-gerenciador.ts` tinha a senha inicial do painel de admin cravada numa
 // constante — e um doc de sprint a repetia. Quem lesse o repo entrava no painel da plataforma.

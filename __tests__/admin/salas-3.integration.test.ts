@@ -105,8 +105,23 @@ describe('⛔ toda página de sala chama a guarda (o proxy não protege — cica
     const nomes = salas.map((p) => path.relative('app/admin', path.relative(process.cwd(), p)))
     for (const x of ['visao/page.tsx', 'empresas/page.tsx', 'catalogo/page.tsx', 'cobranca/page.tsx']) expect(nomes).toContain(x)
   })
-  test.each(salas.map((p) => [path.relative(process.cwd(), p)]))('%s chama exigirOwnerNaPagina e recusa sem dono', (p) => {
+  // R162② (Admin v4, 11/12): a Sala 2 é a ÚNICA sala que o OPERADOR abre — só pela seção de usuários (socorro).
+  // Exceção NOMEADA e mais estrita: a guarda de gerenciador + recusa, e as EMPRESAS só leem/desenham com ehOwner.
+  const SALA_DO_OPERADOR = path.join('app', 'admin', 'empresas', 'page.tsx')
+  test.each(salas.filter((p) => path.relative(process.cwd(), p) !== SALA_DO_OPERADOR).map((p) => [path.relative(process.cwd(), p)]))('%s chama exigirOwnerNaPagina e recusa sem dono', (p) => {
     const t = semComentario(readFileSync(p, 'utf8'))
     expect(t).toMatch(/const dono = await exigirOwnerNaPagina\(\)\s*\n\s*if \(!dono\) return/)
+  })
+  test('a Sala 2 (exceção do OPERADOR): guarda de gerenciador + recusa · empresas e sem-dona SÓ com ehOwner · machado só com ehOwner', () => {
+    const t = semComentario(readFileSync(path.join(process.cwd(), SALA_DO_OPERADOR), 'utf8'))
+    expect(t).toMatch(/const g = await exigirGerenciadorNaPagina\(\)\s*\n\s*if \(!g\) return/)
+    expect(t).toMatch(/const ehOwner = g\.papel === 'OWNER'/)
+    expect(t).toMatch(/ehOwner \? lerEmpresas\(prisma\) : Promise\.resolve\(\[\]\)/)
+    expect(t).toMatch(/ehOwner \? lerSemDona\(prisma\) : Promise\.resolve\(\[\]\)/)
+    expect(t).toMatch(/\{ehOwner && \(\s*<>[\s\S]*?<ListaDeEmpresas/)
+    expect(t).toMatch(/<SecaoDeUsuarios dados=\{usuarios\} ehOwner=\{ehOwner\} \/>/)
+    const u = semComentario(readFileSync(path.join(process.cwd(), 'app/admin/empresas/usuarios.tsx'), 'utf8'))
+    expect(u).toMatch(/\{ehOwner && <button[^\n]*data-testid="excluir-usuario"/)
+    expect(u).toMatch(/\{f === 'excluir' && ehOwner && <RitualDoMachado/)
   })
 })

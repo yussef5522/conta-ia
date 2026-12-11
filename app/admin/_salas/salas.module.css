@@ -1,4 +1,4 @@
-/* ⭐ AS SALAS DO ADMIN — pele da lei docs/admin-referencia.html (v1 APROVADA 02/12).
+/* ⭐ AS SALAS DO ADMIN — pele da lei docs/admin-referencia-v4.html (v1 APROVADA 02/12).
    Tokens copiados POR VALOR da lei; o guard (__tests__/admin/salas-lei.test.ts) abre a lei e confere.
    Língua clara da casa + crachá escuro de cockpit. Celular: tudo empilha abaixo de 760px. */
 
@@ -281,3 +281,18 @@
   .crow .fact { grid-column: 1 / -1; text-align: left; }
 }
 @media (max-width: 760px) { .cupbar .busca { min-width: 0; width: 100%; } .fld { width: 100%; } .fld .inp { width: 100%; } }
+
+/* R162 — SALA 2 · USUÁRIOS (#s2u da lei v4): as colunas do mock, verbatim */
+.uhead, .ulin { display: grid; grid-template-columns: 1.55fr .5fr .45fr .4fr .45fr .6fr .95fr 2.1fr; gap: 10px; align-items: center; }
+.uhead { font-size: 10.5px; font-weight: 800; letter-spacing: .08em; color: var(--ink3); padding: 4px 12px 8px; border-bottom: 1px solid var(--line); }
+.ulin { padding: 11px 12px; border-bottom: 1px solid var(--line); border-radius: 12px; }
+.ulin .ac { flex-wrap: wrap; }
+.upag { display: flex; gap: 10px; align-items: center; justify-content: flex-end; padding: 10px 12px 0; font-size: 12px; color: var(--ink3); }
+.espelho { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.espelho ul { margin: 4px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.55; }
+@media (max-width: 1100px) {
+  .uhead { display: none; }
+  .ulin { grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+  .ulin .nm, .ulin .ac { grid-column: 1 / -1; }
+  .espelho { grid-template-columns: 1fr; }
+}

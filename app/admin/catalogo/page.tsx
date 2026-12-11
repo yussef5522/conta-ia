@@ -1,4 +1,4 @@
-// ⭐⭐ SALA 4 — CATÁLOGO (Sprint Admin 3, 07/12/2026; lei docs/admin-referencia.html R105).
+// ⭐⭐ SALA 4 — CATÁLOGO (Sprint Admin 3, 07/12/2026; lei docs/admin-referencia-v4.html R105).
 // O preço é DADO: edita aqui, no próprio cartão. Salvar = versão nova com vigência; assinatura existente
 // guarda o contratado e não muda. Antes de salvar, o impacto (N assinaturas no plano) fica na cara.
 import { prisma } from '@/lib/db'

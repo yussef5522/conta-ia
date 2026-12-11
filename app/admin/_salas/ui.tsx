@@ -15,7 +15,7 @@ const SALAS: Array<{ href: string | null; rotulo: string; breve?: string }> = [
   { href: '/admin/visao#saude', rotulo: 'Saúde' },
 ]
 
-export function Cockpit({ ativa, dono, children }: { ativa: 'Visão' | 'Empresas' | 'Cobrança' | 'Catálogo' | 'Cupons'; dono: string; children: React.ReactNode }) {
+export function Cockpit({ ativa, dono, papel = 'OWNER', children }: { ativa: 'Visão' | 'Empresas' | 'Cobrança' | 'Catálogo' | 'Cupons'; dono: string; papel?: 'OWNER' | 'OPERADOR'; children: React.ReactNode }) {
   return (
     <div className={s.raiz}>
       <div className={s.cock}>
@@ -32,7 +32,8 @@ export function Cockpit({ ativa, dono, children }: { ativa: 'Visão' | 'Empresas
           )}
         </nav>
         <span className={s.who}>
-          logado: <b>{dono} · OWNER</b> · <Link href="/admin/clientes" className={s.velho}>Usuários (tela antiga)</Link>
+          {/* R162③ (11/12): a tela antiga de usuários morreu — todo login mora na Sala 2 (#s2u) */}
+          logado: <b>{dono} · {papel}</b> · <Link href="/admin/empresas#s2u" className={s.velho}>Usuários</Link>
         </span>
       </div>
       <div className={s.inner}>{children}</div>
