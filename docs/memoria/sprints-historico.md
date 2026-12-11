@@ -7031,3 +7031,21 @@ presente, 4 colunas, 0 preenchidas; foto antes × depois IDÊNTICA: entrada da D
 **Clique do dono:** smoke PC + celular — fornecedor busca/cria/limpa; atalho preenche; já paguei no cofre; rateio; parcelada; repete; nota lado a lado;
 "abrir a existente →". Fichados: backfill de fornecedor nas 256 antigas (trabalho do dono); projeção por conta prevista; o comentário de create.ts
 sobre o duplicar foi corrigido (duplicar NÃO passa pelo create).
+
+## ADMIN v4 — R162 TODO LOGIN NA SALA 2 + R163 MACHADO LGPD (11/12/2026 ~15h→15h45) · commit 025cc486 · build kcderpE6J5Ax3I1mvWAoO
+Lei `docs/admin-referencia-v4.html` (título "v4 APROVADA", PINOS 27/27; a v3 saiu do diretório, fica no git). Base: DOSSIÊ SALA 2 (11/12 15h07).
+- **R162:** seção USUÁRIOS na Sala 2 (`#s2u`, `lib/admin/usuarios.ts`): todos os logins, pills reais, busca nome/e-mail e paginação no
+  servidor (`?uq=&up=`, 50), 4 contadores por `_count`. Socorro (reset · e-mail · sessões) = OPERADOR+OWNER pela rota única do socorro
+  (`exigirGerenciador`); ENTRAR COMO segue OWNER. O OPERADOR abre a Sala 2 SÓ pela seção de usuários (exceção nomeada no guard de páginas).
+- **R163:** porta única `excluirUsuarioLGPD` (admin + `auth/me`): rastro de intenção → Asaas PRIMEIRO (`lib/asaas/remover.ts`, DELETE
+  /subscriptions e /customers; 404 = já não existia; token de cartão SEM revogação na API) → UMA transação do MAPA ÚNICO
+  (`lib/admin/exclusao-lgpd/mapa.ts`, 218 tabelas: 60 CASCADE · 138 DELETE · 3 ANONIMIZA · 3 RETEM · 14 PLATAFORMA) → rastro de conclusão FORA.
+  Guard `exclusao-lgpd-mapa.test.ts`: tabela sem destino (schema OU SQL cru das migrations) = vermelho; CASCADE só por FK OBRIGATÓRIA.
+- **Achado do mapa:** `transactions` cai na cascata por `bankAccountId` OPCIONAL — a pagar/cartão sem conta escapava órfã. A porta apaga
+  as sem conta pelas relações da empresa. Em prod já há **610 órfãs** (pendência, sem escrita).
+- **Migration `20261211180000_admin_v4_machado_lgpd`:** as 3 FKs que travavam viram CASCADE (prod antes `a/r/r` → depois `c/c/c`, lido do
+  `pg_constraint`); 218 → 218 tabelas. Dumps: `pre-admin-v4-20261211-153817.dump` (19.204.993 B) · `pos-admin-v4-20261211-154308.dump` (19.205.116 B).
+- **Provas:** suíte 1153 arquivos · 15.173 verdes · 0 vermelhos · TS 0 (build, teto 3072). REGRA 11: guard do mapa (3 defeitos), P4 (FK
+  Restrict de volta), exceção da Sala 2 — todos vermelhos com o defeito, verdes restaurados (md5). Gate 5/5 `EXIT=0`. Smoke: `/admin/clientes`
+  → 308 → `/admin/empresas`; pills por SQL = 10 · 7 · 4 · 3. **ZERO exclusão em prod** (foto com IDs antes/depois: só as 3 FKs mudaram).
+- ⚠️ A tela (seção USUÁRIOS e ritual) só se vê logado no admin — o clique de conferência é do dono (REGRA 2).
