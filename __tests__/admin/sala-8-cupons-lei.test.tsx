@@ -1,4 +1,4 @@
-// ⭐⭐ SALA 8 — CUPONS contra a lei v3 (Sprint Admin v3, 08/12/2026; docs/admin-referencia-v4.html R141).
+// ⭐⭐ SALA 8 — CUPONS contra a lei v3 (Sprint Admin v3, 08/12/2026; docs/admin-referencia-v5.html R141).
 // P-1 o checklist R95 da tela velha, item a item, LIDO DA LEI (TELA_VELHA_CUPONS: lista 5 · criar 8 · ações 3 ·
 // detalhe 2) + o que ela não tinha (duração · plano · editar · expirado calculado · confirmação inline), cada item
 // conferido no HTML RENDERIZADO da sala, no estado em que aparece.
@@ -16,7 +16,7 @@ import { Cockpit } from '@/app/admin/_salas/ui'
 import type { SalaDeCupons, CupomNaSala } from '@/lib/coupons/sala'
 
 const R = process.cwd()
-const LEI = readFileSync(join(R, 'docs/admin-referencia-v4.html'), 'utf8')
+const LEI = readFileSync(join(R, 'docs/admin-referencia-v5.html'), 'utf8')
 const lista = (nome: string, campo: string): string[] => {
   const bloco = LEI.split('<script>').pop()!.match(new RegExp(`const ${nome} = \\{([\\s\\S]*?)\\};`))![1]
   return JSON.parse(bloco.match(new RegExp(`${campo}:(\\[[^\\]]*\\])`))![1].replace(/'/g, '"'))

@@ -50,6 +50,7 @@ model User {
   userCompanyRoles           UserCompanyRole[]
   auditLogs                  AuditLog[]
   sentInvites                CompanyInvite[]           @relation("InvitedBy")
+  convitesAceitos            CompanyInvite[]           @relation("InviteAcceptedBy")
   // Fase 3 Etapa 3 — Camada 3 do pipeline IA Contadora
   aiUsageLogs                AiUsageLog[]
   // Sprint 5.0.4.0c1 — Insights narrativos Sonnet 4.6
@@ -400,18 +401,18 @@ model BusinessCreditCard {
 }
 
 model Transaction {
-  id            String   @id @default(cuid())
+  id               String   @id @default(cuid())
   // Sprint 4.0.1.a — bankAccountId nullable pra PAYABLE/RECEIVABLE criados sem
   // conta definida (user nem sabe ainda de qual conta vai pagar a luz).
   // Setado na efetivação manual OU conciliação OFX.
-  bankAccountId String?
-  categoryId    String?
+  bankAccountId    String?
+  categoryId       String?
   // ⭐ R159 (10/12/2026, lei docs/cap-referencia-v1-5.html) — O MEIO DA CONTA: como VAMOS pagar.
   // boleto | pix | dinheiro | cartao | null (null = "sem meio", NUNCA default inventado). Só o DONO grava
   // (gesto na tela) ou a regra que ELE ligou — `meioRegraId` é o rastro dessa regra. O REALIZADO (paga no
   // caixa = dinheiro) é derivado na LEITURA (`meioDaLinha`), nunca gravado.
-  meioPlanejado String?
-  meioRegraId   String?
+  meioPlanejado    String?
+  meioRegraId      String?
   // ⭐ R161 (11/12/2026, lei docs/criar-referencia-v1-2.html) — A PORTA RÁPIDA.
   // categoriaRegraId: rastro simétrico ao meio (⑨) — a categoria que a REGRA do fornecedor preencheu.
   // contaPrevistaId: a conta de saída PREVISTA (④) — decisão do dono 11/12: coluna própria, porque
@@ -421,22 +422,22 @@ model Transaction {
   contaPrevistaId  String?
   numeroNota       String?
   grupoDaNota      String?
-  date          DateTime
-  description   String
-  amount        Float
+  date             DateTime
+  description      String
+  amount           Float
   // CREDIT = entrada de dinheiro, DEBIT = saída, TRANSFER = par de transferência interna (Sprint 0.5)
-  type          String
+  type             String
   // PENDING | RECONCILED | IGNORED
-  status        String   @default("PENDING")
+  status           String   @default("PENDING")
   // MANUAL | OFX | PLUGGY
-  origin        String   @default("MANUAL")
+  origin           String   @default("MANUAL")
   // ID original da transação na fonte (OFX FITID ou Pluggy ID) — preservado para auditoria.
   // Não é mais usado como chave de deduplicação porque alguns bancos (ex: Banrisul) reusam
   // FITIDs entre transações distintas. Ver lib/ofx/dedup.ts.
-  externalId    String?
+  externalId       String?
   // Chave interna de deduplicação. Para OFX é sha256(fitid + data + valor + memo).
   // Pluggy ainda não preenche este campo (NULLs não conflitam com a unique).
-  dedupHash     String?
+  dedupHash        String?
 
   // ─── Contraparte (favorecido/pagador) — Sprint Contraparte PIX (31/07/2026) ───
   // ⚠️ LGPD: counterpartyName/counterpartyDocument são DADO PESSOAL de terceiro.
@@ -988,13 +989,13 @@ model RecurringSchedule {
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
-  createdById String
+  createdById String? // R164⑤ (v5, 11/12): autoria anônima quando o autor é excluído — o agendamento é DA EMPRESA
 
   company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
   supplier     Supplier?     @relation(fields: [supplierId], references: [id])
   customer     Customer?     @relation(fields: [customerId], references: [id])
   category     Category?     @relation(fields: [categoryId], references: [id])
-  createdBy    User          @relation(fields: [createdById], references: [id], onDelete: Cascade) // R163④ (11/12): morre junto do usuário (era RESTRICT — travava a exclusão)
+  createdBy    User?         @relation(fields: [createdById], references: [id], onDelete: SetNull) // R164⑤ (v5): SET NULL — morre só pela FK da EMPRESA
   transactions Transaction[]
 
   @@index([companyId, active])
@@ -1181,26 +1182,29 @@ model AuditLog {
 // Email do convite precisa bater com email da conta no momento de aceitar.
 // acceptedAt null = pendente; preenchido = aceito (não pode ser cancelado).
 model CompanyInvite {
-  id          String    @id @default(cuid())
-  companyId   String
+  id           String    @id @default(cuid())
+  companyId    String
   // Email do convidado (case-insensitive — sempre lowercase no banco)
-  email       String
+  email        String
   // Role que o convidado terá ao aceitar
-  roleId      String
+  roleId       String
   // Token único pro link público
-  token       String    @unique
+  token        String    @unique
   // Quando o convite expira (now + 7 dias)
-  expiresAt   DateTime
+  expiresAt    DateTime
   // null = pendente; data preenchida = aceito (snapshot pra audit)
-  acceptedAt  DateTime?
+  acceptedAt   DateTime?
+  // R164⑨ (v5, 11/12): QUEM aceitou — nunca mais convite fantasma (06/09: aceito sem usuário correspondente)
+  acceptedById String?
   // Quem convidou (resiliente: cascade ao deletar user — ver Restrict em roleId pra evitar perda de role)
-  invitedById String
-  createdAt   DateTime  @default(now())
+  invitedById  String
+  createdAt    DateTime  @default(now())
 
-  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  company    Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
   // Restrict: não permite excluir Role com convites apontando.
-  role      Role    @relation(fields: [roleId], references: [id], onDelete: Restrict)
-  invitedBy User    @relation("InvitedBy", fields: [invitedById], references: [id], onDelete: Cascade)
+  role       Role    @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  invitedBy  User    @relation("InvitedBy", fields: [invitedById], references: [id], onDelete: Cascade)
+  acceptedBy User?   @relation("InviteAcceptedBy", fields: [acceptedById], references: [id], onDelete: SetNull)
 
   @@index([companyId])
   @@index([token])
@@ -1215,7 +1219,7 @@ model CompanyInvite {
 model CategoryRestoreLog {
   id            String   @id @default(cuid())
   companyId     String
-  userId        String
+  userId        String? // R164⑤ (v5, 11/12): autoria anônima — o registro é DA EMPRESA
   timestamp     DateTime @default(now())
   // Counts agregados pra exibição rápida no histórico
   revertedCount Int      @default(0)
@@ -1225,7 +1229,7 @@ model CategoryRestoreLog {
   details       String
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade) // R163④ (11/12): era NO ACTION no banco (divergente) — alinhado
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull) // R164⑤ (v5): SET NULL — morre só pela FK da EMPRESA
 
   @@index([companyId, timestamp])
   @@map("category_restore_log")
@@ -1499,14 +1503,14 @@ model Coupon {
 // via @@unique. Pra maxUsesPerUser > 1 no futuro, remover essa unique e
 // validar app-layer.
 model CouponRedemption {
-  id         String   @id @default(cuid())
-  couponId   String
+  id             String   @id @default(cuid())
+  couponId       String
   // ⭐ R141④ — o resgate SOBREVIVE ao usuário (SetNull): o snapshot carrega o resto. Antes era Cascade
   // e o resgate do FUNDADOR100 sumiu junto com quem resgatou.
-  userId     String?
+  userId         String?
   // a assinatura que recebeu o EFEITO (não-FK: o histórico fica mesmo se ela sumir)
   subscriptionId String?
-  redeemedAt DateTime @default(now())
+  redeemedAt     DateTime @default(now())
 
   // Snapshot (audit): code/type/value no momento da redemption.
   // Se cupom for editado/desativado depois, snapshot preserva contexto.
@@ -1539,7 +1543,7 @@ model CouponRedemption {
 model OfxImport {
   id                String    @id @default(cuid())
   bankAccountId     String
-  userId            String
+  userId            String? // R164⑤ (v5, 11/12): autoria anônima — o import (e as imported_identities anti-duplicação) é DA EMPRESA
   // PROCESSING | SUCCESS | FAILED | REVERTED
   status            String    @default("PROCESSING")
   fileName          String
@@ -1581,7 +1585,7 @@ model OfxImport {
   updatedAt         DateTime  @updatedAt
 
   bankAccount    BankAccount        @relation(fields: [bankAccountId], references: [id], onDelete: Cascade)
-  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user           User?              @relation(fields: [userId], references: [id], onDelete: SetNull) // R164⑤ (v5): SET NULL
   revertedBy     User?              @relation("OfxImportReverter", fields: [revertedById], references: [id])
   transactions   Transaction[]
   // Fase 4 (12/06/2026) — Warnings de duplicação detectados neste import
@@ -2318,11 +2322,11 @@ model Subscription {
   // ⭐ R107 — CORTESIA É BOTÃO COM RASTRO (Sprint Admin 2, 02/12/2026). O benefício MORA no registro;
   // quem aplica na fatura é a régua (sprint 3) — até lá a ficha diz isso na cara.
   // Desconto: PERCENT (0 < v ≤ 100) | FIXO (v > 0, em R$/mês). `descontoAte` NULL = pra sempre.
-  descontoTipo   String?
-  descontoValor  Decimal?
-  descontoAte    DateTime?
+  descontoTipo    String?
+  descontoValor   Decimal?
+  descontoAte     DateTime?
   // Meses grátis: a cobrança não corre até esta data. NULL = nenhum.
-  mesesGratisAte DateTime?
+  mesesGratisAte  DateTime?
   // ⭐ R141 — o benefício que veio de CUPOM (Sprint Admin v3, 08/12/2026). `descontoOrigem` = carimbo
   // "CUPOM:<CÓDIGO>" (NULL = cortesia da ficha ou nenhum); `descontoPlano` = plano ao qual o cupom se
   // restringe (NULL = todos); `descontoAncorar` = duração ainda não ancorada ("PRIMEIRO_CICLO" | "MESES:<n>"),
@@ -3030,9 +3034,9 @@ model PJtoPFBridge {
   socioPFId String?
 
   // === AUDITORIA ===
-  createdById String
+  createdById String? // R164⑤ (v5, 11/12): autoria anônima — a ponte é DA EMPRESA
   // CREATED_FROM_DETECTION | CREATED_MANUAL
-  createdVia  String @default("CREATED_MANUAL")
+  createdVia  String  @default("CREATED_MANUAL")
 
   notes String?
 
@@ -3057,7 +3061,7 @@ model PJtoPFBridge {
   company       Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
   profile       PersonalProfile     @relation(fields: [profileId], references: [id], onDelete: Cascade)
   socioPF       SocioPF?            @relation(fields: [socioPFId], references: [id], onDelete: SetNull)
-  createdBy     User                @relation(fields: [createdById], references: [id], onDelete: Cascade) // R163④ (11/12): era Restrict — travava a exclusão
+  createdBy     User?               @relation(fields: [createdById], references: [id], onDelete: SetNull) // R164⑤ (v5): SET NULL — morre só pela FK da EMPRESA (o porta ainda apaga a ponte ANTES da cascata quando a empresa morre)
 
   @@index([companyId, date])
   @@index([profileId, date])

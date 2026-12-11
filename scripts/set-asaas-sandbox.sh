@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ⭐⭐ A CHAVE DO SANDBOX DO ASAAS, SEM PASSAR PELO CHAT (Sprint Admin 1, 02/12/2026).
 #
-# Lei: docs/admin-referencia-v4.html ("CURAS DE FERRO: webhook ganha ASAAS_WEBHOOK_TOKEN no .env").
+# Lei: docs/admin-referencia-v5.html ("CURAS DE FERRO: webhook ganha ASAAS_WEBHOOK_TOKEN no .env").
 # Roda NO SERVIDOR, no terminal DO DONO:
 #
 #   ssh -t root@198.211.103.10 'bash /opt/conta-ia/scripts/set-asaas-sandbox.sh'

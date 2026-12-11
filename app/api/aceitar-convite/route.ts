@@ -88,10 +88,10 @@ export async function POST(request: NextRequest) {
     })
 
     if (existing) {
-      // Cleanup: marca convite como aceito mesmo assim
+      // Cleanup: marca convite como aceito mesmo assim — e por QUEM (R164⑨)
       await prisma.companyInvite.update({
         where: { id: invite.id },
-        data: { acceptedAt: new Date() },
+        data: { acceptedAt: new Date(), acceptedById: user.id },
       })
       return NextResponse.json({
         success: true,
@@ -117,7 +117,8 @@ export async function POST(request: NextRequest) {
 
       await tx.companyInvite.update({
         where: { id: invite.id },
-        data: { acceptedAt: new Date() },
+        // R164⑨ (v5, 11/12): QUEM aceitou — nunca mais convite fantasma (06/09: aceito sem usuário correspondente)
+        data: { acceptedAt: new Date(), acceptedById: user.id },
       })
 
       const ipAddress =

@@ -8,7 +8,7 @@
 // Idempotente: se gerenciador@caixaos.com.br já existe, faz "skip".
 // NÃO imprime a senha em hipótese alguma.
 //
-// ⛔⛔ CURA DE FERRO (Sprint Admin 1, 02/12/2026 — lei docs/admin-referencia-v4.html):
+// ⛔⛔ CURA DE FERRO (Sprint Admin 1, 02/12/2026 — lei docs/admin-referencia-v5.html):
 // a senha inicial VIVIA CRAVADA neste arquivo (e num doc de sprint) — qualquer um com o repo
 // tinha a senha do painel de admin. Agora ela vem SÓ da env `GERENCIADOR_SEED_PASSWORD`, e
 // sem ela o seed RECUSA rodar (nenhum default: *default que resolve é default que esconde*).

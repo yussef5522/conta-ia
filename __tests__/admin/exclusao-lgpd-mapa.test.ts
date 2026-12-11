@@ -4,8 +4,8 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { Prisma } from '@prisma/client'
 import { describe, it, expect } from 'vitest'
-import { MAPA_DA_EXCLUSAO, SO_NO_SQL, BASES_LEGAIS_DE_RETENCAO } from '@/lib/admin/exclusao-lgpd/mapa'
-import { conferirMapa, tabelasDasMigrations, tabelasDoSchema } from '@/lib/admin/exclusao-lgpd/guard'
+import { MAPA_DA_EXCLUSAO, SO_NO_SQL, BASES_LEGAIS_DE_RETENCAO, PELO_USUARIO } from '@/lib/admin/exclusao-lgpd/mapa'
+import { conferirMapa, tabelasDasMigrations, tabelasDoSchema, conferirPeloUsuario, conferirCascatas, type ModeloDmmf } from '@/lib/admin/exclusao-lgpd/guard'
 import { ordemDasSoltas } from '@/lib/admin/exclusao-lgpd/porta'
 
 const RAIZ = join(__dirname, '..', '..')
@@ -46,24 +46,16 @@ describe('R163③ — o mapa único cobre CADA tabela do banco', () => {
   })
 })
 
+const DMMF = Prisma.dmmf.datamodel.models as unknown as ModeloDmmf[]
+// FK opcional cuja linha NULA é da plataforma (papel/categoria/regra/métrica GLOBAL), não de um cliente
+const OPCIONAL_GLOBAL = new Set(['ai_learning_rules', 'roles', 'personal_categories', 'monitor_metrics'])
+
 describe('R163③ — cada destino é VERDADE no schema (estrutural, nunca por nome)', () => {
   const models = new Map(Prisma.dmmf.datamodel.models.map((m) => [m.dbName ?? m.name, m]))
   const tabelaDo = new Map(Prisma.dmmf.datamodel.models.map((m) => [m.name, m.dbName ?? m.name]))
-  // FK opcional cuja linha NULA é da plataforma (papel/categoria/regra/métrica GLOBAL), não de um cliente
-  const OPCIONAL_GLOBAL = new Set(['ai_learning_rules', 'roles', 'personal_categories', 'monitor_metrics'])
 
-  it('CASCADE: a tabela tem FK Cascade pra `via` — e OBRIGATÓRIA (FK opcional deixa a linha órfã)', () => {
-    const erros: string[] = []
-    for (const [t, d] of Object.entries(MAPA_DA_EXCLUSAO)) {
-      if (d.destino !== 'CASCADE' || !models.has(t)) continue
-      const f = models.get(t)!.fields.find((x) => x.kind === 'object' && tabelaDo.get(x.type) === d.via && x.relationOnDelete === 'Cascade')
-      if (!f) erros.push(`${t}: sem FK Cascade pra ${d.via}`)
-      else if (!f.isRequired && !OPCIONAL_GLOBAL.has(t)) erros.push(`${t}: a FK pra ${d.via} é OPCIONAL — linha com null escapa da cascata`)
-      // a mãe precisa morrer também
-      const mae = MAPA_DA_EXCLUSAO[d.via]
-      if (!mae || (mae.destino !== 'DELETE' && mae.destino !== 'CASCADE')) erros.push(`${t}: a mãe ${d.via} não morre`)
-    }
-    expect(erros).toEqual([])
+  it('CASCADE: a tabela tem FK Cascade pra `via` — e OBRIGATÓRIA (guard v2: o onDelete EFETIVO, nunca o nome)', () => {
+    expect(conferirCascatas(DMMF, MAPA_DA_EXCLUSAO, OPCIONAL_GLOBAL)).toEqual([])
   })
 
   it('DELETE: toda chave declarada existe como coluna da tabela', () => {
@@ -110,10 +102,44 @@ describe('R163③ — cada destino é VERDADE no schema (estrutural, nunca por n
     for (const r of BASES_LEGAIS_DE_RETENCAO) expect(r.base.length).toBeGreaterThan(20)
   })
 
-  it('as 3 FKs que travavam agora são Cascade no schema (R163④)', () => {
+  it('R164⑤ (lei v5 — substitui o R163④ "Cascade"): as 4 FKs de AUTORIA são SET NULL; preferência pessoal segue Cascade', () => {
     const fk = (t: string, campo: string) => models.get(t)!.fields.find((f) => f.relationFromFields?.includes(campo))!.relationOnDelete
-    expect(fk('recurring_schedules', 'createdById')).toBe('Cascade')
-    expect(fk('category_restore_log', 'userId')).toBe('Cascade')
-    expect(fk('pj_to_pf_bridges', 'createdById')).toBe('Cascade')
+    expect(fk('recurring_schedules', 'createdById')).toBe('SetNull')
+    expect(fk('category_restore_log', 'userId')).toBe('SetNull')
+    expect(fk('pj_to_pf_bridges', 'createdById')).toBe('SetNull')
+    expect(fk('ofx_imports', 'userId')).toBe('SetNull')
+    expect(fk('custo_fixo_chips', 'userId')).toBe('Cascade')
+    expect(fk('saved_views', 'userId')).toBe('Cascade')
+  })
+})
+
+describe('R164⑦ — GUARD v2: toda FK direta pro usuário tem destino PRÓPRIO', () => {
+  it('o schema real: nenhuma FK sem destino, nenhuma divergência, nenhum destino velho', () => {
+    const v = conferirPeloUsuario(DMMF, PELO_USUARIO)
+    expect(v).toEqual({ semDestinoProprio: [], divergente: [], destinoSemFk: [] })
+    expect(Object.keys(PELO_USUARIO).length).toBeGreaterThanOrEqual(26)
+  })
+
+  it('PROVA 5a: FK direta pro usuário SEM destino próprio → vermelho', () => {
+    const fake: ModeloDmmf = { name: 'Fake', dbName: 'tabela_fake_autoria', fields: [
+      { name: 'id', kind: 'scalar', type: 'String', isRequired: true },
+      { name: 'autor', kind: 'object', type: 'User', isRequired: true, relationFromFields: ['autorId'], relationOnDelete: 'Cascade' },
+    ] }
+    expect(conferirPeloUsuario([...DMMF, fake], PELO_USUARIO).semDestinoProprio).toEqual(['tabela_fake_autoria.autorId'])
+    // declarar "AUTORIA_ANONIMA" quando o schema faz Cascade também morde (o mapa não pode mentir)
+    const mentira = { ...PELO_USUARIO, 'tabela_fake_autoria.autorId': { efeito: 'AUTORIA_ANONIMA' as const, porque: 'x' } }
+    expect(conferirPeloUsuario([...DMMF, fake], mentira).divergente).toEqual(['tabela_fake_autoria.autorId: mapa diz AUTORIA_ANONIMA, schema faz Cascade (obrigatória)'])
+  })
+
+  it('PROVA 5b: "via companies" com caminho OPCIONAL → vermelho; "via X" sem Cascade → vermelho', () => {
+    const fake: ModeloDmmf = { name: 'Fake2', dbName: 'tabela_fake_via', fields: [
+      { name: 'company', kind: 'object', type: 'Company', isRequired: false, relationFromFields: ['companyId'], relationOnDelete: 'Cascade' },
+      { name: 'user', kind: 'object', type: 'User', isRequired: false, relationFromFields: ['userId'], relationOnDelete: 'SetNull' },
+    ] }
+    const mapa = { ...MAPA_DA_EXCLUSAO, tabela_fake_via: { destino: 'CASCADE' as const, via: 'companies' } }
+    expect(conferirCascatas([...DMMF, fake], mapa, OPCIONAL_GLOBAL)).toEqual(['tabela_fake_via: a FK pra companies é OPCIONAL — linha com null escapa da cascata'])
+    // e o defeito REAL do v1: declarar a tabela "via users" quando a FK de autor é SetNull
+    const viaUsers = { ...MAPA_DA_EXCLUSAO, ofx_imports: { destino: 'CASCADE' as const, via: 'users' } }
+    expect(conferirCascatas(DMMF, viaUsers, OPCIONAL_GLOBAL)).toEqual(['ofx_imports: a FK pra users não é Cascade (SetNull/SetNull) — "via users" é mentira'])
   })
 })

@@ -1,4 +1,4 @@
-// ⭐⭐ SALAS 1 E 2 — OS NÚMEROS VERDADEIROS E A LISTA-MÃE (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia-v4.html
+// ⭐⭐ SALAS 1 E 2 — OS NÚMEROS VERDADEIROS E A LISTA-MÃE (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia-v5.html
 // P1–P3 · R104). Tudo é CALCULADO DO BANCO nesta leitura — zero número decorativo — e cada número carrega a
 // RÉGUA que o produziu (o ⓘ da tela lê `regua`, nunca um texto escrito à parte).
 //
@@ -7,6 +7,7 @@
 
 import type { Db } from './rastro'
 import { computeEffectiveStatus } from '@/lib/subscription/access'
+import { PAPEIS_DE_DONO, ehPapelDeDono } from './vinculo' // R164②: a régua do dono mora numa porta só
 
 const DIA = 86_400_000
 const r2 = (x: number) => Math.round(x * 100) / 100
@@ -147,8 +148,8 @@ export async function lerEmpresas(db: Db, agora: Date = new Date()): Promise<Lin
 
   const usuariosPor = contaPor([...legado, ...porPapel])
   const donosPor = new Map<string, Set<string>>()
-  for (const v of legado) if (v.role === 'OWNER' || v.role === 'ADMIN') donosPor.set(v.companyId, (donosPor.get(v.companyId) ?? new Set()).add(v.userId))
-  for (const v of porPapel) if (v.role.name === 'OWNER' || v.role.name === 'ADMIN') donosPor.set(v.companyId, (donosPor.get(v.companyId) ?? new Set()).add(v.userId))
+  for (const v of legado) if (ehPapelDeDono(v.role)) donosPor.set(v.companyId, (donosPor.get(v.companyId) ?? new Set()).add(v.userId))
+  for (const v of porPapel) if (ehPapelDeDono(v.role.name)) donosPor.set(v.companyId, (donosPor.get(v.companyId) ?? new Set()).add(v.userId))
   const ultimaPor = new Map(ativ.map((a) => [a.companyId, a._max.timestamp]))
   const loginsPor = new Map(logins.map((l) => [l.companyId, l._count._all]))
   const subDaEmpresa = new Map<string, (typeof subs)[number]>()
@@ -203,8 +204,8 @@ export async function lerSemDona(db: Db): Promise<AssinaturaSemDona[]> {
   if (subs.length === 0) return []
   const ids = subs.map((s) => s.userId)
   const [leg, pap] = await Promise.all([
-    db.userCompany.findMany({ where: { userId: { in: ids }, role: { in: ['OWNER', 'ADMIN'] } }, select: { userId: true, company: { select: { id: true, name: true } } } }),
-    db.userCompanyRole.findMany({ where: { userId: { in: ids }, role: { name: { in: ['OWNER', 'ADMIN'] } } }, select: { userId: true, company: { select: { id: true, name: true } } } }),
+    db.userCompany.findMany({ where: { userId: { in: ids }, role: { in: [...PAPEIS_DE_DONO] } }, select: { userId: true, company: { select: { id: true, name: true } } } }),
+    db.userCompanyRole.findMany({ where: { userId: { in: ids }, role: { name: { in: [...PAPEIS_DE_DONO] } } }, select: { userId: true, company: { select: { id: true, name: true } } } }),
   ])
   return subs.map((s) => {
     const emp = new Map<string, string>()

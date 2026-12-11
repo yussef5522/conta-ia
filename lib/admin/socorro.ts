@@ -1,4 +1,4 @@
-// ⭐⭐ R108 — SOCORRO COM CRACHÁ (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia-v4.html, pino P11).
+// ⭐⭐ R108 — SOCORRO COM CRACHÁ (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia-v5.html, pino P11).
 //
 // As 4 ferramentas da ficha, cada uma com rastro na MESMA transação da mudança (R109):
 //   1. ENTRAR COMO — sessão de 30 min COMO o usuário (o poder é o dele; nunca o do admin). O admin
@@ -7,7 +7,7 @@
 //   2. RESET COM SENHA DE USO ÚNICO — temporária mostrada UMA vez ao admin, obriga troca no 1º login, a
 //      senha anterior morre (hash novo), as sessões abertas morrem, e um 2º login com a temporária é
 //      recusado. ⛔ A senha nunca entra no rastro (a porta do rastro recusa a chave).
-//   3. TROCAR EMAIL — re-auth do gerenciador (na rota) + aviso ao email ANTIGO.
+//   3. TROCAR EMAIL — aviso ao email ANTIGO (lei v5: o socorro NÃO pede re-auth — só o machado pede).
 //   4. ENCERRAR SESSÕES — todo token emitido antes de agora morre (inclusive o entrar-como aberto).
 
 import { createHash, randomBytes } from 'node:crypto'
@@ -18,6 +18,7 @@ import type { Autor, Resultado } from './acoes'
 import { generateTempPassword } from '@/lib/admin-clientes/generate-temp-password'
 import { empresasDoUsuario } from '@/lib/subscription/por-empresa'
 import { esquecerCacheDaSessao } from '@/lib/auth/sessao-viva'
+import { lerVinculos } from './vinculo'
 import type { PrismaClient } from '@prisma/client'
 
 export const ENTRAR_COMO_MINUTOS = 30
@@ -134,7 +135,7 @@ export async function consumirSenhaDeUsoUnico(db: Db, userId: string, estado: st
   return r.count === 1 ? 'CONSUMIU' : 'RECUSADA'
 }
 
-// ─────────────────────────────────────────────── 3. TROCAR EMAIL (re-auth na rota)
+// ─────────────────────────────────────────────── 3. TROCAR EMAIL (sem re-auth — lei v5)
 
 export async function trocarEmail(
   db: Db, autor: Autor, e: { userId: string; emailNovo: string; motivo: string },
@@ -151,7 +152,7 @@ export async function trocarEmail(
     await tx.user.update({ where: { id: user.id }, data: { email: novo } })
     await gravarRastro(tx, {
       gerenciadorId: autor.gerenciadorId, acao: ACAO.TROCAR_EMAIL, entidade: { tipo: 'User', id: user.id },
-      metadata: { de: user.email, para: novo, userName: user.name, reAuth: true, avisoAoAntigo: 'enviado depois do commit', motivo: e.motivo.trim() },
+      metadata: { de: user.email, para: novo, userName: user.name, avisoAoAntigo: 'enviado depois do commit', motivo: e.motivo.trim() },
       origem: autor.origem,
     })
   })
@@ -172,6 +173,33 @@ export async function encerrarSessoes(
     await gravarRastro(tx, {
       gerenciadorId: autor.gerenciadorId, acao: ACAO.ENCERRAR_SESSOES, entidade: { tipo: 'User', id: user.id },
       metadata: { userName: user.name, validasDesde: agora.toISOString(), entrarComoEncerradas: imp.count, motivo: e.motivo.trim() },
+      origem: autor.origem,
+    })
+  })
+  esquecerCacheDaSessao()
+  return { ok: true }
+}
+
+// ⭐ R164⑧ — REMOVER DA EQUIPE (Sprint Admin v5, 11/12/2026; lei docs/admin-referencia-v5.html, a ficha).
+// Tira SÓ o vínculo da pessoa com ESTA empresa — as DUAS tabelas (user_companies + user_company_roles) — e encerra a
+// sessão "entrar como" aberta nela. A CONTA continua viva (é ato diferente de EXCLUIR, o machado R163).
+// ⛔ Dono (OWNER/ADMIN) não sai por aqui: tirar o dono é decisão de posse, não de equipe.
+export async function removerDaEquipe(
+  db: Db, autor: Autor, e: { userId: string; companyId: string; motivo: string }, agora: Date = new Date(),
+): Promise<Resultado> {
+  if (!motivoValido(e.motivo)) return recusa(400, 'Motivo obrigatório (mínimo 5 caracteres).')
+  const [v] = await lerVinculos(db, { userIds: [e.userId], companyIds: [e.companyId] })
+  if (!v) return recusa(404, 'Essa pessoa não é da equipe desta empresa.')
+  if (v.dono) return recusa(409, 'É DONO desta empresa (OWNER/ADMIN) — remover da equipe é só pra equipe.')
+  const user = await db.user.findUnique({ where: { id: e.userId }, select: { id: true, name: true } })
+  if (!user) return recusa(404, 'Usuário não encontrado.')
+  await naTransacao(db, async (tx) => {
+    const antiga = await tx.userCompany.deleteMany({ where: { userId: user.id, companyId: e.companyId } })
+    const nova = await tx.userCompanyRole.deleteMany({ where: { userId: user.id, companyId: e.companyId } })
+    const imp = await tx.sessaoEntrarComo.updateMany({ where: { userId: user.id, companyId: e.companyId, encerradaEm: null }, data: { encerradaEm: agora, motivoFim: 'ADMIN_ENCERROU' } })
+    await gravarRastro(tx, {
+      gerenciadorId: autor.gerenciadorId, acao: ACAO.REMOVER_DA_EQUIPE, entidade: { tipo: 'Company', id: e.companyId }, // mora na fita DA EMPRESA (a pessoa já não é dela)
+      metadata: { userId: user.id, userName: user.name, papel: v.papel, ehAparelho: v.ehAparelho, vinculosRemovidos: antiga.count + nova.count, entrarComoEncerradas: imp.count, motivo: e.motivo.trim() },
       origem: autor.origem,
     })
   })

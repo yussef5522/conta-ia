@@ -1,4 +1,4 @@
-// ⭐⭐ SALA 1 — VISÃO (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia-v4.html, pino P1).
+// ⭐⭐ SALA 1 — VISÃO (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia-v5.html, pino P1).
 // Os números verdadeiros, calculados do banco a cada abertura (`lerVisao`), cada um com o ⓘ da régua.
 // ⚠️ O aviso "⚠ webhook mudo" da lei MORREU por decisão do dono (02/12): o webhook está vivo — no lugar,
 // o CONTADOR REAL de eventos recebidos.

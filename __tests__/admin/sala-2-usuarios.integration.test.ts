@@ -3,7 +3,7 @@
 // RBAC (socorro OPERADOR+OWNER, machado só OWNER), re-auth, e-mail divergente, multi-dono preservado.
 //   P5 autoexclusão (DELETE /api/auth/me) pela MESMA porta, com rastro
 //   P6 socorro: cada uma das 3 ações (por OPERADOR) gera rastro em gerenciador_audit_log
-//   + a lista: pills = contagens independentes do banco, busca nome/e-mail, paginação no servidor (50), 4 contadores
+//   + a lista (lei v5 R164): pills = contagens independentes do banco, busca nome/e-mail, paginação no servidor (50), 4 contadores
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 import bcrypt from 'bcryptjs'
@@ -16,6 +16,10 @@ import { DELETE as meDELETE } from '@/app/api/auth/me/route'
 import { lerUsuarios, lerPills, POR_PAGINA } from '@/lib/admin/usuarios'
 import { ACAO_LGPD } from '@/lib/admin/exclusao-lgpd/porta'
 import { ACAO } from '@/lib/admin/rastro'
+import { raiaExclusiva } from '@/lib/testing/raia-exclusiva'
+
+// ⛔ ESTABILIZAR (guard ⑥) — as pills medem o banco INTEIRO (`count()` sem filtro): este arquivo roda na raia
+raiaExclusiva('contagem-global-de-usuarios')
 
 vi.hoisted(() => {
   process.env.JWT_SECRET_ADMIN ??= 'segredo-admin-de-teste-nao-e-de-producao-32+'
@@ -77,14 +81,45 @@ afterAll(async () => {
 })
 
 describe('R162① — a lista: TODOS os logins, pills reais, busca e paginação NO SERVIDOR', () => {
-  test('pills = contagens independentes do banco (total · sem empresa · c/ assinatura sem empresa · com empresa)', async () => {
+  test('pills (lei v5 R164) = contagens independentes do banco: contas · donos · assinantes sem empresa (EXPIRED) · soltos · equipe', async () => {
     const solto = await usuario('Solto', false)
     await prisma.subscription.create({ data: { userId: solto.id, planId: 'inteligencia', status: 'GRANTED' } })
-    const p = await lerPills(prisma)
-    const total = await prisma.user.count()
-    const comVinculo = (await prisma.userCompany.findMany({ distinct: ['userId'], select: { userId: true } })).length
-    const assinaturaSemEmpresa = await prisma.subscription.count({ where: { user: { companies: { none: {} } } } })
-    expect(p).toEqual({ total, semEmpresa: total - comVinculo, comAssinaturaSemEmpresa: assinaturaSemEmpresa, comEmpresa: comVinculo })
+    // REGRA 11: o caso que a régua v4 errava — membro SÓ-CONVITE (linha só na tabela NOVA). Sem ele, régua velha e
+    // curada concordam e o teste não morde.
+    const lojista = await usuario('Lojista')
+    const membro = await usuario('Membro', false)
+    const gerente = (await prisma.role.findFirst({ where: { name: 'GERENTE_ESTOQUE', companyId: null } })) ?? (await prisma.role.create({ data: { name: 'GERENTE_ESTOQUE', isSystemDefault: true } }))
+    await prisma.userCompanyRole.create({ data: { userId: membro.id, companyId: lojista.companyId!, roleId: gerente.id } })
+    // a régua INDEPENDENTE: lida direto das duas tabelas, sem a porta (lib/admin/vinculo.ts)
+    async function independente() {
+      const leg = await prisma.userCompany.findMany({ select: { userId: true, role: true } })
+      const pap = await prisma.userCompanyRole.findMany({ select: { userId: true, role: { select: { name: true } } } })
+      const vinculados = new Set([...leg, ...pap].map((v) => v.userId))
+      const donos = new Set([...leg.filter((v) => v.role === 'OWNER' || v.role === 'ADMIN'), ...pap.filter((v) => v.role.name === 'OWNER' || v.role.name === 'ADMIN')].map((v) => v.userId))
+      const subs = await prisma.subscription.findMany({ select: { userId: true, status: true } })
+      const semEmpresa = subs.filter((x) => !vinculados.has(x.userId))
+      const contas = await prisma.user.count()
+      return {
+        contas,
+        donos: donos.size,
+        assinantesSemEmpresa: semEmpresa.length,
+        assinantesExpirados: semEmpresa.filter((x) => !['GRANTED', 'ACTIVE', 'TRIAL', 'PAST_DUE'].includes(x.status)).length,
+        cadastrosSoltos: contas - vinculados.size - semEmpresa.length,
+        equipe: [...vinculados].filter((u) => !donos.has(u)).length,
+      }
+    }
+    // ⚠️ count GLOBAL numa suíte paralela: outro arquivo cria usuário no meio. A igualdade só é afirmada numa janela
+    // QUIETA (a régua independente igual antes E depois das pills) — nunca afrouxada; 5 tentativas e falha honesta.
+    let quieta = false
+    for (let t = 0; t < 5 && !quieta; t++) {
+      const antes = await independente()
+      const p = await lerPills(prisma)
+      const depois = await independente()
+      if (JSON.stringify(antes) !== JSON.stringify(depois)) continue
+      quieta = true
+      expect(p).toEqual(antes)
+    }
+    expect(quieta).toBe(true)
   })
 
   test('busca por nome E por e-mail acha o usuário SEM empresa (o que a Sala 2 antiga não alcançava)', async () => {
@@ -93,7 +128,7 @@ describe('R162① — a lista: TODOS os logins, pills reais, busca e paginação
     expect(porEmail.linhas.map((l) => l.id)).toEqual([u.id])
     const porNome = await lerUsuarios(prisma, { q: `Buscavel ${P}` })
     expect(porNome.linhas.map((l) => l.id)).toEqual([u.id])
-    expect(porNome.linhas[0]).toMatchObject({ empresas: 0, cupons: 0, ofx: 0, agendamentos: 0, temAssinatura: false })
+    expect(porNome.linhas[0]).toMatchObject({ tipo: 'SOLTO', empresas: 0, cupons: 0, ofx: 0, agendamentos: 0, assinatura: null })
   })
 
   test('os 4 contadores da tela antiga (empresas · cupons · OFX · agendamentos) batem', async () => {
@@ -122,12 +157,12 @@ describe('R162① — a lista: TODOS os logins, pills reais, busca e paginação
 })
 
 describe('P6 — socorro por OPERADOR: as 3 ações respondem e CADA uma grava rastro', () => {
-  test('reset · trocar e-mail · encerrar sessões (OPERADOR) → 200 + rastro com o gerenciador', async () => {
+  test('reset · trocar e-mail · encerrar sessões (OPERADOR, lei v5: SEM re-auth) → 200 + rastro com o gerenciador', async () => {
     const u = await usuario('Socorrido', false)
     const url = `/api/admin/salas/usuarios/${u.id}/socorro`
-    const r1 = await socorroPOST(reqAdmin(url, 'POST', operador.token, { acao: 'RESET', identidadeConferida: 'ligou e confirmou o CPF', senhaGerenciador: SENHA_G }), ctx(u.id))
+    const r1 = await socorroPOST(reqAdmin(url, 'POST', operador.token, { acao: 'RESET', identidadeConferida: 'ligou e confirmou o CPF' }), ctx(u.id))
     expect(r1.status).toBe(200)
-    const r2 = await socorroPOST(reqAdmin(url, 'POST', operador.token, { acao: 'TROCAR_EMAIL', emailNovo: `${P}-novo-${++seq}@dev.local`, motivo: 'digitou errado no cadastro', senhaGerenciador: SENHA_G }), ctx(u.id))
+    const r2 = await socorroPOST(reqAdmin(url, 'POST', operador.token, { acao: 'TROCAR_EMAIL', emailNovo: `${P}-novo-${++seq}@dev.local`, motivo: 'digitou errado no cadastro' }), ctx(u.id))
     expect(r2.status).toBe(200)
     const r3 = await socorroPOST(reqAdmin(url, 'POST', operador.token, { acao: 'ENCERRAR_SESSOES', motivo: 'perdeu o celular' }), ctx(u.id))
     expect(r3.status).toBe(200)

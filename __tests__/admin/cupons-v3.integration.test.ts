@@ -1,4 +1,4 @@
-// ⭐⭐ SPRINT ADMIN v3 — R141: CUPOM É PROMESSA CUMPRIDA, provado no banco de teste (lei docs/admin-referencia-v4.html v3).
+// ⭐⭐ SPRINT ADMIN v3 — R141: CUPOM É PROMESSA CUMPRIDA, provado no banco de teste (lei docs/admin-referencia-v5.html v3).
 //
 //   P-2 cupom 20% · 3 meses · plano Controle → resgate no cadastro → assinatura carimbada CUPOM:… → checkout com
 //       o desconto ao centavo → contrato guarda o CHEIO → régua desconta 3 ciclos e VOLTA ao cheio no 4º

@@ -1,4 +1,4 @@
-// ⭐⭐⭐ R163 — O MACHADO LGPD na Sala 2 (Sprint Admin v4, 11/12/2026; lei docs/admin-referencia-v4.html).
+// ⭐⭐⭐ R163 — O MACHADO LGPD na Sala 2 (Sprint Admin v4, 11/12/2026; lei docs/admin-referencia-v5.html).
 //   GET  → ① o ESPELHO: o que morre e o que fica, com contagens vivas (só OWNER)
 //   POST → ② a CHAVE (só OWNER + re-auth + e-mail digitado + motivo) → a porta única (lib/admin/exclusao-lgpd)
 // O socorro (reset · e-mail · sessões) é OPERADOR+OWNER; o machado NÃO.

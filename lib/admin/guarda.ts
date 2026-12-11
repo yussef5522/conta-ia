@@ -1,4 +1,4 @@
-// ⭐ A GUARDA DAS SALAS (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia-v4.html).
+// ⭐ A GUARDA DAS SALAS (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia-v5.html).
 //
 // "Tudo em admin.caixaos.com.br exige admin OWNER; usuário comum → 403 + rastro." UMA função decide,
 // e toda rota das salas 1–3 começa por ela (antes não havia nome: era um `role !== 'OWNER'` inline em

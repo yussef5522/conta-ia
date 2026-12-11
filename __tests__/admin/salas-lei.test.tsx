@@ -1,4 +1,4 @@
-// ⭐⭐ ARQUIVO DE REFERÊNCIA = LEI — as salas 1–3 contra docs/admin-referencia-v4.html (Sprint Admin 2, 02/12/2026).
+// ⭐⭐ ARQUIVO DE REFERÊNCIA = LEI — as salas 1–3 contra docs/admin-referencia-v5.html (Sprint Admin 2, 02/12/2026).
 // O guard ABRE a lei: título exato, PINOS 15/15 executados, tokens POR VALOR contra a pele das salas, o nav
 // das salas RENDERIZADO, a faixa roxa RENDERIZADA, os cabeçalhos do host admin, o checklist R95 (as 9
 // funções do Gerenciador, cada uma com endereço que EXISTE) e "nenhum link pro admin no app comum".
@@ -12,7 +12,7 @@ import { Cockpit } from '@/app/admin/_salas/ui'
 import { FaixaEntrarComo } from '@/components/layout/faixa-entrar-como'
 
 const R = process.cwd()
-const LEI = readFileSync(join(R, 'docs/admin-referencia-v4.html'), 'utf8')
+const LEI = readFileSync(join(R, 'docs/admin-referencia-v5.html'), 'utf8')
 const CSS = readFileSync(join(R, 'app/admin/_salas/salas.module.css'), 'utf8')
 const CSS_SOCORRO = readFileSync(join(R, 'components/layout/socorro.module.css'), 'utf8')
 
@@ -33,12 +33,12 @@ function declaracao(css: string, sel: string, prop: string): string | null {
 }
 
 describe('a lei existe e é a aprovada', () => {
-  test('título EXATO e PINOS OK — 27/27 (executados, não lidos) · v4 aprovada 11/12 (R162 + R163)', () => {
-    expect(LEI.match(/<title>([^<]*)<\/title>/)?.[1]).toBe('PAINEL DE ADMIN (plataforma) — referência v4 APROVADA')
+  test('título EXATO e PINOS OK — 31/31 (executados, não lidos) · v5 aprovada 11/12 19:30 (R164 + R165)', () => {
+    expect(LEI.match(/<title>([^<]*)<\/title>/)?.[1]).toBe('PAINEL DE ADMIN (plataforma) — referência v5 APROVADA')
     const script = LEI.split('<script>').pop()!.split('</script>')[0]
     const saida: string[] = []
     vm.runInNewContext(script, { console: { log: (x: string) => saida.push(String(x)) } })
-    expect(saida.join('\n')).toMatch(/PINOS OK — 27\/27$/)
+    expect(saida.join('\n')).toMatch(/PINOS OK — 31\/31$/)
   })
 })
 

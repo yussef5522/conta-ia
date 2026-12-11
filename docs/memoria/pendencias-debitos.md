@@ -250,8 +250,12 @@ Entra **depois** que o dono validar o cartão PF em prod (importar a fatura + ca
 - **610 transações ÓRFÃS em prod (medido 11/12, leitura):** sem conta, sem cartão, sem categoria/fornecedor/cliente/funcionário/centro
   de custo/conta prevista — 609 DEBIT RECONCILED criadas 27/05–05/06 + 1 CREDIT PENDING de 09/10. Não pertencem a empresa nenhuma
   (provável resíduo de exclusões antigas, quando a cascata não via as transações sem conta). Nenhuma escrita feita — decidir com o dono.
-- **Nomes de autoria em empresa que FICA (LGPD, borda):** quando o excluído é co-dono, colunas soltas de autoria (`criadoPorId`,
-  `conferidoPorNome` das stock_*) ficam na empresa do sócio — o id não resolve mais, mas o `*Nome` é snapshot. Prod hoje: 0 empresas
-  multi-dono. Tratar se/quando a 1ª aparecer (ANONIMIZA no mapa).
+- ✅ (11/12, Admin v5 R164) CLIENTE ≠ EQUIPE: régua do vínculo pelas DUAS tabelas (`lib/admin/vinculo.ts`), equipe na ficha,
+  machado no membro respeita a empresa (4 FKs de autoria → SET NULL), rastro do membro anonimizado, guard v2 (`PELO_USUARIO`),
+  convite grava `acceptedById`, socorro sem re-auth. Caso: `sprints-historico.md` (11/12 noite).
+- **Nomes de autoria SOLTOS em empresa que FICA (LGPD, borda) — AGORA COM CASO REAL:** colunas sem FK (`criadoPorId`,
+  `conferidoPorNome` das stock_* etc.) guardam id/NOME de quem fez. A v5 cuidou das FKs (SET NULL) e do audit_log; as colunas
+  SOLTAS com nome-snapshot NÃO. Hoje a Caçula tem 3 de equipe (gerentes + tablet) que assinam estoque/produção → excluir um deles
+  deixa o nome dele nessas colunas. Próximo passo: medir as colunas `*Nome`/`*PorId` soltas e declarar ANONIMIZA no mapa.
 - **Asaas: token de cartão sem revogação na API** (doc oficial 11/12) — só morre com o customer (DELETE /customers). O 404 de um 2º
   DELETE não é documentado; a porta lê 404 como "já não existia".

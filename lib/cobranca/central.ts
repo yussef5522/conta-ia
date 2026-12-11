@@ -1,4 +1,4 @@
-// ⭐⭐ R138 — A CENTRAL DE COBRANÇA, a leitura (Sprint Admin v2, 08/12/2026; lei docs/admin-referencia-v4.html v2, SALA 5).
+// ⭐⭐ R138 — A CENTRAL DE COBRANÇA, a leitura (Sprint Admin v2, 08/12/2026; lei docs/admin-referencia-v5.html v2, SALA 5).
 // Os 7 órgãos, TODOS do banco real (decisão do dono 08/12: nada de cenário de amostra em prod):
 //   ① placar (cada número é um FILTRO da lista) · ② recebido por mês (6) · ③ por que falha · ④ sucesso por tentativa ·
 //   ⑤ próximos 7 dias · ⑥ a lista (risco primeiro) · ⑦ a fita (os marcos de cada fatura).

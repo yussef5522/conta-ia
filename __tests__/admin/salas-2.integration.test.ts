@@ -1,4 +1,4 @@
-// ⭐⭐ SPRINT ADMIN 2 — AS SALAS 1–3, PROVADAS ITEM A ITEM (02/12/2026; lei docs/admin-referencia-v4.html).
+// ⭐⭐ SPRINT ADMIN 2 — AS SALAS 1–3, PROVADAS ITEM A ITEM (02/12/2026; lei docs/admin-referencia-v5.html).
 // Banco de teste real, as ROTAS de verdade (handlers) e o PROXY de verdade. Nada de mock de banco.
 //
 //   5.2 entrar-como · reset de uso único · cortesia · suspender/reativar · excluir órfã · sem dona ·
@@ -224,10 +224,8 @@ describe('RESET com senha de USO ÚNICO', () => {
     expect((await login(e.email, 'senha-velha-123')).status).toBe(200)
     const tokenVelho = await tokenDoApp(e.userId)
 
-    const sem = await socorroPOST(reqAdmin(`/api/admin/salas/usuarios/${e.userId}/socorro`, { acao: 'RESET', identidadeConferida: 'ligou do celular cadastrado', senhaGerenciador: 'errada' }), ctx(e.userId))
-    expect(sem.status).toBe(401)
-
-    const r = await socorroPOST(reqAdmin(`/api/admin/salas/usuarios/${e.userId}/socorro`, { acao: 'RESET', identidadeConferida: 'ligou do celular cadastrado', senhaGerenciador: SENHA_DONO }), ctx(e.userId))
+    // lei v5 (cura do pente 19:26): o SOCORRO não pede re-auth — sem senha nenhuma, responde
+    const r = await socorroPOST(reqAdmin(`/api/admin/salas/usuarios/${e.userId}/socorro`, { acao: 'RESET', identidadeConferida: 'ligou do celular cadastrado' }), ctx(e.userId))
     expect(r.status).toBe(200)
     const { senhaTemporaria } = await r.json()
     expect(senhaTemporaria).toMatch(/.{12,}/)
@@ -387,16 +385,15 @@ describe('ENCERRAR SESSÕES e TROCAR EMAIL', () => {
     expect((await rastroDe('ADMIN_ENCERRAR_SESSOES', e.userId)).length).toBe(1)
   })
 
-  test('trocar email: re-auth obrigatório, email novo gravado, rastro de → para, aviso declarado', async () => {
+  test('trocar email (lei v5: SEM re-auth): email novo gravado, rastro de → para, aviso declarado', async () => {
     const e = await empresaCom('mail', null)
     const url = `/api/admin/salas/usuarios/${e.userId}/socorro`
     const novo = `${P}-novo@dev.local`
-    expect((await socorroPOST(reqAdmin(url, { acao: 'TROCAR_EMAIL', emailNovo: novo, motivo: 'cliente trocou de email', senhaGerenciador: 'errada' }), ctx(e.userId))).status).toBe(401)
-    const r = await socorroPOST(reqAdmin(url, { acao: 'TROCAR_EMAIL', emailNovo: novo, motivo: 'cliente trocou de email', senhaGerenciador: SENHA_DONO }), ctx(e.userId))
+    const r = await socorroPOST(reqAdmin(url, { acao: 'TROCAR_EMAIL', emailNovo: novo, motivo: 'cliente trocou de email' }), ctx(e.userId))
     expect(r.status).toBe(200)
     expect((await r.json()).avisoAoAntigo).toBeTruthy()
     expect((await prisma.user.findUniqueOrThrow({ where: { id: e.userId } })).email).toBe(novo)
-    expect(JSON.parse((await rastroDe('ADMIN_CHANGE_USER_EMAIL', e.userId))[0].metadata!)).toMatchObject({ de: e.email, para: novo, reAuth: true })
+    expect(JSON.parse((await rastroDe('ADMIN_CHANGE_USER_EMAIL', e.userId))[0].metadata!)).toMatchObject({ de: e.email, para: novo })
   })
 })
 

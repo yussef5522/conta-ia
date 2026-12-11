@@ -1,30 +1,48 @@
-// ⭐⭐ R162 — TODO LOGIN TEM CASA NA SALA 2 (Sprint Admin v4, 11/12/2026; lei docs/admin-referencia-v4.html #s2u).
-// TODOS os usuários da plataforma, com e sem empresa: busca nome/e-mail, paginação NO SERVIDOR (50), os 4
-// contadores da tela antiga (empresas · cupons · imports OFX · agendamentos) num `_count` agregado (uma
-// consulta — nunca N+1) e as pills de topo com os números REAIS do banco.
-import type { Prisma } from '@prisma/client'
+// ⭐⭐ R162 + R164 — A SALA 2 MOSTRA OS CLIENTES DA PLATAFORMA (Sprint Admin v4 → v5, 11/12/2026; lei
+// docs/admin-referencia-v5.html #s2u).
+// R164①: a lista de topo é só DONO-CLIENTE · ASSINANTE SEM EMPRESA · CADASTRO SOLTO — a EQUIPE de dentro de um cliente
+// (o gerente da loja) NUNCA entra no topo (Shopify: staff pertence à loja; 1.000.000 de clientes × 30 de equipe = o
+// topo continua 1.000.000). Ela mora na FICHA da empresa.
+// R164②: a régua do vínculo lê as DUAS tabelas (lib/admin/vinculo.ts — porta única).
+// R164③: STATUS VIVO da assinatura — GRANTED ≠ EXPIRED (contar "existe linha" morreu).
+// R164④: a BUSCA acha QUALQUER conta — equipe inclusive; aí a linha diz "equipe · empresa" e aponta → ficha.
+// R162 continua: paginação NO SERVIDOR (50), os 4 contadores num `_count` agregado (nunca N+1).
+import type { PrismaClient, Prisma } from '@prisma/client'
 import type { Db } from './rastro'
+import { lerCatalogoVigente } from '@/lib/planos/catalogo'
+import { CLIENTE_DA_PLATAFORMA, DONO_DE_EMPRESA, EQUIPE_DE_CLIENTE, SEM_EMPRESA, lerVinculos } from './vinculo'
 
 export const POR_PAGINA = 50
 
+/** status em que a assinatura está VIVA (pill verde); o resto é cinza */
+export const STATUS_VIVOS = ['GRANTED', 'ACTIVE', 'TRIAL', 'PAST_DUE'] as const
+export const ehStatusVivo = (s: string) => (STATUS_VIVOS as readonly string[]).includes(s)
+
 export interface PillsDeUsuarios {
-  total: number
-  semEmpresa: number
-  comAssinaturaSemEmpresa: number
-  comEmpresa: number
+  contas: number
+  donos: number
+  assinantesSemEmpresa: number
+  assinantesExpirados: number
+  cadastrosSoltos: number
+  equipe: number
 }
+
+export type TipoDeConta = 'DONO' | 'ASSINANTE' | 'SOLTO' | 'EQUIPE'
 
 export interface LinhaDeUsuario {
   id: string
   nome: string
   email: string
+  tipo: TipoDeConta
   empresas: number
+  /** só pra EQUIPE: a(s) empresa(s) de que ele é membro — a pill "equipe · empresa" e o "ficha →" */
+  equipeDe: { companyId: string; nome: string }[]
+  assinatura: { status: string; plano: string; viva: boolean } | null
   cupons: number
   ofx: number
   agendamentos: number
   cadastradoEm: string // ISO
   trocaDeSenhaPendente: boolean
-  temAssinatura: boolean
 }
 
 export interface PaginaDeUsuarios {
@@ -44,20 +62,28 @@ export function whereDaBusca(q: string): Prisma.UserWhereInput {
   return { OR: [{ name: { contains: t, ...ci } }, { email: { contains: t, ...ci } }] }
 }
 
+/** R164①④: sem busca → só clientes da plataforma; com busca → QUALQUER conta */
+export function whereDaLista(q: string): Prisma.UserWhereInput {
+  return q.trim() ? whereDaBusca(q) : CLIENTE_DA_PLATAFORMA
+}
+
 export async function lerPills(db: Db): Promise<PillsDeUsuarios> {
-  const semVinculo: Prisma.UserWhereInput = { companies: { none: {} } }
-  const [total, semEmpresa, comAssinaturaSemEmpresa] = await Promise.all([
+  const temAssinatura: Prisma.UserWhereInput = { subscription: { isNot: null } }
+  const [contas, donos, assinantesSemEmpresa, assinantesExpirados, cadastrosSoltos, equipe] = await Promise.all([
     db.user.count(),
-    db.user.count({ where: semVinculo }),
-    db.user.count({ where: { ...semVinculo, subscription: { isNot: null } } }),
+    db.user.count({ where: DONO_DE_EMPRESA }),
+    db.user.count({ where: { AND: [SEM_EMPRESA, temAssinatura] } }),
+    db.user.count({ where: { AND: [SEM_EMPRESA, { subscription: { is: { status: { notIn: [...STATUS_VIVOS] } } } }] } }),
+    db.user.count({ where: { AND: [SEM_EMPRESA, { subscription: { is: null } }] } }),
+    db.user.count({ where: EQUIPE_DE_CLIENTE }),
   ])
-  return { total, semEmpresa, comAssinaturaSemEmpresa, comEmpresa: total - semEmpresa }
+  return { contas, donos, assinantesSemEmpresa, assinantesExpirados, cadastrosSoltos, equipe }
 }
 
 export async function lerUsuarios(db: Db, e: { q?: string; pagina?: number } = {}): Promise<PaginaDeUsuarios> {
   const busca = (e.q ?? '').trim().slice(0, 200)
-  const where = whereDaBusca(busca)
-  const [pills, encontrados] = await Promise.all([lerPills(db), db.user.count({ where })])
+  const where = whereDaLista(busca)
+  const [pills, encontrados, catalogo] = await Promise.all([lerPills(db), db.user.count({ where }), lerCatalogoVigente(db as PrismaClient)])
   const paginas = Math.max(1, Math.ceil(encontrados / POR_PAGINA))
   const pagina = Math.min(Math.max(1, Math.floor(e.pagina ?? 1)), paginas)
   const us = await db.user.findMany({
@@ -71,35 +97,44 @@ export async function lerUsuarios(db: Db, e: { q?: string; pagina?: number } = {
       email: true,
       createdAt: true,
       mustChangePassword: true,
-      subscription: { select: { id: true } },
-      _count: { select: { companies: true, couponRedemptions: true, ofxImports: true, recurringSchedules: true } },
+      subscription: { select: { status: true, planId: true } },
+      _count: { select: { couponRedemptions: true, ofxImports: true, recurringSchedules: true } },
     },
   })
+  // os vínculos da PÁGINA (≤ 50 usuários) numa leitura só, pelas DUAS tabelas — nunca N+1
+  const vinculos = us.length ? await lerVinculos(db, { userIds: us.map((u) => u.id) }) : []
+  const idsEmp = [...new Set(vinculos.map((v) => v.companyId))]
+  const nomes = new Map((idsEmp.length ? await db.company.findMany({ where: { id: { in: idsEmp } }, select: { id: true, name: true, tradeName: true } }) : []).map((c) => [c.id, c.tradeName ?? c.name]))
+  const nomeDoPlano = new Map(catalogo.map((p) => [p.codigo as string, p.nome]))
+
   return {
     pills,
     encontrados,
     pagina,
     paginas,
     busca,
-    linhas: us.map((u) => ({
-      id: u.id,
-      nome: u.name,
-      email: u.email,
-      empresas: u._count.companies,
-      cupons: u._count.couponRedemptions,
-      ofx: u._count.ofxImports,
-      agendamentos: u._count.recurringSchedules,
-      cadastradoEm: u.createdAt.toISOString(),
-      trocaDeSenhaPendente: u.mustChangePassword,
-      temAssinatura: !!u.subscription,
-    })),
+    linhas: us.map((u) => {
+      const meus = vinculos.filter((v) => v.userId === u.id)
+      const dono = meus.some((v) => v.dono)
+      const tipo: TipoDeConta = dono ? 'DONO' : meus.length ? 'EQUIPE' : u.subscription ? 'ASSINANTE' : 'SOLTO'
+      return {
+        id: u.id,
+        nome: u.name,
+        email: u.email,
+        tipo,
+        empresas: meus.length,
+        equipeDe: tipo === 'EQUIPE' ? meus.map((v) => ({ companyId: v.companyId, nome: nomes.get(v.companyId) ?? '—' })) : [],
+        assinatura: u.subscription
+          ? { status: u.subscription.status, plano: nomeDoPlano.get(u.subscription.planId) ?? u.subscription.planId, viva: ehStatusVivo(u.subscription.status) }
+          : null,
+        cupons: u._count.couponRedemptions,
+        ofx: u._count.ofxImports,
+        agendamentos: u._count.recurringSchedules,
+        cadastradoEm: u.createdAt.toISOString(),
+        trocaDeSenhaPendente: u.mustChangePassword,
+      }
+    }),
   }
 }
 
-/** "mai/26" — o mês/ano do cadastro, no fuso do Brasil */
-export function mesAnoDoCadastro(iso: string): string {
-  const d = new Date(iso)
-  const mes = d.toLocaleDateString('pt-BR', { month: 'short', timeZone: 'America/Sao_Paulo' }).replace('.', '')
-  const ano = d.toLocaleDateString('pt-BR', { year: '2-digit', timeZone: 'America/Sao_Paulo' })
-  return `${mes}/${ano}`
-}
+export { mesAnoDoCadastro } from './usuarios-puro'

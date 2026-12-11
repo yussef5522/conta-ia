@@ -1,4 +1,4 @@
-// ⭐⭐ R109 — O RASTRO DE PLATAFORMA TEM UMA PORTA (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia-v4.html).
+// ⭐⭐ R109 — O RASTRO DE PLATAFORMA TEM UMA PORTA (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia-v5.html).
 //
 // "TODA ação admin grava ANTES de responder (mata o fire-and-forget do void prisma…)". Esta é a porta:
 //   - é `async` e o chamador AWAITA — se o rastro não grava, a ação não responde sucesso (lança);
@@ -28,6 +28,7 @@ export const ACAO = {
   RESET_USO_UNICO: 'ADMIN_RESET_USER_PASSWORD',
   TROCAR_EMAIL: 'ADMIN_CHANGE_USER_EMAIL',
   ENCERRAR_SESSOES: 'ADMIN_ENCERRAR_SESSOES',
+  REMOVER_DA_EQUIPE: 'ADMIN_REMOVER_DA_EQUIPE', // R164⑧ (v5, 11/12): tira SÓ o vínculo com a empresa — a conta continua
 } as const
 
 const CHAVE_PROIBIDA = /senha|password|token|secret|segredo|chave|hash|apikey|api_key/i

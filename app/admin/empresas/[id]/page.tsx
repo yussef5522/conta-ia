@@ -1,4 +1,4 @@
-// ⭐⭐ SALA 3 — A FICHA DA EMPRESA (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia-v4.html R107 · R108 · R109).
+// ⭐⭐ SALA 3 — A FICHA DA EMPRESA (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia-v5.html R107 · R108 · R109).
 // O coração do suporte: assinatura (contrato guardado) + ações, usuários + socorro, e a linha do tempo
 // lida do rastro real. Funciona no telefone (a grade empilha).
 import { notFound } from 'next/navigation'

@@ -1,4 +1,4 @@
-// ⭐⭐ R111 — CRON DIÁRIO DO TRIAL (Sprint Admin 1, 02/12/2026; lei docs/admin-referencia-v4.html P14).
+// ⭐⭐ R111 — CRON DIÁRIO DO TRIAL (Sprint Admin 1, 02/12/2026; lei docs/admin-referencia-v5.html P14).
 //
 // Crontab (servidor, root):  15 3 * * *  cd /opt/conta-ia && /usr/bin/npx tsx scripts/cron-trial.ts >> /var/log/conta-ia-trial.log 2>&1
 // Ver antes, sem gravar:     npx tsx scripts/cron-trial.ts --simular

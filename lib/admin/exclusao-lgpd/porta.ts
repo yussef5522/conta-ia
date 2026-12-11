@@ -1,4 +1,4 @@
-// ⭐⭐⭐ R163 — A PORTA ÚNICA DA EXCLUSÃO LGPD (Sprint Admin v4, 11/12/2026; lei docs/admin-referencia-v4.html).
+// ⭐⭐⭐ R163 — A PORTA ÚNICA DA EXCLUSÃO LGPD (Sprint Admin v4, 11/12/2026; lei docs/admin-referencia-v5.html).
 //
 // UMA porta pros dois caminhos: o machado do admin (Sala 2, só OWNER) e a autoexclusão (DELETE /api/auth/me).
 // O mapa (./mapa.ts) diz o destino de CADA tabela; esta porta só EXECUTA o mapa. A ordem do ritual:
@@ -11,6 +11,7 @@ import { Prisma, type PrismaClient } from '@prisma/client'
 import { gravarRastro, type Db, type OrigemDoPedido } from '../rastro'
 import { removerClienteNoAsaas, type DepsAsaas, type ResultadoRemoto } from '@/lib/asaas/remover'
 import { MAPA_DA_EXCLUSAO, SO_NO_SQL, type Destino } from './mapa'
+import { lerVinculos } from '../vinculo'
 
 export const ACAO_LGPD = {
   INICIADA: 'LGPD_EXCLUSAO_INICIADA',
@@ -85,7 +86,8 @@ export function ordemDasSoltas(): string[] {
 export interface Alvo {
   user: { id: string; name: string; email: string }
   empresasQueMorrem: { id: string; name: string }[]
-  empresasQueFicam: { id: string; name: string }[]
+  /** comoEquipe: ele é MEMBRO (não dono) — a empresa fica inteira, ele só sai da equipe */
+  empresasQueFicam: { id: string; name: string; comoEquipe: boolean }[]
   perfisOrfaos: string[]
   assinatura: { id: string; status: string; planId: string; gatewaySubscriptionId: string | null; gatewayCustomerId: string | null } | null
 }
@@ -93,12 +95,20 @@ export interface Alvo {
 export async function resolverAlvo(db: Db, userId: string): Promise<Alvo | null> {
   const user = await db.user.findUnique({ where: { id: userId }, select: { id: true, name: true, email: true } })
   if (!user) return null
-  const vinculos = await db.userCompany.findMany({
-    where: { userId },
-    select: { company: { select: { id: true, name: true, _count: { select: { users: true } } } } },
-  })
-  const empresasQueMorrem = vinculos.filter((v) => v.company._count.users === 1).map((v) => ({ id: v.company.id, name: v.company.name }))
-  const empresasQueFicam = vinculos.filter((v) => v.company._count.users > 1).map((v) => ({ id: v.company.id, name: v.company.name }))
+  // ⭐ R164 (v5): as DUAS tabelas de vínculo (lib/admin/vinculo.ts). A empresa MORRE só quando o alvo é o ÚNICO DONO
+  // dela — a equipe não segura a empresa viva. Onde ele é EQUIPE (ou divide a posse), a empresa FICA inteira.
+  const meus = await lerVinculos(db, { userIds: [userId] })
+  const ids = meus.map((v) => v.companyId)
+  const todos = ids.length ? await lerVinculos(db, { companyIds: ids }) : []
+  const nomes = new Map((ids.length ? await db.company.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : []).map((c) => [c.id, c.name]))
+  const empresasQueMorrem: Alvo['empresasQueMorrem'] = []
+  const empresasQueFicam: Alvo['empresasQueFicam'] = []
+  for (const v of meus.sort((a, b) => a.companyId.localeCompare(b.companyId))) {
+    const outrosDonos = todos.filter((t) => t.companyId === v.companyId && t.userId !== userId && t.dono).length
+    const e = { id: v.companyId, name: nomes.get(v.companyId) ?? '' }
+    if (v.dono && outrosDonos === 0) empresasQueMorrem.push(e)
+    else empresasQueFicam.push({ ...e, comoEquipe: !v.dono })
+  }
   const perfis = await db.userPersonalProfile.findMany({
     where: { userId },
     select: { profileId: true, profile: { select: { _count: { select: { users: true } } } } },
@@ -169,11 +179,14 @@ export interface Espelho {
     sessoesEConvites: number
   }
   fica: {
-    empresasCompartilhadas: { id: string; name: string }[]
+    /** as empresas que FICAM — comoEquipe: "sai da equipe · dados da empresa ficam · autoria anônima" */
+    empresasCompartilhadas: { id: string; name: string; comoEquipe: boolean }[]
     faturasDaPlataforma: number
     rastroDoUsuario: number
     webhooksAnonimizados: number
     auditLogAnonimizado: number
+    /** R164⑤: OFX · agendamentos · pontes · restaurações que ele fez nas empresas que ficam — ficam sem autor */
+    autoriaAnonimizada: number
     resgatesDeCupomAnonimizados: number
   }
 }
@@ -193,10 +206,30 @@ async function webhooksDoAlvo(db: Db, a: Alvo): Promise<string[]> {
   return (await db.webhookEvent.findMany({ where: { OR: ou, NOT: { payload: { startsWith: '{"anonimizado":true' } } }, select: { id: true } })).map((w) => w.id)
 }
 
-function whereAuditDasQueFicam(a: Alvo): Prisma.AuditLogWhereInput | null {
-  const ficam = a.empresasQueFicam.map((e) => e.id)
-  if (!ficam.length) return null
-  return { companyId: { in: ficam }, OR: [{ userId: a.user.id }, { userEmail: a.user.email }] }
+/** ⭐ R164⑥ (v5): o rastro do usuário em TODA empresa que FICA (dono que divide OU equipe — as duas tabelas) e o que
+ *  não tem empresa. Antes olhava só a tabela antiga: pra um membro devolvia null e 554 linhas ficariam com nome/e-mail. */
+function whereAuditQueFica(a: Alvo): Prisma.AuditLogWhereInput {
+  const morrem = a.empresasQueMorrem.map((e) => e.id)
+  return {
+    AND: [
+      { OR: [{ userId: a.user.id }, { userEmail: a.user.email }] },
+      { companyId: { notIn: morrem } }, // audit_log.companyId é obrigatório; nas que morrem, morre pela cascata
+      { NOT: { userEmail: ANONIMO_EMAIL } },
+    ],
+  }
+}
+
+/** ⭐ R164⑤ (v5): o que a pessoa PRODUZIU nas empresas que ficam — a linha fica, a FK vira NULL (SET NULL) */
+async function autoriaQueAnonimiza(db: Db, a: Alvo): Promise<number> {
+  const morrem = a.empresasQueMorrem.map((e) => e.id)
+  const fora = { notIn: morrem }
+  const [ofx, agend, pontes, restauracoes] = await Promise.all([
+    db.ofxImport.count({ where: { userId: a.user.id, bankAccount: { companyId: fora } } }),
+    db.recurringSchedule.count({ where: { createdById: a.user.id, companyId: fora } }),
+    db.pJtoPFBridge.count({ where: { createdById: a.user.id, companyId: fora, profileId: { notIn: a.perfisOrfaos } } }),
+    db.categoryRestoreLog.count({ where: { userId: a.user.id, companyId: fora } }),
+  ])
+  return ofx + agend + pontes + restauracoes
 }
 
 export async function espelhoDaExclusao(db: Db, userId: string): Promise<Espelho | null> {
@@ -216,7 +249,7 @@ export async function espelhoDaExclusao(db: Db, userId: string): Promise<Espelho
     db.gerenciadorAuditLog.count({ where: { entityId: userId } }),
     db.couponRedemption.count({ where: { userId } }),
   ])
-  const wAudit = whereAuditDasQueFicam(a)
+  const wAudit = whereAuditQueFica(a)
   return {
     usuario: { id: a.user.id, iniciais: iniciais(a.user.name), emailMascarado: emailMascarado(a.user.email) },
     morre: {
@@ -236,7 +269,8 @@ export async function espelhoDaExclusao(db: Db, userId: string): Promise<Espelho
       faturasDaPlataforma: faturas,
       rastroDoUsuario: rastro,
       webhooksAnonimizados: (await webhooksDoAlvo(db, a)).length,
-      auditLogAnonimizado: wAudit ? await db.auditLog.count({ where: wAudit }) : 0,
+      auditLogAnonimizado: await db.auditLog.count({ where: wAudit }),
+      autoriaAnonimizada: await autoriaQueAnonimiza(db, a),
       resgatesDeCupomAnonimizados: resgates,
     },
   }
@@ -286,10 +320,9 @@ async function apagarConformeOMapa(tx: Db, a: Alvo, sqlite: boolean, agora: Date
     await tx.webhookEvent.update({ where: { id }, data: { payload: resumoAnonimoDoWebhook(w.eventType, w.payload, agora), errorMessage: null } })
   }
   c.webhook_events_anonimizados = webhooks.length
-  const wAudit = whereAuditDasQueFicam(a)
-  c.audit_log_anonimizado = wAudit
-    ? (await tx.auditLog.updateMany({ where: wAudit, data: { userName: ANONIMO_NOME, userEmail: ANONIMO_EMAIL, ipAddress: null, userAgent: null } })).count
-    : 0
+  c.audit_log_anonimizado = (await tx.auditLog.updateMany({ where: whereAuditQueFica(a), data: { userName: ANONIMO_NOME, userEmail: ANONIMO_EMAIL, ipAddress: null, userAgent: null } })).count
+  // R164⑤: a autoria nas empresas que ficam vira NULL pela FK (SET NULL) quando o usuário morre — contada aqui, antes
+  c.autoria_anonimizada = await autoriaQueAnonimiza(tx, a)
   c.coupon_redemptions_anonimizados = (await tx.couponRedemption.updateMany({ where: { userId: a.user.id }, data: { ipAddress: null, userAgent: null } })).count
 
   // DELETE das soltas, na ordem topológica do schema

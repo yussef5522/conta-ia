@@ -1,4 +1,4 @@
-// ⭐⭐ R141 — a parte PURA do cupom (Sprint Admin v3, 08/12/2026; lei docs/admin-referencia-v4.html v3).
+// ⭐⭐ R141 — a parte PURA do cupom (Sprint Admin v3, 08/12/2026; lei docs/admin-referencia-v5.html v3).
 // P-4 duração (1º ciclo · N meses · pra sempre) com relógio SIMULADO, a porta do benefício por plano, o status
 // CALCULADO na leitura (P-5) e o contrato que guarda o CHEIO (o desconto nunca entra duas vezes).
 import { describe, expect, test } from 'vitest'

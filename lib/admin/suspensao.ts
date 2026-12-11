@@ -1,4 +1,4 @@
-// ⭐⭐ R110 — SUSPENSÃO = SÓ-LEITURA (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia-v4.html, pino P13).
+// ⭐⭐ R110 — SUSPENSÃO = SÓ-LEITURA (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia-v5.html, pino P13).
 //
 // "Inadimplente/vencido vira SÓ-LEITURA com aviso na tela do cliente — dado intocado, volta ao pagar."
 // Aqui mora a SUSPENSÃO MANUAL (o botão da ficha). O proxy pergunta, a cada pedido de ESCRITA na API:

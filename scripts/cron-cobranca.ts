@@ -1,4 +1,4 @@
-// ⭐⭐ R106 · R110 — CRON DIÁRIO DA COBRANÇA (Sprint Admin 3, 07/12/2026; lei docs/admin-referencia-v4.html SALA 5).
+// ⭐⭐ R106 · R110 — CRON DIÁRIO DA COBRANÇA (Sprint Admin 3, 07/12/2026; lei docs/admin-referencia-v5.html SALA 5).
 //
 // Crontab (servidor, root):  30 3 * * *  cd /opt/conta-ia && /usr/bin/npx tsx scripts/cron-cobranca.ts >> /var/log/conta-ia-cobranca.log 2>&1
 //

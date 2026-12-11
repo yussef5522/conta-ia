@@ -1,6 +1,6 @@
 // ⭐⭐ R108 — ENCERRAR SESSÕES SEM ESPERAR O TOKEN DE 24h MORRER (Sprint Admin 2, 02/12/2026).
 //
-// Lei docs/admin-referencia-v4.html: "Destravar: encerrar sessões do usuário (mata o auth_token de 24h
+// Lei docs/admin-referencia-v5.html: "Destravar: encerrar sessões do usuário (mata o auth_token de 24h
 // esperar)". O auth_token é um JWT sem estado; a revogação vira um INSTANTE no usuário
 // (`users.sessoesValidasDesde`): todo token emitido antes dele morre no proxy.
 //

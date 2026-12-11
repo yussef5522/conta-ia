@@ -7,7 +7,9 @@ import Link from 'next/link'
 import s from '../../_salas/salas.module.css'
 import { PilulaDoEstado, NOME_DO_PLANO, brl, dia, diaHora, relativo, Info } from '../../_salas/ui'
 import { postar } from '../../_salas/post'
+import { RitualDoMachado } from '../usuarios'
 import type { Ficha } from '@/lib/admin/ficha'
+import { CATEGORIAS_DA_FITA, contarPorCategoria, type CategoriaDaFita } from '@/lib/admin/fita'
 import { formatarContagem } from '@/lib/format/duracao'
 import type { EstadoDaEmpresa } from '@/lib/admin/salas'
 
@@ -27,6 +29,8 @@ function useMMSS(ate: number | null) {
 }
 
 export function FichaDaEmpresa({ ficha }: { ficha: F }) {
+  const donos = ficha.usuarios.filter((u) => u.dono)
+  const equipe = ficha.usuarios.filter((u) => !u.dono)
   const router = useRouter()
   const l = ficha.linha
   const a = ficha.assinatura
@@ -63,7 +67,7 @@ export function FichaDaEmpresa({ ficha }: { ficha: F }) {
       <div className={`${s.card} ${s.fc}`} style={{ marginBottom: 0 }}>
         <h3>{l.nome} <PilulaDoEstado estado={l.estado as EstadoDaEmpresa} trialEndsAt={l.trialEndsAt} /></h3>
         <div className={`${s.fsub} ${s.num}`}>
-          CNPJ {l.cnpj} · {ficha.regime.replace(/_/g, ' ').toLowerCase()} · criada {dia(l.criadaEm)} · {l.usuarios} usuário(s) · {l.transacoes.toLocaleString('pt-BR')} transações
+          CNPJ {l.cnpj} · {ficha.regime.replace(/_/g, ' ').toLowerCase()} · criada {dia(l.criadaEm)} · <span data-testid="fsub-equipe">{donos.length > 1 ? `${donos.length} donos` : donos.length ? 'dono' : 'sem dono'} + equipe · {equipe.length}</span> · {l.transacoes.toLocaleString('pt-BR')} transações
           {ficha.razaoSocial !== l.nome && <> · razão social: {ficha.razaoSocial}</>}
         </div>
 
@@ -167,22 +171,20 @@ export function FichaDaEmpresa({ ficha }: { ficha: F }) {
         )}
         {msg && <div className={msg.ok ? s.ok : s.erro} style={{ marginTop: 8 }} data-testid="msg-ficha">{msg.t}</div>}
 
-        <div className={s.kl} style={{ margin: '14px 0 4px' }}>USUÁRIOS DA EMPRESA</div>
-        {ficha.usuarios.length === 0 && <p className={s.rnote}>Nenhum usuário.</p>}
-        {ficha.usuarios.map((u) => <LinhaDoUsuario key={u.id} u={u} companyId={l.id} />)}
+        {/* R164⑧ — a FICHA é a casa da equipe: DONO separado em cima, EQUIPE · N embaixo (lei v5) */}
+        <div className={s.kl} style={{ margin: '14px 0 4px' }} data-testid="bloco-dono">{donos.length > 1 ? `DONOS · ${donos.length}` : 'DONO'}</div>
+        {donos.length === 0 && <p className={s.rnote}>Sem dono (OWNER/ADMIN) — empresa órfã.</p>}
+        {donos.map((u) => <LinhaDoUsuario key={u.id} u={u} companyId={l.id} />)}
+        <div className={s.kl} style={{ margin: '14px 0 4px' }} data-testid="bloco-equipe">
+          EQUIPE · {equipe.length} <Info regua="Quem trabalha DENTRO desta empresa (convidado ou conta de aparelho) — nunca aparece na lista de topo da Sala 2. Remover da equipe tira só o vínculo; excluir é o machado." />
+        </div>
+        {equipe.length === 0 && <p className={s.rnote}>Ninguém na equipe.</p>}
+        {equipe.map((u) => <LinhaDoUsuario key={u.id} u={u} companyId={l.id} />)}
       </div>
 
       <div className={`${s.card} ${s.fc}`} style={{ marginBottom: 0 }}>
-        <h3>Linha do tempo da conta <Info regua="Assinatura, cobrança, socorro e admin numa fita só, lida do rastro." /></h3>
-        <div className={`${s.tl} ${s.num}`} data-testid="timeline">
-          {ficha.timeline.map((ev, i) => (
-            <div key={i}>
-              <span className={s.td}>{diaHora(ev.em)}</span><b>{ev.titulo}</b>
-              {ev.quem && <> · {ev.quem}</>}
-              {ev.detalhe && <> — {ev.detalhe}</>}
-            </div>
-          ))}
-        </div>
+        <h3>Linha do tempo da conta <Info regua="A fita viva (R165): assinatura, cobrança, socorro, admin, acesso e conta numa fita só, lida do rastro e dos webhooks — agrupada por mês, com quem fez." /></h3>
+        <FitaViva fita={ficha.timeline} />
         <div className={s.rnote}>
           <b>faturas:</b> <Link className={s.lnk} href={`/admin/cobranca?empresa=${ficha.linha.id}`}>ver na Cobrança →</Link>
         </div>
@@ -192,13 +194,98 @@ export function FichaDaEmpresa({ ficha }: { ficha: F }) {
   )
 }
 
-type Ferramenta = null | 'entrar' | 'reset' | 'email' | 'sessoes'
+/** a cor de cada categoria — tokens da pele (salas.module.css), por VALOR da lei v5 */
+const COR_DA_CATEGORIA: Record<CategoriaDaFita, { c: string; cb: string }> = {
+  assinatura: { c: 'var(--ver)', cb: 'var(--verbg)' },
+  cobranca: { c: 'var(--cob)', cb: 'var(--cobbg)' },
+  socorro: { c: 'var(--ros)', cb: 'var(--rosbg)' },
+  admin: { c: 'var(--ind)', cb: 'var(--indbg)' },
+  acesso: { c: 'var(--ink2)', cb: 'var(--gry2)' },
+  conta: { c: 'var(--azu)', cb: 'var(--azubg)' },
+}
+
+const mesDaFita = (d: Date) => {
+  const x = new Date(d)
+  const mes = x.toLocaleDateString('pt-BR', { month: 'short', timeZone: 'America/Sao_Paulo' }).replace('.', '').toUpperCase()
+  return `${mes}/${x.toLocaleDateString('pt-BR', { year: '2-digit', timeZone: 'America/Sao_Paulo' })}`
+}
+const diaHoraCurto = (d: Date) =>
+  new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).replace(',', '')
+
+/** ⭐ R165 — a fita viva: chips-filtro com a contagem REAL, agrupada por mês, nó + trilho na cor, ator sempre. */
+export function FitaViva({ fita }: { fita: Ficha['timeline'] }) {
+  const [filtro, setFiltro] = useState<CategoriaDaFita | null>(null)
+  // R158: a cascata roda UMA vez, no load — filtrar depois não re-anima nada
+  const [entrando, setEntrando] = useState(true)
+  useEffect(() => {
+    const t = setTimeout(() => setEntrando(false), 60 * 14 + 400)
+    return () => clearTimeout(t)
+  }, [])
+  const n = contarPorCategoria(fita)
+  const vis = filtro ? fita.filter((e) => e.tipo === filtro) : fita
+  const porMes: { mes: string; evs: typeof vis }[] = []
+  for (const e of vis) {
+    const m = mesDaFita(e.em)
+    const ult = porMes[porMes.length - 1]
+    if (ult && ult.mes === m) ult.evs.push(e)
+    else porMes.push({ mes: m, evs: [e] })
+  }
+  let i = 0
+  return (
+    <div data-testid="timeline">
+      <div className={s.fchips} role="group" aria-label="filtrar a fita por categoria">
+        <button className={`${s.fchip} ${s.tudo}`} aria-pressed={filtro === null} onClick={() => setFiltro(null)} data-testid="chip-tudo">tudo · {n.tudo}</button>
+        {CATEGORIAS_DA_FITA.map((c) => (
+          <button
+            key={c.id}
+            className={s.fchip}
+            style={{ ['--c' as string]: COR_DA_CATEGORIA[c.id].c, ['--cb' as string]: COR_DA_CATEGORIA[c.id].cb }}
+            aria-pressed={filtro === c.id}
+            onClick={() => setFiltro(filtro === c.id ? null : c.id)}
+            data-testid={`chip-${c.id}`}
+          >
+            {c.rotulo} · {n[c.id]}
+          </button>
+        ))}
+      </div>
+      <div className={s.num}>
+        {vis.length === 0 && <p className={s.rnote}>Nada nesta categoria.</p>}
+        {porMes.map((g) => (
+          <div key={g.mes}>
+            <div className={s.fmes}>{g.mes}</div>
+            {g.evs.map((ev) => {
+              const k = i++
+              const cor = COR_DA_CATEGORIA[ev.tipo]
+              return (
+                <div
+                  key={k}
+                  className={`${s.fev} ${entrando ? s.entra : ''}`}
+                  style={{ ['--c' as string]: cor.c, ['--cb' as string]: cor.cb, ['--i' as string]: Math.min(k, 14) }}
+                  data-categoria={ev.tipo}
+                >
+                  <span className={s.fno} />
+                  <span className={s.fqd}>{diaHoraCurto(ev.em)}</span>
+                  <span>
+                    <b className={s.fti}>{ev.titulo.toUpperCase()}</b>{ev.detalhe && <> · {ev.detalhe}</>}
+                    <br />
+                    <span className={s.fat}>por {ev.quem}{ev.rastro ? ' · rastro ✓' : ''}</span>
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+type Ferramenta = null | 'entrar' | 'reset' | 'email' | 'sessoes' | 'remover' | 'excluir'
 
 function LinhaDoUsuario({ u, companyId }: { u: Ficha['usuarios'][number]; companyId: string }) {
   const router = useRouter()
   const [f, setF] = useState<Ferramenta>(null)
   const [motivo, setMotivo] = useState('')
-  const [senha, setSenha] = useState('')
   const [email, setEmail] = useState('')
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null)
   const [temporaria, setTemporaria] = useState<string | null>(null)
@@ -208,17 +295,18 @@ function LinhaDoUsuario({ u, companyId }: { u: Ficha['usuarios'][number]; compan
   const url = `/api/admin/salas/usuarios/${u.id}/socorro`
 
   function abrir(x: Ferramenta) {
-    setF(f === x ? null : x); setMsg(null); setMotivo(''); setSenha(''); setTemporaria(null)
+    setF(f === x ? null : x); setMsg(null); setMotivo(''); setTemporaria(null)
   }
   async function ir() {
     setIndo(true)
     let corpo: Record<string, unknown>
     if (f === 'entrar') corpo = { acao: 'ENTRAR_COMO', companyId, motivo }
-    else if (f === 'reset') corpo = { acao: 'RESET', identidadeConferida: motivo, senhaGerenciador: senha }
-    else if (f === 'email') corpo = { acao: 'TROCAR_EMAIL', emailNovo: email, motivo, senhaGerenciador: senha }
+    else if (f === 'reset') corpo = { acao: 'RESET', identidadeConferida: motivo }
+    else if (f === 'email') corpo = { acao: 'TROCAR_EMAIL', emailNovo: email, motivo }
+    else if (f === 'remover') corpo = { userId: u.id, motivo }
     else corpo = { acao: 'ENCERRAR_SESSOES', motivo }
-    const r = await postar<{ link?: string; expiraEm?: string; senhaTemporaria?: string; avisoAoAntigo?: string }>(url, corpo)
-    setIndo(false); setSenha('')
+    const r = await postar<{ link?: string; expiraEm?: string; senhaTemporaria?: string; avisoAoAntigo?: string }>(f === 'remover' ? `/api/admin/salas/empresas/${companyId}/equipe` : url, corpo)
+    setIndo(false)
     if (!r.ok) return setMsg({ ok: false, t: r.erro })
     if (f === 'entrar' && r.dados.link) {
       setAberta(new Date(r.dados.expiraEm!).getTime())
@@ -230,6 +318,8 @@ function LinhaDoUsuario({ u, companyId }: { u: Ficha['usuarios'][number]; compan
       setMsg({ ok: true, t: 'senha antiga morreu · sessões encerradas · rastro ✓' })
     } else if (f === 'email') {
       setMsg({ ok: true, t: `email trocado · aviso ao antigo: ${r.dados.avisoAoAntigo} · rastro ✓` }); setF(null)
+    } else if (f === 'remover') {
+      setMsg({ ok: true, t: 'removido da equipe — a conta continua · rastro ✓' }); setF(null)
     } else {
       setMsg({ ok: true, t: 'sessões encerradas — o usuário precisa entrar de novo · rastro ✓' }); setF(null)
     }
@@ -246,6 +336,8 @@ function LinhaDoUsuario({ u, companyId }: { u: Ficha['usuarios'][number]; compan
       <button className={s.ub} onClick={() => abrir('reset')}>reset senha</button>
       <button className={s.ub} onClick={() => abrir('email')}>trocar email</button>
       <button className={s.ub} onClick={() => abrir('sessoes')}>encerrar sessões</button>
+      {!u.dono && <button className={s.ub} style={{ color: 'var(--amb)', borderColor: 'var(--ambbg)' }} onClick={() => abrir('remover')} data-testid="remover-da-equipe">remover da equipe</button>}
+      <button className={s.ub} style={{ color: 'var(--ros)', borderColor: 'var(--rosbg)' }} onClick={() => abrir('excluir')} data-testid="excluir-usuario">excluir</button>
 
       {aberta && mmss && mmss !== '00:00' && (
         <div className={s.cracha} style={{ width: '100%' }} data-testid="cracha-admin">
@@ -253,13 +345,14 @@ function LinhaDoUsuario({ u, companyId }: { u: Ficha['usuarios'][number]; compan
         </div>
       )}
 
-      {f && (
+      {f === 'excluir' && <div style={{ width: '100%' }}><RitualDoMachado u={u} fechar={() => setF(null)} /></div>}
+      {f && f !== 'excluir' && (
         <div className={s.painel} style={{ width: '100%' }}>
+          {f === 'remover' && <div className={s.kl}>REMOVER {u.nome} DA EQUIPE <Info regua="Tira SÓ o vínculo com esta empresa (as duas tabelas) e fecha o 'entrar como' aberto nela. A conta da pessoa continua viva — pra apagar a conta é o EXCLUIR (o machado)." /></div>}
           {f === 'entrar' && <div className={s.kl}>ENTRAR COMO {u.nome} · 30 MIN <Info regua="Aba nova com a faixa roxa no topo. O poder é o dele, não o seu: não troca senha/perfil, não paga, não resgata cupom. O link vale 2 min e uma vez." /></div>}
           {f === 'reset' && <div className={s.kl}>SENHA DE USO ÚNICO <Info regua="Mostrada uma vez aqui. A senha atual e as sessões abertas morrem; no 1º login ele é obrigado a trocar. A senha nunca vai pro rastro." /></div>}
           {f === 'email' && <label>EMAIL NOVO (atual: {u.email})<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" /></label>}
           <label>{f === 'reset' ? 'COMO VOCÊ CONFERIU QUE É A PESSOA' : 'MOTIVO'}<input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder={f === 'reset' ? 'ex.: ligou do celular cadastrado e confirmou o CPF' : ''} /></label>
-          {(f === 'reset' || f === 'email') && <label>SUA SENHA DO PAINEL<input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="current-password" /></label>}
           {temporaria && (
             <div>
               <div className={s.kl}>SENHA TEMPORÁRIA — copie agora, ela não aparece de novo</div>
@@ -268,8 +361,8 @@ function LinhaDoUsuario({ u, companyId }: { u: Ficha['usuarios'][number]; compan
           )}
           {!temporaria && (
             <div className={s.linha}>
-              <button className={`${s.abt} ${f === 'sessoes' ? s.ros : s.ver}`} disabled={indo || motivo.trim().length < 5 || ((f === 'reset' || f === 'email') && !senha) || (f === 'email' && !email)} onClick={ir}>
-                {f === 'entrar' ? 'entrar como (30 min)' : f === 'reset' ? 'gerar senha de uso único' : f === 'email' ? 'trocar email' : 'encerrar todas as sessões'}
+              <button className={`${s.abt} ${f === 'sessoes' ? s.ros : s.ver}`} disabled={indo || motivo.trim().length < 5 || (f === 'email' && !email)} onClick={ir}>
+                {f === 'remover' ? 'remover da equipe' : f === 'entrar' ? 'entrar como (30 min)' : f === 'reset' ? 'gerar senha de uso único' : f === 'email' ? 'trocar email' : 'encerrar todas as sessões'}
               </button>
               <button className={s.abt} onClick={() => setF(null)}>cancelar</button>
             </div>

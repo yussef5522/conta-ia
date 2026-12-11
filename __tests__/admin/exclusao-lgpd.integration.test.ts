@@ -1,4 +1,4 @@
-// ⭐⭐⭐ R163 — O MACHADO LGPD PROVADO EM FIXTURE (Sprint Admin v4, 11/12/2026; lei docs/admin-referencia-v4.html).
+// ⭐⭐⭐ R163 — O MACHADO LGPD PROVADO EM FIXTURE (Sprint Admin v4, 11/12/2026; lei docs/admin-referencia-v5.html).
 // Banco de TESTE real, a porta de verdade (lib/admin/exclusao-lgpd/porta.ts). O Asaas é MOCK (nunca customer real).
 //   P3 ritual completo: espelho bate as contagens → exclusão → sobra EXATAMENTE o que o mapa diz que fica
 //   P4 os 2 cenários que travavam (recurring_schedules / pj_to_pf_bridges em empresa que FICA) → concluem
@@ -203,7 +203,7 @@ describe('P3 — o ritual completo em fixture', () => {
   })
 })
 
-describe('P4 — os 2 cenários que TRAVAVAM a exclusão (FK em empresa que FICA)', () => {
+describe('P4 — os 2 cenários que TRAVAVAM a exclusão (FK em empresa que FICA) · v5: concluem E a linha fica sem autor', () => {
   test('recurring_schedules.createdById (era RESTRICT): o agendamento que ele criou na empresa do sócio → a exclusão conclui', async () => {
     const a = await usuario('A.R.')
     const b = await usuario('B.R.')
@@ -213,7 +213,9 @@ describe('P4 — os 2 cenários que TRAVAVAM a exclusão (FK em empresa que FICA
     const r = await excluirUsuarioLGPD(prisma, { userId: a.id, quem: { tipo: 'ADMIN', gerenciadorId: null }, motivo: 'teste de trava' }, { removerRemoto: asaasOk })
     expect(r.ok).toBe(true)
     expect(await prisma.user.count({ where: { id: a.id } })).toBe(0)
-    expect(await prisma.recurringSchedule.count({ where: { companyId: k.id } })).toBe(0)
+    // lei v5 R164⑤ (substitui o "morre junto" da v4): o agendamento é DA EMPRESA — fica, com a autoria anônima
+    expect(await prisma.recurringSchedule.findMany({ where: { companyId: k.id }, select: { createdById: true } })).toEqual([{ createdById: null }])
+    expect(await prisma.categoryRestoreLog.findMany({ where: { companyId: k.id }, select: { userId: true } })).toEqual([{ userId: null }])
     expect(await prisma.company.count({ where: { id: k.id } })).toBe(1)
   })
 
@@ -230,7 +232,8 @@ describe('P4 — os 2 cenários que TRAVAVAM a exclusão (FK em empresa que FICA
     const r = await excluirUsuarioLGPD(prisma, { userId: a.id, quem: { tipo: 'ADMIN', gerenciadorId: null }, motivo: 'teste de trava' }, { removerRemoto: asaasOk })
     expect(r.ok).toBe(true)
     expect(await prisma.user.count({ where: { id: a.id } })).toBe(0)
-    expect(await prisma.pJtoPFBridge.count({ where: { companyId: k.id } })).toBe(0)
+    // lei v5 R164⑤ (substitui o "morre junto" da v4): a ponte é DA EMPRESA — fica, com a autoria anônima
+    expect(await prisma.pJtoPFBridge.findMany({ where: { companyId: k.id }, select: { createdById: true } })).toEqual([{ createdById: null }])
     expect(await prisma.transaction.count({ where: { id: pj.id } })).toBe(1) // a transação da empresa que fica, fica
     expect(await prisma.personalProfile.count({ where: { id: perfilB.id } })).toBe(1) // o perfil do sócio fica
   })

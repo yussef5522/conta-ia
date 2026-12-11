@@ -1,4 +1,4 @@
-// ⭐⭐ AS AÇÕES DA FICHA E DA LISTA-MÃE (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia-v4.html R107 · R110 · R111).
+// ⭐⭐ AS AÇÕES DA FICHA E DA LISTA-MÃE (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia-v5.html R107 · R110 · R111).
 //
 // Uma função por ação, todas com o MESMO contrato:
 //   - motivo obrigatório (≥ 5 caracteres) — cortesia/suspensão sem motivo é recusada AQUI, não na tela;

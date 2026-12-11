@@ -122,6 +122,6 @@ describe('⛔ toda página de sala chama a guarda (o proxy não protege — cica
     expect(t).toMatch(/<SecaoDeUsuarios dados=\{usuarios\} ehOwner=\{ehOwner\} \/>/)
     const u = semComentario(readFileSync(path.join(process.cwd(), 'app/admin/empresas/usuarios.tsx'), 'utf8'))
     expect(u).toMatch(/\{ehOwner && <button[^\n]*data-testid="excluir-usuario"/)
-    expect(u).toMatch(/\{f === 'excluir' && ehOwner && <RitualDoMachado/)
+    expect(u).toMatch(/\{k\.f === 'excluir' && ehOwner && <RitualDoMachado/) // v5: o estado do painel mora no useSocorro (k)
   })
 })

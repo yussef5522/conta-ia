@@ -1,4 +1,4 @@
-// ⭐⭐ SALA 8 — CUPONS (Sprint Admin v3, 08/12/2026; lei docs/admin-referencia-v4.html v3, R141).
+// ⭐⭐ SALA 8 — CUPONS (Sprint Admin v3, 08/12/2026; lei docs/admin-referencia-v5.html v3, R141).
 // A sala nova dos cupons: tudo da tela velha (/admin/cupons, viva até o mini de quinta) + duração · plano ·
 // editar · expirado calculado · confirmação inline. O EFEITO de cada resgate aparece no detalhe.
 import { prisma } from '@/lib/db'

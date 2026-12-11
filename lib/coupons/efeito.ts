@@ -1,4 +1,4 @@
-// ⭐⭐ R141 — CUPOM É PROMESSA CUMPRIDA, a parte PURA (Sprint Admin v3, 08/12/2026; lei docs/admin-referencia-v4.html v3).
+// ⭐⭐ R141 — CUPOM É PROMESSA CUMPRIDA, a parte PURA (Sprint Admin v3, 08/12/2026; lei docs/admin-referencia-v5.html v3).
 //
 // O resgate grava NA ASSINATURA os campos que a régua JÁ lê (descontoTipo · descontoValor · descontoAte ·
 // mesesGratisAte) + o carimbo `descontoOrigem = "CUPOM:<CÓDIGO>"` + o plano (`descontoPlano`, NULL = todos).

@@ -1,4 +1,4 @@
-// ⭐ PARTE PURA DO CATÁLOGO (Sprint Admin 1, 02/12/2026; lei docs/admin-referencia-v4.html R105).
+// ⭐ PARTE PURA DO CATÁLOGO (Sprint Admin 1, 02/12/2026; lei docs/admin-referencia-v5.html R105).
 //
 // Sem Prisma — importável por componente cliente. O NÚMERO (preço, limite, IA) chega do banco
 // (lib/planos/catalogo.ts); o TEXTO de venda (público, tagline, features) mora em config.ts.

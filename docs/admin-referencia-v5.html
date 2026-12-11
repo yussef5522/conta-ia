@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>PAINEL DE ADMIN (plataforma) — referência v4 APROVADA</title>
+<title>PAINEL DE ADMIN (plataforma) — referência v5 APROVADA</title>
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
 PAINEL DE ADMIN — ARQUIVO-LEI (referência v2) · 08/12/2026
@@ -112,6 +112,84 @@ R163 — O MACHADO LGPD (exclusão de verdade, com espelho e mapa).
     cascata curada E grava rastro próprio. O rastro do machado é
     gravado FORA da transação que apaga (nunca mais suicida).
 v4 APROVADA pelo dono em 11/12/2026 15:12 ("vamos fazeer") — pente sem ressalvas: R162 + R163 valem como lei.
+
+═══ EMENDA v5 — CLIENTE ≠ EQUIPE DO CLIENTE (R164) (11/12 19:15) ═══
+O dono pegou o defeito: a lista da Sala 2 misturou CLIENTE DA
+PLATAFORMA com EQUIPE DE DENTRO do cliente (gerentes da Caçula).
+Padrão dos líderes (Shopify): staff pertence à LOJA, o dono cria e
+apaga; o admin da plataforma enxerga lojas e donos — nunca o
+estoquista da loja numa lista global. Escala: 1.000.000 de clientes
+× 30 de equipe = o topo continua 1.000.000.
+Dossiê quem-é-quem (11/12 19:13, lido em prod read-only):
+- o vínculo mora em DUAS tabelas: user_companies (antiga; só quem
+  cria empresa grava) e user_company_roles (convite grava SÓ aqui).
+  A pill "com empresa" lia só a antiga → equipe aparecia "sem
+  empresa". Os "7 sem empresa" eram 4 assinantes + 3 equipe.
+- taxonomia real dos 10: 3 DONOS (Caçula · Profit · Bom ti ver) ·
+  3 EQUIPE (todos da Caçula: GERENTE_ESTOQUE ×2 + EXECUTOR_PRODUCAO
+  · aparelho) · 4 ASSINANTES SEM EMPRESA (2 GRANTED ativas · 2
+  EXPIRED — a pill contava existência de linha, não status) · 0
+  cadastros soltos.
+- ninguém tem Asaas real (tudo cortesia GRANTED ou expirada).
+- machado × membro de equipe, 3 buracos: (a) a cascata mataria dado
+  DA EMPRESA (ofx_imports → imported_identities, as chaves
+  anti-duplicação de reimportação; recurring_schedules;
+  pj_to_pf_bridges; custo_fixo_chips; category_restore_log;
+  saved_views) — hoje os 3 membros têm 0 disso; o risco tá guardado
+  pra quando tiverem; (b) o rastro do membro NÃO é anonimizado: 554
+  linhas de audit_log ficariam com nome e e-mail (M. 398 · C.F. 155
+  · tablet 1) e o espelho diria "anonimizado: 0"; (c) o mapa declara
+  user_company_roles "via companies", mas o caminho real do membro é
+  FK direta — o guard não enxerga.
+- convite não grava quem aceitou (existe 1 convite aceito sem
+  usuário correspondente — o incidente do link aberto já logado).
+R164 — CLIENTE É CLIENTE; EQUIPE MORA NA FICHA.
+  ① A lista de topo da Sala 2 vira CLIENTES DA PLATAFORMA:
+    DONO-CLIENTE · ASSINANTE SEM EMPRESA · CADASTRO SOLTO. Equipe
+    de cliente NUNCA aparece na lista de topo.
+  ② A régua do vínculo é CURADA: lê as DUAS tabelas (e vale a
+    régua da Sala 3: dono = OWNER/ADMIN).
+  ③ STATUS VIVO: GRANTED ≠ EXPIRED nas pills e na lista — contar
+    "existe linha de assinatura" morreu.
+  ④ A BUSCA global acha QUALQUER conta; quando é equipe, a linha
+    diz "equipe · empresa" e aponta → ficha.
+  ⑤ DADO OPERACIONAL É DA EMPRESA: excluir um membro NUNCA apaga
+    OFX/agendamentos/pontes/chips/views da empresa — a FK de
+    autoria vira SET NULL (migration aditiva) e a autoria anonimiza
+    quando a empresa sobrevive; quando a EMPRESA morre (machado no
+    dono), morre pela FK da empresa, como já é.
+  ⑥ RASTRO DO MEMBRO ANONIMIZADO (cura das 554 linhas): o espelho
+    fala a verdade.
+  ⑦ GUARD v2: FK direta de usuário exige destino PRÓPRIO no mapa;
+    "via companies" só vale com caminho real obrigatório.
+  ⑧ A FICHA é a casa da equipe: DONO separado, EQUIPE · N com
+    papel e selo aparelho; socorro na linha; nasce REMOVER DA
+    EQUIPE (tira só o vínculo, com rastro — a conta continua) ao
+    lado de EXCLUIR (o machado, mesmo ritual).
+  ⑨ CONVITE GRAVA QUEM ACEITOU (coluna aditiva) — nunca mais
+    convite fantasma.
+  ⑩ R95: nada se perde — tudo da v4 continua; só muda QUEM mora
+    onde.
+R165 — A FITA VIVA (pente 19:26: "linha do tempo muito fraca").
+  ① A fita agrupa por MÊS e cada evento tem NÓ COLORIDO + rótulo
+    forte da categoria: assinatura (verde) · cobrança (âmbar) ·
+    socorro (rose) · admin (índigo) · acesso (cinza) · conta (azul).
+  ② O ATOR sempre aparece (quem fez: yussef · self-service ·
+    sistema) e rastro ✓ quando gravado.
+  ③ CHIPS-FILTRO no topo com contagem por categoria (número onde
+    cabe número; o chip solto "cobranças · 0" morreu — virou o
+    filtro cobrança · 0).
+  ④ O detalhe mora NA LINHA: valor, plano, motivo, duração — sem
+    clicar pra fora.
+  ⑤ A fita obedece R158 (cascata no load; sem scrolljack).
+DEFEITO DO PENTE 19:26 (entra no sprint como CURA, com teste): a
+troca de senha do socorro pede "senha do painel" e a senha do
+admin logado NÃO valida. A lei manda: socorro (reset · e-mail ·
+sessões) NÃO pede re-auth — é OPERADOR+OWNER com rastro (R163 ②);
+re-auth é SÓ do machado e valida a senha de QUEM ESTÁ LOGADO no
+painel. Reproduzir em teste, achar a causa real, curar, cobrir
+OPERADOR e OWNER.
+v5 APROVADA pelo dono em 11/12/2026 19:30 ("ok vamos fazer") — pente de 2 rodadas (19:07 cliente≠equipe · 19:26 fita fraca + defeito da senha): R164 + R165 valem como lei.
 
 R141 — CUPOM É PROMESSA CUMPRIDA (a Sala 8 + o casamento com a régua).
       ① A SALA (R95 — tudo da tela velha atravessa): lista com busca
@@ -601,31 +679,42 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
   </div>
 
   <div id="s2u">
-  <div class="secl">SALA 2 · USUÁRIOS — TODOS OS LOGINS (R162)</div>
+  <div class="secl">SALA 2 · CLIENTES DA PLATAFORMA (R162 · R164)</div>
   <div class="card num">
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
-      <span class="pill p-ind" style="font-size:11px">10 usuários</span>
-      <span class="pill p-amb" style="font-size:11px">7 sem empresa ⚠</span>
-      <span class="pill p-gry" style="font-size:11px">4 c/ assinatura sem empresa</span>
-      <span class="pill p-ver" style="font-size:11px">3 com empresa</span>
+      <span class="pill p-ind" style="font-size:11px">10 contas</span>
+      <span class="pill p-ver" style="font-size:11px">3 donos de empresa</span>
+      <span class="pill p-amb" style="font-size:11px">4 assinantes sem empresa · 2 EXPIRED ⚠</span>
+      <span class="pill p-gry" style="font-size:11px">0 cadastros soltos</span>
+      <span class="pill p-ind" style="font-size:11px">equipe dos clientes · 3 → fichas</span>
       <span style="flex:1"></span>
-      <span class="chip" style="border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:11px;font-weight:700;color:var(--ink3)">⌕ nome ou e-mail</span>
+      <span class="chip" style="border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:11px;font-weight:700;color:var(--ink3)">⌕ nome ou e-mail — acha qualquer conta</span>
       <span class="chip" style="border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:11px;font-weight:800">50/página · servidor</span>
     </div>
-    <div class="ehead" style="display:grid;grid-template-columns:1.55fr .5fr .45fr .4fr .45fr .6fr .95fr 2.1fr;gap:10px;align-items:center"><span>USUÁRIO</span><span style="text-align:right">EMPRESAS</span><span style="text-align:right">CUPONS</span><span style="text-align:right">OFX</span><span style="text-align:right">AGEND.</span><span>CADASTRADO</span><span>STATUS</span><span style="text-align:right">SOCORRO</span></div>
-    <div class="erow" style="display:grid;grid-template-columns:1.55fr .5fr .45fr .4fr .45fr .6fr .95fr 2.1fr;gap:10px;align-items:center">
+    <div class="ehead" style="display:grid;grid-template-columns:1.45fr .5fr 1fr .42fr .42fr .45fr .6fr 2.05fr;gap:10px;align-items:center"><span>USUÁRIO</span><span style="text-align:right">EMPRESAS</span><span>ASSINATURA</span><span style="text-align:right">CUPONS</span><span style="text-align:right">OFX</span><span style="text-align:right">AGEND.</span><span>CADASTRADO</span><span style="text-align:right">SOCORRO</span></div>
+    <div class="erow" style="display:grid;grid-template-columns:1.45fr .5fr 1fr .42fr .42fr .45fr .6fr 2.05fr;gap:10px;align-items:center">
       <span class="nm"><b>•••</b><span>•••@••• — o mock não expõe gente real (LGPD); a forma é esta</span></span>
-      <span class="num2">1</span><span class="num2">—</span><span class="num2">—</span><span class="num2">—</span>
+      <span class="num2">1</span>
+      <span><span class="pill p-ver">GRANTED · Inteligência</span></span>
+      <span class="num2">0</span><span class="num2">355</span><span class="num2">0</span>
       <span class="num2">mai/26</span>
-      <span><span class="pill p-ver">Ativo</span></span>
       <span style="display:flex;gap:6px;justify-content:flex-end;white-space:nowrap"><span class="b" style="white-space:nowrap">reset senha</span><span class="b" style="white-space:nowrap">trocar e-mail</span><span class="b" style="white-space:nowrap">encerrar sessões</span><span class="abt ros" style="padding:4px 10px;font-size:10.5px;white-space:nowrap">excluir</span></span>
     </div>
-    <div class="erow" style="display:grid;grid-template-columns:1.55fr .5fr .45fr .4fr .45fr .6fr .95fr 2.1fr;gap:10px;align-items:center">
+    <div class="erow" style="display:grid;grid-template-columns:1.45fr .5fr 1fr .42fr .42fr .45fr .6fr 2.05fr;gap:10px;align-items:center">
       <span class="nm"><b>•••</b><span>•••@•••</span></span>
-      <span class="num2" style="color:var(--amb)">0 ⚠</span><span class="num2">—</span><span class="num2">—</span><span class="num2">—</span>
-      <span class="num2">set/26</span>
-      <span><span class="pill p-amb">sem empresa · tem assinatura</span></span>
+      <span class="num2" style="color:var(--amb)">0 ⚠</span>
+      <span><span class="pill p-gry">EXPIRED · Inteligência</span></span>
+      <span class="num2">0</span><span class="num2">0</span><span class="num2">0</span>
+      <span class="num2">jun/26</span>
       <span style="display:flex;gap:6px;justify-content:flex-end;white-space:nowrap"><span class="b" style="white-space:nowrap">reset senha</span><span class="b" style="white-space:nowrap">trocar e-mail</span><span class="b" style="white-space:nowrap">encerrar sessões</span><span class="abt ros" style="padding:4px 10px;font-size:10.5px;white-space:nowrap">excluir</span></span>
+    </div>
+    <div class="erow" style="display:grid;grid-template-columns:1.45fr .5fr 1fr .42fr .42fr .45fr .6fr 2.05fr;gap:10px;align-items:center;background:linear-gradient(90deg,#F6F5FF,transparent)">
+      <span class="nm"><b>•••</b><span>•••@••• — apareceu porque a busca acha qualquer conta</span></span>
+      <span><span class="pill p-ind" style="font-size:10.5px">equipe · Caçula Mix</span></span>
+      <span class="num2">—</span>
+      <span class="num2">0</span><span class="num2">0</span><span class="num2">0</span>
+      <span class="num2">set/26</span>
+      <span style="display:flex;gap:4px 6px;justify-content:flex-end;flex-wrap:wrap;align-items:center"><span class="b" style="white-space:nowrap">reset senha</span><span class="b" style="white-space:nowrap">trocar e-mail</span><span class="b" style="white-space:nowrap">encerrar sessões</span><span class="abt ros" style="padding:4px 10px;font-size:10.5px;white-space:nowrap">excluir</span><span class="abt" style="padding:4px 10px;font-size:10.5px;white-space:nowrap;color:var(--ind);border-color:var(--ind)">ficha →</span></span>
     </div>
   </div>
 
@@ -636,6 +725,7 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
         <div class="kl" style="color:var(--ros)">① O ESPELHO · ANTES</div>
         <div style="margin-top:6px">morre: empresas onde é o único vínculo · transações, anexos e a árvore · perfil PF se ficar órfão · assinatura (Asaas cancela e apaga o customer PRIMEIRO)</div>
         <div style="margin-top:6px;color:#0B6B4C">fica: faturas da plataforma (fiscal) · o rastro do ato · gerenciador_audit_log · webhooks ANONIMIZADOS</div>
+        <div style="margin-top:6px;border-top:1px dashed #F3CBD7;padding-top:6px;color:var(--ind)">se é EQUIPE de um cliente: a empresa FICA inteira — OFX, agendamentos, pontes, chips e views são DA EMPRESA (autoria vira anônima) · sai da equipe · rastro dele anonimizado</div>
       </div>
       <div style="background:#fff;border-radius:12px;padding:11px 13px;border:1px solid #F3CBD7">
         <div class="kl" style="color:var(--ros)">② A CHAVE</div>
@@ -656,7 +746,7 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
   <div class="fgrid">
     <div class="card fc" style="margin-bottom:0">
       <h3>caçula mix <span class="chip" style="background:var(--verbg);color:var(--ver);margin-left:6px">ATIVA</span></h3>
-      <div class="fsub num">CNPJ ✓ · Lucro Real · criada 05/06/2026 · 4 usuários · 10.615 transações</div>
+      <div class="fsub num">CNPJ ✓ · Lucro Real · criada 05/06/2026 · dono + equipe · 3 · 10.615 transações</div>
       <div class="assin">
         <div class="al"><span class="plano">Inteligência</span><span class="pill p-ver">GRANTED · grátis pra sempre</span><span class="av num">R$ 0/mês</span></div>
         <div class="asub">cortesia dada por yussef · 30/08/26 · motivo: "empresa do dono" · rastro ✓</div>
@@ -668,23 +758,55 @@ body{background:#E8EAEF;color:var(--ink);font:14.5px/1.45 -apple-system,"SF Pro 
           <span class="abt ros">suspender — vira só-leitura</span>
         </div>
       </div>
-      <div style="font-size:11px;font-weight:800;letter-spacing:.09em;color:var(--ink3);margin:10px 0 4px">USUÁRIOS DA EMPRESA</div>
-      <div class="urow"><b>yussef</b><span class="role">OWNER</span><span class="ulast">hoje</span><span class="ub g">entrar como →</span><span class="ub">reset senha</span><span class="ub">trocar email</span><span class="ub">encerrar sessões</span></div>
-      <div class="urow"><b>tiele</b><span class="role">GERENTE_ESTOQUE</span><span class="ulast">ontem</span><span class="ub g">entrar como →</span><span class="ub">reset senha</span><span class="ub">trocar email</span><span class="ub">encerrar sessões</span></div>
-      <div class="urow" style="border:0"><b>tauan</b><span class="role">EXECUTOR_PRODUCAO · aparelho</span><span class="ulast">ontem</span><span class="ub g">entrar como →</span><span class="ub">reset senha</span><span class="ub">trocar email</span><span class="ub">encerrar sessões</span></div>
-      <div class="cracha">👁 VOCÊ ESTÁ VENDO COMO tiele · tudo fica gravado<span class="t num">expira em 27:40 · sair ⏎</span></div>
+      <div style="font-size:11px;font-weight:800;letter-spacing:.09em;color:var(--ink3);margin:10px 0 4px">DONO</div>
+      <div class="urow"><b>yussef</b><span class="role">OWNER</span><span class="ulast">hoje</span><span class="ub g">entrar como →</span><span class="ub">reset senha</span><span class="ub">trocar email</span><span class="ub">encerrar sessões</span><span class="ub" style="color:var(--ros);border-color:#F3CBD7">excluir</span></div>
+      <div style="font-size:11px;font-weight:800;letter-spacing:.09em;color:var(--ink3);margin:10px 0 4px">EQUIPE · 3 <span class="inf">ⓘ</span></div>
+      <div class="urow"><b>M.</b><span class="role">GERENTE_ESTOQUE</span><span class="ulast">ontem</span><span class="ub g">entrar como →</span><span class="ub">reset senha</span><span class="ub">trocar email</span><span class="ub">encerrar sessões</span><span class="ub" style="color:var(--amb);border-color:#F3E3C2">remover da equipe</span><span class="ub" style="color:var(--ros);border-color:#F3CBD7">excluir</span></div>
+      <div class="urow"><b>C. F.</b><span class="role">GERENTE_ESTOQUE</span><span class="ulast">ontem</span><span class="ub g">entrar como →</span><span class="ub">reset senha</span><span class="ub">trocar email</span><span class="ub">encerrar sessões</span><span class="ub" style="color:var(--amb);border-color:#F3E3C2">remover da equipe</span><span class="ub" style="color:var(--ros);border-color:#F3CBD7">excluir</span></div>
+      <div class="urow" style="border:0"><b>T. D. C.</b><span class="role">EXECUTOR_PRODUCAO · aparelho</span><span class="ulast">ontem</span><span class="ub g">entrar como →</span><span class="ub">reset senha</span><span class="ub">trocar email</span><span class="ub">encerrar sessões</span><span class="ub" style="color:var(--amb);border-color:#F3E3C2">remover da equipe</span><span class="ub" style="color:var(--ros);border-color:#F3CBD7">excluir</span></div>
+      <div class="cracha">👁 VOCÊ ESTÁ VENDO COMO M. · tudo fica gravado<span class="t num">expira em 27:40 · sair ⏎</span></div>
     </div>
     <div class="card fc" style="margin-bottom:0">
-      <h3>Linha do tempo da conta</h3>
-      <div class="fsub">assinatura, cobrança, socorro e admin — numa fita só (R109)</div>
-      <div class="tl num">
-        <span class="td">01/12 14:11</span><b>dossiê do admin</b> — leitura, sessão read-only ✓<br>
-        <span class="td">30/08 19:02</span><b>GRANTED concedido</b> por yussef · motivo gravado · rastro ✓<br>
-        <span class="td">28/06 10:15</span><b>ADMIN_LOGIN</b> no Gerenciador (último acesso ao painel)<br>
-        <span class="td">15/06 09:40</span><b>trial criado</b> — 14 dias · plano Inteligência<br>
-        <span class="td">05/06 08:12</span><b>empresa criada</b> · self-service · onboarding: não concluído
+      <h3>Linha do tempo da conta <span class="inf">ⓘ</span></h3>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px;font-size:10.5px;font-weight:800">
+        <span class="pill p-ind">tudo · 5</span>
+        <span class="chip" style="background:var(--verbg);color:var(--ver)">assinatura · 2</span>
+        <span class="chip" style="background:#FDF3E3;color:#9A6B15">cobrança · 0</span>
+        <span class="chip" style="background:#FDEFF4;color:var(--ros)">socorro · 0</span>
+        <span class="chip" style="background:#EEF0FF;color:var(--ind)">admin · 1</span>
+        <span class="chip" style="background:#F3F4F8;color:var(--ink2)">acesso · 1</span>
+        <span class="chip" style="background:#E8F3FD;color:#1463A8">conta · 1</span>
       </div>
-      <div style="margin-top:12px"><span class="chip num" style="background:#F3F4F8;color:var(--ink2)">cobranças · 0</span> <span class="inf">ⓘ</span></div>
+      <div class="num" style="font-size:11.5px;font-weight:700">
+        <div style="font-size:10px;letter-spacing:.12em;color:var(--ink3);font-weight:800;margin-bottom:6px">DEZ/26</div>
+        <div style="display:grid;grid-template-columns:14px 78px 1fr;gap:8px;align-items:start;padding:7px 0;border-left:2px solid #EEF0FF;margin-left:5px;padding-left:10px">
+          <span style="width:9px;height:9px;border-radius:99px;background:var(--ind);margin-top:3px"></span>
+          <span style="color:var(--ink3)">01/12 14:11</span>
+          <span><b style="color:var(--ind)">DOSSIÊ DO ADMIN</b> · leitura · sessão read-only ✓<br><span style="color:var(--ink3)">por claude-code · rastro ✓</span></span>
+        </div>
+        <div style="font-size:10px;letter-spacing:.12em;color:var(--ink3);font-weight:800;margin:8px 0 6px">AGO/26</div>
+        <div style="display:grid;grid-template-columns:14px 78px 1fr;gap:8px;align-items:start;padding:7px 0;border-left:2px solid var(--verbg);margin-left:5px;padding-left:10px">
+          <span style="width:9px;height:9px;border-radius:99px;background:var(--ver);margin-top:3px"></span>
+          <span style="color:var(--ink3)">30/08 19:02</span>
+          <span><b style="color:var(--ver)">GRANTED CONCEDIDO</b> · Inteligência · R$ 0/mês<br><span style="color:var(--ink3)">por yussef · motivo: "empresa do dono" · rastro ✓</span></span>
+        </div>
+        <div style="font-size:10px;letter-spacing:.12em;color:var(--ink3);font-weight:800;margin:8px 0 6px">JUN/26</div>
+        <div style="display:grid;grid-template-columns:14px 78px 1fr;gap:8px;align-items:start;padding:7px 0;border-left:2px solid #F3F4F8;margin-left:5px;padding-left:10px">
+          <span style="width:9px;height:9px;border-radius:99px;background:var(--ink3);margin-top:3px"></span>
+          <span style="color:var(--ink3)">28/06 10:15</span>
+          <span><b>ADMIN_LOGIN</b> · Gerenciador<br><span style="color:var(--ink3)">último acesso ao painel</span></span>
+        </div>
+        <div style="display:grid;grid-template-columns:14px 78px 1fr;gap:8px;align-items:start;padding:7px 0;border-left:2px solid var(--verbg);margin-left:5px;padding-left:10px">
+          <span style="width:9px;height:9px;border-radius:99px;background:var(--ver);margin-top:3px"></span>
+          <span style="color:var(--ink3)">15/06 09:40</span>
+          <span><b style="color:var(--ver)">TRIAL CRIADO</b> · 14 dias · Inteligência<br><span style="color:var(--ink3)">self-service</span></span>
+        </div>
+        <div style="display:grid;grid-template-columns:14px 78px 1fr;gap:8px;align-items:start;padding:7px 0;border-left:2px solid #E8F3FD;margin-left:5px;padding-left:10px">
+          <span style="width:9px;height:9px;border-radius:99px;background:#1463A8;margin-top:3px"></span>
+          <span style="color:var(--ink3)">05/06 08:12</span>
+          <span><b style="color:#1463A8">EMPRESA CRIADA</b> · self-service<br><span style="color:var(--amb)">onboarding: não concluído ⚠</span></span>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1193,6 +1315,60 @@ function rodaPinos(){
  ok('P27 uma porta só e a morte da tela antiga: autoexclusão (auth/me) na MESMA cascata com rastro · rastro gravado FORA da transação (nunca mais suicida) · 3 retenções com base legal declaradas · /admin/clientes vira 308 → Sala 2 e sai do mastro',
   R163.autoexclusaoMesmaPorta.includes('mesma cascata') && R163.rastroForaDaTransacao
   && R163.retem.length===3 && R163.telaAntigaMorre.includes('308'));
+
+
+ /* EMENDA v5 — cliente ≠ equipe do cliente (R164) */
+ const DOSSIE_QQ = {donos:3, equipe:3, equipeDaCacula:3, assinantesSemEmpresa:4,
+   assinAtivas:2, assinExpiradas:2, cadastrosSoltos:0, total:10,
+   duasTabelasDeVinculo:['user_companies (antiga; so quem cria empresa)','user_company_roles (convite grava SO aqui)'],
+   pillLiaSoTabelaAntiga:true, ninguemTemAsaasReal:true,
+   rastroMembro:{linhasComNome:554, M:398, CF:155, tablet:1},
+   cascataMembroMataDaEmpresa:['ofx_imports → imported_identities','recurring_schedules','pj_to_pf_bridges','custo_fixo_chips','category_restore_log','saved_views'],
+   conviteNaoGravaQuemAceitou:true, pessoasNaCacula:4};
+ const R164 = {listaDeTopo:'CLIENTES DA PLATAFORMA — nunca a equipe de dentro dos clientes',
+   taxonomia:['DONO-CLIENTE','ASSINANTE SEM EMPRESA','CADASTRO SOLTO'],
+   equipeForaDaListaDeTopo:true, equipeMoraNaFicha:'DONO separado + EQUIPE · N',
+   reguaCurada:'o vínculo lê as DUAS tabelas (dono = OWNER/ADMIN, régua da Sala 3)',
+   statusVivo:'GRANTED ≠ EXPIRED nas pills e na lista',
+   buscaGlobalAchaEquipe:'a linha diz equipe · empresa e aponta → ficha',
+   dadoOperacionalEDaEmpresa:'excluir membro NUNCA apaga dado da empresa — FK de autoria vira SET NULL (migration aditiva) e a autoria anonimiza; empresa morrendo, morre pela FK da empresa como já é',
+   rastroDoMembroAnonimizado:554,
+   guardV2:'FK direta de usuário exige destino próprio; via companies só com caminho real obrigatório',
+   conviteGravaQuemAceitou:true,
+   removerDaEquipe:'tira só o vínculo, com rastro — a conta continua',
+   escala:'1.000.000 clientes × 30 de equipe → o topo continua 1.000.000'};
+ ok('P28 R164 cliente ≠ equipe: 3 donos + 4 assinantes sem empresa (2 ativas + 2 EXPIRED) + 0 soltos + 3 equipe = 10 contas; equipe FORA da lista de topo; régua curada lê as 2 tabelas; status VIVO da assinatura; busca global acha equipe e aponta → ficha; escala 1M × 30 = topo 1M',
+  DOSSIE_QQ.donos+DOSSIE_QQ.assinantesSemEmpresa+DOSSIE_QQ.cadastrosSoltos+DOSSIE_QQ.equipe===DOSSIE_QQ.total
+  && DOSSIE_QQ.assinAtivas+DOSSIE_QQ.assinExpiradas===DOSSIE_QQ.assinantesSemEmpresa
+  && R164.equipeForaDaListaDeTopo && R164.reguaCurada.includes('DUAS')
+  && DOSSIE_QQ.pillLiaSoTabelaAntiga && R164.statusVivo.includes('EXPIRED')
+  && R164.buscaGlobalAchaEquipe.includes('ficha') && R164.escala.includes('1.000.000'));
+ ok('P29 a ficha é a casa da equipe: DONO separado de EQUIPE · 3 (papéis reais GERENTE_ESTOQUE ×2 · EXECUTOR_PRODUCAO · aparelho; 4 pessoas na Caçula); socorro na linha; REMOVER DA EQUIPE (só o vínculo, com rastro) ≠ EXCLUIR (o machado); convite passa a gravar quem aceitou',
+  R164.equipeMoraNaFicha.includes('EQUIPE') && DOSSIE_QQ.equipeDaCacula===3
+  && DOSSIE_QQ.pessoasNaCacula===4 && R164.removerDaEquipe.includes('vínculo')
+  && R164.conviteGravaQuemAceitou && DOSSIE_QQ.conviteNaoGravaQuemAceitou);
+ ok('P30 o machado respeita a empresa: excluir EQUIPE não apaga dado operacional (6 cascatas decididas no mapa → SET NULL/anonimiza) · rastro do membro ANONIMIZADO (554 linhas hoje ficariam com nome: M. 398 · C.F. 155 · tablet 1) · guard v2 vê FK direta · espelho do membro mostra a empresa em FICA',
+  DOSSIE_QQ.cascataMembroMataDaEmpresa.length===6
+  && R164.dadoOperacionalEDaEmpresa.includes('NUNCA')
+  && R164.rastroDoMembroAnonimizado===DOSSIE_QQ.rastroMembro.linhasComNome
+  && DOSSIE_QQ.rastroMembro.M+DOSSIE_QQ.rastroMembro.CF+DOSSIE_QQ.rastroMembro.tablet===554
+  && R164.guardV2.includes('FK direta'));
+
+
+ /* EMENDA v5b — a fita viva (R165) + o defeito da senha */
+ const R165 = {fitaAgrupaPorMes:true,
+   categorias:['assinatura','cobrança','socorro','admin','acesso','conta'],
+   atorSempre:true,
+   chipsFiltro:{tudo:5, assinatura:2, cobranca:0, socorro:0, admin:1, acesso:1, conta:1},
+   chipCobrancasSoltoMorreu:true,
+   detalheNaLinha:'valor · plano · motivo · duração — sem clicar pra fora',
+   obedeceR158:'cascata no load; sem scrolljack',
+   defeitoDaSenha:'socorro NÃO pede re-auth (OPERADOR+OWNER com rastro); re-auth é SÓ do machado e valida a senha de quem está LOGADO no painel — reproduzir, curar, cobrir os 2 papéis'};
+ ok('P31 R165 a fita viva: agrupa por mês · 6 categorias com cor e nó · ator sempre · chips-filtro com contagem (2+0+0+1+1+1 = 5 = tudo) · o chip solto cobranças·0 morreu · detalhe na linha · R158 · DEFEITO da senha fichado: socorro sem re-auth, re-auth só do machado validando quem está logado',
+  R165.fitaAgrupaPorMes && R165.categorias.length===6 && R165.atorSempre
+  && R165.chipsFiltro.assinatura+R165.chipsFiltro.cobranca+R165.chipsFiltro.socorro+R165.chipsFiltro.admin+R165.chipsFiltro.acesso+R165.chipsFiltro.conta===R165.chipsFiltro.tudo
+  && R165.chipCobrancasSoltoMorreu && R165.obedeceR158.includes('cascata')
+  && R165.defeitoDaSenha.includes('LOGADO'));
 
  const falhas=P.filter(p=>p.startsWith('✗'));
  return P.join('\n')+'\n'+(falhas.length?'✗ '+falhas.length+' PINO(S) FALHARAM':'PINOS OK — '+P.length+'/'+P.length);

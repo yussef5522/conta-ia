@@ -81,7 +81,7 @@ caras desta casa.
 diretório vivo; o symlink só troca depois do artefato provado. **Gate 5/5, LIDO DO LOG** (`/var/log/conta-ia/deploy-*.log`, termina em
 `EXIT=0`): BUILD_ID servido == buildado · pm2 `online` com o MESMO PID depois de 10s · CSS do HTML em 200 do build novo · **POST no login
 com credencial inválida → 401** (500 = banco inalcançável) · commit no ar == esperado. Swap ≥ 3 GB (o script recusa abaixo); teto do V8
-3072 e não mais (o build checa tipos por `tsconfig.build.json`). Banco: **217 tabelas** (10/12) — o `pg_dump` se confere contra a contagem ATUAL.
+3072 e não mais (o build checa tipos por `tsconfig.build.json`). Banco: **218 tabelas** (11/12) — o `pg_dump` se confere contra a contagem ATUAL.
 ⛔ Falha de build é **não-evento**: prod segue no build anterior. Rollback:
 `bash scripts/rollback.sh`. ⚠️ **Deploy cujo gate eu não li é deploy não provado.**
 **NUNCA** `npm run build | head/grep -m` (SIGPIPE mata o build no meio). Antes do pull:
@@ -127,15 +127,17 @@ par de transferência = UM pareador (`pareador-de-lei.ts`); nome de conta só po
 Sicredi = pedaços do dia num cartão (`gruposDaContaGarantida`, **a regex de 19/10**); desfazer devolve TUDO (`antes` no rastro) ou declara
 `naoDevolvido`. Texto integral v2→v12: `docs/memoria/arquitetura-modulos.md` § "LEIS VIVAS — texto integral (dieta 10/12)".
 
-**ADMIN + COBRANÇA (R105–R141, 02–08/12)** — lei `docs/admin-referencia-v4.html`. Preço é DADO (`plano_catalogo`; mudar = INSERIR versão
+**ADMIN + COBRANÇA (R105–R141, 02–08/12)** — lei `docs/admin-referencia-v5.html`. Preço é DADO (`plano_catalogo`; mudar = INSERIR versão
 por `mudarCatalogo`); salas guardadas por `exigirOwnerNaPagina`, rastro só por `gravarRastro`; NÓS emitimos (`faturas_plataforma` única por
 empresa+ciclo); ⛔ "PAGA" só por `pagarFatura`/`ativarPeloCheckout`/`cortesiaNaFatura`; resgate de cupom = `redeemCoupon`; ASAAS = SANDBOX.
 Integral: `arquitetura-modulos.md` § dieta 10/12.
 
-**ADMIN v4 — USUÁRIOS + MACHADO LGPD (R162–R163, 11/12)** — lei VIGENTE `docs/admin-referencia-v4.html`. Todo login mora na Sala 2 (#s2u,
-`lerUsuarios`); socorro = OPERADOR+OWNER, machado = só OWNER. Excluir usuário = UMA porta (`excluirUsuarioLGPD`, admin E `auth/me`):
-Asaas PRIMEIRO → transação do MAPA ÚNICO (`lib/admin/exclusao-lgpd/mapa.ts`, destino de CADA tabela) → rastro FORA da transação.
-⛔ Tabela nova sem destino no mapa = suíte vermelha (`exclusao-lgpd-mapa.test.ts`) — decidir o destino NO MESMO commit.
+**ADMIN v5 — CLIENTE ≠ EQUIPE + MACHADO LGPD (R162–R165, 11/12)** — lei VIGENTE `docs/admin-referencia-v5.html`. Vínculo
+usuário↔empresa = DUAS tabelas, UMA porta (`lib/admin/vinculo.ts`: dono = OWNER/ADMIN em qualquer uma) — ⛔ nunca ler só `user_companies`.
+Sala 2 topo = só clientes (dono · assinante sem empresa · solto); EQUIPE mora na ficha (busca acha qualquer conta). Socorro = OPERADOR+OWNER
+SEM re-auth; re-auth SÓ no machado (senha de quem está logado). Excluir = UMA porta (`excluirUsuarioLGPD`, admin E `auth/me`): Asaas
+PRIMEIRO → MAPA ÚNICO (`mapa.ts`: destino de CADA tabela + `PELO_USUARIO`, destino de CADA FK pro usuário) → rastro FORA da transação.
+Dado que a equipe PRODUZ é da empresa (autoria SET NULL). ⛔ Tabela ou FK-pro-usuário nova sem destino = suíte vermelha — decidir NO MESMO commit.
 
 **CONTAS A PAGAR (R88–R160)** — lei VIGENTE `docs/cap-referencia-v1-7.html` (v3: `docs/contas-referencia.html`). PAGAR = UMA porta
 (`pagarContas`: conta de saída obrigatória; banco = aguardando extrato, cofre = RECONCILED); juros/multa → filho `dif-<conta>`; a lista são os

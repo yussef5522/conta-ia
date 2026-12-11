@@ -1,20 +1,21 @@
 // ⭐ SALA 3 — as 4 ferramentas do SOCORRO (Sprint Admin 2, 02/12/2026; lei R108, pino P11).
 // R162② (Admin v4, 11/12): RESET · TROCAR EMAIL · ENCERRAR SESSÕES são de OPERADOR e OWNER (a lista de usuários
 // da Sala 2 chama esta MESMA rota — a tela antiga permitia, nada regride). ENTRAR COMO continua só OWNER.
-// ENTRAR COMO · RESET (senha de uso único) · TROCAR EMAIL (re-auth + aviso ao antigo) · ENCERRAR SESSÕES.
+// ENTRAR COMO · RESET (senha de uso único) · TROCAR EMAIL (aviso ao antigo) · ENCERRAR SESSÕES.
+// ⛔ R164 / cura do pente 19:26 (v5, 11/12): o SOCORRO NÃO pede re-auth — é OPERADOR+OWNER com gravarRastro (R163 ②).
+//   Re-auth é SÓ do machado (exclusao/route.ts) e valida a senha de QUEM ESTÁ LOGADO no painel.
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/db'
 import { exigirOwner, exigirGerenciador, autorDe, lerCorpo, responder } from '@/lib/admin/guarda'
 import { abrirEntrarComo, resetUsoUnico, trocarEmail, encerrarSessoes } from '@/lib/admin/socorro'
-import { reAuthGerenciador } from '@/lib/admin-clientes/re-auth'
 import { sendEmail } from '@/lib/email/send'
 
 const motivo = z.string().trim().min(5, 'Motivo obrigatório (mínimo 5 caracteres)')
 const schema = z.discriminatedUnion('acao', [
   z.object({ acao: z.literal('ENTRAR_COMO'), companyId: z.string().min(1), motivo }),
-  z.object({ acao: z.literal('RESET'), identidadeConferida: motivo, senhaGerenciador: z.string().min(1, 'Sua senha do painel é obrigatória') }),
-  z.object({ acao: z.literal('TROCAR_EMAIL'), emailNovo: z.string().email('Email inválido'), motivo, senhaGerenciador: z.string().min(1, 'Sua senha do painel é obrigatória') }),
+  z.object({ acao: z.literal('RESET'), identidadeConferida: motivo }),
+  z.object({ acao: z.literal('TROCAR_EMAIL'), emailNovo: z.string().email('Email inválido'), motivo }),
   z.object({ acao: z.literal('ENCERRAR_SESSOES'), motivo }),
 ])
 
@@ -48,9 +49,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     })
   }
   if (b.acao === 'ENCERRAR_SESSOES') return responder(() => encerrarSessoes(prisma, autor, { userId, motivo: b.motivo }))
-
-  const ra = await reAuthGerenciador(g.dono.id, b.senhaGerenciador, b.acao === 'RESET' ? 'reset-password' : 'change-email')
-  if (!ra.ok) return NextResponse.json({ erro: ra.code === 'RATE_LIMITED' ? 'Muitas tentativas — aguarde.' : 'Senha do painel incorreta.' }, { status: ra.code === 'RATE_LIMITED' ? 429 : 401 })
 
   if (b.acao === 'RESET') {
     return responder(async () => {

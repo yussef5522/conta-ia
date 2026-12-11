@@ -1,4 +1,4 @@
-// ⭐⭐ SALA 2 — EMPRESAS (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia-v4.html R104, pinos P2–P3).
+// ⭐⭐ SALA 2 — EMPRESAS (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia-v5.html R104, pinos P2–P3).
 // A lista-mãe é de EMPRESAS, não de logins. Estado na cara, busca e filtros, ações por linha, e a faixa
 // das assinaturas SEM DONA (R111).
 // ⭐⭐ R162 (Admin v4, 11/12/2026): abaixo das empresas, a seção USUÁRIOS (#s2u) — TODOS os logins, busca e

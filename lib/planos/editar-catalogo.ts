@@ -1,4 +1,4 @@
-// ⭐⭐ R105 — O CATÁLOGO EDITÁVEL NA TELA (Sprint Admin 3, 07/12/2026; lei docs/admin-referencia-v4.html, SALA 4).
+// ⭐⭐ R105 — O CATÁLOGO EDITÁVEL NA TELA (Sprint Admin 3, 07/12/2026; lei docs/admin-referencia-v5.html, SALA 4).
 //
 // A porta ÚNICA de mudar o catálogo. Contrato:
 //   - mudar = INSERIR versão nova (`validFrom` = agora) — nunca UPDATE de uma versão: o histórico é a prova;

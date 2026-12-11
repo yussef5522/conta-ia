@@ -1,4 +1,4 @@
-// ⭐⭐⭐ R163③ — O MAPA ÚNICO DA EXCLUSÃO LGPD (Sprint Admin v4, 11/12/2026; lei docs/admin-referencia-v4.html).
+// ⭐⭐⭐ R163③ — O MAPA ÚNICO DA EXCLUSÃO LGPD (Sprint Admin v4, 11/12/2026; lei docs/admin-referencia-v5.html).
 //
 // O destino DECLARADO de CADA tabela do banco quando um usuário da plataforma é excluído:
 //   CASCADE    — morre junto pela FK (`via` = a tabela-mãe; o guard confere que a FK é Cascade e OBRIGATÓRIA)
@@ -52,7 +52,7 @@ export const MAPA_DA_EXCLUSAO: Readonly<Record<string, Destino>> = {
   category_restore_log: { destino: 'CASCADE', via: 'companies' },
   cheque_especial_regras: { destino: 'CASCADE', via: 'companies' },
   cnae_activities: { destino: 'PLATAFORMA' },
-  companies: { destino: 'DELETE', chaves: ['id'], nota: 'só as empresas onde o usuário é o ÚNICO vínculo; a cascata natural leva as 40 tabelas com FK Cascade' },
+  companies: { destino: 'DELETE', chaves: ['id'], nota: 'R164: só as empresas onde o usuário é o ÚNICO DONO (OWNER/ADMIN nas DUAS tabelas) — a equipe não segura a empresa viva; a cascata natural leva as 40 tabelas com FK Cascade' },
   company_invites: { destino: 'DELETE', chaves: ['email'], nota: 'convites PARA o e-mail do usuário em outras empresas; os da empresa que morre vão na cascata' },
   company_tax_profiles: { destino: 'CASCADE', via: 'companies' },
   conciliacao_avulsa_confirmada: { destino: 'DELETE', chaves: ['companyId'] },
@@ -100,7 +100,7 @@ export const MAPA_DA_EXCLUSAO: Readonly<Record<string, Destino>> = {
   personal_pdf_extract_cache: { destino: 'DELETE', chaves: ['ownerUserId'], nota: 'o resultado da extração é extrato PF — dado pessoal' },
   personal_profiles: { destino: 'DELETE', chaves: ['id'], nota: 'só o perfil PF que ficaria ÓRFÃO (nenhum outro usuário ligado); a cascata leva contas/transações/cartões PF' },
   personal_transactions: { destino: 'CASCADE', via: 'personal_profiles' },
-  pj_to_pf_bridges: { destino: 'DELETE', chaves: ['createdById', 'companyId', 'profileId'], nota: 'apagada ANTES da cascata: as FKs pjTransaction/pfTransaction são Restrict' },
+  pj_to_pf_bridges: { destino: 'DELETE', chaves: ['companyId', 'profileId'], nota: 'R164⑤: NUNCA pelo autor (createdById saiu das chaves — a ponte é da empresa). apagada ANTES da cascata: as FKs pjTransaction/pfTransaction são Restrict' },
   plano_catalogo: { destino: 'PLATAFORMA' },
   recurring_schedules: { destino: 'CASCADE', via: 'companies' },
   regra_recebimento: { destino: 'DELETE', chaves: ['companyId'] },
@@ -252,3 +252,46 @@ export const MAPA_DA_EXCLUSAO: Readonly<Record<string, Destino>> = {
 export const BASES_LEGAIS_DE_RETENCAO = Object.entries(MAPA_DA_EXCLUSAO)
   .filter(([, d]) => d.destino === 'RETEM')
   .map(([t, d]) => ({ tabela: t, base: (d as { base: string }).base }))
+
+// ⭐⭐ R164⑦ — O DESTINO PRÓPRIO DE CADA FK DIRETA PRO USUÁRIO (guard v2, Sprint Admin v5, 11/12/2026).
+// O destino da TABELA (acima) diz o que acontece quando a EMPRESA morre (machado no dono). Mas um MEMBRO de equipe é
+// excluído com a empresa VIVA — aí o que decide é a FK direta pro usuário. Cada uma é declarada aqui e o guard confere
+// contra o `onDelete` do schema: MORRE ↔ Cascade · AUTORIA_ANONIMA ↔ SetNull (ou o padrão SetNull da FK opcional).
+// ⛔ FK nova pro usuário sem linha aqui = suíte vermelha (__tests__/admin/exclusao-lgpd-mapa.test.ts).
+// ⭐ R164⑤ DADO OPERACIONAL É DA EMPRESA: o que a equipe produz FICA com a empresa, com a autoria anônima.
+export type PeloUsuario = { efeito: 'MORRE' | 'AUTORIA_ANONIMA'; porque: string }
+
+const AUTORIA = (porque: string): PeloUsuario => ({ efeito: 'AUTORIA_ANONIMA', porque })
+const MORRE = (porque: string): PeloUsuario => ({ efeito: 'MORRE', porque })
+
+export const PELO_USUARIO: Readonly<Record<string, PeloUsuario>> = {
+  // ── o vínculo e o que é DA PESSOA: morre com ela
+  'user_companies.userId': MORRE('o vínculo (tabela antiga) — a empresa continua'),
+  'user_company_roles.userId': MORRE('o vínculo (papel) — a empresa continua'),
+  'subscriptions.userId': MORRE('a assinatura é a chave do Asaas da pessoa (cancelada lá ANTES)'),
+  'password_reset_codes.userId': MORRE('credencial da pessoa'),
+  'user_personal_profiles.userId': MORRE('o vínculo com o perfil PF (o perfil órfão morre pela porta)'),
+  'personal_ofx_imports.userId': MORRE('import do PF da pessoa (as transações PF ficam com ofxImportId null — SetNull)'),
+  'saved_views.userId': MORRE('PREFERÊNCIA PESSOAL (filtros salvos) — decisão do dono 11/12: morre com a pessoa'),
+  'custo_fixo_chips.userId': MORRE('PREFERÊNCIA PESSOAL (3 liga/desliga) — decisão do dono 11/12: morre com a pessoa'),
+  'company_invites.invitedById': MORRE('convite que ELA mandou — o aceito já virou vínculo de quem aceitou'),
+  // ── R164⑤ o que a pessoa PRODUZIU na empresa: fica, sem autor (migration 20261211220000)
+  'ofx_imports.userId': AUTORIA('o import é DA EMPRESA — e arrasta as imported_identities anti-duplicação'),
+  'recurring_schedules.createdById': AUTORIA('o agendamento é DA EMPRESA'),
+  'pj_to_pf_bridges.createdById': AUTORIA('a ponte é DA EMPRESA (morre pela empresa/perfil, nunca pelo autor)'),
+  'category_restore_log.userId': AUTORIA('o registro da restauração é DA EMPRESA'),
+  // ── já eram autoria anônima (SetNull) antes da v5
+  'company_invites.acceptedById': AUTORIA('R164⑨ quem aceitou — o convite fica na história da empresa'),
+  'audit_log.userId': AUTORIA('e a porta apaga userName/userEmail/ip/userAgent nas empresas que FICAM'),
+  'coupon_redemptions.userId': AUTORIA('o resgate fica (ip/userAgent → null)'),
+  'ai_usage_log.userId': AUTORIA('custo de IA da empresa'),
+  'ai_insights_log.userId': AUTORIA('insight da empresa'),
+  'category_history.userId': AUTORIA('história da categoria da empresa'),
+  'import_warnings.dismissedById': AUTORIA('aviso do import da empresa'),
+  'import_warnings.resolvedById': AUTORIA('aviso do import da empresa'),
+  'personal_pdf_extract_cache.ownerUserId': AUTORIA('cache — a porta apaga pela chave ownerUserId'),
+  'ofx_imports.revertedById': AUTORIA('quem desfez o import — o import é da empresa'),
+  'personal_ofx_imports.revertedById': AUTORIA('quem desfez o import PF'),
+  'transactions.ignoredByUserId': AUTORIA('quem ignorou a transação — a transação é da empresa'),
+  'company_tax_profiles.createdById': AUTORIA('o perfil tributário é da empresa'),
+}

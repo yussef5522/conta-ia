@@ -1,6 +1,6 @@
 // ⭐⭐ R111 — O RELÓGIO DA ASSINATURA ANDA SOZINHO (Sprint Admin 1, 02/12/2026).
 //
-// Lei: docs/admin-referencia-v4.html (pino P14): "Cron diário: TRIAL vencido → EXPIRED (os 3 fantasmas de
+// Lei: docs/admin-referencia-v5.html (pino P14): "Cron diário: TRIAL vencido → EXPIRED (os 3 fantasmas de
 // hoje morrem) · Bloqueio NÃO espera re-login (hoje o flag vive no JWT de 24h) · A assinatura é DA
 // EMPRESA."
 //

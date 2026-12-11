@@ -1,4 +1,4 @@
-/* ⭐ AS SALAS DO ADMIN — pele da lei docs/admin-referencia-v4.html (v1 APROVADA 02/12).
+/* ⭐ AS SALAS DO ADMIN — pele da lei docs/admin-referencia-v5.html (v1 APROVADA 02/12).
    Tokens copiados POR VALOR da lei; o guard (__tests__/admin/salas-lei.test.ts) abre a lei e confere.
    Língua clara da casa + crachá escuro de cockpit. Celular: tudo empilha abaixo de 760px. */
 
@@ -7,6 +7,7 @@
   --ind: #4F46E5; --indbg: #EEF0FF; --rox: #7C3AED; --roxbg: #F4EDFF;
   --amb: #B45309; --ambbg: #FEF3C7; --ver: #0F766E; --verbg: #D6F2EC;
   --ros: #BE123C; --rosbg: #FDE8EC; --cock: #0E1430;
+  --cob: #9A6B15; --cobbg: #FDF3E3; --azu: #1463A8; --azubg: #E8F3FD; --gry2: #F3F4F8; /* R165 a fita viva (lei v5): cobrança · conta · acesso */
   --sh: 0 1px 2px rgba(10,15,30,.05), 0 10px 28px rgba(10,15,30,.07);
   min-height: 100vh; background: var(--bg); color: var(--ink); color-scheme: light;
   font: 14.5px/1.45 -apple-system, "SF Pro Text", Inter, "Segoe UI", Roboto, sans-serif;
@@ -282,11 +283,12 @@
 }
 @media (max-width: 760px) { .cupbar .busca { min-width: 0; width: 100%; } .fld { width: 100%; } .fld .inp { width: 100%; } }
 
-/* R162 — SALA 2 · USUÁRIOS (#s2u da lei v4): as colunas do mock, verbatim */
-.uhead, .ulin { display: grid; grid-template-columns: 1.55fr .5fr .45fr .4fr .45fr .6fr .95fr 2.1fr; gap: 10px; align-items: center; }
+/* R162 + R164 — SALA 2 · CLIENTES DA PLATAFORMA (#s2u da lei v5): as colunas do mock, verbatim */
+.uhead, .ulin { display: grid; grid-template-columns: 1.45fr .5fr 1fr .42fr .42fr .45fr .6fr 2.05fr; gap: 10px; align-items: center; }
 .uhead { font-size: 10.5px; font-weight: 800; letter-spacing: .08em; color: var(--ink3); padding: 4px 12px 8px; border-bottom: 1px solid var(--line); }
 .ulin { padding: 11px 12px; border-bottom: 1px solid var(--line); border-radius: 12px; }
 .ulin .ac { flex-wrap: wrap; }
+.ulin.eqp { background: linear-gradient(90deg, var(--indbg), transparent); }
 .upag { display: flex; gap: 10px; align-items: center; justify-content: flex-end; padding: 10px 12px 0; font-size: 12px; color: var(--ink3); }
 .espelho { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .espelho ul { margin: 4px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.55; }
@@ -296,3 +298,22 @@
   .ulin .nm, .ulin .ac { grid-column: 1 / -1; }
   .espelho { grid-template-columns: 1fr; }
 }
+
+/* ⭐ R165 — A FITA VIVA (lei v5, ficha da empresa): chips-filtro com contagem · agrupada por MÊS · nó + trilho na cor
+   da categoria · ator sempre · detalhe na linha. R158: cascata 1× no load (transform/opacity só), sem scrolljack;
+   prefers-reduced-motion = instantâneo. */
+.fchips { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 12px; font-size: 10.5px; font-weight: 800; }
+.fchip { border: 0; border-radius: 999px; padding: 5px 11px; font: inherit; cursor: pointer; background: var(--cb); color: var(--c); }
+.fchip[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--c) inset; }
+.fchip.tudo { background: var(--indbg); color: var(--ind); }
+.fmes { font-size: 10px; letter-spacing: .12em; color: var(--ink3); font-weight: 800; margin: 8px 0 6px; }
+.fmes:first-child { margin-top: 0; }
+.fev { display: grid; grid-template-columns: 14px 78px 1fr; gap: 8px; align-items: start; padding: 7px 0 7px 10px; margin-left: 5px; border-left: 2px solid var(--cb); font-size: 11.5px; font-weight: 700; }
+.fev .fno { width: 9px; height: 9px; border-radius: 99px; background: var(--c); margin-top: 3px; }
+.fev .fqd { color: var(--ink3); }
+.fev .fti { color: var(--c); }
+.fev .fat { color: var(--ink3); font-weight: 600; }
+.fev.entra { animation: fitaEntra .34s cubic-bezier(.16, 1, .3, 1) both; animation-delay: calc(var(--i) * 60ms); }
+@keyframes fitaEntra { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .fev.entra { animation: none; } }
+@media (max-width: 760px) { .fev { grid-template-columns: 14px 1fr; } .fev .fqd { grid-column: 2; } .fev > span:last-child { grid-column: 2; } }

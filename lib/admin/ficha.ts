@@ -1,4 +1,4 @@
-// ⭐⭐ SALA 3 — A FICHA DA EMPRESA (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia-v4.html R107 · R108 · R109).
+// ⭐⭐ SALA 3 — A FICHA DA EMPRESA (Sprint Admin 2, 02/12/2026; lei docs/admin-referencia-v5.html R107 · R108 · R109).
 // Uma leitura monta a ficha inteira: assinatura (com o contrato guardado — grandfathering do sprint 1),
 // usuários e a LINHA DO TEMPO, lida do rastro REAL (gerenciador_audit_log + webhook_events + as datas de
 // nascimento da empresa e da assinatura). Nada aqui é escrito à mão.
@@ -9,33 +9,54 @@ import { lerEmpresas, type LinhaEmpresa } from './salas'
 import { assinaturaDaEmpresa } from '@/lib/subscription/cortesia'
 import { lerCatalogoVigente } from '@/lib/planos/catalogo'
 import type { PrismaClient } from '@prisma/client'
+import { lerVinculos } from './vinculo'
+import type { CategoriaDaFita } from './fita'
+export { CATEGORIAS_DA_FITA, contarPorCategoria, type CategoriaDaFita } from './fita'
 
+// ⭐⭐ R165 — A FITA VIVA (Sprint Admin v5, 11/12/2026; lei docs/admin-referencia-v5.html, pente 19:26 "fraca").
+// 6 CATEGORIAS com cor e nó (assinatura verde · cobrança âmbar · socorro rose · admin índigo · acesso cinza · conta
+// azul); ATOR sempre; detalhe NA LINHA. ⛔ Fonte = a mesma de antes (R109: rastro + webhooks + nascimento da empresa e da
+// assinatura) — a R165 CLASSIFICA o que já existe, nunca inventa evento.
 export interface EventoDaTimeline {
   em: Date
   titulo: string
   detalhe: string | null
-  quem: string | null
-  tipo: 'empresa' | 'assinatura' | 'cobranca' | 'socorro' | 'admin' | 'sistema'
+  /** o ATOR — sempre: o gerenciador, "sistema", "Asaas (webhook)" ou "self-service" */
+  quem: string
+  tipo: CategoriaDaFita
+  /** veio do rastro (gerenciador_audit_log) — a fita mostra "rastro ✓" */
+  rastro: boolean
 }
 
-const ROTULO: Record<string, { titulo: string; tipo: EventoDaTimeline['tipo'] }> = {
+const ROTULO: Record<string, { titulo: string; tipo: CategoriaDaFita }> = {
   [ACAO.CORTESIA_GRANTED]: { titulo: 'GRANTED concedido (grátis pra sempre)', tipo: 'assinatura' },
   [ACAO.DESCONTO]: { titulo: 'desconto dado', tipo: 'assinatura' },
   [ACAO.MESES_GRATIS]: { titulo: 'meses grátis dados', tipo: 'assinatura' },
   [ACAO.TROCAR_PLANO]: { titulo: 'plano trocado', tipo: 'assinatura' },
   [ACAO.TRIAL_ENCERRADO]: { titulo: 'trial vencido encerrado', tipo: 'assinatura' },
-  SUBSCRIPTION_TRIAL_EXPIRADO: { titulo: 'trial venceu → EXPIRED (cron)', tipo: 'sistema' },
-  BACKFILL_SUBSCRIPTION_GRANTED: { titulo: 'GRANTED por backfill', tipo: 'sistema' },
+  SUBSCRIPTION_TRIAL_EXPIRADO: { titulo: 'trial venceu → EXPIRED (cron)', tipo: 'assinatura' },
+  BACKFILL_SUBSCRIPTION_GRANTED: { titulo: 'GRANTED por backfill', tipo: 'assinatura' },
+  ASSINATURA_ATIVADA_PELO_PAGAMENTO: { titulo: 'assinatura ativada pelo pagamento', tipo: 'assinatura' },
+  ASSINATURA_ATIVADA_SEM_GATEWAY: { titulo: 'assinatura ativada sem gateway', tipo: 'assinatura' },
+  COUPON_REDEEMED: { titulo: 'cupom resgatado', tipo: 'assinatura' },
+  FATURA_PAGA: { titulo: 'fatura paga', tipo: 'cobranca' },
+  FATURA_ESTORNADA: { titulo: 'fatura estornada', tipo: 'cobranca' },
+  EMPRESA_SUSPENSA_POR_COBRANCA: { titulo: 'suspensa por cobrança (régua)', tipo: 'cobranca' },
+  EMPRESA_REATIVADA_PELO_PAGAMENTO: { titulo: 'reativada pelo pagamento', tipo: 'cobranca' },
   [ACAO.SUSPENDER]: { titulo: 'empresa SUSPENSA (só-leitura)', tipo: 'admin' },
   [ACAO.REATIVAR]: { titulo: 'empresa reativada', tipo: 'admin' },
   [ACAO.SEM_DONA_LIGADA]: { titulo: 'assinatura sem dona ligada a esta empresa', tipo: 'admin' },
+  [ACAO.REMOVER_DA_EQUIPE]: { titulo: 'removido da equipe', tipo: 'admin' },
+  LGPD_EXCLUSAO_INICIADA: { titulo: 'exclusão LGPD iniciada', tipo: 'admin' },
+  LGPD_EXCLUSAO_CONCLUIDA: { titulo: 'exclusão LGPD concluída', tipo: 'admin' },
+  LGPD_EXCLUSAO_ABORTADA: { titulo: 'exclusão LGPD abortada', tipo: 'admin' },
   [ACAO.IMPERSONATE_INICIO]: { titulo: 'ENTRAR COMO aberto', tipo: 'socorro' },
   [ACAO.IMPERSONATE_FIM]: { titulo: 'ENTRAR COMO encerrado', tipo: 'socorro' },
   [ACAO.RESET_USO_UNICO]: { titulo: 'senha resetada (uso único)', tipo: 'socorro' },
   [ACAO.TROCAR_EMAIL]: { titulo: 'email trocado', tipo: 'socorro' },
   [ACAO.ENCERRAR_SESSOES]: { titulo: 'sessões encerradas', tipo: 'socorro' },
-  [ACAO.ACESSO_NEGADO]: { titulo: 'acesso ao admin NEGADO', tipo: 'admin' },
-  EMPRESA_SELECAO_RECUSADA: { titulo: 'seleção de empresa recusada (sem vínculo)', tipo: 'sistema' },
+  [ACAO.ACESSO_NEGADO]: { titulo: 'acesso ao admin NEGADO', tipo: 'acesso' },
+  EMPRESA_SELECAO_RECUSADA: { titulo: 'seleção de empresa recusada (sem vínculo)', tipo: 'acesso' },
 }
 
 function detalheDe(acao: string, m: Record<string, unknown>): string | null {
@@ -46,6 +67,7 @@ function detalheDe(acao: string, m: Record<string, unknown>): string | null {
   if (acao === ACAO.DESCONTO) partes.push(`${m.tipo === 'PERCENT' ? `${m.valor}%` : `R$ ${m.valor}/mês`} · ${m.meses === 'pra sempre' ? 'pra sempre' : `${m.meses} meses`}`)
   if (acao === ACAO.MESES_GRATIS) partes.push(`${m.meses} mês(es)`)
   if (m.motivo) partes.push(`motivo: "${m.motivo}"`)
+  if (acao === ACAO.REMOVER_DA_EQUIPE && m.papel) partes.push(`${m.userName ?? ''} · ${m.papel}${m.ehAparelho ? ' · aparelho' : ''}`.trim())
   if (m.identidadeConferida) partes.push(`identidade: "${m.identidadeConferida}"`)
   return partes.length ? partes.join(' · ') : null
 }
@@ -72,10 +94,10 @@ export async function lerTimeline(db: Db, companyId: string, subscriptionId: str
       ? db.webhookEvent.findMany({ where: { subscriptionId }, orderBy: { createdAt: 'desc' }, take: 100, select: { eventType: true, status: true, createdAt: true } })
       : Promise.resolve([]),
   ])
-  const out: EventoDaTimeline[] = [{ em: emp.createdAt, titulo: 'empresa criada', detalhe: null, quem: null, tipo: 'empresa' }]
+  const out: EventoDaTimeline[] = [{ em: emp.createdAt, titulo: 'empresa criada', detalhe: null, quem: 'self-service', tipo: 'conta', rastro: false }]
   if (sub) {
     out.push({
-      em: sub.createdAt, titulo: 'assinatura criada', tipo: 'assinatura', quem: null,
+      em: sub.createdAt, titulo: 'assinatura criada', tipo: 'assinatura', quem: 'self-service', rastro: false,
       detalhe: `plano ${sub.planId}${sub.trialEndsAt ? ` · trial até ${sub.trialEndsAt.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}` : ''}`,
     })
   }
@@ -83,9 +105,9 @@ export async function lerTimeline(db: Db, companyId: string, subscriptionId: str
     let m: Record<string, unknown> = {}
     try { m = r.metadata ? JSON.parse(r.metadata) : {} } catch { m = {} }
     const rot = ROTULO[r.action] ?? { titulo: r.action, tipo: 'admin' as const }
-    out.push({ em: r.createdAt, titulo: rot.titulo, detalhe: detalheDe(r.action, m), quem: r.gerenciador?.name ?? (typeof m.quem === 'string' ? `${m.quem} (fora do painel)` : 'sistema'), tipo: rot.tipo })
+    out.push({ em: r.createdAt, titulo: rot.titulo, detalhe: detalheDe(r.action, m), quem: r.gerenciador?.name ?? (typeof m.quem === 'string' ? `${m.quem} (fora do painel)` : 'sistema'), tipo: rot.tipo, rastro: true })
   }
-  for (const w of eventos) out.push({ em: w.createdAt, titulo: `cobrança: ${w.eventType}`, detalhe: w.status, quem: 'Asaas (webhook)', tipo: 'cobranca' })
+  for (const w of eventos) out.push({ em: w.createdAt, titulo: `cobrança: ${w.eventType}`, detalhe: w.status, quem: 'Asaas (webhook)', tipo: 'cobranca', rastro: false })
   return out.sort((a, b) => b.em.getTime() - a.em.getTime())
 }
 
@@ -94,6 +116,8 @@ export interface UsuarioDaFicha {
   nome: string
   email: string
   papel: string
+  /** R164⑧: DONO (OWNER/ADMIN nas duas tabelas — lib/admin/vinculo.ts) ou EQUIPE */
+  dono: boolean
   ehAparelho: boolean
   ultimoLogin: Date | null
   trocaDeSenhaPendente: boolean
@@ -125,13 +149,17 @@ export async function lerFicha(db: Db, companyId: string, agora: Date = new Date
   const linha = (await lerEmpresas(db, agora)).find((l) => l.id === companyId)!
   const sub = await assinaturaDaEmpresa(db as PrismaClient, companyId)
 
-  const [leg, pap] = await Promise.all([
-    db.userCompany.findMany({ where: { companyId }, select: { role: true, user: { select: { id: true, name: true, email: true, mustChangePassword: true } } } }),
-    db.userCompanyRole.findMany({ where: { companyId }, select: { ehAparelho: true, role: { select: { name: true } }, user: { select: { id: true, name: true, email: true, mustChangePassword: true } } } }),
-  ])
+  // R164②⑧: as DUAS tabelas pela porta única (lib/admin/vinculo.ts) — DONO separado de EQUIPE
+  const vinculos = await lerVinculos(db, { companyIds: [companyId] })
+  const pessoas = vinculos.length
+    ? await db.user.findMany({ where: { id: { in: vinculos.map((v) => v.userId) } }, select: { id: true, name: true, email: true, mustChangePassword: true } })
+    : []
   const porId = new Map<string, UsuarioDaFicha>()
-  for (const p of pap) porId.set(p.user.id, { id: p.user.id, nome: p.user.name, email: p.user.email, papel: p.role.name, ehAparelho: p.ehAparelho, ultimoLogin: null, trocaDeSenhaPendente: p.user.mustChangePassword, entrarComoAberto: null })
-  for (const l of leg) if (!porId.has(l.user.id)) porId.set(l.user.id, { id: l.user.id, nome: l.user.name, email: l.user.email, papel: l.role, ehAparelho: false, ultimoLogin: null, trocaDeSenhaPendente: l.user.mustChangePassword, entrarComoAberto: null })
+  for (const v of vinculos) {
+    const p = pessoas.find((x) => x.id === v.userId)
+    if (!p) continue
+    porId.set(p.id, { id: p.id, nome: p.name, email: p.email, papel: v.papel, dono: v.dono, ehAparelho: v.ehAparelho, ultimoLogin: null, trocaDeSenhaPendente: p.mustChangePassword, entrarComoAberto: null })
+  }
   const ids = [...porId.keys()]
   if (ids.length) {
     const [logins, abertas] = await Promise.all([
@@ -170,7 +198,7 @@ export async function lerFicha(db: Db, companyId: string, agora: Date = new Date
       descontoOrigem: sub.descontoOrigem, descontoPlano: sub.descontoPlano, descontoAncorar: sub.descontoAncorar,
     },
     cortesia,
-    usuarios: [...porId.values()].sort((a, b) => a.nome.localeCompare(b.nome)),
+    usuarios: [...porId.values()].sort((a, b) => Number(b.dono) - Number(a.dono) || a.nome.localeCompare(b.nome)),
     timeline: await lerTimeline(db, companyId, sub?.id ?? null, ids),
     planos: catalogo.map((p) => ({ codigo: p.codigo, nome: p.nome, precoMensal: p.precoMensal })),
     suspensa: emp.suspensaEm ? { em: emp.suspensaEm, motivo: emp.suspensaMotivo } : null,

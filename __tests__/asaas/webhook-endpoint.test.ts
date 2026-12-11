@@ -97,7 +97,7 @@ function genEventId(suffix: string): string {
 // 1. Autenticação
 // ============================================================
 describe('autenticação asaas-access-token', () => {
-  // ⭐ Sprint Admin 1 (02/12/2026, R106 da lei docs/admin-referencia-v4.html): 401 só vale se NADA
+  // ⭐ Sprint Admin 1 (02/12/2026, R106 da lei docs/admin-referencia-v5.html): 401 só vale se NADA
   // foi gravado — um 401 que grava o evento antes de recusar seria idempotência envenenada (o
   // aviso legítimo depois cairia em IDEMPOTENT_SKIP).
   test('sem header → 401 e NADA gravado', async () => {
