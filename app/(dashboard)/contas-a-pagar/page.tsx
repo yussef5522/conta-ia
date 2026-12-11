@@ -398,7 +398,7 @@ function ContasAPagarInner() {
   useEffect(() => {
     if (!empresaId || !diaAberto) { setLinhasDoDia(null); return }
     let vivo = true
-    // ⭐ v1.4 — o painel das VENCIDAS (o "resolver →" do card): a mesma porta, escopo VENCIDA, sem recorte de dia
+    // ⭐ v1.4 — o painel das VENCIDAS (o "ver →" do card VENCIDAS): a mesma porta, escopo VENCIDA, sem recorte de dia
     const qs = diaAberto.dia === DIA_DAS_VENCIDAS
       ? new URLSearchParams({ empresaId, soLinhas: '1', escopo: 'VENCIDA', limit: '100', ordem: 'lei' })
       : new URLSearchParams({ empresaId, soLinhas: '1', escopo: diaAberto.hoje ? 'VENCE_HOJE' : 'A_PAGAR', dataDe: diaAberto.dia, dataAte: diaAberto.dia, limit: '100', ordem: 'lei' })

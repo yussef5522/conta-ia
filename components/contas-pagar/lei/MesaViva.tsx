@@ -225,7 +225,7 @@ export function RadarDasContas({ radar, diaAberto, onDia, onVencidas, onAlem, pa
 
 /** ⭐ R153① — o painel do DIA: as contas dele com as ações inline (a gravação é a de sempre, pelos handlers da tela) */
 export interface LinhaDoDia { id: string; favorecido: string; semNome: boolean; valor: number }
-/** ⭐ v1.4 — o painel das VENCIDAS é o painel do dia com a chave própria (o "resolver →" do card abre ele) */
+/** ⭐ v1.4 — o painel das VENCIDAS é o painel do dia com a chave própria (o "ver →" do card VENCIDAS abre ele) */
 export const DIA_DAS_VENCIDAS = 'vencidas'
 export function diaDasVencidas(r: Radar): DiaDoRadar {
   return { dia: DIA_DAS_VENCIDAS, rotulo: 'VENCIDAS', nome: 'vencidas', hoje: false, n: r.vencido.n, v: r.vencido.v }

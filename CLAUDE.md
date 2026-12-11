@@ -170,6 +170,7 @@ retry só cartão, na MESMA fatura; D+15 suspende `sistema:cobranca` e só isso 
 semanas do mês Σ ≡ cards; tríade CONCILIADA/NO CAIXA/AGUARDANDO; regra por fornecedor só por gesto (`categoriaPelaRegra` em TODO criador de PAYABLE).
 **v1.4 (10/12):** lei `cap-referencia-v1-4.html`. VENCIDAS na MESMA régua dos dias (cor destaca, altura obedece; R$ 0 = "0" sem barra); chips dos cards = leitura do radar; faturas/parcelas moram no FLUXO (DeOutrasTelas morreu, ponte no rodapé).
 **v1.5 R159 (10/12):** o MEIO (`lib/contas-pagar/meio.ts`): `meioPlanejado` null = sem meio (nunca default); grava SÓ o gesto (`dar-meio.ts`) ou a regra no nascimento (`meioPelaRegra` em TODO criador, rastro `meioRegraId`); paga no caixa = dinheiro DERIVADO na leitura (`meioDaLinha`), nunca backfill.
+**v1.7 R160 + PELE ⑤ (10/12):** lei `cap-referencia-v1-7.html`. Semana = seg→dom (`semanasCivisDoMes`/`semanaCivilDe`), rolante morta; os 4 cards SOBERANOS (`baseSoberanaDosCards`, lista branca; rótulo fixo `rotuloDoCard`); card = rótulo + número + "N contas · ver →" (só o PAGAS tem a tríade).
 
 **VENDAS 1 (R142–R146, 08/12)** — lei `docs/vendas-referencia-v1.html`; dona única `VendaDiaria` (PDV por `venda-do-pdv.ts`, leitura `lerDiasDeVenda`,
 meio por `lib/vendas/meio.ts`). Caso e fichados: `sprints-historico.md` (08/12).
