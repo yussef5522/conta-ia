@@ -7039,7 +7039,7 @@ Lei `docs/admin-referencia-v4.html` (título "v4 APROVADA", PINOS 27/27; a v3 sa
   (`exigirGerenciador`); ENTRAR COMO segue OWNER. O OPERADOR abre a Sala 2 SÓ pela seção de usuários (exceção nomeada no guard de páginas).
 - **R163:** porta única `excluirUsuarioLGPD` (admin + `auth/me`): rastro de intenção → Asaas PRIMEIRO (`lib/asaas/remover.ts`, DELETE
   /subscriptions e /customers; 404 = já não existia; token de cartão SEM revogação na API) → UMA transação do MAPA ÚNICO
-  (`lib/admin/exclusao-lgpd/mapa.ts`, 218 tabelas: 60 CASCADE · 138 DELETE · 3 ANONIMIZA · 3 RETEM · 14 PLATAFORMA) → rastro de conclusão FORA.
+  (`lib/admin/exclusao-lgpd/mapa.ts`, 218 tabelas: 60 CASCADE · 140 DELETE · 3 ANONIMIZA · 3 RETEM · 12 PLATAFORMA) → rastro de conclusão FORA.
   Guard `exclusao-lgpd-mapa.test.ts`: tabela sem destino (schema OU SQL cru das migrations) = vermelho; CASCADE só por FK OBRIGATÓRIA.
 - **Achado do mapa:** `transactions` cai na cascata por `bankAccountId` OPCIONAL — a pagar/cartão sem conta escapava órfã. A porta apaga
   as sem conta pelas relações da empresa. Em prod já há **610 órfãs** (pendência, sem escrita).
