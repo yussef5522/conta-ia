@@ -1,5 +1,5 @@
 /**
- * ⭐⭐ R159③ — a faixa COMO VAMOS PAGAR · AS N ABERTAS (lei `docs/cap-referencia-v1-5.html`).
+ * ⭐⭐ R159③ — a faixa COMO VAMOS PAGAR · AS N ABERTAS (lei `docs/cap-referencia-v1-7.html`).
  *
  * As ABERTAS são as da régua dos CARDS (`whereDasAbertasDosCards`, a mesma do QUANDO VENCE): Σ caixas ≡ total em
  * aberto. O chip-fato "pagas no caixa <mês> = dinheiro ✓" é PAGA do mês ∩ `PAGA_NO_CAIXA` (a MESMA régua do `meioDaLinha`) — a

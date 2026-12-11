@@ -1,7 +1,9 @@
 /**
  * ⭐⭐⭐ CONTAS A PAGAR v1.3 "A MESA VIVA" BATE COM A LEI — hoje a v1.4 (`docs/cap-referencia-v1-4.html`, aprovada 10/12 13:52:
  *   R153⑤ vencidas na régua · morte do TAMBÉM VENCE aqui (ponte pro fluxo) · PELE ④ os 3 de aberto grandes)
- *   e a v1.5 (`docs/cap-referencia-v1-5.html`, aprovada 10/12 14:17: R159 O MEIO DA CONTA — seção 8).
+ *   e a v1.5 (aprovada 10/12 14:17: R159 O MEIO DA CONTA — seção 8)
+ *   e HOJE a v1.7 (`docs/cap-referencia-v1-7.html`, aprovada 10/12 21:19: R160 a semana do CALENDÁRIO e os cards
+ *   SOBERANOS + PELE ⑤ o card é só o número — seção 9).
  *
  * O guard ABRE a lei:
  *   1. título exato + md5 + o script da lei passa os 17 pinos dela em node;
@@ -19,7 +21,9 @@ import vm from 'node:vm'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { montarRadar, DIAS_DO_RADAR_DAS_CONTAS } from '@/lib/contas-pagar/radar'
 import { DIAS_DO_RADAR } from '@/lib/fluxo-caixa/radar-de-tudo'
-import { montarQuandoVence } from '@/lib/contas-pagar/quando-vence'
+import { montarQuandoVence, semanasCivisDoMes, semanaCivilDe } from '@/lib/contas-pagar/quando-vence'
+import { baseSoberanaDosCards, buildPayableListWhere, listPayableSchema } from '@/lib/contas-pagar/list-filters'
+import { rotuloDoCard } from '@/lib/contas-pagar/rotulo-do-tempo'
 import { montarPorFornecedor } from '@/lib/contas-pagar/por-fornecedor'
 import { textoDaTriade, comoFoiPaga, placarDoGrupo } from '@/lib/contas-pagar/lista-da-lei'
 import { ROTULO_RECORTE } from '@/lib/contas-pagar/rotulos'
@@ -31,7 +35,7 @@ import { meioDoTexto, colunaDoMeio } from '@/lib/contas-pagar/meio-do-arquivo'
 import { CartoesDoTopo, RadarDasContas, QuandoVenceCard, BannerVarrer, PorFornecedorCard, Conta, PainelDoDia, diaDasVencidas } from '@/components/contas-pagar/lei/MesaViva'
 
 const RAIZ = join(__dirname, '..', '..')
-const LEI_PATH = join(RAIZ, 'docs/cap-referencia-v1-5.html')
+const LEI_PATH = join(RAIZ, 'docs/cap-referencia-v1-7.html')
 const LEI = readFileSync(LEI_PATH, 'utf8')
 const SCRIPTS = [...LEI.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1])
 const PINOS = SCRIPTS[SCRIPTS.length - 1]
@@ -77,30 +81,32 @@ function abertasDoDossie(): Array<{ dueDate: Date | null; amount: number; catego
 }
 
 describe('1 · a lei é a aprovada e roda', () => {
-  it('título EXATO + md5 + "PINOS OK — 19/19"', () => {
-    expect(LEI).toContain('<title>CONTAS A PAGAR (a mesa viva) — referência v1.5 APROVADA</title>')
-    expect(createHash('md5').update(readFileSync(LEI_PATH)).digest('hex')).toBe('705135dec64b5ee7a5422e4ab3c17f42')
-    expect(LEI_CTX.saida[LEI_CTX.saida.length - 1]).toBe('PINOS OK — 19/19')
+  it('título EXATO + md5 + "PINOS OK — 21/21"', () => {
+    expect(LEI).toContain('<title>CONTAS A PAGAR (a mesa viva) — referência v1.7 APROVADA</title>')
+    expect(createHash('md5').update(readFileSync(LEI_PATH)).digest('hex')).toBe('74c6060f63a559bd642b4daed18b1b12')
+    expect(LEI_CTX.saida[LEI_CTX.saida.length - 1]).toBe('PINOS OK — 21/21')
   })
 })
 
 describe('2 · o OURO da lei roda nos MOTORES da lib', () => {
-  it('R153 — radar de 14 dias (o MESMO número do fluxo): hoje 2 · 1.202,98; semana qui→ter 33 · 45.416,65; Σ = 90 · 163.317,55', () => {
+  it('R153 — radar de 14 dias (o MESMO número do fluxo): hoje 2 · 1.202,98; esta semana CIVIL seg 07–dom 13 (R160) = os dias 09→13 do dossiê; Σ = 90 · 163.317,55', () => {
     expect(DIAS_DO_RADAR_DAS_CONTAS).toBe(14)
     expect(DIAS_DO_RADAR).toBe(DIAS_DO_RADAR_DAS_CONTAS)
     const r = montarRadar(abertasDoDossie(), '2026-12-09')
     expect(r.dias).toHaveLength(14)
     expect([r.dias[0].n, r.dias[0].v]).toEqual([OURO.hoje.n, OURO.hoje.total])
-    expect(r.semana).toEqual({ n: OURO.radar.semana.n, v: OURO.radar.semana.v })
+    const civil = OURO.radar.dias.slice(0, 5) // qua 09 → dom 13 (seg 07 e ter 08 não têm conta no dossiê)
+    expect(r.semana).toEqual({ de: '2026-12-07', ate: '2026-12-13', n: civil.reduce((t, d) => t + d.n, 0), v: r2(civil.reduce((t, d) => t + d.v, 0)) })
+    expect(r.semana).toMatchObject({ n: 18, v: 25902.53 })
     expect(r.total).toEqual({ n: OURO.abertas.n, v: OURO.abertas.total })
     expect(r.vencido).toMatchObject({ n: 0, v: 0, desde: null, maiores: [] })
   })
 
-  it('R154 / P16 — QUANDO VENCE: sem 1 = R$ 0,00 · 0 ✓; sem 2 (08–14) = 36.036,44 · 30; Σ das caixas = 163.317,55 · 90 AO CENTAVO', () => {
+  it('R154 + R160① — QUANDO VENCE nas semanas CIVIS: ter 01–dom 06 = R$ 0,00 · 0 ✓; seg 07–dom 13 = 18 · 25.902,53 (HOJE); Σ das caixas = 163.317,55 · 90 AO CENTAVO', () => {
     const q = montarQuandoVence(abertasDoDossie(), '2026-12-09')
     const s = Object.fromEntries(q.caixas.map((c) => [c.id, c]))
-    expect([s.S1.n, s.S1.v, s.S1.passada]).toEqual([0, 0, true])
-    expect([s.S2.n, s.S2.v, s.S2.temHoje]).toEqual([30, 36036.44, true])
+    expect([s.S1.n, s.S1.v, s.S1.passada, s.S1.rotulo]).toEqual([0, 0, true, 'TER 01 – DOM 06'])
+    expect([s.S2.n, s.S2.v, s.S2.temHoje, s.S2.rotulo]).toEqual([18, 25902.53, true, 'SEG 07 – DOM 13'])
     expect(q.caixas.map((c) => c.id)).toEqual(['S1', 'S2', 'S3', 'S4', 'S5', 'PROXIMOS'])
     expect(q.caixas.find((c) => c.id === 'PROXIMOS')?.rotulo).toBe('JANEIRO →')
     expect(q.total).toEqual({ n: OURO.abertas.n, v: OURO.abertas.total })
@@ -147,11 +153,17 @@ describe('3 · a pele POR VALOR (a lei é a fonte)', () => {
    */
   const FORA_DA_LEI: Record<string, string> = { '--cap-fio-v': '--flx-fio', '--cap-venc-listra': '--flx-venc-listra' }
   const SEM_PAR = ['--cap-zebra-v', '--cap-valor-v', '--cap-gh-v']
+  /**
+   * ⚠️ v1.7 — o retrato da lei é o print de 10/12 21:07, com 0 VENCIDAS: o painel rose das vencidas não está no
+   * markup dela. Os valores são os da lei v1.4/v1.5 (git), presos aqui POR VALOR pra não derivarem.
+   */
+  const DO_RETRATO_COM_VENCIDA: Record<string, string> = { '--cap-dia-venc': 'linear-gradient(135deg,#FFF7F9,#FDEFF4)', '--cap-dia-venc-borda': 'rgba(190,18,60,.35)' }
   it('cada token --cap-* claro está no <style> da lei, por VALOR', () => {
     const t = tokens(ROOT_CAP)
     expect(Object.keys(t).length).toBeGreaterThan(60)
     for (const [k, v] of Object.entries(t)) {
       if (k in FORA_DA_LEI || SEM_PAR.includes(k)) continue
+      if (k in DO_RETRATO_COM_VENCIDA) { expect(v.replace(/\s+/g, ''), k).toBe(DO_RETRATO_COM_VENCIDA[k]); continue }
       // a lei é o ARQUIVO inteiro: o <style> e os estilos inline do gabarito (o painel rose das vencidas mora no markup)
       expect(LEI_COMPACTA, `${k}: ${v}`).toContain(v.replace(/\s+/g, ''))
     }
@@ -230,20 +242,20 @@ describe('5 · R152 — número onde cabe número', () => {
   })
   const pagas = { label: 'Pagas · dezembro', total: OURO.pagas.total, contagem: OURO.pagas.n, triade: { conciliadas: 118, noCaixa: 24, aguardando: 0 }, ativo: false, onEscolher: NADA }
   it('② VENCIDAS ZERADA é VITÓRIA: verde-calmo, "R$ 0,00" e "0 contas ✓" — nunca vermelho, nunca palavra', () => {
-    const h = renderToStaticMarkup(<CartoesDoTopo medidas={medidas(0)} totalEmAberto={OURO.abertas.total} onEscolherEscopo={NADA} pagas={pagas} radar={montarRadar(abertasDoDossie(), '2026-12-09')} onResolver={NADA} />)
+    const h = renderToStaticMarkup(<CartoesDoTopo medidas={medidas(0)} totalEmAberto={OURO.abertas.total} onEscolherEscopo={NADA} pagas={pagas} onResolver={NADA} />)
     const venc = h.slice(h.indexOf('data-testid="cartao-escopo-VENCIDA"'), h.indexOf('data-testid="cartao-escopo-VENCE_HOJE"'))
     expect(venc).toContain('data-tom="verde"')
     expect(venc).toContain('R$ 0,00')
     expect(venc).toContain('0 contas ✓')
     expect(h).toContain('142 · banco 118 ✓ · caixa 24 ✓ · aguard. 0')
-    expect(h).toMatch(/semana 33 · <span[^>]*>45\.416,65<\/span>/)
+    expect(h, 'PELE ⑤ — o card não tem chip').not.toContain('data-kmini')
     expect(h).toContain('R$ 162.114,57')
     // ③ a trava fica de pé: só aparece quando NÃO fecha
     expect(h).not.toContain('data-soma-nao-fecha')
-    const torto = renderToStaticMarkup(<CartoesDoTopo medidas={medidas(0)} totalEmAberto={1} onEscolherEscopo={NADA} pagas={pagas} radar={null} onResolver={NADA} />)
+    const torto = renderToStaticMarkup(<CartoesDoTopo medidas={medidas(0)} totalEmAberto={1} onEscolherEscopo={NADA} pagas={pagas} onResolver={NADA} />)
     expect(torto).toContain('data-soma-nao-fecha')
     // com vencida: rose (o tom muda, o número continua)
-    const comVenc = renderToStaticMarkup(<CartoesDoTopo medidas={medidas(500)} totalEmAberto={OURO.abertas.total + 500} onEscolherEscopo={NADA} pagas={pagas} radar={null} onResolver={NADA} />)
+    const comVenc = renderToStaticMarkup(<CartoesDoTopo medidas={medidas(500)} totalEmAberto={OURO.abertas.total + 500} onEscolherEscopo={NADA} pagas={pagas} onResolver={NADA} />)
     expect(comVenc).toContain('data-tom="ros"')
   })
   it('zero no radar, nas semanas e nos fornecedores é número ("0" e "R$ 0,00 · 0"), e a empresa zerada diz "0 contas · R$ 0,00"', () => {
@@ -261,11 +273,13 @@ describe('5 · R152 — número onde cabe número', () => {
 describe('R153 — o radar renderizado', () => {
   const r = montarRadar([...abertasDoDossie(), { dueDate: new Date('2026-12-01T00:00:00Z'), amount: 400, categoryId: null }], '2026-12-09')
   const html = renderToStaticMarkup(<RadarDasContas radar={r} diaAberto={null} onDia={NADA} onVencidas={NADA} onAlem={NADA} painel={null} />)
-  it('14 dias clicáveis com tooltip nome-do-dia · valor; HOJE com a pílula; a semana na legenda', () => {
+  it('14 dias clicáveis com tooltip nome-do-dia · valor; HOJE com a pílula; ESTA SEMANA civil na legenda (R160②)', () => {
     expect(html.match(/data-dia-radar=/g)).toHaveLength(14)
     expect(html).toContain('title="quarta 09/12 · R$ 1.202,98"')
     expect(html).toContain('data-pilula-hoje')
-    expect(html).toContain('semana qui→ter · 33 · 45.416,65')
+    // a vencida de 01/12 é da semana civil ANTERIOR (seg 30/11 → dom 06/12): fica fora da "esta semana"
+    expect(html).toContain('esta semana · seg 07 – dom 13 · 18 · 25.902,53')
+    expect(html).not.toMatch(/semana [a-zá]{3}→[a-zá]{3}/)
   })
   it('VENCIDAS rose listrada só quando há; ALÉM agregado com número, tracejado, teto fixo FORA da régua e o ⓘ "soma de N dias"', () => {
     expect(html).toContain('data-coluna-vencidas')
@@ -393,24 +407,32 @@ describe('7 · EMENDA v1.4 — a base real de 10/12 (o V14 da lei) nos component
   const html = renderToStaticMarkup(<RadarDasContas radar={R} diaAberto={null} onDia={NADA} onVencidas={NADA} onAlem={NADA} painel={null} />)
   const colunas = [...html.matchAll(/data-altura="(\d+)"|data-sem-barra/g)].map((m) => (m[1] ? Number(m[1]) : 0))
 
-  it('P18 no motor: as 5 peças (vencidas · hoje · semana sex→qua · qui17→qua23 · além) = 163.317,55 · 90 ao centavo', () => {
+  it('P18 no motor: as peças (vencidas · hoje · 14 dias · além) = 163.317,55 · 90 ao centavo; a semana é a CIVIL seg 07–dom 13 (R160: vencidas de 09 + qui 10 → dom 13)', () => {
     expect(R.vencido).toMatchObject({ n: W.vencidas.n, v: W.vencidas.total, desde: '2026-12-09' })
     expect([R.dias[0].n, R.dias[0].v]).toEqual([W.hoje.n, W.hoje.v])
-    expect(R.semana).toEqual({ n: W.semanaSexQua.n, v: W.semanaSexQua.v })
+    expect(R.semana).toEqual({ de: '2026-12-07', ate: '2026-12-13', n: 18, v: r2(W.vencidas.total + W.hoje.v + W.dias.sex11 + W.dias.sab12 + W.dias.dom13) })
     const resto = R.dias.slice(7)
     expect([resto.reduce((t, x) => t + x.n, 0), r2(resto.reduce((t, x) => t + x.v, 0))]).toEqual([W.restoQui17aQua23.n, W.restoQui17aQua23.v])
     expect({ n: R.alem.n, v: R.alem.v }).toEqual(W.alem2412)
     expect(R.total).toEqual({ n: W.nAberto, v: W.totalAberto })
   })
 
-  it('R153⑤ PROVA DE PIXEL: altura(vencidas)/altura(hoje) ≈ 1.202,98/13.879,05 (±1px) — e as 16 colunas = o gabarito da lei (±1px)', () => {
+  it('R153⑤ PROVA DE PIXEL: altura(vencidas)/altura(hoje) ≈ 1.202,98/13.879,05 (±1px) — e as 15 colunas do gabarito v1.7 (print 21:07) = a tela (±1px)', () => {
     const hv = Number(html.match(/data-coluna-vencidas="true"[\s\S]*?height:(\d+)px/)![1])
     const hh = Number(html.match(/data-hoje="true"[\s\S]*?height:(\d+)px/)![1])
     expect(Math.abs(hv - hh * (W.vencidas.total / W.hoje.v))).toBeLessThanOrEqual(1)
     expect(hv).toBeLessThan(hh / 5) // 1.203 fica BAIXINHA ao lado de 13.879 — a listra destaca, nunca o tamanho
-    expect(GABARITO).toHaveLength(16)
-    expect(colunas).toHaveLength(16)
-    GABARITO.forEach((g, i) => expect(Math.abs(colunas[i] - g.h), `${g.rl}: tela ${colunas[i]} × lei ${g.h}`).toBeLessThanOrEqual(1))
+    expect(colunas).toHaveLength(16) // vencidas + 14 dias + além
+    // o gabarito da v1.7: 14 dias + além (o print não tem vencida) — a tela desenhada com os MESMOS valores bate ±1px
+    expect(GABARITO).toHaveLength(15)
+    const doPrint = montarRadar([
+      ...GABARITO.slice(0, 14).map((g, i) => ({ dueDate: new Date(Date.UTC(2026, 11, 10 + i)), amount: g.rv, categoryId: 'c' })),
+      { dueDate: new Date('2026-12-28T00:00:00Z'), amount: GABARITO[14].rv, categoryId: 'c' },
+    ], '2026-12-10')
+    const h16 = renderToStaticMarkup(<RadarDasContas radar={doPrint} diaAberto={null} onDia={NADA} onVencidas={NADA} onAlem={NADA} painel={null} />)
+    const c16 = [...h16.matchAll(/data-altura="(\d+)"|data-sem-barra/g)].map((m) => (m[1] ? Number(m[1]) : 0))
+    expect(c16).toHaveLength(15)
+    GABARITO.forEach((g, i) => expect(Math.abs(c16[i] - g.h), `${g.rl}: tela ${c16[i]} × lei ${g.h}`).toBeLessThanOrEqual(1))
     // a cor destaca: rose + listra + rótulo
     const venc = html.slice(html.indexOf('data-coluna-vencidas'), html.indexOf('data-dia-radar'))
     expect(venc).toContain('var(--cap-venc-listra)')
@@ -427,16 +449,17 @@ describe('7 · EMENDA v1.4 — a base real de 10/12 (o V14 da lei) nos component
     expect(col).not.toContain('cap-rbar')
   })
 
+  const AGORA_1012 = new Date('2026-12-10T15:00:00Z')
   const medidas = (venc: { n: number; v: number }, hoje: { n: number; v: number }) => ({
-    VENCIDA: { contagem: venc.n, total: venc.v, rotulo: 'VENCIDAS · até 09/12' },
-    VENCE_HOJE: { contagem: hoje.n, total: hoje.v, rotulo: 'VENCE HOJE · qui 10/12' },
-    A_PAGAR: { contagem: W.aVencer.n, total: W.aVencer.v, rotulo: 'A VENCER · a partir de 11/12' },
+    VENCIDA: { contagem: venc.n, total: venc.v, rotulo: rotuloDoCard('VENCIDA', AGORA_1012) },
+    VENCE_HOJE: { contagem: hoje.n, total: hoje.v, rotulo: rotuloDoCard('VENCE_HOJE', AGORA_1012) },
+    A_PAGAR: { contagem: W.aVencer.n, total: W.aVencer.v, rotulo: rotuloDoCard('A_PAGAR', AGORA_1012) },
   })
   const pagas = { label: 'Pagas · dezembro', total: 153812.34, contagem: 142, triade: { conciliadas: 118, noCaixa: 24, aguardando: 0 }, ativo: false, onEscolher: NADA }
   const fatia = (h: string, de: string, ate: string) => h.slice(h.indexOf(`data-testid="${de}"`), ate ? h.indexOf(`data-testid="${ate}"`) : undefined)
 
-  it('PELE ④ — os 3 de aberto GRANDES (152px, 30px, hero 34px) com dado vivo do motor; PAGAS na régua normal', () => {
-    const h = renderToStaticMarkup(<CartoesDoTopo medidas={medidas({ n: W.vencidas.n, v: W.vencidas.total }, W.hoje)} totalEmAberto={W.totalAberto} onEscolherEscopo={NADA} pagas={pagas} radar={R} onResolver={NADA} />)
+  it('PELE ④ + ⑤ — os 3 de aberto seguem GRANDES (152px, 30px, hero 34px) mas são SÓ o número: rótulo + número + "N contas · ver →"', () => {
+    const h = renderToStaticMarkup(<CartoesDoTopo medidas={medidas({ n: W.vencidas.n, v: W.vencidas.total }, W.hoje)} totalEmAberto={W.totalAberto} onEscolherEscopo={NADA} pagas={pagas} onResolver={NADA} />)
     const v = fatia(h, 'cartao-escopo-VENCIDA', 'cartao-escopo-VENCE_HOJE')
     const ho = fatia(h, 'cartao-escopo-VENCE_HOJE', 'cartao-escopo-A_PAGAR')
     const av = fatia(h, 'cartao-escopo-A_PAGAR', 'cartao-pagas')
@@ -444,52 +467,33 @@ describe('7 · EMENDA v1.4 — a base real de 10/12 (o V14 da lei) nos component
     for (const c of [v, ho, av]) { expect(c).toContain('data-big="true"'); expect(c).toContain('min-h-[152px]') }
     expect(v).toContain('md:text-[30px]'); expect(ho).toContain('md:text-[30px]'); expect(av).toContain('md:text-[34px]')
     expect(pg).not.toContain('data-big'); expect(pg).toContain('min-h-[118px]')
-    // VENCIDAS: rose VIVO, as contas DENTRO, "desde", a porta
+    // VENCIDAS: rose VIVO, o número e a porta — as contas de dentro moram no painel das vencidas do radar
     expect(v).toContain('data-tom="ros"')
     expect(v).toContain('inset 0 3px 0 var(--cap-k-ros-fio)')
-    expect(v).toContain('ABATEDOURO GALLAS LTDA · <span class="tabular-nums" data-conta="1002.98">1.002,98</span>')
-    expect(v).toContain('&quot;manutenção&quot; · <span class="tabular-nums" data-conta="200">200,00</span>')
-    expect(v).toContain('2 contas · desde qua 09 · ')
-    expect(v).toContain('data-testid="vencidas-resolver"')
-    expect(v).not.toContain('data-vencidas-mais')
-    // VENCE HOJE: amanhã · sex 11 · 7.268,36
-    expect(ho).toMatch(/amanhã · sex 11 · <span[^>]*>7\.268,36<\/span>/)
-    expect(R.dias[1].v).toBe(W.amanha.v)
-    expect(ho).toContain('11 contas · ')
-    // A VENCER: pico · sex 18 · 18.041 + a semana sex→qua
-    expect(av).toMatch(/pico · sex 18 · <span[^>]*>18\.041<\/span>/)
-    expect(av).toMatch(/semana 28 · <span[^>]*>44\.883,45<\/span>/)
-    expect(av).toContain('77 contas · ')
+    expect(v).toContain('2 contas · ')
+    expect(v).toContain('data-testid="vencidas-ver"')
+    for (const c of [v, ho, av]) {
+      expect(c).not.toContain('data-kmini')
+      for (const morto of ['ABATEDOURO', 'desde', 'resolvid', 'amanhã', 'próxima', 'pico', 'semana']) expect(c, morto).not.toContain(morto)
+      // UMA linha abaixo do número: o `data-ks`, e só
+      expect(c.match(/<span/g)!.length, 'rótulo + número + linha (+ os spans do número e do "ver")').toBeLessThanOrEqual(5)
+    }
+    expect(ho).toContain('11 contas · <span class="font-extrabold">ver →</span>')
+    expect(av).toContain('77 contas · <span class="font-extrabold">ver →</span>')
     // a Σ fecha → a trava fica quieta
     expect(h).not.toContain('data-soma-nao-fecha')
   })
 
-  it('PELE ④ — 3+ vencidas: as 2 MAIORES + "+N contas"; zerada: verde-calmo SEM chips; hoje sem conta: "próxima"', () => {
-    const tres = montarRadar([...abertasDe1012(), { dueDate: new Date('2026-12-02T00:00:00Z'), amount: 50, categoryId: 'c', nome: 'PEQUENA' }, { dueDate: new Date('2026-12-05T00:00:00Z'), amount: 5000, categoryId: 'c', nome: 'GRANDE' }], '2026-12-10')
-    const h3 = renderToStaticMarkup(<CartoesDoTopo medidas={medidas({ n: 4, v: r2(W.vencidas.total + 5050) }, W.hoje)} totalEmAberto={r2(W.totalAberto + 5050)} onEscolherEscopo={NADA} pagas={pagas} radar={tres} onResolver={NADA} />)
-    const v3 = fatia(h3, 'cartao-escopo-VENCIDA', 'cartao-escopo-VENCE_HOJE')
-    expect(v3.match(/data-vencida-no-card=/g)).toHaveLength(2)
-    expect(v3).toContain('GRANDE · ')
-    expect(v3).toContain('ABATEDOURO GALLAS LTDA · ')
-    expect(v3).not.toContain('PEQUENA')
-    expect(v3).toContain('+2 contas')
-    expect(v3).toContain('desde qua 02')
-    // zerada
-    const semVenc = montarRadar(abertasDe1012().filter((a) => a.dueDate && a.dueDate.toISOString() >= '2026-12-10'), '2026-12-10')
-    const h0 = renderToStaticMarkup(<CartoesDoTopo medidas={medidas({ n: 0, v: 0 }, W.hoje)} totalEmAberto={r2(W.totalAberto - W.vencidas.total)} onEscolherEscopo={NADA} pagas={pagas} radar={semVenc} onResolver={NADA} />)
+  it('PELE ⑤ — zerada: verde-calmo "R$ 0,00" · "0 contas ✓", sem porta; hoje sem conta: "R$ 0,00" · "0 contas" e nada de "próxima"', () => {
+    const h0 = renderToStaticMarkup(<CartoesDoTopo medidas={medidas({ n: 0, v: 0 }, { n: 0, v: 0 })} totalEmAberto={W.aVencer.v} onEscolherEscopo={NADA} pagas={pagas} onResolver={NADA} />)
     const v0 = fatia(h0, 'cartao-escopo-VENCIDA', 'cartao-escopo-VENCE_HOJE')
     expect(v0).toContain('data-tom="verde"'); expect(v0).toContain('R$ 0,00'); expect(v0).toContain('0 contas ✓')
-    expect(v0).not.toContain('data-kmini'); expect(v0).not.toContain('resolver')
-    // hoje sem conta: R$ 0,00 · 0 e o chip vira "próxima"
-    const semHoje = montarRadar(abertasDe1012().filter((a) => a.dueDate?.toISOString().slice(0, 10) !== '2026-12-10'), '2026-12-10')
-    const hh = renderToStaticMarkup(<CartoesDoTopo medidas={medidas({ n: W.vencidas.n, v: W.vencidas.total }, { n: 0, v: 0 })} totalEmAberto={r2(W.totalAberto - W.hoje.v)} onEscolherEscopo={NADA} pagas={pagas} radar={semHoje} onResolver={NADA} />)
-    const ho0 = fatia(hh, 'cartao-escopo-VENCE_HOJE', 'cartao-escopo-A_PAGAR')
-    expect(ho0).toContain('R$ 0,00'); expect(ho0).toContain('0 contas')
-    expect(ho0).toMatch(/próxima · sex 11 · <span[^>]*>7\.268,36<\/span>/)
-    expect(ho0).not.toContain('amanhã')
+    expect(v0).not.toContain('vencidas-ver')
+    const ho0 = fatia(h0, 'cartao-escopo-VENCE_HOJE', 'cartao-escopo-A_PAGAR')
+    expect(ho0).toContain('R$ 0,00'); expect(ho0).toContain('0 contas'); expect(ho0).not.toContain('ver →'); expect(ho0).not.toContain('próxima')
   })
 
-  it('"resolver →" abre o painel das VENCIDAS no radar (rose, as contas com "vencida"), e a página rola até ele', () => {
+  it('"ver →" do card VENCIDAS abre o painel das VENCIDAS no radar (rose, as contas com "vencida"), e a página rola até ele', () => {
     const p = renderToStaticMarkup(<PainelDoDia dia={diaDasVencidas(R)} linhas={[{ id: 'a', favorecido: 'ABATEDOURO GALLAS LTDA', semNome: false, valor: 1002.98 }, { id: 'b', favorecido: 'manutenção', semNome: true, valor: 200 }]} carregando={false} onFechar={NADA} acoes={() => null} />)
     expect(p).toContain('data-painel-do-dia="vencidas"')
     expect(p).toContain('VENCIDAS · R$ 1.202,98 · 2 contas')
@@ -611,3 +615,107 @@ describe('8 · R159 — O MEIO DA CONTA (emenda v1.5), no motor e na tela', () =
     expect(PAGINA).toMatch(/onDefinir=\{\(\) => \{ setFocoDoVarrer\('meio'\); setVarrerAberto\(true\)/)
   })
 })
+
+describe('9 · R160 + PELE ⑤ — a semana do CALENDÁRIO e os cards SOBERANOS (o V16 da lei, print 10/12 21:07)', () => {
+  type V16 = {
+    hoje: { v: number; n: number }; amanha: number; sab12: number; dom13: number
+    jan: { v: number; n: number }; sigma: { v: number; n: number }; semCivil0713: { v: number; n: number }
+    resto14a31: { v: number; n: number }; aVencer: { v: number; n: number }; pagasAuditavel: { v: number; n: number }; caixaDez: { n: number; v: number }
+  }
+  const W = LEI_CTX.get<V16>('V16')
+  const MORTOS = LEI_CTX.get<{ mortosDoCard: string[] }>('PELE5').mortosDoCard
+  const AGORA = new Date('2026-12-10T15:00:00Z')
+  /** as abertas do print 21:07: qui 10 (9) · sex 11 (4) · sáb 12 · dom 13 · o resto 14→31 (72) em 3 semanas · janeiro (16) */
+  function abertasDoPrint() {
+    const out: Array<{ dueDate: Date | null; amount: number; categoryId: string | null }> = []
+    const poe = (iso: string, n: number, v: number) => { for (let k = 0; k < n; k++) out.push({ dueDate: new Date(`${iso}T00:00:00Z`), amount: k === 0 ? r2(v - (n - 1)) : 1, categoryId: 'c' }) }
+    poe('2026-12-10', W.hoje.n, W.hoje.v); poe('2026-12-11', 4, W.amanha); poe('2026-12-12', 1, W.sab12); poe('2026-12-13', 1, W.dom13)
+    poe('2026-12-14', 30, 60000); poe('2026-12-21', 30, 50000); poe('2026-12-28', W.resto14a31.n - 60, r2(W.resto14a31.v - 110000))
+    poe('2027-01-05', W.jan.n, W.jan.v)
+    return out
+  }
+
+  it('① a semana é seg → dom, recortada nas SEGUNDAS: dez/2026 = 01–06 · 07–13 · 14–20 · 21–27 · 28–31 (e os meses-borda)', () => {
+    expect(semanasCivisDoMes(2026, 12)).toEqual([[1, 6], [7, 13], [14, 20], [21, 27], [28, 31]])
+    expect(semanasCivisDoMes(2027, 2), 'fev/2027 começa na segunda').toEqual([[1, 7], [8, 14], [15, 21], [22, 28]])
+    expect(semanasCivisDoMes(2026, 11), 'nov/2026 começa no domingo: 6 caixas').toEqual([[1, 1], [2, 8], [9, 15], [16, 22], [23, 29], [30, 30]])
+    expect(semanaCivilDe('2026-12-10')).toEqual({ de: '2026-12-07', ate: '2026-12-13' })
+    expect(semanaCivilDe('2026-12-13'), 'domingo fecha a semana').toEqual({ de: '2026-12-07', ate: '2026-12-13' })
+    expect(semanaCivilDe('2026-12-14'), 'segunda abre a outra').toEqual({ de: '2026-12-14', ate: '2026-12-20' })
+  })
+
+  it('P20 — QUANDO VENCE civil: seg 07–dom 13 = 24.220,93 · 15 (HOJE); 14→31 = 138.357,93 · 72; JANEIRO → 35.744,64 · 16; Σ = 198.323,50 · 103 AO CENTAVO', () => {
+    expect(r2(W.hoje.v + W.amanha + W.sab12 + W.dom13)).toBe(W.semCivil0713.v)
+    const q = montarQuandoVence(abertasDoPrint(), '2026-12-10')
+    expect(q.caixas.map((c) => c.rotulo)).toEqual(['TER 01 – DOM 06', 'SEG 07 – DOM 13', 'SEG 14 – DOM 20', 'SEG 21 – DOM 27', 'SEG 28 – QUI 31', 'JANEIRO →'])
+    const s = Object.fromEntries(q.caixas.map((c) => [c.id, c]))
+    expect([s.S1.n, s.S1.v, s.S1.passada]).toEqual([0, 0, true])
+    expect([s.S2.n, s.S2.v, s.S2.temHoje]).toEqual([W.semCivil0713.n, W.semCivil0713.v, true])
+    expect([s.S3.n + s.S4.n + s.S5.n, r2(s.S3.v + s.S4.v + s.S5.v)]).toEqual([W.resto14a31.n, W.resto14a31.v])
+    expect([s.PROXIMOS.n, s.PROXIMOS.v]).toEqual([W.jan.n, W.jan.v])
+    expect(q.total).toEqual(W.sigma)
+    // a tela abre TODAS as caixas, cada uma clicável (a "14→31" agregada do mock é retrato)
+    const html = renderToStaticMarkup(<QuandoVenceCard q={q} totalEmAberto={W.sigma.v} onCaixa={NADA} ativa={null} />)
+    expect(html.match(/data-caixa="/g)).toHaveLength(6)
+    expect(html).not.toMatch(/data-caixa="[^"]*"[^>]*disabled/)
+    expect(html).toContain('QUANDO VENCE · SEMANAS DE DEZEMBRO (SEG → DOM)')
+    expect(html).toContain('Σ 198.323,50 · 103 contas ✓')
+  })
+
+  it('② MORRE A ROLANTE: o radar diz "esta semana · seg 07 – dom 13 · 15 · 24.220,93" — a frase EXATA da lei, do motor', () => {
+    const r = montarRadar(abertasDoPrint(), '2026-12-10')
+    expect(r.semana).toEqual({ de: '2026-12-07', ate: '2026-12-13', ...W.semCivil0713 })
+    const html = renderToStaticMarkup(<RadarDasContas radar={r} diaAberto={null} onDia={NADA} onVencidas={NADA} onAlem={NADA} painel={null} />)
+    const frase = 'esta semana · seg 07 – dom 13 · 15 · 24.220,93'
+    expect(LEI).toContain(frase)
+    expect(html).toContain(frase)
+    for (const f of ['components/contas-pagar/lei/MesaViva.tsx', 'lib/contas-pagar/radar.ts']) expect(ler(f), f).not.toMatch(/slice\(1, 7\)|semana \{resto/)
+  })
+
+  const EMP = 'cmq17yapb00gnrndlh33sctbo'
+  it('③ SOBERANIA: a base dos cards com período/status/busca/sem-categoria/meio/recorte ≡ a base SEM nada (lista BRANCA)', () => {
+    const limpa = baseSoberanaDosCards({ empresaId: EMP, mes: '2026-12' })
+    const suja = listPayableSchema.parse({ empresaId: EMP, mes: '2026-12', dataDe: '2026-12-11', dataAte: '2026-12-14', dataField: 'dueDate', status: 'PENDING', q: 'box', semCategoria: 'true', meio: 'pix', escopo: 'A_PAGAR' })
+    expect(buildPayableListWhere(suja, AGORA)).not.toEqual(buildPayableListWhere(limpa, AGORA))
+    expect(baseSoberanaDosCards(suja)).toEqual(limpa)
+    expect(JSON.stringify(buildPayableListWhere(baseSoberanaDosCards(suja), AGORA))).toBe(JSON.stringify(buildPayableListWhere(limpa, AGORA)))
+    // a rota USA a porta (sem comentário): a base dos cards é a soberana, e a janela do filtro não chega ao rótulo
+    const rota = ler('app/api/contas-a-pagar/route.ts')
+    expect(rota).toMatch(/const kpiBaseInput = baseSoberanaDosCards\(\{ empresaId, mes: mesDoRecorte \}\)/)
+    expect(rota).toContain('rotulo: rotuloDoCard(escopo, now)')
+    expect(rota).not.toMatch(/janelaDeVencimento|rotuloDoEscopo/)
+  })
+
+  it('③ o RÓTULO do card é FIXO e é o da lei: "VENCIDAS" · "VENCE HOJE · QUI 10/12" · "A VENCER · A PARTIR DE AMANHÃ" — "11 A 14/12" morreu', () => {
+    for (const e of ['VENCIDA', 'VENCE_HOJE', 'A_PAGAR'] as const) {
+      const kl = rotuloDoCard(e, AGORA).toUpperCase()
+      expect(LEI, kl).toContain(`<div class="kl">${kl}</div>`)
+      expect(kl).not.toMatch(/\d+ A \d+\/\d+/)
+    }
+  })
+
+  it('④ + PELE ⑤ — os cards do print: A VENCER soberano = Σ − hoje − vencidas = 185.192,77 · 94; PAGAS 144 com a tríade; a trava QUIETA; os 4 mortos não voltam', () => {
+    expect([r2(W.sigma.v - W.hoje.v - 0), W.sigma.n - W.hoje.n]).toEqual([W.aVencer.v, W.aVencer.n])
+    const medidas = {
+      VENCIDA: { contagem: 0, total: 0, rotulo: rotuloDoCard('VENCIDA', AGORA) },
+      VENCE_HOJE: { contagem: W.hoje.n, total: W.hoje.v, rotulo: rotuloDoCard('VENCE_HOJE', AGORA) },
+      A_PAGAR: { contagem: W.aVencer.n, total: W.aVencer.v, rotulo: rotuloDoCard('A_PAGAR', AGORA) },
+    }
+    const pagas = { label: 'Pagas · dezembro', total: W.pagasAuditavel.v, contagem: W.pagasAuditavel.n, triade: { conciliadas: 118, noCaixa: W.caixaDez.n, aguardando: 0 }, ativo: false, onEscolher: NADA }
+    const h = renderToStaticMarkup(<CartoesDoTopo medidas={medidas} totalEmAberto={W.sigma.v} onEscolherEscopo={NADA} pagas={pagas} onResolver={NADA} />)
+    expect(h).toContain('R$ 185.192,77'); expect(h).toContain('94 contas · '); expect(h).toContain('R$ 13.130,73'); expect(h).toContain('9 contas · ')
+    expect(h).toContain('144 · banco 118 ✓ · caixa 26 ✓ · aguard. 0')
+    expect(LEI).toContain('<div class="ks">144 · banco 118 ✓ · caixa 26 ✓ · aguard. 0</div>')
+    expect(h).not.toContain('data-soma-nao-fecha')
+    for (const m of MORTOS) expect(h, m).not.toContain(m.split(' · ')[0].replace(/^2 /, ''))
+    // o componente nem tem onde pôr chip: a função dos cards não fala de radar
+    const MESA = ler('components/contas-pagar/lei/MesaViva.tsx')
+    const CARTOES = MESA.slice(MESA.indexOf('export function CartoesDoTopo'), MESA.indexOf('export const TETO'))
+    expect(CARTOES).not.toMatch(/kmini|mini\b|radar|pico|amanhã|esta semana|resolvid|proximoDia/)
+    expect(existsSyncRaiz('lib/contas-pagar/radar.ts') && ler('lib/contas-pagar/radar.ts')).not.toMatch(/picoDosProximos|proximoDiaComConta/)
+  })
+})
+
+function existsSyncRaiz(p: string) {
+  return (require('node:fs') as typeof import('node:fs')).existsSync(join(RAIZ, p))
+}

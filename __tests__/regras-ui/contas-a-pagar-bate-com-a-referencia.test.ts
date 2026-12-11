@@ -504,9 +504,10 @@ describe('⭐⭐ O RÓTULO NÃO TEM RÉGUA DE RECORTE — ele só diz TEXTO', ()
 
   it('⛔ a rota mede o rótulo no relógio do SERVIDOR (um relógio só manda)', () => {
     const rota = semComentarios(ler('app/api/contas-a-pagar/route.ts'))
-    expect(rota).toContain('rotuloDoEscopo')
-    // ⚠️ nem o escopo nem a faixa legada entram no input dos cards, senão clicar zera os números
-    expect(rota).toMatch(/faixa:\s*undefined/)
+    // ⭐ R160③ (v1.7) — o rótulo do card é FIXO e medido no relógio do servidor (`rotuloDoCard(escopo, now)`)
+    expect(rota).toContain('rotuloDoCard(escopo, now)')
+    // ⚠️ nem o escopo, nem a faixa legada, nem período/busca entram no input dos cards: a base é a SOBERANA (lista branca)
+    expect(rota).toMatch(/const kpiBaseInput = baseSoberanaDosCards\(/)
     /**
      * ⚠️ `escopo: undefined` NÃO é conferido aqui: medido na rota, ele **não existe como
      * linha** — o `kpiBaseInput` dropa `status`/`q`/`vencidasOnly`/`faixa`, e o escopo é

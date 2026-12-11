@@ -65,6 +65,22 @@ export function baseDosKpisDePagas(
   return buildPayableListWhere({ ...input, escopo: 'PAGA' }, now)
 }
 
+/**
+ * ⭐⭐⭐ R160③ — OS 4 CARDS SÃO SOBERANOS (10/12/2026, lei `docs/cap-referencia-v1-7.html`).
+ *
+ * O dono viu *"A VENCER · 11 A 14/12 · 35.392,39"* e *"PAGAS 29.785,20"*: os cards obedeciam o período da mesa
+ * (o `kpiBaseInput` de 5.0.3.1 mantinha `dataDe`/`dataAte`) e a trava da Σ acendeu ⛔. A cura é a base dos cards
+ * ser o QUADRO INTEIRO, sempre: só a EMPRESA e o MÊS das pagas sobrevivem. Período, status, busca, recorte,
+ * faixa, meio, sem-categoria, fornecedor/categoria/conta/origem — tudo é filtro da MESA (e dos grupos), nunca
+ * dos cards.
+ *
+ * ⛔ Construída por LISTA BRANCA (o que fica), nunca por lista negra (o que sai): filtro novo que nascer amanhã
+ * já nasce fora dos cards — "disciplina que depende de lembrar" vira impossibilidade (REGRA 5).
+ */
+export function baseSoberanaDosCards(input: { empresaId: string; mes?: string }): ListPayableInput {
+  return listPayableSchema.parse({ empresaId: input.empresaId, ...(input.mes ? { mes: input.mes } : {}) })
+}
+
 export const dataFieldEnum = z.enum([
   'dueDate', // padrão — data esperada de pagamento
   'paymentDate', // data efetiva do pagamento (PAID)

@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * ⭐⭐⭐ R159 — O MEIO DA CONTA na tela (lei `docs/cap-referencia-v1-5.html`, emenda v1.5).
+ * ⭐⭐⭐ R159 — O MEIO DA CONTA na tela (lei `docs/cap-referencia-v1-7.html`, emenda v1.5).
  *
  *   · `ChipDoMeio` — o chip colorido (`.pm.*` da lei: boleto índigo · pix teal · dinheiro verde · cartão violeta ·
  *     sem meio âmbar ⚠). Paga no caixa = "dinheiro ✓" (FATO, derivado na leitura — não abre dropdown).

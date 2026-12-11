@@ -131,7 +131,7 @@ describe('⭐ os 32 pinos da lei contra a LIB REAL', () => {
     expect(r).toMatch(/PINOS OK — 32\/32$/)
   })
 
-  it('P4 (lib) — o radar MONTADO pela lib a partir das contas reproduz o radar da lei (hoje = card HOJE; ter→dom; além)', () => {
+  it('P4 (lib) — o radar MONTADO pela lib a partir das contas reproduz o radar da lei (hoje = card HOJE; semana civil seg→dom; além)', () => {
     const ctx: Record<string, unknown> = { console: { log: () => {} } }
     vm.createContext(ctx); vm.runInContext(SCRIPT, ctx)
     const radar = vm.runInContext('RADAR', ctx) as Array<{ n: number; v: number }>
@@ -146,7 +146,11 @@ describe('⭐ os 32 pinos da lei contra a LIB REAL', () => {
     expect(m.dias).toHaveLength(14)
     expect(m.dias.slice(0, 7).map((d) => [d.rotulo, d.n, d.v])).toEqual(radar.map((d, i) => [['SEG 30', 'TER 01', 'QUA 02', 'QUI 03', 'SEX 04', 'SÁB 05', 'DOM 06'][i], d.n, d.v]))
     expect(m.dias[0].hoje).toBe(true)
-    expect(m.semana).toEqual({ n: 27, v: 43055.14 })
+    // ⭐ R160② (lei cap v1.7, 10/12) — a semana é a CIVIL (seg → dom que contém hoje): 30/11 é segunda, então a semana
+    // vai de seg 30 a dom 06 = os 7 dias da lei v5 (a rolante "ter→dom" de 27 · 43.055,14 morreu; hoje entra)
+    const r2 = (x: number) => Math.round(x * 100) / 100
+    expect(m.semana).toEqual({ de: '2026-11-30', ate: '2026-12-06', n: radar.reduce((t, d) => t + d.n, 0), v: r2(radar.reduce((t, d) => t + d.v, 0)) })
+    expect(r2(m.semana.v - radar[0].v)).toBe(43055.14)
     expect({ n: m.alem.n, v: m.alem.v }).toEqual({ n: 45, v: 72841.83 })
     expect(m.semCategoria.n).toBe(45)
   })

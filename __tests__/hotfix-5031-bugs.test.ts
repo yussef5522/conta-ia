@@ -2,12 +2,13 @@
 //
 // Bug #1: Multi-tenant guard preservado em aggregate "A pagar pendente"
 //         (AND explícito em vez de spread + OR override)
-// Bug #2: KPIs respeitam dataDe/dataAte do filtro
+// Bug #2: (REVOGADO em 10/12/2026 pela R160③ — os cards são soberanos; ver o describe)
 // UX #2:  Density sempre 'comfortable' independente do localStorage
 
 import { describe, it, expect } from 'vitest'
 import {
   buildPayableListWhere,
+  baseSoberanaDosCards,
   listPayableSchema,
 } from '@/lib/contas-pagar/list-filters'
 
@@ -112,70 +113,36 @@ describe('Bug #1 — Aggregate "A pagar pendente" preserva multi-tenant', () => 
   })
 })
 
-describe('Bug #2 — KPIs respeitam dataDe/dataAte', () => {
-  function buildKpiBaseInput(input: ReturnType<typeof listPayableSchema.parse>) {
-    // Replica o que o route.ts faz após o fix
-    return {
-      ...input,
-      status: undefined,
-      vencidasOnly: false,
-      q: undefined,
-      // dataDe/dataAte NÃO são limpos (fix bug #2)
-    } as typeof input
-  }
-
-  it('kpiBaseInput mantém dataDe/dataAte do input original', () => {
+/**
+ * ⛔ Bug #2 de 5.0.3.1 ("KPIs respeitam dataDe/dataAte") foi REVOGADO pela lei v1.7 (R160③, 10/12/2026): os 4
+ * cards são SOBERANOS — o quadro inteiro, sempre. Cards dentro do período escreviam "A VENCER · 11 A 14/12" e
+ * acendiam o ⛔ da Σ das semanas. A base deles é `baseSoberanaDosCards` (lista BRANCA: empresa + mês das pagas).
+ */
+describe('R160③ — a base dos KPIs é SOBERANA (revoga o Bug #2 de 5.0.3.1)', () => {
+  it('período, status, busca, vencidasOnly e sem-categoria NÃO chegam à base dos cards', () => {
     const input = listPayableSchema.parse({
-      empresaId: COMPANY_A,
-      dataDe: '2026-04-01',
-      dataAte: '2026-05-31',
+      empresaId: COMPANY_A, dataDe: '2026-04-01', dataAte: '2026-05-31', status: 'PENDING',
+      vencidasOnly: 'true', q: 'busca', semCategoria: 'true',
     })
-    const kpiInput = buildKpiBaseInput(input)
-    expect(kpiInput.dataDe).toBe('2026-04-01')
-    expect(kpiInput.dataAte).toBe('2026-05-31')
-  })
-
-  it('whereBase com dataDe/dataAte aplica em dueDate por default', () => {
-    const input = listPayableSchema.parse({
-      empresaId: COMPANY_A,
-      dataDe: '2026-04-01',
-      dataAte: '2026-05-31',
-    })
-    const kpiInput = buildKpiBaseInput(input)
-    const whereBase = buildPayableListWhere(kpiInput, NOW)
-    expect(whereBase.dueDate).toBeDefined()
-    const range = whereBase.dueDate as Record<string, Date>
-    expect(range.gte).toEqual(new Date('2026-04-01T00:00:00.000Z'))
-    expect(range.lte).toEqual(new Date('2026-05-31T23:59:59.999Z'))
-  })
-
-  it('kpiBaseInput limpa status mas mantém data (fix bug #2)', () => {
-    const input = listPayableSchema.parse({
-      empresaId: COMPANY_A,
-      status: 'PENDING',
-      dataDe: '2026-04-01',
-    })
-    const kpiInput = buildKpiBaseInput(input)
-    expect(kpiInput.status).toBeUndefined() // limpo
-    expect(kpiInput.dataDe).toBe('2026-04-01') // preservado
-  })
-
-  it('kpiBaseInput limpa vencidasOnly e q', () => {
-    const input = listPayableSchema.parse({
-      empresaId: COMPANY_A,
-      vencidasOnly: 'true',
-      q: 'busca',
-    })
-    const kpiInput = buildKpiBaseInput(input)
+    const kpiInput = baseSoberanaDosCards(input)
+    expect(kpiInput.dataDe).toBeUndefined()
+    expect(kpiInput.dataAte).toBeUndefined()
+    expect(kpiInput.status).toBeUndefined()
     expect(kpiInput.vencidasOnly).toBe(false)
     expect(kpiInput.q).toBeUndefined()
+    expect(kpiInput.semCategoria).toBe(false)
   })
 
-  it('Sem dataDe/dataAte, whereBase NÃO tem range em dueDate (igual antes)', () => {
-    const input = listPayableSchema.parse({ empresaId: COMPANY_A })
-    const kpiInput = buildKpiBaseInput(input)
-    const whereBase = buildPayableListWhere(kpiInput, NOW)
-    expect(whereBase.dueDate).toBeUndefined()
+  it('o where dos cards com filtro de período ≡ o where sem filtro (nenhum range em dueDate)', () => {
+    const comPeriodo = baseSoberanaDosCards(listPayableSchema.parse({ empresaId: COMPANY_A, dataDe: '2026-04-01', dataAte: '2026-05-31' }))
+    const semNada = baseSoberanaDosCards(listPayableSchema.parse({ empresaId: COMPANY_A }))
+    const w = buildPayableListWhere(comPeriodo, NOW)
+    expect(w.dueDate).toBeUndefined()
+    expect(JSON.stringify(w)).toBe(JSON.stringify(buildPayableListWhere(semNada, NOW)))
+  })
+
+  it('o MÊS das pagas sobrevive (o card PAGAS é do mês)', () => {
+    expect(baseSoberanaDosCards(listPayableSchema.parse({ empresaId: COMPANY_A, mes: '2026-04' })).mes).toBe('2026-04')
   })
 })
 

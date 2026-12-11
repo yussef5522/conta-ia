@@ -67,7 +67,7 @@ describe('⛔⛔ R157③ — toda criação de conta a pagar passa pela regra po
   })
 })
 
-describe('⛔⛔ R159 — o MEIO pela mesma porta (lei docs/cap-referencia-v1-5.html)', () => {
+describe('⛔⛔ R159 — o MEIO pela mesma porta (lei docs/cap-referencia-v1-7.html)', () => {
   it('cada criador com fornecedor USA `await meioPelaRegra(` (o meio da regra + o rastro), e a folha leva o meio do lote', () => {
     for (const p of USAM_A_REGRA) expect(ler(p), p).toMatch(/meioPelaRegra\(/)
     expect(ler('lib/contas-pagar/folha.ts')).toContain('meioPlanejado: ehMeio(input.meio) ? input.meio : null')

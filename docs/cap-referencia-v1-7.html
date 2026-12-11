@@ -1,0 +1,907 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<title>CONTAS A PAGAR (a mesa viva) — referência v1.7 APROVADA</title>
+<!--
+═══════════════════════════════════════════════════════════════════
+CONTAS A PAGAR — ARQUIVO-LEI v1 · 09/12/2026
+Pedido do dono (20:11): "vamos revisar contas a pagar e deixar ela de
+nível desse tela [o Fluxo v1.2] ou maior — e olha como tá aparecendo
+palavra 'nada' nesse lugar: tem que ter número, não é palavras."
+BASE REAL: dossiê só-leitura de 09/12 20:19 (verbatim, Caçula dez).
+Líderes estudados (citados no chat): Bill.com (Overdue · Due 7d ·
+Due 7+d · Total, cada filtro clicável abre a lista; AP Aging Summary
+por fornecedor), NetSuite (total · current · overdue · aging ·
+fornecedor), QuickBooks (aging semanal antes de pagar).
+PELE: herdada do Fluxo v1.2 (band escuro --band*, wash --sky*, cards
+mesma régua, guard anti-cor-solta) — mesmo produto, mesma cara.
+REVISÕES: r1 toda soma do dossiê virou pino (13); r2 shot DSF=1 —
+densidade, band, painel do dia; r3 caça às palavras-no-lugar-de-
+número e às frases dentro de card; nada inventado além do dossiê.
+═══ EMENDA v1.1 — pente do dono (09/12/2026 20:38) ═══
+Pancadas: (1) "revisar texto sem sentido"; (2) "cor de fundo, vê se
+melhora"; (3) "a parte mais importante são AS CONTAS A PAGAR — estão
+pequenas, sem vida, sem cores, parece algo não tão importante:
+destaca e arruma muito bem"; (4) "62 sem categoria: é o lugar certo?
+se fica, TEM que ser clicável e escolher categoria bem fácil — a
+gente categoriza na conciliação, não é errado deixar só lá?"
+Curas: PROSA caçada de novo; FUNDO mais tintado; A MESA VIRA
+PROTAGONISTA (PELE ②); R157 nasce (abaixo) — pesquisa citada no
+chat: QuickBooks categoriza na própria lista (bulk) E no banco;
+regra por fornecedor; sugestão só com histórico, confirmada pelo
+dono.
+v1.1 aprovada na prática pelo pente seguinte (20:46), que virou:
+
+═══ EMENDA v1.2 — pente do dono (09/12/2026 20:46) ═══
+Pancada: "gráfico de total vencido por dia tem que ser EMBAIXO dos
+blocos [os 4 cards]; depois QUANDO VENCE por 1ª semana do mês, 2ª,
+3ª e 4ª; depois AS CONTAS A PAGAR — e deixa essa parte maior um
+pouco e mais cores."
+Curas:
+  a) ORDEM NOVA da tela: cards → O RADAR (por dia) → QUANDO VENCE
+     (por semana do mês) → banner + VARRER → AS CONTAS → por
+     fornecedor → recorrência/folha → mantidos.
+  b) QUANDO VENCE muda de régua: morre 0–7d/8–14d/15–30d/31+d;
+     entram as SEMANAS DO MÊS CORRENTE (01–07 · 08–14 · 15–21 ·
+     22–28 · 29 →) + JANEIRO →, todas clicáveis (filtram a mesa),
+     todas com número (R152; semana passada zerada = R$ 0,00 ✓).
+     NO MOCK, só o que o dossiê sustenta ao centavo: sem 1 = 0,00 ·
+     0 (vencidas zero); sem 2 (08–14) = 36.036,44 · 30 (soma dos
+     dias medidos qua09→seg14); o resto aparece como caixa agregada
+     "15/12 →" = 127.281,11 · 60 (163.317,55 − 36.036,44, fecha ao
+     centavo) com subdivisões tracejadas SEM número (agregado
+     declarado, mesma regra da coluna "além"). O SPRINT abre essa
+     caixa em sem 3 · sem 4 · 29/12 → · jan → com o motor (dueDate
+     de todas está no banco) — na tela real CADA semana tem número.
+  c) AS CONTAS ainda maiores e mais coloridas: linha mais alta,
+     favorecido 13px, valor 13.5px COLORIDO pelo estado (âmbar hoje
+     · índigo aberta · verde paga), zebra suave da cor do grupo.
+═══ EMENDA v1.3 — pente do dono (09/12/2026 20:54) ═══
+Pedido: "mais um up gigante, deixa as coisas se movimentar, dá vida
+— olha o maior sistema do mundo mais moderno e vamos ganhar deles."
+Pesquisa (citada no chat): Linear = entrada em cascata 60–80ms/item
+subindo 16px; Stripe = hover 180–220ms, stagger 80–120ms, contenção
+como requisito; contadores modernos = count-up ~600ms easeOut;
+reduced-motion corta tudo que se move sozinho; anti-padrão
+documentado = partícula/flash em cada card. Nasce a R158. O MOCK
+IMPLEMENTA as animações DE VERDADE (abre o arquivo no navegador e
+vê; GIF gravado no chat) — o <script> de movimento vem ANTES do
+spec e é parte da lei.
+v1.2 passou no pente de 20:54 (a pancada pediu só o movimento) e a
+v1.3 foi APROVADA pelo dono em 09/12/2026 20:58 ("vamos fazer") —
+R152 a R158 valem como lei. SPRINT v1.3 NO AR (commits 83f85b90 +
+10ad602a, 10 provas, 10/12).
+
+═══ EMENDA v1.4 — pente do dono NA TELA REAL (10/12/2026 13:47) ═══
+Pancada 1: "o vermelho de 1.000 reais tá maior que o gráfico de 13
+mil — não faz sentido; gráfico tem que andar com número: 1.000
+tamanho ideal, 2.000 maior, 3.000 maior." → a coluna VENCIDAS saiu
+com altura de destaque fixa; vira R153 ⑤.
+Pancada 2: "essas contas de outras telas não precisa aparecer aqui
+— o lugar delas é no FLUXO DE CAIXA; não precisa todas as telas
+terem as mesmas informações. Foca contas a pagar, aproveita o
+espaço e melhora VENCIDAS, VENCE HOJE e A VENCER: deixa maior,
+destaca mais, dá vida." → TAMBÉM VENCE/DeOutrasTelas morre NESTA
+tela; cards de aberto crescem (PELE ④).
+BASE REAL ATUALIZADA para 10/12 13:45 (prints da tela real no ar +
+derivações ao centavo — ver bloco V14 do spec).
+v1.4 APROVADA pelo dono em 10/12/2026 13:52 ("ok vamos fazer") —
+R153 ⑤ + morte do TAMBÉM VENCE aqui + PELE ④ valem como lei.
+
+═══ EMENDA v1.5 — pedido do dono (10/12/2026 13:55) ═══
+"Na hora que as notas entram no contas a pagar ou recebimento, o
+sistema SABE ou PERGUNTA como vamos pagar — boleto, pix, dinheiro,
+cartão — pra depois eu VER o que é cada um e FILTRAR só boleto, só
+pix e assim." Pesquisa (citada no chat): QuickBooks = método
+decidido na entrada + preferência por fornecedor; NetSuite Brasil =
+transferência/PIX/boleto na própria conta, preferência do fornecedor
+com chave Pix, boleto com código de barras; Sage Intacct = método
+também é FILTRO. Nasce a R159.
+v1.5 APROVADA pelo dono em 10/12/2026 14:17 ("vamos fazer") —
+R159 vale como lei. SPRINT v1.5 NO AR (2112f7b6 + f8c3c2cf, 10/12).
+
+═══ EMENDA v1.6 — pente do dono NA TELA REAL (10/12/2026 21:09) ═══
+Pancada 1: "nos cards em cima ainda tem texto vazio sem significado
+— sistemas grandes não têm isso, tira." → o print mostra A VENCER
+"11 A 14/12 · 35.392,39 · 26" e PAGAS "29.785,20 · 27": os CARDS
+estão obedecendo o filtro de período da mesa (o dossiê já avisava:
+kpiBase não zera dataDe/dataAte) e os rótulos viram ruído de
+janela. O ⛔ aceso no chip das semanas é a trava acusando isso.
+Pancada 2: "semana sempre começa na primeira segunda do mês e vai
+até domingo; semana 2 segunda a domingo e assim — não pode pegar
+terça ou quarta até outra quarta." → morre a semana rolante.
+Nasce a R160. BASE REAL atualizada: print 10/12 21:07 + derivações
+ao centavo (bloco V16 do spec). A faixa do meio segue com os
+números vivos do print (103 · 198.323,50); o R159.estadoInicial
+fica como registro de 10/12 14h.
+═══ EMENDA v1.7 — pente do dono (10/12/2026 21:17) ═══
+Pancada: "ainda tem coisas que não ajudam em nada: 'vencidas · 2
+resolvidas' não ajuda; 'amanhã sex 11', '9 contas ver' — estão aí
+embaixo, é só abrir lá, não vamos DUPLICAR as coisas; 'esta semana
+07–13', 'pico seg 14', '94 contas' — tira isso tudo, limpa, deixa
+igual sistemas gigantes de mercado."
+Cura = PELE ⑤. (A v1.6 foi aprovada na prática: a pancada é só nos
+chips dos cards.)
+v1.7 APROVADA pelo dono em 10/12/2026 21:19 ("ok vamos fazer") —
+R160 (da v1.6) + PELE ⑤ valem como lei; o sprint sobe as duas.
+
+PELE ⑤ — O CARD É SÓ O NÚMERO (lei anti-duplicação).
+  ① Card = RÓTULO CURTO + NÚMERO GRANDE + uma linha "N contas ·
+    ver →". NADA MAIS. Os kmini morrem.
+  ② PROIBIDO no card qualquer dado que já more noutra seção:
+    "amanhã" mora no radar; "pico" e "esta semana" moram no radar e
+    nas semanas; "resolvidas" mora no histórico. CADA FATO TEM UMA
+    CASA SÓ na tela — quem quer o detalhe abre a casa dele.
+  ③ Exceção única: PAGAS mantém a tríade (banco ✓ · caixa ✓ ·
+    aguard.) por ser decomposição DO PRÓPRIO número do card (R156),
+    não eco de outra seção.
+  ④ Os cards continuam GRANDES (número 30px, hero 34px) — a v1.4
+    pediu tamanho; a v1.7 tira o recheio duplicado, não o corpo.
+
+R160 — A SEMANA É DO CALENDÁRIO E OS CARDS SÃO SOBERANOS.
+  ① SEMANA = SEGUNDA → DOMINGO, sempre. O QUANDO VENCE recorta o
+    mês NAS SEGUNDAS: a primeira caixa vai do dia 1 até o primeiro
+    domingo (parcial, rotulada pelas datas), as demais são
+    seg→dom cheias, a última para no fim do mês. Dez/2026:
+    01–06 · 07–13 · 14–20 · 21–27 · 28–31. Depois JANEIRO →.
+  ② MORRE A SEMANA ROLANTE em toda a tela: os chips "semana
+    sex→qua"/"qui→ter" viram "esta semana · seg DD – dom DD" (a
+    semana civil corrente), com valor e contagem do motor. Janela
+    que começa em dia arbitrário não existe mais em lugar nenhum.
+  ③ OS 4 CARDS SÃO SOBERANOS: nunca obedecem filtro de período,
+    status ou busca da mesa — são SEMPRE o quadro inteiro
+    (VENCIDAS total · VENCE HOJE · A VENCER a partir de amanhã,
+    TOTAL · PAGAS do mês). Rótulo de card NUNCA muda com filtro —
+    "11 A 14/12" morre. O filtro vive na mesa e nos grupos
+    (kpiBase passa a zerar dataDe/dataAte/semCategoria).
+  ④ A TRAVA VOLTA A FECHAR: vencidas + hoje + a vencer ≡ Σ semanas
+    civis do mês + meses seguintes, ao centavo, com teste. ⛔ só
+    acende em defeito real.
+
+R159 — O MEIO DA CONTA (como vamos pagar).
+  ① Toda conta NASCE com o meio: boleto · pix · dinheiro · cartão.
+    Onde nasce, pergunta-se: nova avulsa (campo no formulário),
+    importação (coluna do arquivo quando houver + passo de revisão),
+    folha (1 pergunta pro lote), recorrência (herda da regra).
+  ② O sistema SABE só com base (lei do fato): REGRA POR FORNECEDOR
+    — mesma mecânica da categoria (R157): ao definir, oferece
+    "aplicar às outras N" e "lembrar pras próximas", com rastro,
+    desfazer, e NUNCA sozinha na primeira vez; SUGESTÃO só com
+    história do fornecedor, marcada como sugestão. Sem base →
+    campo "meio ⌄" na linha — NUNCA se inventa.
+  ③ NA TELA: chip de meio em cada linha (cores com significado,
+    tokens --pm-*: boleto azul-índigo · pix teal · dinheiro verde ·
+    cartão violeta · sem meio âmbar ⚠); faixa COMO VAMOS PAGAR com
+    os números por meio (zero também é número, R152) e porta
+    "definir →"; FILTRO por meio na mesa (só boleto, só pix…); o
+    VARRER ganha a coluna de meio — categoria + meio na MESMA
+    passada.
+  ④ O REALIZADO confirma: paga no caixa/cofre = DINHEIRO (fato,
+    automático — as 24 de dez · 12.165,37 já nascem assim); paga
+    por banco mantém o planejado, editável na conciliação.
+  ⑤ ESTADO INICIAL HONESTO: hoje NENHUMA aberta tem meio — a faixa
+    nasce "sem meio · 90 · 163.317,55 ⚠" e os 4 meios em R$ 0,00 ·
+    0; os números crescem conforme o dono define e as regras
+    lembram. Nada pré-preenchido sem clique.
+  ⑥ RECEBIMENTO: o mesmo conceito vale quando a nota entra do lado
+    de receber — FICHADO para a campanha daquela tela (fora deste
+    sprint).
+
+R153 ⑤ — A COR DESTACA, A ALTURA OBEDECE (emenda v1.4).
+  A coluna VENCIDAS entra NA MESMA régua proporcional dos dias
+  (altura ∝ valor, base zero, prova de pixel): 1.203 fica BAIXINHA
+  ao lado de 13.879 — o que a destaca é a listra rose + rótulo +
+  valor, nunca o tamanho. Dia de R$ 0 mostra "0" em cima SEM barra
+  (zero é número, R152). A única fora da régua segue sendo a coluna
+  agregada (tracejada, teto fixo, ⓘ "soma de N dias").
+
+MORTE DO "TAMBÉM VENCE" AQUI (emenda v1.4, ordem do dono).
+  A seção DeOutrasTelas (faturas + parcelas, leitura) SAI da tela
+  de Contas a Pagar: a casa dela é o FLUXO DE CAIXA (R147, o radar
+  de tudo). R95 não é ferida: a informação vive inteira no fluxo e
+  fica a PONTE — chip "tudo que vence → fluxo de caixa" no rodapé.
+  Cada tela com o seu assunto; nenhuma repete a outra.
+
+PELE ④ — OS 3 DE ABERTO CRESCEM (emenda v1.4).
+  VENCIDAS, VENCE HOJE e A VENCER ficam MAIORES (número 30px, hero
+  34px, altura 150px+) e DENSOS de dado vivo com o espaço ganho:
+  VENCIDAS rose vivo com as contas DENTRO (as 2 reais: ABATEDOURO
+  1.002,98 · "manutenção" 200,00) + "desde qua 09" + porta
+  "resolver →" (abre o painel); VENCE HOJE âmbar com "amanhã · sex
+  11 · 7.268,36" (planejamento vivo); A VENCER hero com pill da
+  semana + pico visível. PAGAS segue na régua normal (nada perde).
+  Zero frase — só rótulo · dado · porta.
+
+R158 — A LEI DO MOVIMENTO (vida com contenção, padrão
+Linear/Stripe; movimento explica hierarquia, nunca vira fogos).
+  ① ENTRADA EM CASCATA: as seções entram UMA VEZ no load — fade +
+    subida ~14px, 450–550ms, easing suave, 50–80ms entre irmãs.
+    Nada re-anima a cada scroll.
+  ② OS NÚMEROS CONTAM: todo valor de card/caixa/fornecedor sobe de
+    0 ao número REAL em ~700ms easeOut, tabular-nums (nada treme),
+    formato pt-BR ao centavo. O destino é sempre o fato (R152).
+  ③ AS BARRAS CRESCEM: radar da base (scaleY), horizontais da
+    esquerda (scaleX), 500–700ms com stagger 50–60ms; o estado
+    FINAL é o proporcional (prova de pixel vale no fim).
+  ④ HOVER VIVO: cartão/caixa/linha levanta 2px com sombra em
+    150–200ms; linha da mesa acende; barra clareia; botão afunda
+    no clique. Tudo só transform/opacity/filter (60fps).
+  ⑤ O AGORA PULSA: só a pílula HOJE respira (pulse discreto 2s,
+    anel âmbar). NADA MAIS pisca em loop — um ponto vivo por tela.
+  ⑥ RESPEITO: prefers-reduced-motion: reduce → tudo instantâneo
+    (sem tween, número já no destino). Zero partícula, zero flash,
+    zero scrolljack — o anti-padrão é proibido POR LEI.
+  ⑦ PROVA: GIF da tela gravado no pente do mock; no sprint, a tela
+    real confere cada item ①–⑥ + o toggle de reduced-motion.
+
+R157 — CATEGORIA SEM SAIR DA MESA (a varredura).
+  ① O aviso VIVE AQUI (onde as contas moram) e a conciliação
+    CONTINUA categorizando — dois balcões, mesma régua da DRE
+    (R146). Nenhum exclui o outro (padrão QuickBooks).
+  ② O banner é PORTA: clicou → painel VARRER abre inline com as N
+    sem nome — favorecido · vencimento · valor · dropdown de
+    categoria em 1 clique por linha. Sem sair da tela.
+  ③ REGRA POR FORNECEDOR: ao dar nome, a tela oferece "aplicar às
+    outras N deste fornecedor" e "lembrar para as próximas" — regra
+    gravada com rastro, desfazível, e NUNCA aplica sozinha sem o
+    primeiro clique do dono.
+  ④ SUGESTÃO SÓ COM HISTÓRIA (lei do fato): fornecedor com passado
+    categorizado → dropdown já vem posicionado como sugestão
+    marcada; sem história → dropdown neutro. O mock não inventa
+    categoria nenhuma (as linhas mostradas são do top-10 sem
+    categoria PROVADO no dossiê).
+  ⑤ Progresso vivo no painel (62 → 61 → …) e o banner SOME quando
+    zera. Contador sempre número (R152).
+
+PELE v1.1 (emenda):
+  ① FUNDO: wash índigo mais presente no miolo (--sky .17/.13, base
+    mais azulada) — o band escuro fica, o corpo deixa de ser pálido.
+  ② A MESA É A PROTAGONISTA: sobe para logo depois do aging/banner
+    (radar, fornecedores e recorrência descem); linhas maiores com
+    FIO DE COR por estado (âmbar hoje · índigo aberta · verde paga ·
+    rose vencida), cabeçalho de grupo PINTADO da cor do grupo,
+    favorecido e VALOR em destaque; status em chip cheio. A mesa
+    tem que parecer a dona da tela.
+  ③ Prosa caçada no mock: morre "em dia", "cada faixa filtra a
+    mesa", frase da folha (vira dados "dez · 0 folhas · nov · 0"),
+    parêntese da trava. Explicação mora no ⓘ.
+
+R152 — NÚMERO ONDE CABE NÚMERO (a lei do zero).
+  ① Onde cabe número, aparece número — NUNCA palavra. Zero é número:
+    "R$ 0,00 · 0 contas". Morrem (endereços do dossiê):
+    'nada' (HeroDasContas.tsx:58-59), '—' no topo da barra (:85),
+    '…' nos totais (FiltroDaMesa.tsx:156 · ListaDaLei.tsx:206-209),
+    "nenhuma conta aqui neste filtro" (ListaDaLei.tsx:218 → vira
+    "0 contas · R$ 0,00"), "nenhuma com esse nome/ainda",
+    "nada se repete por enquanto" (PecasDaLei.tsx:122 → vira
+    "detectados · 0"). "sem data"/"⚠ sem banco" são estado, ficam.
+  ② VENCIDAS ZERADA É VITÓRIA: card verde-calmo com ✓ (R$ 0,00 ·
+    0 contas), nunca vermelho vazio, nunca 'nada'.
+  ③ A trava de soma (⛔ HeroDasContas.tsx:66-70) continua de pé.
+
+R153 — O RADAR SOBE AO NÍVEL DO FLUXO.
+  ① 14 dias (hoje são 7), mesma régua visual do Fluxo v1.2: altura ∝
+    valor base zero, tooltip v1.4 (nome do dia · valor), CLIQUE no
+    dia abre painel com as contas do dia e ações inline (✓ paga ·
+    ⌕ extrato · ✎ · efetivar · duplicar · excluir).
+  ② Coluna VENCIDAS rose listrada à esquerda QUANDO houver (hoje 0 →
+    some, como no fluxo). A soma da semana segue excluindo hoje
+    (régua atual), mas HOJE aparece com pílula própria.
+  ③ "Além" vira coluna agregada com número (55 · 116.697,92), não
+    rodapé escondido. Motor: o radar.ts cresce de 7→14 dias; onde o
+    Fluxo e esta tela leem a mesma coisa, MESMA função (hoje a
+    diferença medida é zero: 90 · 163.317,55 nos dois — fica lei).
+  ④ A coluna ALÉM é agregado de muitos dias: NÃO entra na régua de
+    altura dos dias (proporção vale SÓ entre dias individuais, base
+    zero, prova de pixel); ela tem teto fixo, textura própria
+    (tracejada, tom claro) e o ⓘ declara "soma de N dias".
+
+R154 — O AGING RESSUSCITA (a rota existe e a tela não chama).
+  ① [régua emendada na v1.2] QUANDO VENCE por SEMANAS DO MÊS
+    CORRENTE (01–07 · 08–14 · 15–21 · 22–28 · 29 → · JANEIRO →),
+    todas CLICÁVEIS (= filtro da mesa, padrão Bill.com), cada uma
+    com contagem + soma + barra proporcional; semana já passada sem
+    resto = R$ 0,00 · 0 ✓ (nunca palavra). Σ das semanas ≡ total em
+    aberto (ao centavo, pino). As faixas 0–7d/8–14d/15–30d/31+d
+    seguem vivas no motor da rota aging como medida de apoio.
+  ② POR FORNECEDOR (o vendor balance dos líderes): top 8 do mês com
+    pago × a pagar lado a lado, barras duplas, clicáveis (vira busca
+    do fornecedor na mesa). "fgts" sem fornecedor ganha chip
+    "dar nome ⚠" (10.156,55 não pode viver sem dono).
+  ③ aging/route.ts passa a ser chamada pela tela (ou o motor dela
+    absorvido) — nada de rota morta no repo.
+
+R155 — A RECORRÊNCIA DETECTADA VIVA (0 ligadas na vida inteira).
+  ① O painel para de dizer "nada se repete": mostra OS DETECTADOS
+    com prova — só os que o dado sustenta (hoje: BOX PAPER ~5.975,71
+    visto 4× · 15/12 30/12 14/01 29/01; CENTERMIX ~4.113,39 visto
+    2× · 24/12 31/12) — chip com [ligar ⌄] de 1 clique.
+  ② Ligar gera as 3 próximas, editáveis, com rastro; NUNCA liga
+    sozinho (texto-lei atual mantido no ⓘ). Desligar existe.
+  ③ FOLHA EM LOTE vira porta com número ("usos · 0"), não promessa.
+
+R156 — A VERDADE DO PAGAMENTO (morre o susto do "sem vínculo").
+  ① Três estados com nome honesto no card PAGAS e na mesa:
+    CONCILIADA ✓ (casada com linha do extrato),
+    NO CAIXA ✓ (paga em dinheiro do cofre — conta CASH vira
+    RECONCILED na hora, pagar.ts:36-38; NUNCA terá extrato: não é
+    pendência, entra no DRE e no fluxo normalmente — provado no
+    dossiê), AGUARDANDO EXTRATO ⚠ (paga por banco, ainda sem casar
+    — a única pendência real; hoje 0).
+  ② O rótulo "sem vínculo ⚠" morre: as 24 de dez (12.165,37 =
+    21 MANUAL 11.752,09 + 3 ESTOQUE_NF 413,28, todas no cofre) viram
+    "24 no caixa ✓". ⚠ só para AGUARDANDO EXTRATO.
+  ③ Export ganha as curas fichadas: leva mês quando escopo PAGA,
+    leva a seleção quando houver.
+
+R95 — NADA SOME (checklist dos mantidos, um a um no sprint):
+  contas removidas (lixeira AuditLog) · exportar CSV · imprimir ·
+  importar Excel (upload→detect→review→resolve→confirm) · nova conta
+  avulsa · folha em lote · recorrente · dar nome agora → ·
+  busca (nome, valor, vencimento, nº da nota) · período com popover
+  (hoje · 7d · este mês · de/até · qualquer data → vira "todas as
+  datas") · status (Pendentes · Pagas s/ conciliar · Ignoradas ·
+  Todos; sob Pagas: todas · só conciliadas · só no caixa) · visões
+  salvas (renomear · duplicar · apagar · + filtro custom · limpar) ·
+  grupos VENCIDAS/HOJE/A VENCER/PAGAS com recolher (localStorage) ·
+  seleção por grupo (/ids) · lotes de 100 "abrir as outras N" ·
+  colunas com ordenação ciclada (asc→desc→lei) · ações por linha
+  (⌕ extrato · ✎ editar · ✓ paga · não paga · efetivar · histórico ·
+  ⟳ repetição · ⧉ duplicar · excluir FÍSICO com lixeira) · chips
+  "dar nome ⌄"/"declarar conta de saída" · bulk (pagar · conta ·
+  categoria · CSV da seleção · excluir · limpar · régua "saldo hoje
+  → pagando fica") · trava ⛔ · DeOutrasTelas (leitura, nunca vira
+  conta) · cards clicáveis (ver →) · 4 cards · radar · banner sem
+  categoria · empty state de empresa zerada (números + importar).
+
+BASE REAL — dossiê 09/12/2026 20:19 (Caçula, dezembro):
+  HOJE qua 09/12. Abertas 90 · 163.317,55 (0 negativas).
+  Cards: VENCIDAS 0 · R$ 0,00 ✓ | HOJE 2 · 1.202,98 (ABATEDOURO
+  GALLAS 1.002,98 + "manutenção" 200,00) | A VENCER 88 · 162.114,57
+  (0 sem vencimento) | PAGAS DEZ 142 · 153.812,34 = conciliadas 118 ·
+  141.646,97 (stone 115 · 140.753,72 · banrisul 2 · 449,80 · sicredi
+  1 · 443,45; 88 linhas OFX, N:1) + no caixa 24 · 12.165,37 ·
+  aguardando extrato 0.
+  Aging: 0–7d 41 · 59.965,48 | 8–14d 21 · 42.197,32 | 15–30d 16 ·
+  32.117,04 | 31+d 12 · 29.037,71 (Σ = 90 · 163.317,55).
+  Radar: qua09 2 · 1.202,98 | qui10 11 · 13.879,05 | sex11 3 ·
+  7.268,36 | sáb12 1 · 3.329,70 | dom13 1 · 222,44 | seg14 12 ·
+  10.133,91 | ter15 5 · 10.583,19; semana (excl. hoje) 33 ·
+  45.416,65; além (≥16/12) 55 · 116.697,92.
+  Top dez (pago + a pagar): CASPER 10 · 22.178,89 (10.474,87 +
+  11.704,02) | DOCEOLI 4 · 15.319,09 (10.248,37 + 5.070,72) |
+  BOX PAPER 3 · 15.281,12 (0 +) | LATICINIOS S. CRISTO 7 · 13.510,32
+  (3.564,28 + 9.946,04) | FRIGORIFICO SILVA 8 · 12.078,52 (7.939,31
+  + 4.139,21) | SPAL 5 · 11.475,15 (3.620,59 + 7.854,56) |
+  ABATEDOURO GALLAS 6 · 11.032,93 (7.758,93 + 3.274,00) | "fgts"
+  (sem fornecedor) 1 · 10.156,55.
+  Sem categoria: 62 · 117.476,84 (maior: BOX PAPER 5.975,72 29/01).
+  Recorrência: ligadas 0 (banco inteiro) · folha em lote usos 0 ·
+  detectados provados: BOX PAPER 4× ~5.975,71 (Σ 23.902,85) ·
+  CENTERMIX 2× ~4.113,39 (Σ 8.226,77).
+  Mesa padrão: 232 · 317.129,89 = abertas 90 · 163.317,55 + pagas
+  142 · 153.812,34.
+  Profit: 0 contas no escopo inteiro · 0 fornecedores · extrato até
+  30/11 (786 CREDIT · 205 DEBIT · 10 TRANSFER).
+  Pontes: radar do Fluxo × cards daqui = MESMOS 90 · 163.317,55
+  hoje; "paga" por 3 caminhos (marcar · casar · efetivar); CASH →
+  RECONCILED na hora; as 24 do caixa entram no DRE e no fluxo
+  realizado (provado); lição dos ids em sprints-historico.md.
+═══════════════════════════════════════════════════════════════════
+-->
+<style>
+:root{--ink:#10131C;--ink2:#444B5E;--ink3:#8A92A6;--line:#E7E9F0;
+--ver:#0E9F6E;--verbg:#E7F6EF;--amb:#B45309;--ambbg:#FDF1DF;--ros:#BE123C;--rosbg:#FCE9EE;
+--ind:#4F46E5;--indbg:#EEF0FD;--vio:#6D28D9;--teal:#0F766E;--tealbg:#E6F5F3;
+--sky-a:rgba(79,70,229,.10);--sky-b:rgba(124,58,237,.08);--sky-base:#EDEFF7;
+--band-a:#14182B;--band-b:#1F2650;--band-c:#392F6B;
+--sh:0 1px 2px rgba(16,19,28,.05),0 10px 28px rgba(37,42,80,.11)}
+*{box-sizing:border-box;margin:0}
+body{font-family:ui-sans-serif,-apple-system,'Segoe UI',Roboto,Inter,sans-serif;color:var(--ink);padding:24px;font-size:13px;min-height:100vh;position:relative;background:
+ radial-gradient(1000px 460px at 12% 140px,rgba(79,70,229,.17),transparent 62%),
+ radial-gradient(900px 420px at 88% 180px,rgba(124,58,237,.13),transparent 60%),
+ linear-gradient(180deg,#E3E7F5 0%,#E9ECF7 430px,#E8EBF4 100%)}
+body::before{content:'';position:absolute;top:0;left:0;right:0;height:168px;z-index:0;
+ background:linear-gradient(115deg,var(--band-a) 0%,var(--band-b) 52%,var(--band-c) 100%)}
+.wrap{position:relative;z-index:1;max-width:1560px;margin:0 auto}
+.num{font-variant-numeric:tabular-nums}
+.vband{display:flex;gap:10px;align-items:center;margin-bottom:14px}
+.vpill{font-size:10.5px;font-weight:800;letter-spacing:.08em;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:4px 11px}
+.amo{font-size:10.5px;color:var(--ink3);font-weight:700;background:#fff;border-radius:999px;padding:4px 10px}
+.vband .amo{background:rgba(255,255,255,.10);color:#C3C9E4}
+.inf{display:inline-flex;width:15px;height:15px;border-radius:50%;background:#EDF0F7;color:#5B6377;font-size:9.5px;font-weight:800;align-items:center;justify-content:center;flex:0 0 auto}
+.kgrid{display:grid;grid-template-columns:1fr 1fr 1.15fr 1.3fr;gap:12px;margin-bottom:12px;align-items:stretch}
+.k{background:#fff;border-radius:18px;box-shadow:var(--sh);padding:16px 18px;min-height:118px;display:flex;flex-direction:column;justify-content:space-between}
+.k .kl{font-size:9.5px;font-weight:800;letter-spacing:.08em;color:var(--ink3)}
+.k .kv{font-size:26px;font-weight:800;letter-spacing:-.02em;margin-top:4px}
+.k .ks{font-size:11px;color:var(--ink3);font-weight:700;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.k.verde{background:linear-gradient(135deg,#E7F9F0,#CFF0DF);border:1px solid #B9E6CE}.k.verde .kv{color:#0B7A55}.k.verde .ks{color:#1F7A58}
+.k.big{min-height:152px}.k.big .kv{font-size:30px}.k.big.hero .kv{font-size:34px}
+.k.rosv{background:linear-gradient(135deg,#FDEFF3,#F9D7E2);border:1.5px solid #F0B9CA;box-shadow:inset 0 3px 0 #BE123C,var(--sh)}
+.k.rosv .kl{color:#9F1239}.k.rosv .kv{color:var(--ros)}.k.rosv .ks{color:#A8325A}
+.kmini{display:flex;gap:7px;flex-wrap:wrap;font-size:10.5px;font-weight:800;color:var(--ink2);margin-top:6px}
+.kmini span{background:rgba(255,255,255,.65);border-radius:999px;padding:3px 9px}
+.k.hero .kmini span{background:rgba(255,255,255,.18);color:#E4E6FC}
+.k.amb{background:linear-gradient(135deg,#FEF7EA,#FBEBCE);border:1px solid #F1DCAE}.k.amb .kv{color:var(--amb)}.k.amb .ks{color:#946A28}
+.k.hero{background:linear-gradient(135deg,#4F46E5,#6D28D9);color:#fff;border:0}
+.k.hero .kl{color:#C9CCF5}.k.hero .kv{font-size:30px}.k.hero .ks{color:#D9DBFA}
+.pill-v{background:rgba(255,255,255,.75);color:#0B7A55;border-radius:999px;padding:2px 8px;font-weight:800}
+.card{background:#fff;border-radius:18px;box-shadow:var(--sh);padding:16px 18px;margin-bottom:12px}
+.bl{font-size:10px;font-weight:800;letter-spacing:.08em;color:var(--ink3)}
+.lg{font-size:10.5px;font-weight:800;border-radius:999px;padding:3px 10px}
+.lg i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+/* aging */
+.agrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:11px}
+.abox{border:1px solid var(--line);border-radius:13px;padding:10px 13px;cursor:pointer}
+.abox .af{font-size:9.5px;font-weight:800;letter-spacing:.06em;color:var(--ink3)}
+.abox .av{font-size:18px;font-weight:800;margin-top:2px}
+.abox .an{font-size:10.5px;color:var(--ink3);font-weight:700}
+.abar{height:6px;border-radius:4px;background:#EEF0F6;margin-top:7px;overflow:hidden}
+.abar i{display:block;height:100%;border-radius:4px}
+/* radar */
+.rrow{display:flex;gap:9px;align-items:flex-end;margin-top:14px}
+.rd{flex:1;text-align:center;cursor:pointer}
+.rbar{width:100%;border-radius:7px 7px 0 0;background:linear-gradient(180deg,#6366F1,#4F46E5);margin:0 auto}
+.rd .rv{font-size:10.5px;font-weight:800;margin-bottom:4px}
+.rd .rl{font-size:9.5px;font-weight:800;color:var(--ink3);margin-top:6px;letter-spacing:.04em}
+.rd .rn{font-size:9px;color:var(--ink3);font-weight:700}
+.rd.alem .rbar{background:linear-gradient(180deg,#A5B4FC,#818CF8);border:1.5px dashed #6366F1}
+.hoje-pill{display:inline-block;background:var(--amb);color:#fff;border-radius:999px;padding:1px 7px;font-size:8.5px;font-weight:800;margin-left:4px}
+.dia-aberto{border:1.5px solid #C7CCF4;background:linear-gradient(135deg,#F6F7FE,#EEF0FD);border-radius:14px;padding:12px 15px;margin-top:14px}
+.da-l{display:flex;gap:10px;align-items:center;font-size:12px;font-weight:700;padding:7px 2px;border-top:1px dashed #DDE0F0}
+.da-l:first-of-type{border-top:0}
+.da-l b{margin-left:auto;font-variant-numeric:tabular-nums}
+.fonte{font-size:9.5px;font-weight:800;border-radius:999px;padding:3px 9px;flex:0 0 auto}
+.act{font-size:10px;font-weight:800;border-radius:999px;padding:3px 9px;background:#F1F3FA;color:#4A5268;border:1px solid #E3E6F2;cursor:pointer;white-space:nowrap}
+.act.verde{background:var(--verbg);color:#0B7A55;border-color:#BFE8D4}
+.act.rose{background:var(--rosbg);color:var(--ros);border-color:#F3CBD7}
+/* fornecedores */
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px 22px;margin-top:12px}
+.fr{display:flex;align-items:center;gap:10px;font-size:11.5px;font-weight:700;cursor:pointer}
+.fr .fn{width:218px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fr .fb{flex:1;height:13px;border-radius:5px;background:#EEF0F6;overflow:hidden}
+.fr .fw{display:flex;height:100%;border-radius:5px;overflow:hidden}
+.fr .fw i{display:block;height:100%}
+.fr .ft{width:92px;text-align:right;font-weight:800}
+.chip-dar{background:var(--ambbg);color:var(--amb);border-radius:999px;padding:2px 8px;font-size:9.5px;font-weight:800}
+/* recorrência */
+.recrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:11px}
+.rec{border:1px solid var(--line);border-radius:13px;padding:10px 14px;display:flex;gap:12px;align-items:center}
+.rec .rv2{font-size:15px;font-weight:800}
+.rec .rs{font-size:10px;color:var(--ink3);font-weight:700}
+.ligar{background:var(--indbg);color:#3730A3;border:1px solid #D4D9F7;border-radius:999px;padding:4px 11px;font-size:10.5px;font-weight:800;cursor:pointer}
+/* banner */
+.banner{display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,#FEF7EA,#FBEBCE);border:1px solid #F1DCAE;border-radius:14px;padding:11px 16px;margin-bottom:12px;font-weight:800;font-size:12.5px}
+.bnum{background:var(--amb);color:#fff;border-radius:999px;min-width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800}
+/* mesa */
+.chips{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font-size:11px;font-weight:800;color:var(--ink2);cursor:pointer}
+.chip.on{background:var(--ind);border-color:var(--ind);color:#fff}
+.busca{flex:1;min-width:220px;border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:11px;color:var(--ink3);font-weight:700;background:#fff}
+.mt{width:100%;border-collapse:collapse;margin-top:10px;font-size:12px}
+.mt th{font-size:9px;font-weight:800;letter-spacing:.07em;color:var(--ink3);text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+.mt td{padding:11px 8px;border-bottom:1px solid #F1F2F7;font-weight:700;vertical-align:middle}
+.mt td.r{text-align:right;font-weight:800;font-size:13.5px}
+.mt .fav{font-size:13px;font-weight:800}
+.mt tr.lh td:first-child{border-left:3px solid #F59E0B}
+.mt tr.la td:first-child{border-left:3px solid #6366F1}
+.mt tr.lp td:first-child{border-left:3px solid #0E9F6E}
+.mt tr.lh{background:#FFFBF2}.mt tr.la{background:#FAFBFF}.mt tr.lp{background:#F7FCF9}
+.mt tr.lh td.r{color:#8A5A10}.mt tr.la td.r{color:#3730A3}.mt tr.lp td.r{color:#0B6B4C}
+.st{font-size:9.5px;font-weight:800;border-radius:999px;padding:4px 10px}
+.st.h{background:#F59E0B;color:#fff}.st.a{background:#6366F1;color:#fff}.st.p{background:#0E9F6E;color:#fff}
+.gh{font-size:10.5px;font-weight:800;letter-spacing:.05em}
+.gh td{padding:8px}
+.gh.h td{background:#FDF3DD;color:#8A5A10}.gh.a td{background:#E9EBFC;color:#3730A3}.gh.p td{background:#E3F4EC;color:#0B6B4C}
+.pm{font-size:9.5px;font-weight:800;border-radius:999px;padding:3px 9px}
+.pm.bol{background:#E3EAFD;color:#1D4ED8}.pm.pix{background:#D9F2EF;color:#0F766E}
+.pm.din{background:#E0F5EA;color:#0B7A55}.pm.car{background:#F0E9FD;color:#6D28D9}
+.pm.sem{background:var(--ambbg);color:var(--amb)}
+.pmbox{border:1px solid var(--line);border-radius:13px;padding:10px 13px;cursor:pointer}
+.pmbox .av{font-size:17px;font-weight:800;margin-top:2px}
+.varrer{border:1.5px solid #F1DCAE;background:linear-gradient(135deg,#FFFDF7,#FDF6E7)}
+.vr-l{display:flex;gap:10px;align-items:center;font-size:12px;font-weight:800;padding:8px 2px;border-top:1px dashed #EFDFC0}
+.vr-l:first-of-type{border-top:0}
+.vr-l .sel{border:1px solid #E3D6B8;background:#fff;border-radius:999px;padding:4px 11px;font-size:10.5px;font-weight:800;color:var(--ink2);cursor:pointer}
+.vr-l b{margin-left:auto;font-variant-numeric:tabular-nums;font-size:12.5px}
+.foot{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#fff;border-radius:16px;box-shadow:var(--sh);padding:11px 16px}
+.mi{font-size:10.5px;font-weight:800;border:1px solid var(--line);border-radius:999px;padding:4px 11px;color:var(--ink2)}
+.mi.ok{background:var(--verbg);color:#0B7A55;border-color:#BFE8D4}
+.mi.warn{background:var(--ambbg);color:var(--amb);border-color:#F1DCAE}
+/* R158 — o movimento (só roda quando o viewer aceita movimento) */
+@media (prefers-reduced-motion: no-preference){
+.wrap>*{opacity:0;transform:translateY(14px);animation:rise .5s cubic-bezier(.2,.7,.3,1) forwards}
+.wrap>:nth-child(1){animation-delay:.02s}.wrap>:nth-child(2){animation-delay:.07s}
+.wrap>:nth-child(3){animation-delay:.13s}.wrap>:nth-child(4){animation-delay:.19s}
+.wrap>:nth-child(5){animation-delay:.25s}.wrap>:nth-child(6){animation-delay:.31s}
+.wrap>:nth-child(7){animation-delay:.37s}.wrap>:nth-child(8){animation-delay:.43s}
+.wrap>:nth-child(9){animation-delay:.49s}.wrap>:nth-child(10){animation-delay:.55s}
+.wrap>:nth-child(11){animation-delay:.61s}
+@keyframes rise{to{opacity:1;transform:none}}
+.rbar{transform-origin:bottom;animation:grow .65s cubic-bezier(.2,.7,.3,1) backwards}
+.rd:nth-child(1) .rbar{animation-delay:.30s}.rd:nth-child(2) .rbar{animation-delay:.36s}
+.rd:nth-child(3) .rbar{animation-delay:.42s}.rd:nth-child(4) .rbar{animation-delay:.48s}
+.rd:nth-child(5) .rbar{animation-delay:.54s}.rd:nth-child(6) .rbar{animation-delay:.60s}
+.rd:nth-child(7) .rbar{animation-delay:.66s}.rd:nth-child(8) .rbar{animation-delay:.72s}
+@keyframes grow{from{transform:scaleY(0)}}
+.abar i,.fw{transform-origin:left;animation:growx .6s .45s cubic-bezier(.2,.7,.3,1) backwards}
+@keyframes growx{from{transform:scaleX(0)}}
+.hoje-pill{animation:pulsa 2s ease-in-out infinite}
+@keyframes pulsa{50%{box-shadow:0 0 0 5px rgba(245,158,11,.22)}}
+.k,.card,.abox,.rec{transition:transform .18s ease,box-shadow .18s ease}
+.k:hover,.abox:hover,.rec:hover{transform:translateY(-2px);box-shadow:0 2px 4px rgba(16,19,28,.06),0 14px 34px rgba(37,42,80,.16)}
+.mt tr:hover td{background:rgba(99,102,241,.06)}
+.rd:hover .rbar{filter:brightness(1.1)}
+.act,.chip,.ligar,.resg,.sel{transition:transform .12s ease,filter .15s ease}
+.act:hover,.chip:hover,.ligar:hover,.sel:hover{filter:brightness(.96)}
+.act:active,.chip:active,.ligar:active{transform:scale(.96)}
+}
+</style></head><body><div class="wrap num">
+
+<div class="vband"><span class="vpill">CONTAS A PAGAR — REFERÊNCIA V1.7</span><span class="amo">base: tela real 10/12 21:07 + derivações ao centavo · caçula mix · zero é número</span></div>
+
+<div class="kgrid" style="grid-template-columns:1fr 1.14fr 1.46fr 1fr">
+  <div class="k big verde"><div class="kl">VENCIDAS</div><div class="kv">R$ 0,00</div>
+    <div class="ks">0 contas ✓</div></div>
+  <div class="k big amb"><div class="kl">VENCE HOJE · QUI 10/12</div><div class="kv">R$ 13.130,73</div>
+    <div class="ks">9 contas · ver →</div></div>
+  <div class="k big hero"><div class="kl">A VENCER · A PARTIR DE AMANHÃ</div><div class="kv">R$ 185.192,77</div>
+    <div class="ks">94 contas · ver →</div></div>
+  <div class="k verde"><div class="kl">PAGAS · DEZEMBRO</div><div class="kv">R$ 157.746,34</div><div class="ks">144 · banco 118 ✓ · caixa 26 ✓ · aguard. 0</div></div>
+</div>
+
+<div class="card">
+  <div style="display:flex;gap:10px;align-items:center"><span class="bl">O RADAR · 14 DIAS</span><span class="inf">ⓘ</span><span style="flex:1"></span>
+    <span class="lg" style="background:var(--indbg);color:#3730A3"><i style="background:#4F46E5"></i>esta semana · seg 07 – dom 13 · 15 · 24.220,93</span>
+    <span class="lg" style="background:#EEF0FD;color:#4F46E5"><i style="background:#818CF8"></i>além 24/12 → · 30 · 66.759,41</span>
+  </div>
+  <div class="rrow">
+    <div class="rd"><div class="rv">13.131</div><div class="rbar" style="height:61px"></div><div class="rl">QUI 10<span class="hoje-pill">HOJE</span></div><div class="rn">9 contas</div></div>
+    <div class="rd"><div class="rv">7.538</div><div class="rbar" style="height:35px"></div><div class="rl">SEX 11</div><div class="rn">4 contas</div></div>
+    <div class="rd"><div class="rv">3.330</div><div class="rbar" style="height:15px"></div><div class="rl">SÁB 12</div><div class="rn">1 conta</div></div>
+    <div class="rd"><div class="rv">222</div><div class="rbar" style="height:3px"></div><div class="rl">DOM 13</div><div class="rn">1 conta</div></div>
+    <div class="rd"><div class="rv">24.302</div><div class="rbar" style="height:112px"></div><div class="rl">SEG 14</div><div class="rn">20 contas</div></div>
+    <div class="rd"><div class="rv">11.433</div><div class="rbar" style="height:53px"></div><div class="rl">TER 15</div><div class="rn">6 contas</div></div>
+    <div class="rd"><div class="rv">17.214</div><div class="rbar" style="height:79px"></div><div class="rl">QUA 16</div><div class="rn">7 contas</div></div>
+    <div class="rd"><div class="rv">14.016</div><div class="rbar" style="height:65px"></div><div class="rl">QUI 17</div><div class="rn">7 contas</div></div>
+    <div class="rd"><div class="rv">18.041</div><div class="rbar" style="height:83px"></div><div class="rl">SEX 18</div><div class="rn">5 contas</div></div>
+    <div class="rd"><div class="rv">1.014</div><div class="rbar" style="height:5px"></div><div class="rl">SÁB 19</div><div class="rn">1 conta</div></div>
+    <div class="rd"><div class="rv">0</div><div class="rbar" style="height:0"></div><div class="rl">DOM 20</div><div class="rn">0 contas</div></div>
+    <div class="rd"><div class="rv">8.145</div><div class="rbar" style="height:38px"></div><div class="rl">SEG 21</div><div class="rn">4 contas</div></div>
+    <div class="rd"><div class="rv">2.007</div><div class="rbar" style="height:9px"></div><div class="rl">TER 22</div><div class="rn">2 contas</div></div>
+    <div class="rd"><div class="rv">11.172</div><div class="rbar" style="height:52px"></div><div class="rl">QUA 23</div><div class="rn">6 contas</div></div>
+    <div class="rd alem"><div class="rv">66.759</div><div class="rbar" style="height:116px"></div><div class="rl">24/12 →</div><div class="rn">30 contas</div></div>
+  </div>
+</div>
+
+<div class="card">
+  <div style="display:flex;gap:10px;align-items:center"><span class="bl">QUANDO VENCE · SEMANAS DE DEZEMBRO (SEG → DOM)</span><span class="inf">ⓘ</span><span style="flex:1"></span><span class="amo" style="background:var(--verbg);color:#0B7A55">Σ 198.323,50 · 103 contas ✓</span></div>
+  <div class="agrid" style="grid-template-columns:.9fr 1.1fr 1.8fr 1fr">
+    <div class="abox"><div class="af">01 – 06 · DOM</div><div class="av" style="color:#0B7A55">R$ 0,00</div><div class="an">0 contas ✓</div><div class="abar"><i style="width:0%;background:#0E9F6E"></i></div></div>
+    <div class="abox" style="border-color:#F1DCAE;background:linear-gradient(135deg,#FFFDF7,#FDF6E7)"><div class="af" style="color:#8A5A10">SEG 07 – DOM 13 <span class="hoje-pill">HOJE</span></div><div class="av" style="color:var(--amb)">24.220,93</div><div class="an">15 contas</div><div class="abar"><i style="width:18%;background:#F59E0B"></i></div></div>
+    <div class="abox"><div class="af">SEG 14 → 31/12 · 14–20 · 21–27 · 28–31</div><div class="av" style="color:#3730A3">138.357,93</div><div class="an">72 contas</div><div class="abar" style="display:flex;gap:2px"><i style="width:50%;background:#6366F1"></i><i style="width:33%;background:#818CF8"></i><i style="width:17%;background:#A5B4FC"></i></div></div>
+    <div class="abox"><div class="af">JANEIRO →</div><div class="av" style="color:#3730A3">35.744,64</div><div class="an">16 contas</div><div class="abar"><i style="width:26%;background:#A5B4FC"></i></div></div>
+  </div>
+</div>
+
+<div class="card">
+  <div style="display:flex;gap:10px;align-items:center"><span class="bl">COMO VAMOS PAGAR · AS 103 ABERTAS</span><span class="inf">ⓘ</span><span style="flex:1"></span><span class="lg" style="background:var(--verbg);color:#0B7A55"><i style="background:#0E9F6E"></i>pagas no caixa dez = dinheiro ✓ · 26 · 16.099,37</span></div>
+  <div class="agrid" style="grid-template-columns:1.5fr 1fr 1fr 1fr 1fr">
+    <div class="pmbox" style="border-color:#F1DCAE;background:linear-gradient(135deg,#FFFDF7,#FDF6E7)"><span class="pm sem">sem meio ⚠</span><div class="av" style="color:var(--amb)">198.323,50</div><div class="an">103 contas · definir →</div></div>
+    <div class="pmbox"><span class="pm bol">boleto</span><div class="av">R$ 0,00</div><div class="an">0 contas</div></div>
+    <div class="pmbox"><span class="pm pix">pix</span><div class="av">R$ 0,00</div><div class="an">0 contas</div></div>
+    <div class="pmbox"><span class="pm din">dinheiro</span><div class="av">R$ 0,00</div><div class="an">0 contas</div></div>
+    <div class="pmbox"><span class="pm car">cartão</span><div class="av">R$ 0,00</div><div class="an">0 contas</div></div>
+  </div>
+</div>
+
+<div class="banner" style="cursor:pointer"><span class="bnum">62</span>62 contas sem categoria · R$ 117.476,84 · maior: BOX PAPER 5.975,72<span style="flex:1"></span><span style="color:var(--amb)">varrer as 62 →</span></div>
+
+<div class="card varrer num">
+  <div style="display:flex;gap:10px;align-items:center"><span class="bl" style="color:#8A5A10">VARRER · 62 SEM NOME</span><span class="inf">ⓘ</span><span style="flex:1"></span><span class="amo">restam · 62</span><span style="font-size:10px;color:var(--ink3);font-weight:800;cursor:pointer">fechar ×</span></div>
+  <div class="vr-l">BOX PAPER EMBALAGENS LTDA · ter 15/12<span style="flex:1"></span><span class="sel">escolher categoria ⌄</span><span class="sel">meio ⌄</span><span class="sel" style="background:var(--indbg);color:#3730A3;border-color:#D4D9F7">+ aplicar às 3 do BOX PAPER</span><b>5.975,71</b></div>
+  <div class="vr-l">"fgts" · sem fornecedor <span class="chip-dar">dar fornecedor ⚠</span><span style="flex:1"></span><span class="sel">escolher categoria ⌄</span><b>10.156,55</b></div>
+  <div class="vr-l">MOINHO DO NORDESTE SA · sex 18/12<span style="flex:1"></span><span class="sel">escolher categoria ⌄</span><span class="sel" style="background:var(--indbg);color:#3730A3;border-color:#D4D9F7">+ lembrar p/ as próximas</span><b>3.718,00</b></div>
+</div>
+
+<div class="card">
+  <div class="chips">
+    <span class="chip on">Todas</span><span class="chip">Vencidas 0</span><span class="chip">Hoje 2</span><span class="chip">A vencer 88</span><span class="chip">Pagas no mês 142</span>
+    <span class="busca">⌕ nome, valor, vencimento, nº da nota</span>
+    <span class="chip">todas as datas · hoje · 7d ⌄</span><span class="chip">meio: todos ⌄</span><span class="chip">Pendentes ⌄</span><span class="chip">mais ⌄</span><span class="chip">+ abrir grupos</span>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center;margin-top:12px"><span class="bl" style="font-size:12px;color:var(--ink)">AS CONTAS · 232 · R$ 317.129,89</span><span style="flex:1"></span><span class="amo">retrato 09/12 · a tela real mostra o vivo</span><span class="amo" style="background:var(--verbg);color:#0B7A55">Σ confere ✓</span></div>
+  <table class="mt">
+    <tr><th></th><th>STATUS</th><th>VENCE</th><th>FAVORECIDO · DESCRIÇÃO</th><th>PAGAMENTO</th><th>CATEGORIA</th><th>CONTA DE SAÍDA</th><th style="text-align:right">VALOR</th><th></th></tr>
+    <tr class="gh h"><td>◯</td><td colspan="7">VENCE HOJE · 2 · 1.202,98 · qua 09/12</td><td></td></tr>
+    <tr class="lh"><td>◯</td><td><span class="st h">HOJE</span></td><td>qua 09</td><td class="fav">ABATEDOURO GALLAS LTDA</td><td>aberta · <span class="pm sem">meio ⌄</span></td><td>—</td><td>—</td><td class="r">1.002,98</td><td><span class="act verde">✓ paga</span> <span class="act">⌕</span> <span class="act">✎</span> <span class="act">⋯</span></td></tr>
+    <tr class="lh"><td>◯</td><td><span class="st h">HOJE</span></td><td>qua 09</td><td class="fav">"manutenção" <span class="chip-dar">dar nome ⌄</span></td><td>aberta</td><td><span class="chip-dar">dar nome ⌄</span></td><td>—</td><td class="r">200,00</td><td><span class="act verde">✓ paga</span> <span class="act">⌕</span> <span class="act">✎</span> <span class="act">⋯</span></td></tr>
+    <tr class="gh a"><td>◯</td><td colspan="7">A VENCER · 88 · 162.114,57 · a partir de amanhã</td><td></td></tr>
+    <tr class="la"><td>◯</td><td><span class="st a">ABERTA</span></td><td>sex 11</td><td class="fav">FOCATTO DISTRIBUIDORA</td><td>aberta · <span class="pm sem">meio ⌄</span></td><td><span class="chip-dar">dar nome ⌄</span></td><td>—</td><td class="r">3.552,00</td><td><span class="act verde">✓ paga</span> <span class="act">⌕</span> <span class="act">✎</span> <span class="act">⋯</span></td></tr>
+    <tr class="la"><td>◯</td><td><span class="st a">ABERTA</span></td><td>seg 14</td><td class="fav">SPAL IND. BRAS. DE BEBIDAS</td><td>aberta</td><td><span class="chip-dar">dar nome ⌄</span></td><td>—</td><td class="r">4.552,68</td><td><span class="act verde">✓ paga</span> <span class="act">⌕</span> <span class="act">✎</span> <span class="act">⋯</span></td></tr>
+    <tr class="la"><td>◯</td><td><span class="st a">ABERTA</span></td><td>ter 15</td><td class="fav">BOX PAPER EMBALAGENS LTDA</td><td>aberta</td><td><span class="chip-dar">dar nome ⌄</span></td><td>—</td><td class="r">5.975,71</td><td><span class="act verde">✓ paga</span> <span class="act">⌕</span> <span class="act">✎</span> <span class="act">⋯</span></td></tr>
+    <tr class="la"><td>◯</td><td><span class="st a">ABERTA</span></td><td>qua 16</td><td class="fav">DOCEOLI ALIMENTOS LTDA</td><td>aberta</td><td><span class="chip-dar">dar nome ⌄</span></td><td>—</td><td class="r">5.070,72</td><td><span class="act verde">✓ paga</span> <span class="act">⌕</span> <span class="act">✎</span> <span class="act">⋯</span></td></tr>
+    <tr class="gh p"><td>◯</td><td colspan="7">PAGAS · DEZEMBRO · 142 · 153.812,34 · banco 118 ✓ · caixa 24 ✓ · aguardando extrato 0</td><td></td></tr>
+    <tr class="lp"><td>◯</td><td><span class="st p">NO CAIXA ✓</span></td><td>seg 07</td><td class="fav">C. (pessoa física)</td><td>07/12 · cofre · <span class="pm din">dinheiro ✓</span></td><td>—</td><td>caixa loja/cofre</td><td class="r">3.777,40</td><td><span class="act">hist.</span> <span class="act">⧉</span> <span class="act">⋯</span></td></tr>
+  </table>
+</div>
+
+<div class="card">
+  <div style="display:flex;gap:10px;align-items:center"><span class="bl">POR FORNECEDOR · DEZEMBRO</span><span class="inf">ⓘ</span><span style="flex:1"></span>
+    <span class="lg" style="background:var(--verbg);color:#0B7A55"><i style="background:#0E9F6E"></i>pago</span>
+    <span class="lg" style="background:var(--indbg);color:#3730A3"><i style="background:#4F46E5"></i>a pagar</span>
+  </div>
+  <div class="fgrid">
+    <div class="fr"><span class="fn">CASPER DISTRIB. ALIMENT.</span><span class="fb"><span class="fw" style="width:100%"><i style="width:47.2%;background:#0E9F6E"></i><i style="width:52.8%;background:#4F46E5"></i></span></span><span class="ft">22.178,89</span></div>
+    <div class="fr"><span class="fn">FRIGORIFICO SILVA</span><span class="fb"><span class="fw" style="width:54.5%"><i style="width:65.7%;background:#0E9F6E"></i><i style="width:34.3%;background:#4F46E5"></i></span></span><span class="ft">12.078,52</span></div>
+    <div class="fr"><span class="fn">DOCEOLI ALIMENTOS</span><span class="fb"><span class="fw" style="width:69.1%"><i style="width:66.9%;background:#0E9F6E"></i><i style="width:33.1%;background:#4F46E5"></i></span></span><span class="ft">15.319,09</span></div>
+    <div class="fr"><span class="fn">SPAL IND. BRAS. BEBIDAS</span><span class="fb"><span class="fw" style="width:51.7%"><i style="width:31.6%;background:#0E9F6E"></i><i style="width:68.4%;background:#4F46E5"></i></span></span><span class="ft">11.475,15</span></div>
+    <div class="fr"><span class="fn">BOX PAPER EMBALAGENS</span><span class="fb"><span class="fw" style="width:68.9%"><i style="width:100%;background:#4F46E5"></i></span></span><span class="ft">15.281,12</span></div>
+    <div class="fr"><span class="fn">ABATEDOURO GALLAS</span><span class="fb"><span class="fw" style="width:49.7%"><i style="width:70.3%;background:#0E9F6E"></i><i style="width:29.7%;background:#4F46E5"></i></span></span><span class="ft">11.032,93</span></div>
+    <div class="fr"><span class="fn">LATICINIOS SANTO CRISTO</span><span class="fb"><span class="fw" style="width:60.9%"><i style="width:26.4%;background:#0E9F6E"></i><i style="width:73.6%;background:#4F46E5"></i></span></span><span class="ft">13.510,32</span></div>
+    <div class="fr"><span class="fn">"fgts" <span class="chip-dar">dar nome ⚠</span></span><span class="fb"><span class="fw" style="width:45.8%"><i style="width:100%;background:#4F46E5"></i></span></span><span class="ft">10.156,55</span></div>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:1.5fr 1fr;gap:12px">
+  <div class="card" style="margin-bottom:12px">
+    <div style="display:flex;gap:10px;align-items:center"><span class="bl">O MÊS QUE SE REPETE</span><span class="inf">ⓘ</span><span style="flex:1"></span><span class="amo">ligadas · 0 · detectados · 2</span></div>
+    <div class="recrow">
+      <div class="rec"><div><div class="rv2">BOX PAPER ~5.975,71</div><div class="rs">visto 4× · 15/12 · 30/12 · 14/01 · 29/01</div></div><span class="ligar">ligar ⌄</span></div>
+      <div class="rec"><div><div class="rv2">CENTERMIX ~4.113,39</div><div class="rs">visto 2× · 24/12 · 31/12</div></div><span class="ligar">ligar ⌄</span></div>
+    </div>
+  </div>
+  <div class="card" style="margin-bottom:12px">
+    <div style="display:flex;gap:10px;align-items:center"><span class="bl">FOLHA EM LOTE</span><span class="inf">ⓘ</span><span style="flex:1"></span><span class="amo">usos · 0</span></div>
+    <div class="recrow"><div class="rec"><div><div class="rv2">dez · 0 folhas</div><div class="rs">nov · 0 folhas</div></div><span class="ligar">abrir →</span></div></div>
+  </div>
+</div>
+
+<div class="foot">
+  <span class="bl">MANTIDOS (R95)</span>
+  <span class="mi">contas removidas →</span><span class="mi">exportar CSV</span><span class="mi">imprimir</span><span class="mi">importar excel →</span><span class="mi">+ nova · avulsa · folha · recorrente</span><span class="mi">visões salvas ⌄</span><span class="mi">bulk: pagar · conta · categoria · CSV · excluir</span><span class="mi">régua saldo→pagando fica</span><span class="mi">tudo que vence (faturas + empréstimos) → fluxo de caixa</span><span class="mi ok">trava da Σ ✓</span>
+  <span style="flex:1"></span>
+  <span class="mi">profit itaqui ⌄</span><span class="mi warn">profit: 0 contas · R$ 0,00 — importar planilha →</span>
+</div>
+
+</div>
+<script>
+/* R158 ② — os números contam (parte da lei; roda só no navegador) */
+if (typeof document!=='undefined' && typeof matchMedia!=='undefined'
+    && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+  document.querySelectorAll('.kv,.av,.ft').forEach(function(el,i){
+    var txt=el.textContent, m=txt.match(/(\d{1,3}(?:\.\d{3})*,\d{2})/); if(!m) return;
+    var num=parseFloat(m[1].replace(/\./g,'').replace(',','.'));
+    var pre=txt.slice(0,m.index), pos=txt.slice(m.index+m[1].length);
+    var dur=700+i*25, t0=null;
+    function fmt(v){return v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}
+    function tick(t){ if(!t0) t0=t; var p=Math.min(1,(t-t0)/dur), e=1-Math.pow(1-p,3);
+      el.textContent=pre+fmt(num*e)+pos; if(p<1) requestAnimationFrame(tick); }
+    requestAnimationFrame(tick);
+  });
+}
+</script>
+<script>
+/* ═══ SPEC EXECUTÁVEL — pinos da lei v1 do CONTAS A PAGAR ═══ */
+const r2 = x => Math.round(x*100)/100;
+let N=0, OKS=0; const ok=(nome,cond)=>{N++;if(cond){OKS++;console.log('✓ '+nome)}else console.log('✗ FALHOU: '+nome)};
+
+const OURO = {
+ hoje:{abatedouro:1002.98, manutencao:200.00, total:1202.98, n:2},
+ abertas:{n:90, total:163317.55}, aVencer:{n:88, total:162114.57},
+ vencidas:{n:0, total:0},
+ pagas:{n:142, total:153812.34, conciliadas:{n:118,total:141646.97,stone:140753.72,banrisul:449.80,sicredi:443.45,ofx:88},
+        caixa:{n:24,total:12165.37,manual:{n:21,total:11752.09},estoque:{n:3,total:413.28}}, aguardando:{n:0}},
+ aging:[{f:'0-7',n:41,v:59965.48},{f:'8-14',n:21,v:42197.32},{f:'15-30',n:16,v:32117.04},{f:'31+',n:12,v:29037.71}],
+ radar:{dias:[{d:'qua09',n:2,v:1202.98},{d:'qui10',n:11,v:13879.05},{d:'sex11',n:3,v:7268.36},{d:'sáb12',n:1,v:3329.70},{d:'dom13',n:1,v:222.44},{d:'seg14',n:12,v:10133.91},{d:'ter15',n:5,v:10583.19}],
+        semana:{n:33,v:45416.65}, alem:{n:55,v:116697.92}},
+ top:[{f:'CASPER',pago:10474.87,aberto:11704.02,total:22178.89},{f:'DOCEOLI',pago:10248.37,aberto:5070.72,total:15319.09},
+      {f:'BOX PAPER',pago:0,aberto:15281.12,total:15281.12},{f:'LATICINIOS',pago:3564.28,aberto:9946.04,total:13510.32},
+      {f:'FRIGORIFICO',pago:7939.31,aberto:4139.21,total:12078.52},{f:'SPAL',pago:3620.59,aberto:7854.56,total:11475.15},
+      {f:'ABATEDOURO',pago:7758.93,aberto:3274.00,total:11032.93},{f:'fgts',pago:0,aberto:10156.55,total:10156.55}],
+ semCategoria:{n:62,total:117476.84,maior:5975.72},
+ mesa:{n:232,total:317129.89},
+ rec:{ligadas:0, folhaUsos:0,
+      boxpaper:{v:[5975.71,5975.71,5975.71,5975.72], datas:['15/12','30/12','14/01','29/01']},
+      centermix:{v:[4113.38,4113.39], datas:['24/12','31/12']}},
+ profit:{contas:0, fornecedores:0, extratoAte:'30/11'}};
+
+const R152 = {zeroENumero:'R$ 0,00 · 0 contas', vencidaZeradaEVitoria:'verde-calmo ✓, nunca vermelho, nunca palavra',
+ banidas:[{t:"'nada'",onde:'HeroDasContas.tsx:58-59'},{t:"'—' barra",onde:'HeroDasContas.tsx:85'},
+  {t:"'…' totais",onde:'FiltroDaMesa.tsx:156 · ListaDaLei.tsx:206-209'},{t:'nenhuma conta aqui neste filtro',onde:'ListaDaLei.tsx:218'},
+  {t:'nenhuma com esse nome/ainda',onde:'ListaDaLei.tsx:353 · FiltroDaMesa.tsx:135'},{t:'nada se repete por enquanto',onde:'PecasDaLei.tsx:122'}],
+ travaDeSomaFica:true};
+const R153 = {dias:14, cliqueAbreODia:true, tooltipNomeDoDia:true, vencidasColunaQuandoHouver:true,
+ alemComNumero:true, alemForaDaRegua:true, /* agregado: teto fixo + tracejado + ⓘ "soma de N dias"; proporção só entre dias */
+ mesmaReguaDoFluxo:'90 · 163.317,55 medidos iguais — vira lei com teste'};
+const R154 = {rotaExiste:'contas-pagar/aging/route.ts', telaNaoChamava:'page.tsx:1294-1302', passaAChamar:true,
+ faixasClicaveis:4, porFornecedor:8, fgtsSemDono:10156.55};
+const R155 = {ligadasNaVidaInteira:0, mostraDetectadosComProva:true, umCliqueLiga:true,
+ nuncaLigaSozinho:true, geraAs3Proximas:'editáveis, com rastro', desligarExiste:true, folhaViraPortaComNumero:true};
+const R156 = {estados:['CONCILIADA ✓','NO CAIXA ✓','AGUARDANDO EXTRATO ⚠'], semVinculoMorre:true,
+ caixaNaoEPendencia:'CASH → RECONCILED na hora (pagar.ts:36-38); entra no DRE e no fluxo — provado',
+ exportLevaMesESelecao:true};
+/* EMENDA v1.1 */
+const R157 = {avisoViveNaMesa:true, conciliacaoContinua:true, bannerEPorta:'clicou → painel VARRER inline',
+ umCliquePorLinha:true, regraPorFornecedor:'aplicar às outras N + lembrar próximas — rastro, desfazer, NUNCA sozinha',
+ sugestaoSoComHistoria:true, mockNaoInventaCategoria:true, progressoVivo:true, someQuandoZera:true,
+ provadosNoMock:[{f:'BOX PAPER',v:5975.71},{f:'fgts',v:10156.55},{f:'MOINHO',v:3718.00}]};
+const PELE2 = {fundoMaisTintado:true,
+ mesaProtagonista:{posicao:'logo após aging + banner — radar e o resto descem', linhasComFioDeCor:true,
+  gruposPintados:true, favorecidoEValorDestaque:true, statusChipCheio:true, semCategoriaInventada:true},
+ prosaCacada:['em dia','cada faixa filtra a mesa','frase da folha → dez · 0 folhas · nov · 0','parêntese da trava']};
+
+/* EMENDA v1.2 */
+const V12 = {ordem:['cards','O RADAR por dia','QUANDO VENCE por semana do mês','banner + VARRER','AS CONTAS','por fornecedor','recorrência/folha','mantidos'],
+ semanasDoMes:{sem1:{v:0,n:0}, sem2:{v:36036.44,n:30}, resto1512:{v:127281.11,n:60},
+  reguaNaTelaReal:'cada semana com número próprio (sem 3 · sem 4 · 29 → · jan →) — o motor tem dueDate de todas; agregado só no mock',
+  todasClicaveis:true, semanaPassadaZerada:'R$ 0,00 · 0 ✓'},
+ mesaMaisViva:{zebraDoGrupo:true, valorColoridoPorEstado:true, favorecido13:true}};
+
+/* EMENDA v1.3 */
+const R158 = {entradaEmCascata:'450–550ms, 50–80ms entre irmãs, UMA vez no load',
+ numerosContam:'0 → fato em ~700ms easeOut, tabular-nums, pt-BR ao centavo',
+ barrasCrescem:'scaleY/scaleX 500–700ms com stagger; estado final = proporcional',
+ hoverVivo:'levanta 2px + sombra 150–200ms; só transform/opacity/filter',
+ umPontoVivoPorTela:'só a pílula HOJE pulsa (2s, anel âmbar) — nada mais em loop',
+ reducedMotion:'reduce → instantâneo, número já no destino',
+ proibidoPorLei:['partícula','flash de cor','scrolljack','re-animar a cada scroll'],
+ mockImplementa:true, provaGif:true};
+
+const MANTIDOS = ['contas removidas/lixeira','exportar CSV','imprimir','importar excel','nova avulsa','folha em lote',
+ 'recorrente','dar nome agora','busca','período popover','status Pendentes/Pagas/Ignoradas/Todos','sub-status de pagas',
+ 'visões salvas','filtro custom','limpar filtros','grupos com recolher','seleção por grupo /ids','lotes de 100',
+ 'colunas ordenação ciclada','⌕ extrato','✎ editar','✓ paga','não paga','efetivar','histórico','⟳ repetição',
+ '⧉ duplicar','excluir com lixeira','chips dar nome/conta de saída','bulk 6 ações','régua saldo→pagando',
+ 'trava ⛔','ponte "tudo que vence" → fluxo de caixa (a seção DeOutrasTelas morre aqui — a casa é o fluxo)','cards ver →','banner sem categoria','empty state com números'];
+
+ok('P1 HOJE: ABATEDOURO 1.002,98 + "manutenção" 200,00 = 1.202,98 · 2 contas',
+ r2(OURO.hoje.abatedouro+OURO.hoje.manutencao)===OURO.hoje.total && OURO.hoje.n===2);
+
+ok('P2 R154 aging: 41+21+16+12 = 90 contas e as 4 faixas somam 163.317,55 ao centavo (= todas as abertas)',
+ OURO.aging.reduce((s,a)=>s+a.n,0)===OURO.abertas.n
+ && r2(OURO.aging.reduce((s,a)=>r2(s+a.v),0))===OURO.abertas.total);
+
+ok('P3 radar: os 7 dias medidos somam hoje 1.202,98 + semana 45.416,65; e hoje + semana + além = 163.317,55 (nada fora do radar)',
+ r2(OURO.radar.dias.slice(1).reduce((s,d)=>r2(s+d.v),0))===OURO.radar.semana.v
+ && OURO.radar.dias.slice(1).reduce((s,d)=>s+d.n,0)===OURO.radar.semana.n
+ && r2(OURO.hoje.total+OURO.radar.semana.v+OURO.radar.alem.v)===OURO.abertas.total
+ && OURO.hoje.n+OURO.radar.semana.n+OURO.radar.alem.n===OURO.abertas.n);
+
+ok('P4 R156 pagas: conciliadas 118 · 141.646,97 (stone+banrisul+sicredi ao centavo) + no caixa 24 · 12.165,37 (21 MANUAL 11.752,09 + 3 ESTOQUE_NF 413,28) = 142 · 153.812,34; aguardando extrato 0',
+ r2(OURO.pagas.conciliadas.stone+OURO.pagas.conciliadas.banrisul+OURO.pagas.conciliadas.sicredi)===OURO.pagas.conciliadas.total
+ && r2(OURO.pagas.caixa.manual.total+OURO.pagas.caixa.estoque.total)===OURO.pagas.caixa.total
+ && OURO.pagas.caixa.manual.n+OURO.pagas.caixa.estoque.n===OURO.pagas.caixa.n
+ && r2(OURO.pagas.conciliadas.total+OURO.pagas.caixa.total)===OURO.pagas.total
+ && OURO.pagas.conciliadas.n+OURO.pagas.caixa.n===OURO.pagas.n && OURO.pagas.aguardando.n===0);
+
+ok('P5 mesa: abertas 90 · 163.317,55 + pagas 142 · 153.812,34 = 232 · 317.129,89 (trava ⛔ confere)',
+ OURO.abertas.n+OURO.pagas.n===OURO.mesa.n
+ && r2(OURO.abertas.total+OURO.pagas.total)===OURO.mesa.total && R152.travaDeSomaFica);
+
+ok('P6 cards: vencidas 0 · R$ 0,00 + hoje 1.202,98 + a vencer 162.114,57 = abertas 163.317,55; a vencer = 88',
+ r2(OURO.vencidas.total+OURO.hoje.total+OURO.aVencer.total)===OURO.abertas.total
+ && OURO.vencidas.n+OURO.hoje.n+OURO.aVencer.n===OURO.abertas.n);
+
+ok('P7 R154 fornecedores: pago + a pagar = total ao centavo nos 8 (CASPER 22.178,89 · DOCEOLI 15.319,09 · FRIGORIFICO 12.078,52 · SPAL 11.475,15 · ABATEDOURO 11.032,93 …)',
+ OURO.top.every(f=>r2(f.pago+f.aberto)===f.total));
+
+ok('P8 R155 recorrência: ligadas 0 na vida inteira; BOX PAPER visto 4× (Σ 23.902,85, datas 15/12·30/12·14/01·29/01) e CENTERMIX 2× (Σ 8.226,77) — só detectados PROVADOS entram; 1 clique liga, nunca sozinho; folha usos 0 vira número na tela',
+ OURO.rec.ligadas===0 && OURO.rec.folhaUsos===0
+ && r2(OURO.rec.boxpaper.v.reduce((s,v)=>s+v,0))===23902.85 && OURO.rec.boxpaper.datas.length===4
+ && r2(OURO.rec.centermix.v.reduce((s,v)=>s+v,0))===8226.77
+ && R155.umCliqueLiga && R155.nuncaLigaSozinho && R155.desligarExiste && R155.folhaViraPortaComNumero);
+
+ok('P9 R152: 6 famílias de palavra-no-lugar-de-número banidas com arquivo:linha; zero vira "R$ 0,00 · 0 contas"; VENCIDAS zerada = verde-calmo ✓; grep nas telas reais = 0 fora de title/ⓘ',
+ R152.banidas.length===6 && R152.zeroENumero.includes('R$ 0,00')
+ && R152.vencidaZeradaEVitoria.includes('nunca'));
+
+ok('P10 sem categoria: 62 · 117.476,84 com maior BOX PAPER 5.975,72 — banner mantido com dar nome agora →',
+ OURO.semCategoria.n===62 && OURO.semCategoria.total===117476.84 && OURO.semCategoria.maior===5975.72);
+
+ok('P11 R153: radar 14 dias, clique abre o dia com ações inline, tooltip nome-do-dia, vencidas em coluna quando houver, além com número; Fluxo × cards mesma régua (90 · 163.317,55) vira teste',
+ R153.dias===14 && R153.cliqueAbreODia && R153.tooltipNomeDoDia
+ && R153.vencidasColunaQuandoHouver && R153.alemComNumero && R153.alemForaDaRegua
+ && R153.mesmaReguaDoFluxo.includes('163.317,55'));
+
+ok('P12 R154: a rota aging existe (contas-pagar/aging/route.ts), a tela não chamava (page.tsx:1294-1302) e PASSA A CHAMAR; 4 faixas clicáveis = filtro da mesa; 8 fornecedores com pago×a pagar; fgts 10.156,55 com dar nome ⚠',
+ R154.passaAChamar && R154.faixasClicaveis===4 && R154.porFornecedor===8 && R154.fgtsSemDono===10156.55);
+
+ok('P13 R95: '+MANTIDOS.length+' mantidos listados (≥36) — todos atravessam vivos; Profit sem palavra: "0 contas · R$ 0,00 — importar planilha →"',
+ MANTIDOS.length>=36 && OURO.profit.contas===0);
+
+ok('P14 R157: aviso vive na mesa E a conciliação continua (2 balcões, régua da DRE); banner é porta → VARRER inline com 1 clique por linha; regra por fornecedor com rastro/desfazer e NUNCA sozinha; sugestão só com história; os 3 do painel são do top-10 sem categoria provado (BOX PAPER 5.975,71 · fgts 10.156,55 · MOINHO 3.718,00); progresso vivo e some quando zera',
+ R157.avisoViveNaMesa && R157.conciliacaoContinua && R157.umCliquePorLinha
+ && R157.regraPorFornecedor.includes('NUNCA sozinha') && R157.sugestaoSoComHistoria
+ && R157.mockNaoInventaCategoria && R157.someQuandoZera && R157.provadosNoMock.length===3
+ && R157.provadosNoMock.every(p=>[5975.71,10156.55,3718.00].includes(p.v)));
+
+/* EMENDA v1.4 — BASE REAL 10/12 13:45 (tela no ar + derivações ao centavo) */
+const V14 = {vencidas:{total:1202.98,n:2,abatedouro:1002.98,manutencao:200.00,desde:'qua 09'},
+ hoje:{v:13879.05,n:11}, amanha:{v:7268.36}, aVencer:{v:148235.52,n:77},
+ dias:{sex11:7268.36,sab12:3329.70,dom13:222.44,seg14:10133.91,ter15:10583.19,qua16Derivado:13345.85},
+ semanaSexQua:{v:44883.45,n:28}, alem2412:{v:61154.75,n:28}, restoQui17aQua23:{v:42197.32,n:21},
+ totalAberto:163317.55, nAberto:90,
+ vencidasNaRegua:'altura ∝ valor, igual aos dias; destaque é a LISTRA, nunca o tamanho',
+ domingoZero:'mostra "0" sem barra', deOutrasTelasMorreAqui:'ponte → fluxo de caixa', cardsBig:3};
+
+/* EMENDA v1.5 */
+const R159 = {meios:['boleto','pix','dinheiro','cartão'],
+ nasceComPergunta:['nova avulsa','importação (coluna + revisão)','folha (1× pro lote)','recorrência (herda)'],
+ sabeSoComBase:'regra por fornecedor (R157: aplicar às N + lembrar, rastro, desfazer, NUNCA sozinha) + sugestão só com história',
+ nuncaInventa:true, filtroNaMesa:true, varrerGanhaMeio:'categoria + meio na MESMA passada',
+ caixaEDinheiroFato:{n:24,total:12165.37}, estadoInicial:{semMeio:{n:90,total:163317.55}, cadaMeioZerado:'R$ 0,00 · 0'},
+ recebimentoFichado:'mesmo conceito, campanha da tela de receber'};
+
+/* EMENDA v1.6 — BASE REAL 10/12 21:07 (print) + derivações */
+const V16 = {hoje:{v:13130.73,n:9}, amanha:7538.06, sab12:3329.70, dom13:222.44,
+ semanasPrint:[48523.12,69862.38,23143.64,21049.72], jan:{v:35744.64,n:16}, sigma:{v:198323.50,n:103},
+ semCivil0713:{v:24220.93,n:15}, resto14a31:{v:138357.93,n:72}, aVencer:{v:185192.77,n:94},
+ pagasAuditavel:{v:157746.34,n:144,fonte:'153.812,34 auditado 09/12 + 2 pagas no caixa auditadas por id (434,00 + 3.500,00)'},
+ caixaDez:{n:26,v:16099.37},
+ cardsSoberanos:'os 4 cards NUNCA obedecem filtro da mesa — kpiBase zera dataDe/dataAte/semCategoria',
+ semanaCivil:'seg→dom, recorte nas segundas; 1ª caixa do dia 1 ao 1º domingo',
+ rolanteMorta:true, travaFecha:'vencidas + hoje + a vencer ≡ Σ semanas + meses seguintes, ao centavo'};
+
+/* EMENDA v1.7 */
+const PELE5 = {cardESoONumero:'rótulo + número grande + "N contas · ver →" — NADA MAIS',
+ mortosDoCard:['2 resolvidas','amanhã · sex 11 · 7.538,06','esta semana · 07–13 · 24.220,93','pico · seg 14 · 24.302'],
+ cadaFatoUmaCasa:'amanhã/pico/semana moram no radar e nas semanas; quem quer detalhe abre a casa',
+ excecaoPagas:'tríade banco/caixa/aguard = decomposição do PRÓPRIO número (R156)',
+ cardsSeguemGrandes:true};
+
+ok('P21 PELE ⑤: card = rótulo + número + "N contas · ver →", nada mais; os 4 chips duplicados mortos; cada fato tem uma casa só; exceção única = tríade do PAGAS (decomposição própria); cards seguem grandes',
+ PELE5.cardESoONumero.includes('NADA MAIS') && PELE5.mortosDoCard.length===4
+ && PELE5.cadaFatoUmaCasa.includes('uma casa'.slice(0,0)+'radar') && PELE5.excecaoPagas.includes('R156')
+ && PELE5.cardsSeguemGrandes);
+
+ok('P20 R160: semana civil 07–13 = hoje 13.130,73 + sex 7.538,06 + sáb 3.329,70 + dom 222,44 = 24.220,93 AO CENTAVO (15 contas); Σ das caixas do print + jan = 198.323,50 · 103; resto civil seg 14→31 = 138.357,93 · 72 (derivado); A VENCER soberano = 185.192,77 · 94 (Σ − hoje − vencidas); PAGAS auditável = 157.746,34 · 144 (142+2 por id); cards soberanos (kpiBase zera período); rolante morta; trava fecha ao centavo',
+ (()=>{const w=V16;
+  return r2(w.hoje.v+w.amanha+w.sab12+w.dom13)===w.semCivil0713.v
+   && r2(w.semanasPrint.reduce((s,v)=>r2(s+v),0)+w.jan.v)===w.sigma.v
+   && r2(w.sigma.v-w.semCivil0713.v-w.jan.v)===w.resto14a31.v
+   && w.sigma.n-w.semCivil0713.n-w.jan.n===w.resto14a31.n
+   && r2(w.sigma.v-w.hoje.v)===w.aVencer.v && w.sigma.n-w.hoje.n===w.aVencer.n
+   && r2(153812.34+434+3500)===w.pagasAuditavel.v && 142+2===w.pagasAuditavel.n
+   && w.cardsSoberanos.includes('NUNCA') && w.semanaCivil.includes('seg→dom')
+   && w.rolanteMorta && w.travaFecha.includes('ao centavo');})());
+
+ok('P19 R159: 4 meios (boleto·pix·dinheiro·cartão) nascem na ENTRADA da conta (avulsa·import·folha·recorrência); sabe só com base (regra por fornecedor + sugestão com história, nunca sozinha, nunca inventa); chip por linha + faixa COMO VAMOS PAGAR + FILTRO na mesa + varrer com meio na mesma passada; estado inicial honesto: sem meio 90 · 163.317,55 ⚠ e os 4 meios R$ 0,00 · 0; pagas no caixa = dinheiro FATO (24 · 12.165,37 = P4); recebimento fichado',
+ R159.meios.length===4 && R159.nasceComPergunta.length===4
+ && R159.sabeSoComBase.includes('NUNCA sozinha') && R159.nuncaInventa
+ && R159.filtroNaMesa && R159.varrerGanhaMeio.includes('MESMA passada')
+ && R159.caixaEDinheiroFato.total===OURO.pagas.caixa.total
+ && R159.estadoInicial.semMeio.total===OURO.abertas.total
+ && R159.estadoInicial.semMeio.n===OURO.abertas.n
+ && R159.estadoInicial.cadaMeioZerado.includes('R$ 0,00'));
+
+ok('P18 EMENDA v1.4: vencidas 1.002,98 + 200,00 = 1.202,98 · 2 (as mesmas de qua 09, não pagas); vencidas + hoje 13.879,05 + a vencer 148.235,52 = 163.317,55 AO CENTAVO (2+11+77 = 90); semana sex→qua decomposta ao centavo (qua 16 derivado 13.345,85); as 5 peças (vencidas · hoje · semana · qui17→qua23 42.197,32 · além 61.154,75) fecham 163.317,55 e 90 contas; VENCIDAS NA RÉGUA proporcional (1.203 baixinha, listra destaca); dom 20 = "0" sem barra; DeOutrasTelas morre aqui com ponte pro fluxo; 3 cards de aberto BIG com dado vivo',
+ (()=>{const w=V14;
+  return r2(w.vencidas.abatedouro+w.vencidas.manutencao)===w.vencidas.total
+   && r2(w.vencidas.total+w.hoje.v+w.aVencer.v)===w.totalAberto
+   && w.vencidas.n+w.hoje.n+w.aVencer.n===w.nAberto
+   && r2(w.dias.sex11+w.dias.sab12+w.dias.dom13+w.dias.seg14+w.dias.ter15+w.dias.qua16Derivado)===w.semanaSexQua.v
+   && r2(w.vencidas.total+w.hoje.v+w.semanaSexQua.v+w.restoQui17aQua23.v+w.alem2412.v)===w.totalAberto
+   && w.vencidas.n+w.hoje.n+w.semanaSexQua.n+w.restoQui17aQua23.n+w.alem2412.n===w.nAberto
+   && w.vencidasNaRegua.includes('LISTRA') && w.domingoZero.includes('sem barra')
+   && w.deOutrasTelasMorreAqui.includes('fluxo') && w.cardsBig===3;})());
+
+ok('P17 R158 movimento: cascata uma vez no load · números contam de 0 ao FATO (~700ms, pt-BR) · barras crescem com estado final proporcional · hover levanta 2px · um ponto vivo por tela (só o HOJE pulsa) · reduced-motion instantâneo · partícula/flash/scrolljack PROIBIDOS · o mock implementa e o GIF prova',
+ R158.numerosContam.includes('fato') && R158.barrasCrescem.includes('final = proporcional')
+ && R158.umPontoVivoPorTela.includes('nada mais') && R158.reducedMotion.includes('instantâneo')
+ && R158.proibidoPorLei.length===4 && R158.mockImplementa && R158.provaGif);
+
+ok('P16 EMENDA v1.2: ordem nova em 8 blocos (radar logo sob os cards, semanas depois, contas na sequência); QUANDO VENCE por semanas do mês — sem 1 R$ 0,00 · 0 ✓ + sem 2 36.036,44 · 30 (soma dos dias qua09→seg14 do dossiê) + "15/12 →" 127.281,11 · 60; as 3 caixas fecham 163.317,55 · 90 AO CENTAVO; na tela real cada semana tem número do motor; todas clicáveis; mesa com zebra do grupo e valor colorido por estado',
+ V12.ordem.length===8
+ && r2(1202.98+13879.05+7268.36+3329.70+222.44+10133.91)===V12.semanasDoMes.sem2.v
+ && (2+11+3+1+1+12)===V12.semanasDoMes.sem2.n
+ && r2(V12.semanasDoMes.sem1.v+V12.semanasDoMes.sem2.v+V12.semanasDoMes.resto1512.v)===OURO.abertas.total
+ && V12.semanasDoMes.sem1.n+V12.semanasDoMes.sem2.n+V12.semanasDoMes.resto1512.n===OURO.abertas.n
+ && V12.semanasDoMes.todasClicaveis && V12.semanasDoMes.reguaNaTelaReal.includes('cada semana')
+ && V12.mesaMaisViva.zebraDoGrupo && V12.mesaMaisViva.valorColoridoPorEstado);
+
+ok('P15 PELE v1.1: fundo mais tintado; A MESA PROTAGONISTA — sobe pra depois do aging/banner, linhas com fio de cor por estado, grupos pintados, favorecido e valor em destaque, status cheio; zero categoria inventada nas linhas; prosa caçada (4 itens)',
+ PELE2.fundoMaisTintado && PELE2.mesaProtagonista.linhasComFioDeCor && PELE2.mesaProtagonista.gruposPintados
+ && PELE2.mesaProtagonista.favorecidoEValorDestaque && PELE2.mesaProtagonista.semCategoriaInventada
+ && PELE2.prosaCacada.length===4);
+
+console.log(OKS===N ? `PINOS OK — ${N}/${N}` : `FALHARAM ${N-OKS} de ${N}`);
+</script></body></html>

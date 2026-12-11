@@ -1,5 +1,5 @@
 /**
- * ⭐⭐ R159 — DAR MEIO: o GESTO do dono que grava o meio planejado (lei `docs/cap-referencia-v1-5.html`).
+ * ⭐⭐ R159 — DAR MEIO: o GESTO do dono que grava o meio planejado (lei `docs/cap-referencia-v1-7.html`).
  *
  * A mesma mecânica do "dar nome" (R85/R157): grava SÓ as contas pedidas, rastro POR CONTA no audit
  * (`fieldsChanged.meioPlanejado {before, after}`), e o DESFAZER devolve o "antes" que o rastro guarda — só se a

@@ -143,6 +143,17 @@ export function rotuloDoEscopo(
 }
 
 /**
+ * ⭐⭐ R160③ — O RÓTULO DO CARD É FIXO (lei `docs/cap-referencia-v1-7.html`): nunca muda com filtro — o
+ * *"A VENCER · 11 A 14/12"* morreu. Só o relógio do SERVIDOR entra (o "hoje" do VENCE HOJE), nunca a janela da mesa.
+ *   VENCIDAS · VENCE HOJE · qui 10/12 · A VENCER · a partir de amanhã
+ */
+export function rotuloDoCard(e: EscopoEmAberto, now: Date = new Date()): string {
+  if (e === 'VENCIDA') return nomeDoEscopo(e)
+  if (e === 'VENCE_HOJE') { const h = inicioDoDiaBrasil(now); return `${nomeDoEscopo(e)} · ${diaDaSemana(h)} ${ddmm(h)}` }
+  return `${nomeDoEscopo(e)} · a partir de amanhã`
+}
+
+/**
  * ⭐ O que o servidor mede por estado de aberto — o que o cartão desenha.
  *
  * ⛔ O `rotulo` vem **medido junto do número**, nunca derivado na tela (ver acima).

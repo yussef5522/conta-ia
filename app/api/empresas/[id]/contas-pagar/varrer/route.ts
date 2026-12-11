@@ -9,7 +9,7 @@
  *   · `lembrar`        — a regra por fornecedor (`lembrarRegra`, rastro)
  *   · `desfazer`       — devolve o nome das contas (o "antes" sai do RASTRO, nunca do cliente)
  *   · `desfazer-regra` — carimba `desfeitaEm`
- * ⭐⭐ R159 (10/12, lei docs/cap-referencia-v1-5.html) — o MEIO na MESMA passada:
+ * ⭐⭐ R159 (10/12, lei docs/cap-referencia-v1-7.html) — o MEIO na MESMA passada:
  *   · `dar-meio` / `aplicar-outras-meio` / `desfazer-meio` — a mesma mecânica, pela porta `darMeio`/`devolverMeio`
  *   · `lembrar` guarda categoria, meio, ou os dois (`lembrarRegra` mescla com a regra viva)
  *   · GET `?fornecedor=<id>` — o que a ENTRADA mostra: a regra viva (vai preencher com rastro) e a sugestão por história

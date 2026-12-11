@@ -1,16 +1,18 @@
 /**
  * ⭐⭐⭐ R154 — QUANDO VENCE: AS SEMANAS DO MÊS (09/12/2026, lei `docs/cap-referencia-v1-3.html`, emenda v1.2).
+ * ⭐⭐⭐ R160① (10/12/2026, lei `docs/cap-referencia-v1-7.html`) — A SEMANA É DO CALENDÁRIO: SEGUNDA → DOMINGO.
  *
- * O dono: *"QUANDO VENCE por 1ª semana do mês, 2ª, 3ª e 4ª"*. A régua é o CALENDÁRIO do mês corrente
- * (01–07 · 08–14 · 15–21 · 22–28 · 29 →) + o MÊS SEGUINTE em diante (JANEIRO →). Cada caixa tem número
- * (R152: semana passada sem resto = R$ 0,00 · 0 ✓, nunca palavra) e é clicável (= filtro da mesa por
- * vencimento, padrão Bill.com).
+ * O dono: *"semana sempre começa na primeira segunda do mês e vai até domingo; semana 2 segunda a domingo e
+ * assim — não pode pegar terça ou quarta até outra quarta."* O mês se recorta NAS SEGUNDAS: a 1ª caixa vai do
+ * dia 1 ao 1º domingo (parcial, rotulada pelas datas), as demais são seg→dom cheias, a última para no fim do
+ * mês; depois o MÊS SEGUINTE em diante (JANEIRO →). Dez/2026: 01–06 · 07–13 · 14–20 · 21–27 · 28–31.
+ * Cada caixa tem número (R152: semana passada sem resto = R$ 0,00 · 0 ✓) e é clicável (= filtro da mesa).
  *
  * ⛔⛔ Σ DAS CAIXAS ≡ TOTAL EM ABERTO, por CONSTRUÇÃO: o que venceu ANTES do mês e o que NÃO TEM data ganham
  * caixa própria quando existem (some quando é zero — como a coluna VENCIDO do radar). Nenhuma conta cai fora.
  *
  * ⚠️ A fonte é a régua dos CARDS (`buildPayableListWhere` + aberta = `status PENDING, paymentDate null`), não a
- * do radar: o teste prende Σ caixas ≡ VENCIDAS + HOJE + A VENCER ao centavo.
+ * do radar: o teste prende Σ caixas ≡ VENCIDAS + HOJE + A VENCER ao centavo (R160④ — os cards são soberanos).
  *
  * ⭐ As faixas 0–7d · 8–14d · 15–30d · 31+d (o aging do dossiê) seguem vivas aqui como MEDIDA DE APOIO
  * (a rota as devolve; a tela as põe no ⓘ).
@@ -18,7 +20,7 @@
 import type { PrismaClient, Prisma } from '@prisma/client'
 import { buildPayableListWhere, listPayableSchema } from './list-filters'
 
-export type IdDaCaixa = 'ANTES' | 'S1' | 'S2' | 'S3' | 'S4' | 'S5' | 'PROXIMOS' | 'SEM_DATA'
+export type IdDaCaixa = 'ANTES' | 'S1' | 'S2' | 'S3' | 'S4' | 'S5' | 'S6' | 'PROXIMOS' | 'SEM_DATA'
 export interface CaixaQuandoVence {
   id: IdDaCaixa
   rotulo: string
@@ -42,19 +44,43 @@ const r2 = (n: number) => Math.round(n * 100) / 100
 const dd = (n: number) => String(n).padStart(2, '0')
 const diasAte = (de: string, ate: string) => Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / 86_400_000)
 
+const DOW = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB']
+
+/**
+ * ⭐ R160① — as semanas CIVIS do mês (seg → dom), recortadas nas segundas. Pura; dia 1..último.
+ * `[de, ate]` em dias do mês; a 1ª e a última podem ser parciais.
+ */
+export function semanasCivisDoMes(ano: number, mes: number): Array<[number, number]> {
+  const ultimoDia = new Date(Date.UTC(ano, mes, 0)).getUTCDate()
+  const fora: Array<[number, number]> = []
+  let de = 1
+  for (let d = 1; d <= ultimoDia; d++) {
+    const domingo = new Date(Date.UTC(ano, mes - 1, d)).getUTCDay() === 0
+    if (domingo || d === ultimoDia) { fora.push([de, d]); de = d + 1 }
+  }
+  return fora
+}
+
+/** ⭐ R160② — a semana civil (seg → dom) que contém `dia` (YYYY-MM-DD): a "esta semana" da tela inteira */
+export function semanaCivilDe(dia: string): { de: string; ate: string } {
+  const t = Date.parse(`${dia}T00:00:00Z`)
+  const dow = new Date(t).getUTCDay()
+  const seg = t - ((dow + 6) % 7) * 86_400_000
+  return { de: new Date(seg).toISOString().slice(0, 10), ate: new Date(seg + 6 * 86_400_000).toISOString().slice(0, 10) }
+}
+
 /** pura: as caixas do mês de `hoje` a partir das abertas (dueDate na régua UTC do banco, como o radar) */
 export function montarQuandoVence(abertas: ReadonlyArray<{ dueDate: Date | null; amount: number }>, hoje: string): QuandoVence {
   const [a, m] = hoje.split('-').map(Number)
   const mes = hoje.slice(0, 7)
-  const ultimoDia = new Date(Date.UTC(a, m, 0)).getUTCDate()
   const iso = (d: number) => `${mes}-${dd(d)}`
+  const dow = (d: number) => DOW[new Date(Date.UTC(a, m - 1, d)).getUTCDay()]
   const primeiroDoProximo = new Date(Date.UTC(a, m, 1)).toISOString().slice(0, 10)
-  const semanas: Array<[IdDaCaixa, number, number]> = [['S1', 1, 7], ['S2', 8, 14], ['S3', 15, 21], ['S4', 22, 28]]
-  if (ultimoDia >= 29) semanas.push(['S5', 29, ultimoDia])
+  const semanas = semanasCivisDoMes(a, m).map(([de, ate], i): [IdDaCaixa, number, number] => [`S${i + 1}` as IdDaCaixa, de, ate])
   const caixas: CaixaQuandoVence[] = [
     { id: 'ANTES', rotulo: `ANTES DE ${ABREV[m - 1]}`, de: null, ate: new Date(Date.UTC(a, m - 1, 0)).toISOString().slice(0, 10), n: 0, v: 0, passada: true, temHoje: false, condicional: true },
-    ...semanas.map(([id, de, ate], i): CaixaQuandoVence => ({
-      id, rotulo: id === 'S5' ? `SEM 5 · ${dd(de)} →` : `SEM ${i + 1} · ${dd(de)}–${dd(ate)}`,
+    ...semanas.map(([id, de, ate]): CaixaQuandoVence => ({
+      id, rotulo: `${dow(de)} ${dd(de)} – ${dow(ate)} ${dd(ate)}`,
       de: iso(de), ate: iso(ate), n: 0, v: 0, passada: iso(ate) < hoje, temHoje: iso(de) <= hoje && hoje <= iso(ate), condicional: false,
     })),
     { id: 'PROXIMOS', rotulo: `${MESES[m % 12]} →`, de: primeiroDoProximo, ate: null, n: 0, v: 0, passada: false, temHoje: false, condicional: false },

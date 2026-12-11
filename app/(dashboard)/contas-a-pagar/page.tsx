@@ -1281,8 +1281,8 @@ function ContasAPagarInner() {
   const naBand = { background: 'var(--flx-band-pill)', border: '1px solid var(--flx-band-pill-borda)', color: 'var(--flx-band-titulo)' }
   const triade = { conciliadas: kpis.countPagasConciliadas, noCaixa: kpis.countPagasNoCaixa, aguardando: kpis.countPagasAguardando }
   const totalEmAberto = kpis.totalVenceHoje + kpis.totalPendente + kpis.totalVencido
-  /** ⭐ o cartão/aba/caixa FILTRA e a lista abre ali — a mesma régua do cartão (o período SOBREVIVE; ver abaixo) */
-  // ⭐ v1.4 PELE ④ — "resolver →": abre o painel das VENCIDAS no radar e rola até ele (aberto)
+  /** ⭐ o cartão/aba/caixa FILTRA e a lista abre ali (o período da mesa sobrevive na lista; os cartões são soberanos, R160③) */
+  // ⭐ "ver →" do card VENCIDAS: abre o painel das VENCIDAS no radar (a casa delas) e rola até ele
   const abrirVencidas = () => {
     if (!radar || radar.vencido.n === 0) return
     setDiaAberto(diaDasVencidas(radar))
@@ -1292,7 +1292,7 @@ function ContasAPagarInner() {
     /**
      * ⚠️ O cartão recorta o que está EM ABERTO, então ele manda `status: 'TODOS'` e **mata a faixa legada** —
      * deixar as duas ligadas recortaria duas vezes (a divergência de 13/09).
-     * ⛔⛔ E **`dataDe`/`dataAte`/`mes` SOBREVIVEM**: o `kpiBaseInput` mede os cartões DENTRO do período.
+     * ⭐ R160③ — o período da mesa sobrevive no FILTRO (a lista), mas os cartões são SOBERANOS: medem o quadro inteiro.
      */
     setFilters({ ...filters, escopo: e, faixa: undefined, status: 'TODOS', vencidasOnly: false, q: '' })
     setPage(1)
@@ -1373,7 +1373,6 @@ function ContasAPagarInner() {
               ativo: filters.escopo?.startsWith('PAGA') ?? false,
               onEscolher: filtrarPagasDoMes,
             }}
-            radar={radar}
             onResolver={abrirVencidas}
           />
 

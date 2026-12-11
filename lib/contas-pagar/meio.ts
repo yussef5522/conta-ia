@@ -1,5 +1,5 @@
 /**
- * ⭐⭐⭐ R159 — O MEIO DA CONTA (10/12/2026, lei `docs/cap-referencia-v1-5.html`, emenda v1.5).
+ * ⭐⭐⭐ R159 — O MEIO DA CONTA (10/12/2026, lei `docs/cap-referencia-v1-7.html`, emenda v1.5).
  *
  * O dono: *"na hora que as notas entram… o sistema SABE ou PERGUNTA como vamos pagar — boleto, pix,
  * dinheiro, cartão — pra depois eu VER o que é cada um e FILTRAR"*.

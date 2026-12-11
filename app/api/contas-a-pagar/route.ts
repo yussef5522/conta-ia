@@ -11,7 +11,7 @@ import { handleApiError } from '@/lib/api/handle-error'
 import { contaAPagarCreateSchema } from '@/lib/validations/contas-ap-ar'
 import { createContaPendente, ContaCreateError } from '@/lib/contas-ap-ar/create'
 import {
-  buildPayableListWhere, baseDosKpisDePagas,
+  buildPayableListWhere, baseDosKpisDePagas, baseSoberanaDosCards,
   buildPayableOrderBy,
   listPayableSchema,
 } from '@/lib/contas-pagar/list-filters'
@@ -20,9 +20,7 @@ import { whereDoStatus } from '@/lib/contas-pagar/escopo'
 import { ordemDoGrupo, ordemDaColuna } from '@/lib/contas-pagar/lista-da-lei'
 import {
   ESCOPOS_EM_ABERTO,
-  rotuloDoEscopo,
-  diaDoFiltro,
-  type JanelaDeVencimento,
+  rotuloDoCard,
 } from '@/lib/contas-pagar/rotulo-do-tempo'
 import { saldoDeCaixaAgora } from '@/lib/balance/serie-de-saldo'
 import { mesCorrente } from '@/lib/periodo/mes-corrente'
@@ -110,41 +108,13 @@ export async function GET(request: NextRequest) {
       })
     }
 
-    // Sprint 5.0.3.1 (Bug #2) — KPIs respeitam dataDe/dataAte do filtro do user.
-    // Removida limpeza de dataDe/dataAte/dataField; mantém limpeza de
-    // status/vencidasOnly/q (essas mudam a semântica de cada KPI).
-    const kpiBaseInput = {
-      ...input,
-      status: undefined,
-      vencidasOnly: false,
-      q: undefined,
-      /**
-       * ⭐⭐ 21/10 — o RECORTE DE ESTADO sai da base dos números do topo, **de propósito**.
-       *
-       * ⛔ Sem isto, clicar num cartão zeraria os OUTROS (cada um mediria dentro do recorte
-       * do escolhido) e o dono perderia o mapa justamente quando entrou nele. É a mesma
-       * régua do `status`/`q`: **o cartão é o filtro, e filtro não pode apagar o painel que
-       * o oferece.** ⚠️ `escopo` já sai pela linha de baixo (`escopo: undefined`) nos KPIs
-       * que a limpam; a `faixa` legada sai aqui pelo mesmo motivo.
-       */
-      faixa: undefined,
-      // ⭐ R159 — o meio é recorte da MESA, não do mapa: os cartões seguem inteiros (a faixa COMO VAMOS PAGAR dá o por-meio)
-      meio: undefined,
-    } as typeof input
-
     /**
-     * ⭐⭐ A JANELA DE VENCIMENTO QUE O FILTRO APLICOU — e ela só existe quando o filtro de
-     * período é de `dueDate`.
-     *
-     * ⛔⛔ Com `dataField=paymentDate` (ou `date`/`competenceDate`) o período do dono **não
-     * restringe `dueDate` nenhum**: dizer *"A VENCER · 24 a 31/10"* ali seria afirmar um
-     * recorte que o `where` não aplicou. `undefined` → o rótulo volta a ser aberto
-     * (*"a partir de 24/10"*), que é o honesto.
+     * ⭐⭐⭐ R160③ — OS CARDS SÃO SOBERANOS (lei v1.7): a base dos 4 cartões é o QUADRO INTEIRO, sempre —
+     * só a empresa e o mês das pagas (`baseSoberanaDosCards`, lista BRANCA). Período/status/busca/recorte/meio/
+     * sem-categoria são da MESA. ⛔ Morre o "Bug #2" de 5.0.3.1 (cards medidos dentro do período): era ele que
+     * escrevia "A VENCER · 11 A 14/12" e acendia o ⛔ da Σ das semanas.
      */
-    const janelaDeVencimento: JanelaDeVencimento | undefined =
-      input.dataField === 'dueDate' && (input.dataDe || input.dataAte)
-        ? { de: diaDoFiltro(input.dataDe), ate: diaDoFiltro(input.dataAte) }
-        : undefined
+    const kpiBaseInput = baseSoberanaDosCards({ empresaId, mes: mesDoRecorte })
     const whereBase = buildPayableListWhere(kpiBaseInput, now)
     /**
      * ⭐⭐⭐ 26/09 — O BASE DAS PAGAS, e ele é **o coração do acerto**.
@@ -308,7 +278,7 @@ export async function GET(request: NextRequest) {
               {
                 contagem: r._count._all,
                 total: r._sum.amount ?? 0,
-                rotulo: rotuloDoEscopo(escopo, now, janelaDeVencimento),
+                rotulo: rotuloDoCard(escopo, now),
               },
             ] as const
           }),

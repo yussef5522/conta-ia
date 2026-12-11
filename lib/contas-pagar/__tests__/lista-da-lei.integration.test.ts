@@ -14,6 +14,7 @@ import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/db'
 import { diaEmBrasilia } from '@/lib/datas/relogio-de-brasilia'
 import { getSavedView } from '../saved-views'
+import { lerQuandoVence } from '../quando-vence'
 import {
   gruposDaAba, ordemDoGrupo, periodoDoAtalho, linhaDaLei, corpoDoDeclarar, contagemDasAbas, aindaTem,
   LOTE_DA_ROLAGEM, statusNoGrupo, type Grupo, type LinhaFonte,
@@ -136,6 +137,48 @@ describe('⭐⭐⭐ R96 — o filtro mora na mesa da tabela', () => {
     for (const g of ['VENCIDA', 'VENCE_HOJE', 'A_PAGAR'] as const) for (const i of (await grupo(g, { dataDe: atalho.dataDe, dataAte: atalho.dataAte })).items) pendentesNovas.add(i.id)
     expect([...pendentesNovas].sort()).toEqual(velha.items.map((i) => i.id).sort())
     expect(velha.items.map((i) => i.amount).sort((a, b) => a - b)).toEqual([13, 15, 16])
+  })
+})
+
+const iso = (d: number) => dia(d).toISOString().slice(0, 10)
+describe('⭐⭐⭐ R160③④ — os 4 cards são SOBERANOS (lei docs/cap-referencia-v1-7.html)', () => {
+  it('filtro de período/status/busca/sem-categoria/meio/recorte na mesa: os cards (número, contagem e RÓTULO) NÃO mudam', async () => {
+    const limpo = await get({ limit: '1' })
+    const sujos: Array<Record<string, string>> = [
+      { dataDe: hoje, dataAte: iso(4), dataField: 'dueDate' },
+      { status: 'PENDING', vencidasOnly: 'true' }, // (a busca `q` usa mode insensitive, só Postgres: coberta pelo teste puro da base)
+      { semCategoria: 'true', meio: 'pix' },
+      { escopo: 'A_PAGAR', dataDe: iso(1), dataAte: iso(3) },
+    ]
+    for (const f of sujos) {
+      const r = await get({ limit: '1', ...f })
+      expect(r.medidasDoTempo, JSON.stringify(f)).toEqual(limpo.medidasDoTempo)
+      expect(r.kpis, JSON.stringify(f)).toEqual(limpo.kpis)
+    }
+    // e a lista (a MESA) obedece o filtro: o período de hoje a +4 dias tem só 13 e 15
+    const mesa = await get({ dataDe: hoje, dataAte: iso(4), dataField: 'dueDate', status: 'PENDING', limit: '50' })
+    expect(mesa.items.map((i) => i.amount).sort((a, b) => a - b)).toEqual([13, 15])
+    // o rótulo é o FIXO da lei — nunca a janela do filtro
+    const m = limpo.medidasDoTempo as unknown as Record<string, { rotulo: string }>
+    expect(m.VENCIDA.rotulo).toBe('VENCIDAS')
+    expect(m.A_PAGAR.rotulo).toBe('A VENCER · a partir de amanhã')
+    expect(m.VENCE_HOJE.rotulo).toMatch(/^VENCE HOJE · [a-zá]{3} \d{2}\/\d{2}$/)
+  })
+
+  it('④ A TRAVA FECHA ao centavo: vencidas + hoje + a vencer (cards) ≡ Σ das semanas CIVIS do mês + meses seguintes (+ antes/sem data)', async () => {
+    const r = await get({ limit: '1', dataDe: hoje, dataAte: hoje })
+    const m = r.medidasDoTempo as Record<string, { contagem: number; total: number }>
+    const cards = { n: m.VENCIDA.contagem + m.VENCE_HOJE.contagem + m.A_PAGAR.contagem, v: Math.round((m.VENCIDA.total + m.VENCE_HOJE.total + m.A_PAGAR.total) * 100) / 100 }
+    const q = await lerQuandoVence(prisma, companyId, hoje)
+    expect(q.total).toEqual(cards)
+    // as caixas do mês são CIVIS: começam no dia 1 ou numa SEGUNDA, terminam num DOMINGO ou no último dia
+    const [a, mm] = hoje.split('-').map(Number)
+    const ultimo = new Date(Date.UTC(a, mm, 0)).toISOString().slice(0, 10)
+    const dow = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay()
+    for (const c of q.caixas.filter((x) => /^S\d$/.test(x.id))) {
+      expect(c.de!.endsWith('-01') || dow(c.de!) === 1, `${c.rotulo} começa`).toBe(true)
+      expect(c.ate === ultimo || dow(c.ate!) === 0, `${c.rotulo} termina`).toBe(true)
+    }
   })
 })
 

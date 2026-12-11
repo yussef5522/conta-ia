@@ -1,5 +1,5 @@
 /**
- * ⭐ R159① — o meio que vem do ARQUIVO da importação (lei `docs/cap-referencia-v1-5.html`).
+ * ⭐ R159① — o meio que vem do ARQUIVO da importação (lei `docs/cap-referencia-v1-7.html`).
  *
  * Regra DETERMINÍSTICA sobre campo DECLARADO: a coluna se acha pelo NOME do cabeçalho ("forma de pagamento",
  * "meio de pagamento", "meio"…) e a célula vira meio só quando o texto É um dos 4 (sinônimos fechados). Texto

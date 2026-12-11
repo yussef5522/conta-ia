@@ -3,8 +3,10 @@
 /**
  * ⭐⭐⭐ CONTAS A PAGAR v1.3 — "A MESA VIVA" (10/12/2026, lei `docs/cap-referencia-v1-3.html`, R152–R158).
  * ⭐⭐ v1.4 (10/12 13:52, lei `docs/cap-referencia-v1-4.html`): R153⑤ VENCIDAS na MESMA régua dos dias (a cor
- *   destaca, a altura obedece; dia de R$ 0 = "0" sem barra) · PELE ④ os 3 de aberto GRANDES com dado vivo
- *   (vencidas dentro + "resolver →", o próximo dia, o pico) · o "TAMBÉM VENCE" mora no fluxo (ponte no rodapé).
+ *   destaca, a altura obedece; dia de R$ 0 = "0" sem barra) · o "TAMBÉM VENCE" mora no fluxo (ponte no rodapé).
+ * ⭐⭐⭐ v1.7 (10/12 21:19, lei `docs/cap-referencia-v1-7.html`): R160 a semana é do CALENDÁRIO (seg → dom; morre a
+ *   rolante) e os cards são SOBERANOS (rótulo fixo, quadro inteiro) · PELE ⑤ O CARD É SÓ O NÚMERO: rótulo + número
+ *   grande + "N contas · ver →", nada mais (cada fato tem UMA casa; exceção única = a tríade do PAGAS, R156).
  *
  * As peças da tela nova, na ORDEM da emenda v1.2: os 4 cartões → O RADAR (14 dias, clique abre o dia) →
  * QUANDO VENCE (semanas do mês) → banner + VARRER → [a mesa: ListaDaLei] → POR FORNECEDOR → recorrência/folha.
@@ -17,7 +19,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Info } from '@/components/emprestimos/visual'
 import { fetchComTimeout } from '@/lib/http/fetch-com-timeout'
-import { proximoDiaComConta, picoDosProximos, type Radar, type DiaDoRadar, type ContaDoCard } from '@/lib/contas-pagar/radar'
+import type { Radar, DiaDoRadar } from '@/lib/contas-pagar/radar'
 import type { QuandoVence, CaixaQuandoVence } from '@/lib/contas-pagar/quando-vence'
 import type { LinhaDoFornecedor } from '@/lib/contas-pagar/por-fornecedor'
 import type { Varrer, LinhaDoVarrer } from '@/lib/contas-pagar/regra-do-fornecedor'
@@ -84,15 +86,13 @@ export function PilulaHoje() {
 // ─────────────────────────── os 4 cartões ───────────────────────────
 export interface PagasDoTopo { label: string; total: number; contagem: number; triade: TriadeDasPagas; ativo: boolean; onEscolher: () => void }
 
-export function CartoesDoTopo({ medidas, totalEmAberto, escopoAtivo, onEscolherEscopo, pagas, radar, onResolver }: {
+export function CartoesDoTopo({ medidas, totalEmAberto, escopoAtivo, onEscolherEscopo, pagas, onResolver }: {
   medidas: Partial<Record<EscopoEmAberto, MedidaDoTempo>>
   totalEmAberto: number
   escopoAtivo?: string
   onEscolherEscopo: (e: EscopoEmAberto | undefined) => void
   pagas: PagasDoTopo
-  /** ⭐ v1.4 — os chips dos cards são leituras do MOTOR do radar (nunca número recalculado aqui) */
-  radar: Radar | null
-  /** "resolver →" do card VENCIDAS: abre o painel das vencidas no radar */
+  /** "ver →" do card VENCIDAS: abre o painel das vencidas no radar (a casa delas) */
   onResolver: () => void
 }) {
   const m = (e: EscopoEmAberto) => medidas[e] ?? { contagem: 0, total: 0, rotulo: '' }
@@ -102,7 +102,11 @@ export function CartoesDoTopo({ medidas, totalEmAberto, escopoAtivo, onEscolherE
   const soma = venc.total + hoje.total + aVencer.total
   const fecha = Math.abs(soma - totalEmAberto) < 0.02
   const vitoria = venc.contagem === 0
-  const k = (props: { id: string; tom: 'verde' | 'amb' | 'hero' | 'ros'; kl: string; v: number; ks: ReactNode; mini?: ReactNode; big: boolean; ativo: boolean; onClick: () => void; i: number; cls?: string }) => {
+  /**
+   * ⛔ PELE ⑤ — o card é RÓTULO + NÚMERO + UMA linha. Não existe slot pra chip: o "amanhã", o "pico", a "esta
+   * semana" e as "resolvidas" moram no radar/semanas/histórico (cada fato, uma casa só).
+   */
+  const k = (props: { id: string; tom: 'verde' | 'amb' | 'hero' | 'ros'; kl: string; v: number; ks: ReactNode; big: boolean; ativo: boolean; onClick: () => void; i: number; cls?: string }) => {
     const tom = {
       verde: { background: 'var(--cap-k-verde)', border: '1px solid var(--cap-k-verde-borda)', kv: 'var(--cap-k-verde-kv)', ks: 'var(--cap-k-verde-ks)', kl: 'var(--cap-ink3)', sombra: 'var(--cap-sh)' },
       amb: { background: 'var(--cap-k-amb)', border: '1px solid var(--cap-k-amb-borda)', kv: 'var(--cap-amb)', ks: 'var(--cap-k-amb-ks)', kl: 'var(--cap-ink3)', sombra: 'var(--cap-sh)' },
@@ -110,61 +114,41 @@ export function CartoesDoTopo({ medidas, totalEmAberto, escopoAtivo, onEscolherE
       // ⭐ PELE ④ — rose VIVO com o fio no topo (o `.k.rosv` da lei)
       ros: { background: 'var(--cap-k-ros)', border: '1.5px solid var(--cap-k-ros-borda)', kv: 'var(--cap-ros)', ks: 'var(--cap-k-ros-ks)', kl: 'var(--cap-k-ros-kl)', sombra: 'inset 0 3px 0 var(--cap-k-ros-fio), var(--cap-sh)' },
     }[props.tom]
+    // ⭐ PELE ⑤④ — os cards seguem GRANDES (número 30px, hero 34px): a v1.7 tira o recheio, não o corpo
     const tamanho = props.big ? (props.tom === 'hero' ? 'text-[26px] md:text-[34px]' : 'text-[24px] md:text-[30px]') : 'text-[20px] md:text-[26px]'
     return (
       <div role="button" tabIndex={0} onClick={props.onClick} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); props.onClick() } }}
         aria-pressed={props.ativo} data-testid={props.id} data-tom={props.tom} data-big={props.big || undefined}
         className={`cap-vivo flex cursor-pointer flex-col justify-between rounded-[18px] px-[18px] py-4 text-left ${props.big ? 'min-h-[152px]' : 'min-h-[118px]'} ${props.cls ?? ''}`}
         style={{ background: tom.background, border: tom.border, boxShadow: tom.sombra, outline: props.ativo ? '3px solid var(--cap-ind)' : undefined, color: props.tom === 'hero' ? 'var(--cap-k-hero-kv)' : undefined }}>
-        <span className="text-[9.5px] font-extrabold tracking-[.08em]" style={{ color: tom.kl }}>{props.kl}</span>
+        <span className="text-[9.5px] font-extrabold tracking-[.08em]" style={{ color: tom.kl }} data-rotulo-do-card>{props.kl}</span>
         <span className={`mt-1 whitespace-nowrap font-extrabold tracking-[-.02em] ${tamanho}`} style={{ color: tom.kv }} data-valor-do-hero><Conta v={props.v} i={props.i} /></span>
-        {props.mini && <span className="mt-[6px] flex flex-wrap gap-[7px]" data-kmini>{props.mini}</span>}
-        <span className="mt-[5px] truncate text-[11px] font-bold tabular-nums" style={{ color: tom.ks }}>{props.ks}</span>
+        <span className="mt-[5px] truncate text-[11px] font-bold tabular-nums" style={{ color: tom.ks }} data-ks>{props.ks}</span>
       </div>
     )
   }
-  const chip = (hero: boolean, conteudo: ReactNode, attrs?: Record<string, string | boolean>) => (
-    <span className="max-w-full truncate rounded-full px-[9px] py-[3px] text-[10.5px] font-extrabold tabular-nums"
-      style={hero ? { background: 'var(--cap-kmini-hero)', color: 'var(--cap-kmini-hero-ink)' } : { background: 'var(--cap-kmini)', color: 'var(--cap-ink2)' }} {...attrs}>{conteudo}</span>
-  )
   const ver = <span className="font-extrabold">ver →</span>
-  const diaCurto = (d: DiaDoRadar) => d.rotulo.toLowerCase()
-  const nomeDoCard = (c: ContaDoCard) => (c.semDono ? `"${c.nome}"` : c.nome)
-  // ⭐ PELE ④ — os dados vivos (todos do motor do radar)
-  const vencidas = radar && !vitoria ? radar.vencido : null
-  const proximo = radar ? proximoDiaComConta(radar) : null
-  const pico = radar ? picoDosProximos(radar) : null
-  let ordem = 4
   return (
     <div data-cartoes-do-topo>
-      <div className="grid grid-cols-2 items-stretch gap-[10px] md:grid-cols-[1.18fr_1.14fr_1.42fr_1fr] md:gap-3">
+      <div className="grid grid-cols-2 items-stretch gap-[10px] md:grid-cols-[1fr_1.14fr_1.46fr_1fr] md:gap-3">
         {k({ id: 'cartao-escopo-VENCIDA', tom: vitoria ? 'verde' : 'ros', big: true, kl: (venc.rotulo || 'VENCIDAS').toUpperCase(), v: venc.total, i: 0,
-          // ⛔ R152 — zerada é VITÓRIA: "R$ 0,00 · 0 contas ✓", SEM chips
-          mini: vencidas && vencidas.maiores.length > 0 ? <>
-            {vencidas.maiores.map((c, j) => chip(false, <>{nomeDoCard(c)} · <Conta v={c.v} como="fmt" i={ordem++} /></>, { 'data-vencida-no-card': String(j) }))}
-            {vencidas.n >= 3 && chip(false, `+${vencidas.n - 2} contas`, { 'data-vencidas-mais': true })}
-          </> : undefined,
+          // ⛔ R152 — zerada é VITÓRIA: "R$ 0,00 · 0 contas ✓"
           ks: vitoria ? <>0 contas ✓</> : <>
-            {contas(venc.contagem)}{vencidas?.desde ? <> · desde {dow(vencidas.desde)} {vencidas.desde.slice(8, 10)}</> : null} · <button type="button" className="font-extrabold underline-offset-2 hover:underline" data-testid="vencidas-resolver" onClick={(e) => { e.stopPropagation(); onResolver() }}>resolver →</button>
+            {contas(venc.contagem)} · <button type="button" className="font-extrabold underline-offset-2 hover:underline" data-testid="vencidas-ver" onClick={(e) => { e.stopPropagation(); onResolver() }}>ver →</button>
           </>,
           ativo: escopoAtivo === 'VENCIDA', onClick: () => onEscolherEscopo(escopoAtivo === 'VENCIDA' ? undefined : 'VENCIDA') })}
         {k({ id: 'cartao-escopo-VENCE_HOJE', tom: 'amb', big: true, kl: (hoje.rotulo || 'VENCE HOJE').toUpperCase(), v: hoje.total, i: 1,
-          // "amanhã" só quando HOJE tem conta E o próximo é literalmente amanhã; senão "próxima"
-          mini: proximo ? chip(false, <>{hoje.contagem > 0 && proximo.amanha ? 'amanhã' : 'próxima'} · {diaCurto(proximo.dia)} · <Conta v={proximo.dia.v} como="fmt" i={ordem++} /></>, { 'data-proximo-dia': proximo.dia.dia }) : undefined,
           ks: <>{contas(hoje.contagem)}{hoje.contagem ? <> · {ver}</> : null}</>,
           ativo: escopoAtivo === 'VENCE_HOJE', onClick: () => onEscolherEscopo(escopoAtivo === 'VENCE_HOJE' ? undefined : 'VENCE_HOJE') })}
         {k({ id: 'cartao-escopo-A_PAGAR', tom: 'hero', big: true, cls: 'col-span-2 md:col-span-1', kl: (aVencer.rotulo || 'A VENCER').toUpperCase(), v: aVencer.total, i: 2,
-          mini: radar ? <>
-            {pico && chip(true, <>pico · {diaCurto(pico)} · <Conta v={pico.v} como="mil" i={ordem++} /></>, { 'data-pico': pico.dia })}
-            {chip(true, <>semana {radar.semana.n} · <Conta v={radar.semana.v} como="fmt" i={ordem++} /></>, { 'data-semana': true })}
-          </> : undefined,
           ks: <>{contas(aVencer.contagem)}{aVencer.contagem ? <> · {ver}</> : null}</>,
           ativo: escopoAtivo === 'A_PAGAR', onClick: () => onEscolherEscopo(escopoAtivo === 'A_PAGAR' ? undefined : 'A_PAGAR') })}
+        {/* ⭐ PELE ⑤③ — a exceção única: a tríade é a decomposição DO PRÓPRIO número (R156), não eco de outra seção */}
         {k({ id: 'cartao-pagas', tom: 'verde', big: false, cls: 'col-span-2 md:col-span-1', kl: pagas.label.toUpperCase(), v: pagas.total, i: 3,
           ks: <span data-triade>{pagas.contagem} · {textoDaTriade(pagas.triade, true)}</span>,
           ativo: pagas.ativo, onClick: pagas.onEscolher })}
       </div>
-      {/* ⛔ a trava da Σ (R152③): só aparece quando NÃO fecha */}
+      {/* ⛔ a trava da Σ (R152③ / R160④): com os cards soberanos ela só acende em defeito REAL */}
       {!fecha && (
         <div className="mt-2 text-[10.5px] font-semibold tabular-nums" style={{ color: 'var(--cap-ros)' }} data-soma-nao-fecha>
           ⛔ a Σ dos estados ({brl(soma)}) não fecha com o total em aberto ({brl(totalEmAberto)}) — me avise
@@ -193,7 +177,6 @@ export function RadarDasContas({ radar, diaAberto, onDia, onVencidas, onAlem, pa
   // (base zero). Só o ALÉM (agregado de N dias) fica fora, com teto fixo e tracejado.
   const maxDia = Math.max(0, radar.vencido.v, ...radar.dias.map((d) => d.v))
   const h = (v: number) => (v <= 0 || maxDia <= 0 ? 0 : Math.max(PISO_DA_BARRA, Math.round((v / maxDia) * ALTURA_MAX_DIA)))
-  const resto = radar.dias.slice(1, 7)
   const coluna = (key: string, opts: { rv: string; altura: number; fundo: string; borda?: string; rl: ReactNode; rn: string; titulo: string; onClick: () => void; ativo?: boolean; cor?: string; attrs?: Record<string, string | boolean | undefined> }) => (
     <button type="button" key={key} onClick={opts.onClick} title={opts.titulo} className="cap-rd flex min-w-[46px] flex-1 flex-col items-center text-center" {...opts.attrs}>
       <span className="mb-1 text-[10.5px] font-extrabold tabular-nums" style={{ color: opts.cor ?? 'var(--cap-ink)' }}>{opts.rv}</span>
@@ -211,8 +194,9 @@ export function RadarDasContas({ radar, diaAberto, onDia, onVencidas, onAlem, pa
         <span className={bl} style={{ color: 'var(--cap-ink3)' }}>O RADAR · {radar.dias.length} DIAS</span>
         <Info titulo="O radar"><p>Quanto vence em cada um dos próximos 14 dias (só contas em aberto). Clique num dia para ver as contas dele e agir ali mesmo.</p><p>As vencidas ficam na mesma régua dos dias: a altura é o valor, a listra é o destaque.</p><p>A coluna “além” soma tudo depois do 14º dia: ela é um agregado e não entra na régua de altura dos dias.</p></Info>
         <span className="flex-1" />
-        <span className="rounded-full px-[10px] py-[3px] text-[10.5px] font-extrabold tabular-nums" style={{ background: 'var(--cap-indbg)', color: 'var(--cap-ligar-ink)' }} data-legenda-semana>
-          semana {resto[0]?.rotulo.slice(0, 3).toLowerCase()}→{resto[resto.length - 1]?.rotulo.slice(0, 3).toLowerCase()} · {radar.semana.n} · {fmt(radar.semana.v)}
+        {/* ⭐ R160② — a semana CIVIL corrente (seg → dom); a janela rolante morreu na tela inteira */}
+        <span className="rounded-full px-[10px] py-[3px] text-[10.5px] font-extrabold tabular-nums" style={{ background: 'var(--cap-indbg)', color: 'var(--cap-ligar-ink)' }} data-legenda-semana={radar.semana.de}>
+          esta semana · {dow(radar.semana.de)} {radar.semana.de.slice(8, 10)} – {dow(radar.semana.ate)} {radar.semana.ate.slice(8, 10)} · {radar.semana.n} · {fmt(radar.semana.v)}
         </span>
         <span className="rounded-full px-[10px] py-[3px] text-[10.5px] font-extrabold tabular-nums" style={{ background: 'var(--cap-indbg)', color: 'var(--cap-ind)' }} data-legenda-alem>
           além {ddmm(radar.alem.de)}→ · {radar.alem.n} · {fmt(radar.alem.v)}
@@ -300,8 +284,8 @@ export function QuandoVenceCard({ q, totalEmAberto, onCaixa, ativa }: { q: Quand
   return (
     <section className={card} style={cardStyle} data-quando-vence>
       <div className="flex flex-wrap items-center gap-[10px]">
-        <span className={bl} style={{ color: 'var(--cap-ink3)' }}>QUANDO VENCE · SEMANAS DE {MESES_NOME[Number(q.mes.slice(5, 7)) - 1]}</span>
-        <Info titulo="Quando vence"><p>As contas em aberto pela semana do mês em que vencem; depois, o mês seguinte em diante. Cada caixa filtra a lista.</p><p>Por prazo a partir de hoje: {faixas}.</p></Info>
+        <span className={bl} style={{ color: 'var(--cap-ink3)' }}>QUANDO VENCE · SEMANAS DE {MESES_NOME[Number(q.mes.slice(5, 7)) - 1]} (SEG → DOM)</span>
+        <Info titulo="Quando vence"><p>As contas em aberto pela semana do calendário em que vencem (segunda a domingo); a primeira e a última semana do mês podem ser parciais. Depois, o mês seguinte em diante. Cada caixa filtra a lista.</p><p>Por prazo a partir de hoje: {faixas}.</p></Info>
         <span className="flex-1" />
         <span className={amo} style={fecha ? { background: 'var(--cap-verbg)', color: 'var(--cap-k-verde-kv)' } : { background: 'var(--cap-rosbg)', color: 'var(--cap-ros)' }} data-soma-semanas>
           Σ {fmt(q.total.v)} · {contas(q.total.n)} {fecha ? '✓' : '⛔'}

@@ -1,5 +1,5 @@
 /**
- * ⭐⭐⭐ R159 — O MEIO DA CONTA contra um banco DE VERDADE (lei `docs/cap-referencia-v1-5.html`).
+ * ⭐⭐⭐ R159 — O MEIO DA CONTA contra um banco DE VERDADE (lei `docs/cap-referencia-v1-7.html`).
  *
  * As portas de ENTRADA perguntam (avulsa · folha · recorrência · import pela porta `meioPelaRegra`); a regra de meio
  * só nasce no gesto do dono; a conta nova do fornecedor herda COM RASTRO; desfazer limpa; sugestão só com história;
