@@ -92,7 +92,8 @@ pede OK explícito, com **`pg_dump -Fc` antes E o TAMANHO do arquivo conferido**
 byte é indistinguível de dump feito*) e **contabilidade de escrita antes/depois**.
 ⛔ **MÁSCARA DE CREDENCIAL:** nunca `cat .env`, nunca ecoar credencial; comando que toca
 `DATABASE_URL` roda com `stdio` silenciado **e o `catch` não imprime a mensagem** (a exceção
-do Node/Prisma **vaza a URI com a senha**). ⛔ `saferm` no lugar de `rm` no servidor (recusa
+do Node/Prisma **vaza a URI com a senha**). ⛔ **SENHA NUNCA EM ARGUMENTO** (10/12): `psql "$U"`/`pg_dump "$U"` expõem a senha no `ps`; o padrão é
+`. scripts/pg-env.sh && psql -At -c …` (PGHOST/PGUSER/… no ambiente + PGPASSFILE 0600 apagado na saída; nada impresso). ⛔ `saferm` no lugar de `rm` no servidor (recusa
 git-tracked). ⛔ Reposição se desfaz com **`cp` de backup, nunca `git checkout`**.
 ⛔ **Sonda nunca dorme no workspace de build** — nasce fora do repo (ou sai na mesma linha de
 comando); uma sonda no raiz já derrubou um build.

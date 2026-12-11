@@ -3325,3 +3325,12 @@ Cronologia 29/04→05/06 em **`CLAUDE_HISTORY.md`** (grep); de 06/06 em diante, 
 - NF-e 2026: <https://www.nfe.fazenda.gov.br>
 - shadcn/ui: <https://ui.shadcn.com> · BrasilAPI: <https://brasilapi.com.br>
 
+
+## SENHA NUNCA EM ARGUMENTO — `scripts/pg-env.sh` (10/12/2026)
+
+O padrão antigo (`U=$(grep DATABASE_URL .env …); psql "$U"`) mascarava a SAÍDA mas punha a URI com a senha no argv do
+`psql`/`pg_dump` — legível em `ps aux`/`/proc/<pid>/cmdline` por qualquer usuário enquanto o comando roda. Agora:
+`cd /opt/conta-ia && . scripts/pg-env.sh && PGOPTIONS="-c default_transaction_read_only=on" psql -At -c "…"` (e `pg_dump -Fc -f …`
+sem URI). O script lê o `.env`, decompõe a URI via python3 pela ENTRADA PADRÃO, exporta PGHOST/PGPORT/PGUSER/PGDATABASE(/PGSSLMODE)
+e grava a senha num PGPASSFILE 0600 em /tmp, apagado no `trap EXIT`. Provado em prod (10/12, só leitura): passfile 600, 217 tabelas,
+read_only on, **0 processos psql com URI no argv**, passfile apagado na saída. Pedido do dono ("regra + padrão", 10/12).
