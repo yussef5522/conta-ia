@@ -7124,3 +7124,21 @@ só dá categoria a equipamento. Nada mudou (DRE sagrada).
 **Ficou:** baixa parcial da última no N:1 (o criador saiu na faxina de 07/12; o servidor recusa ensinando) · entrada (CREDIT)
 ±0,02 passa sem filho · regras do fornecedor vivas na Caçula = 0 (o chip "sugere" só aparece quando o dono gravar uma) ·
 a eletrosul é do DONO clicar.
+
+## 11/12/2026 (noite) — MESA v2 · R174 a mesa não foge de baixo dos dedos · lei `docs/mesa-emenda-referencia-v2.html` (PINOS 14/14)
+
+**O pente do dono (22:57, usando a mesa):** seletor nativo sem busca; ao categorizar, a linha SUMIA e virava "FEITA" no
+TOPO — subir, confirmar, descer, se achar. **Cura:** categoria na mesa = só o `CategoryCombobox` do criar-conta (teclado
+extraído pra `teclaDoCombobox`, contador "N de M") nos 5 pontos (gesto CATEGORIA · outro motivo · pílula do PEDE_CATEGORIA ·
+cartão esquerdo · edição de regra); a linha resolvida fica FEITA NO LUGAR (`linhaFeita` com rastro, consequência, ⚙ aprendi,
+APRENDER da família, desfazer da linha, "próxima ↓ · J"); `ordemQueNaoFoge` (recarga em fundo nunca reordena); J/↓↑ por
+`proximaPendente`. A faixa do topo morreu. ⚠️ A suíte não tem DOM (env `node`, sem jsdom): o comportamento mora em
+funções puras USADAS pelo componente + guards de USO; o salto real de scroll só o dono vê no navegador.
+**Provas:** suíte 15.308/0 · TS 0 · REGRA 11 (linha antiga → 1 vermelho; reordenar/rolar/faixa injetados → 4) · deploy 5/5
+(`e5e1f640`, BUILD_ID hk9wqlJ_3FvJdzk2wTJu0) · zero escrita (foto idêntica: 10.390 tx · 15 dif · 269 categorias).
+**Prod:** o filho nº 15 é a ELETROSUL (0,02 em Juros e Multas Bancárias, 22:53 BRT) — o dono estreou a porta do R171.
+**DAS em dobro (fato, sem cura):** 2 categorias "DAS Simples Nacional" na Caçula — `cmq17yau200kvrndl86h3egz2` (DEDUCOES,
+filha de "Impostos sobre Vendas", 2 tx · 2.908,72, última 30/09) e `cmq1dyh5m00cypm347xugtbob` (IMPOSTOS_SOBRE_LUCRO, raiz,
+1 tx · 173,35, 08/06); a DRE divide o DAS em 2 linhas. "Frete" também está duplicada. Decisão do dono.
+**Ficou:** `select` não-de-categoria na mesa (3 do painel do sócio, 1 do filtro de banco das conciliadas); o recategorizar
+das conciliadas segue com a busca própria; "revisar as N" abre a prévia no topo (fora do lugar da linha).
