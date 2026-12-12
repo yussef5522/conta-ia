@@ -1,5 +1,5 @@
 /**
- * ⭐⭐⭐ R173 — A CATEGORIA MORA NA MESA (11/12/2026, lei `docs/mesa-emenda-referencia-v1.html`).
+ * ⭐⭐⭐ R173 — A CATEGORIA MORA NA MESA (11/12/2026, lei `docs/mesa-emenda-referencia-v2.html`).
  *
  * ① O cartão esquerdo mostra a categoria DA LINHA: chip verde quando tem; sem ela, chip âmbar
  *    "sem categoria" + o palpite da REGRA DO FORNECEDOR (R157/R159) + o combobox de 1 clique.

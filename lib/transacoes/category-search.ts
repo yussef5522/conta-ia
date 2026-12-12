@@ -161,3 +161,32 @@ export function groupColor(dreGroup: string | null | undefined): string {
   if (!dreGroup) return DRE_GROUP_COLORS.OUTROS
   return DRE_GROUP_COLORS[dreGroup] ?? DRE_GROUP_COLORS.OUTROS
 }
+
+/**
+ * ⭐ R174 ① (11/12, lei `docs/mesa-emenda-referencia-v2.html`) — o teclado do combobox, PURO (o componente o usa).
+ * ↑↓ navegam (presos nas pontas), ↵ escolhe o focado (ou cria, quando nada casa e há quem crie), esc fecha.
+ */
+export type GestoDoTeclado =
+  | { tipo: 'FOCO'; focusIdx: number }
+  | { tipo: 'ESCOLHER'; id: string | null }
+  | { tipo: 'CRIAR' }
+  | { tipo: 'FECHAR' }
+  | null
+
+export function teclaDoCombobox(e: { key: string; focusIdx: number; linearIds: readonly string[]; podeCriar: boolean }): GestoDoTeclado {
+  if (e.key === 'ArrowDown') return { tipo: 'FOCO', focusIdx: Math.max(0, Math.min(e.linearIds.length - 1, e.focusIdx + 1)) }
+  if (e.key === 'ArrowUp') return { tipo: 'FOCO', focusIdx: Math.max(0, e.focusIdx - 1) }
+  if (e.key === 'Escape') return { tipo: 'FECHAR' }
+  if (e.key !== 'Enter') return null
+  const id = e.linearIds[e.focusIdx]
+  if (id === '__NONE__') return { tipo: 'ESCOLHER', id: null }
+  if (id?.startsWith('__SUG__')) return { tipo: 'ESCOLHER', id: id.replace('__SUG__', '') }
+  if (id) return { tipo: 'ESCOLHER', id }
+  return e.podeCriar ? { tipo: 'CRIAR' } : null
+}
+
+/** ⭐ R174 ① — o contador do combobox: "N de M" (N = o que a busca deixou; M = o catálogo) */
+export function contadorDoCombobox(achadas: number, total: number): string {
+  return `${achadas} de ${total} · ↑↓ navega · ↵ escolhe · esc fecha`
+}
+

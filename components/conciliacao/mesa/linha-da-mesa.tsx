@@ -19,6 +19,7 @@ import { podeDisparar } from '@/lib/conciliacao/categoria-antes-do-gesto'
 import { motivoPalpitado, faltaNoCasamento, categoriasDoCasamento, corpoDoCasamento } from '@/lib/conciliacao/casamento'
 import { sinalConfere, destinoDaDiferenca, nomeDaCasa, type DestinoDaDiferenca } from '@/lib/conciliacao/diferenca-financeira'
 import type { CategoriaDaLinha } from '@/lib/conciliacao/categoria-da-linha'
+import { CategoryCombobox } from '@/components/transacoes/category-combobox'
 import { secoesDaMesa, secaoDeTransferencias, type CategoriaDoMenu } from '@/lib/conciliacao/categorias-do-gesto'
 import { SELO_NAO_AFETA_DRE, SELO_NUNCA_E_VENDA, SECAO_DE_TRANSFERENCIAS } from '@/lib/cdb/detect'
 import { fetchComTimeout } from '@/lib/http/fetch-com-timeout'
@@ -238,7 +239,6 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
   const [categoria, setCategoria] = useState<string | null>(null)
   /** ⭐ v11 R127 — "informar posição inicial →" do bolso do CDB (a porta mora no sub da linha) */
   const [posicao, setPosicao] = useState<{ aberta: boolean; valor: string; data: string; erro: string | null; saldo: number | null; ocupado: boolean }>({ aberta: false, valor: '', data: new Date().toISOString().slice(0, 10), erro: null, saldo: null, ocupado: false })
-  const [buscaCat, setBuscaCat] = useState('')
   const [busca, setBusca] = useState('')
   const [marcadas, setMarcadas] = useState<string[]>([])
   const [motivo, setMotivo] = useState<MotivoDaDiferenca | null>(null)
@@ -472,16 +472,12 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
           </button>
         ))}
       </div>
-      <input value={buscaCat} onChange={(e) => setBuscaCat(e.target.value)} placeholder="buscar categoria…" data-busca-categoria
-        className="mt-2 h-8 w-full rounded-[10px] border px-3 text-[12.5px]" style={{ background: PELE.banco, borderColor: PELE.papelb, color: PELE.ink }} />
-      {buscaCat.trim() && (
-        <div className="mt-1 flex max-h-[150px] flex-wrap gap-[5px] overflow-y-auto">
-          {validas.filter((c) => c.name.toLowerCase().includes(buscaCat.toLowerCase())).map((c) => (
-            <button key={c.id} type="button" onClick={() => { setCategoria(c.id); setBuscaCat('') }} className="rounded-full px-[9px] py-[3px] text-[10.5px] font-bold"
-              style={{ background: categoria === c.id ? PELE.ok : PELE.banco, color: categoria === c.id ? ACABAMENTO.okGoTinta : PELE.ink2, boxShadow: PELE.shc }}>{c.name}</button>
-          ))}
-        </div>
-      )}
+      {/* ⭐ R174 ① (lei `docs/mesa-emenda-referencia-v2.html`) — a busca é o COMBOBOX do criar-conta (digita e filtra; ↑↓ ↵ esc) */}
+      <div className="mt-2">
+        <CategoryCombobox value={categoria} categorias={validas} suggestedCategoryId={chips[0]?.c.id ?? null} allowClear={false}
+          placeholder="buscar categoria…" dataTestId="combobox-categoria" className="h-8 w-full max-w-none justify-between rounded-[10px] border-solid"
+          onChange={(id) => setCategoria(id)} />
+      </div>
       {/* ⭐⭐ v11 R126 — A PORTA QUE FALTAVA: transferências e aplicações, SEMPRE, nas duas direções */}
       {transferencias && (
         <div className="mt-[10px]" data-secao-transferencias>
@@ -541,10 +537,11 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
       {q.perguntaDiferenca && motivo === 'OUTRO' && <input value={livre} onChange={(e) => setLivre(e.target.value)} className="mt-1 h-7 w-full rounded-[8px] px-2" style={{ background: PELE.banco, color: PELE.ink }} placeholder="o que é a diferença?" />}
       {/* ⭐ R171 ③ — OUTRO vira lançamento: a categoria é obrigatória (o DRE vê tudo) */}
       {q.perguntaDiferenca && motivo === 'OUTRO' && l.sentido === 'SAIDA' && (
-        <select value={categoriaDoOutro ?? ''} onChange={(e) => setCategoriaDoOutro(e.target.value || null)} className="mt-1 h-7 w-full rounded-[8px] px-2" style={{ background: PELE.banco, color: PELE.ink }} data-categoria-do-outro>
-          <option value="">em qual categoria lança a diferença?</option>
-          {apoio.categorias.filter((c) => c.dreGroup).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
+        <div className="mt-1" data-categoria-do-outro>
+          <CategoryCombobox value={categoriaDoOutro} categorias={apoio.categorias.filter((c) => c.dreGroup && c.isActive !== false)} allowClear={false}
+            placeholder="em qual categoria lança a diferença?" dataTestId="combobox-categoria" className="h-7 w-full max-w-none rounded-[8px] border-solid"
+            onChange={(id) => setCategoriaDoOutro(id)} />
+        </div>
       )}
       {q.porqueDoSinal && <div className="mt-1 font-bold" style={{ color: PELE.ros2 }} data-sinal-recusa>{q.porqueDoSinal}</div>}
       {cara === 'linha' && q.destino?.dre && <div className="mt-1" data-destino-financeiro><Selo t={`${fmt(q.destino.valor)} → ${rotuloDoDestino(q.destino)}${casaDoDestino(q.destino) ? ` · ${casaDoDestino(q.destino)}` : ''}`} tom="amb" /></div>}
@@ -1038,11 +1035,11 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
               )
             })()}
             {l.categoriaDaLinha.estado !== 'TEM' && (
-              <select value="" disabled={!!ocupado} data-combobox-categoria-da-linha className="h-6 max-w-[200px] rounded-[8px] px-1 text-[11px] font-bold" style={{ background: PELE.banco, color: PELE.ink }}
-                onChange={(e) => { const id = e.target.value; const c = validas.find((x) => x.id === id); if (c) onExecutar({ tipo: 'GESTO', corpo: corpoDoGesto(apoio.empresaId, l.id, 'CATEGORIA', {}, { categoryId: c.id }), rotulo: `categoria ${c.name}` }, l, categoriaAnteriorDa(l)) }}>
-                <option value="">escolher…</option>
-                {validas.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
+              <span data-combobox-categoria-da-linha>
+                <CategoryCombobox value={null} categorias={validas} allowClear={false} disabled={!!ocupado} placeholder="escolher…" dataTestId="combobox-categoria"
+                  suggestedCategoryId={l.categoriaDaLinha.estado === 'SUGERE' ? l.categoriaDaLinha.categoryId : null}
+                  onChange={(id) => { const c = validas.find((x) => x.id === id); if (c) onExecutar({ tipo: 'GESTO', corpo: corpoDoGesto(apoio.empresaId, l.id, 'CATEGORIA', {}, { categoryId: c.id }), rotulo: `categoria ${c.name}` }, l, categoriaAnteriorDa(l)) }} />
+              </span>
             )}
           </div>
         )}

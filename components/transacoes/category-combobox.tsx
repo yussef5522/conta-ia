@@ -26,6 +26,8 @@ import {
   groupCategories,
   groupColor,
   normalizeText,
+  teclaDoCombobox,
+  contadorDoCombobox,
 } from '@/lib/transacoes/category-search'
 import {
   BridgeConviteModal,
@@ -58,6 +60,8 @@ export interface CategoryComboboxProps {
   className?: string
   /** Aria label customizado. */
   ariaLabel?: string
+  /** ⭐ R174 — marca do gatilho pros guards da tela que o usa (ex.: a mesa) */
+  dataTestId?: string
   /**
    * Sprint Fluxo-Unificado-Retirada (30/06/2026) — convite pós-categorização.
    * Quando `askIfBridge=true` E o user escolhe uma categoria com
@@ -92,6 +96,7 @@ export function CategoryCombobox({
   allowClear = true,
   className,
   ariaLabel = 'Escolher categoria',
+  dataTestId,
   askIfBridge,
   bridgeContext,
   onBridgeCreated,
@@ -192,33 +197,15 @@ export function CategoryCombobox({
     }
   }
 
+  /** ⭐ R174 ① — o teclado mora numa função pura (`teclaDoCombobox`), testada sem DOM */
   function onKeyDown(e: React.KeyboardEvent) {
-    if (e.key === 'ArrowDown') {
-      e.preventDefault()
-      setFocusIdx((i) => Math.min(linearIds.length - 1, i + 1))
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault()
-      setFocusIdx((i) => Math.max(0, i - 1))
-    } else if (e.key === 'Enter') {
-      e.preventDefault()
-      const id = linearIds[focusIdx]
-      if (id === '__NONE__') {
-        pick(null)
-      } else if (id?.startsWith('__SUG__')) {
-        pick(id.replace('__SUG__', ''))
-      } else if (id) {
-        pick(id)
-      } else if (
-        onCreate &&
-        query.trim() &&
-        filtered.length === 0
-      ) {
-        handleCreate()
-      }
-    } else if (e.key === 'Escape') {
-      e.preventDefault()
-      setOpen(false)
-    }
+    const g = teclaDoCombobox({ key: e.key, focusIdx, linearIds, podeCriar: !!onCreate && !!query.trim() && filtered.length === 0 })
+    if (!g) return
+    e.preventDefault()
+    if (g.tipo === 'FOCO') setFocusIdx(g.focusIdx)
+    else if (g.tipo === 'ESCOLHER') void pick(g.id)
+    else if (g.tipo === 'CRIAR') void handleCreate()
+    else setOpen(false)
   }
 
   const showCreate =
@@ -237,6 +224,7 @@ export function CategoryCombobox({
           role="combobox"
           aria-label={ariaLabel}
           aria-expanded={open}
+          data-testid={dataTestId}
           disabled={disabled || saving}
           className={cn(
             'h-7 px-2 py-0 text-xs gap-1.5 bg-transparent border-dashed border-transparent hover:border-border hover:bg-muted/40 max-w-[280px] min-w-[140px] justify-between font-normal',
@@ -403,6 +391,10 @@ export function CategoryCombobox({
               </button>
             </div>
           )}
+        </div>
+        {/* ⭐ R174 ① — o contador "N de M" e os atalhos, sempre à vista */}
+        <div className="border-t px-3 py-1 text-[10.5px] text-muted-foreground tabular-nums" data-contador-combobox>
+          {contadorDoCombobox(filtered.length, categorias.length)}
         </div>
       </PopoverContent>
     </Popover>

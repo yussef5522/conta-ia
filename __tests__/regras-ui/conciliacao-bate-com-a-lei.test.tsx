@@ -442,7 +442,8 @@ describe('a mesa no USO (sem comentário)', () => {
     expect(MESA).not.toContain('WithdrawalPanel')
     expect(MESA).not.toContain('data-ponte-do-socio')
     expect(MESA).toContain('out.splice(posicaoDoSocio(ls.map((l) => l.id), ponte.linha.id, ponte.antesDe), 0, linhaDoSocio)')
-    expect(MESA).toContain('{comSocio(fila, (l, i) => linha(l, i))}')
+    // ⭐ R174 ② (lei `docs/mesa-emenda-referencia-v2.html`) — a lista desenha o que está NA TELA (vivas + FEITAS no lugar), o sócio segue no lugar da linha
+    expect(MESA).toContain('{comSocio(naTela.filter((x) => !(ponte && x.l.id === ponte.linha.id)).map((x) => x.l), (l) => {')
     expect(MESA).toContain('{ponte && linhaDoSocio}{linha(atualTurbo, turboI, true)}')
     const SOCIO = ler('components/conciliacao/mesa/socio-na-mesa.tsx')
     expect(SOCIO).toContain("fetchComTimeout<{ erro?: string }>('/api/pontes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpoDaRetirada(empresaId, linhaId, e))")
@@ -533,7 +534,9 @@ describe('⭐⭐ v5 — R112 ESCOLHEU, ESCOLHIDO + R113 a categoria no casamento
     expect(v).toContain('DAR NOME — a conta veio da nota sem categoria:')
     expect([...h.matchAll(/data-chip-categoria="[^"]+"[^>]*>([^<]+)<\/button>/g)].map((m) => m[1]))
       .toEqual(['MP Alimentos · frequente deste credor', 'MP Bebidas', 'Despesa fixa'])
-    expect(h).toContain('placeholder="buscar categoria…"')
+    // ⭐ R174 ① (lei `docs/mesa-emenda-referencia-v2.html`) — "buscar categoria…" segue À VISTA, agora no gatilho do COMBOBOX (o nativo/campo solto morreu)
+    expect(h).toContain('buscar categoria…')
+    expect(h).toContain('data-testid="combobox-categoria"')
     // a ORDEM da coluna: cartão → soma → quadro → DAR NOME
     const ordem = ['data-cartao-unico', 'data-soma-casamento', 'data-porque', 'data-destino-financeiro', 'data-dar-nome'].map((k) => h.indexOf(k))
     expect(ordem).toEqual([...ordem].sort((a, b) => a - b))

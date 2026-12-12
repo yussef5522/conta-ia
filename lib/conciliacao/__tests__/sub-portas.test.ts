@@ -53,7 +53,7 @@ describe('⭐ R88 — sub-portas da mesa', () => {
     expect(linha).toMatch(/quadroDaDiferenca\(\{ caminho: 'busca-manual'/)
     // ⭐ v8 R119 — o quadro segue decidindo a conta única, agora dentro da trava ÚNICA da busca (que também exige o nome)
     expect(linha).toContain('if (!buscaPodeGravar({ marcadas, valorDe: (id) => apoio.abertas.find((a) => a.id === id)?.valor ?? 0, valorDaLinha: valor, quadro: qm, nomeDe })) return null')
-    // ⭐ R172 ① (11/12, `docs/mesa-emenda-referencia-v1.html`) — o quadro vale pro N:1 também (mede a SOMA), e o rótulo conta as contas
+    // ⭐ R172 ① (11/12, `docs/mesa-emenda-referencia-v2.html`) — o quadro vale pro N:1 também (mede a SOMA), e o rótulo conta as contas
     expect(linha).toMatch(/if \(qm\) return g\(acao, \{ contaIds: marcadas \}, `casada com \$\{marcadas\.length\} conta[^`]*`, \{ diferenca: qm\.escolhas\.diferenca/)
     expect(sem('lib/conciliacao/pilula-da-categoria.ts')).toContain('const fecha = e.quadro ? e.quadro.respondido : somaFecha(e.marcadas.map(e.valorDe), e.valorDaLinha).fecha')
   })

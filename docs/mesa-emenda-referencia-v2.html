@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
-<title>MESA DE CONCILIAÇÃO (juros e categoria) — emenda v1 APROVADA</title>
+<title>MESA DE CONCILIAÇÃO (juros e categoria) — emenda v2 APROVADA</title>
 <!--
 ═══════════════════════════════════════════════════════════════════
 EMENDA DA MESA — A DIFERENÇA TEM PORTA E A CATEGORIA MORA À ESQUERDA
@@ -80,6 +80,38 @@ R173 — A CATEGORIA MORA NA MESA (lado esquerdo).
     Se a DRE as perderia, NADA muda neste sprint (DRE é sagrada):
     o fato vai pro relatório e a decisão nomeada fica pro dono.
 EMENDA v1 APROVADA pelo dono em 11/12/2026 22:17 ("ok vamos fazer") — pente sem ressalvas: R171 + R172 + R173 valem como lei.
+
+═══ EMENDA v2 — A MESA NÃO FOGE DE BAIXO DOS DEDOS (R174) ═══
+Pente do dono USANDO a mesa em prod (11/12 22:57, prints):
+(a) o seletor de categoria é um <select> nativo antigo — ele quer
+    digitar e ver as categorias filtrarem pelas letras;
+(b) ao escolher categoria, a linha SOME da frente dele: vira
+    "FEITA ✓" lá no TOPO da tela, o OK de conciliar fica lá em
+    cima, e ele embaixo — a cada categoria é subir, confirmar,
+    descer e se achar de novo. "Nenhum sistema gigante faz isso."
+R174 — A MESA NÃO FOGE DE BAIXO DOS DEDOS.
+  ① O seletor de categoria da mesa é o COMBOBOX COM BUSCA (o
+    padrão que JÁ existe no criar-conta e no VARRER): digitou,
+    filtrou pelas letras (no começo e no MEIO das palavras),
+    setas + enter escolhem, sugeridas/recentes no topo. O
+    <select> nativo morre na mesa inteira.
+  ② A linha vira FEITA ✓ NO LUGAR onde está: pinta verde ali,
+    com categoria, rastro e desfazer NA PRÓPRIA LINHA. NADA
+    re-ordena e NADA sobe pro topo enquanto se trabalha — a faixa
+    "FEITA" do topo morre (informação não se duplica; a linha já
+    conta a história). Reordenar, só em novo load ou filtro
+    explícito do usuário.
+  ③ O scroll fica onde está: ZERO salto de tela em qualquer
+    gesto (categoria · responder · casar · conciliar).
+  ④ O OK/conciliar mora NA LINHA — nunca subir pra confirmar o
+    que se fez embaixo.
+  ⑤ Trabalho em série: terminou a linha → "próxima ↓" (tecla J
+    ou ↓) leva à próxima pendente ABAIXO. Zerar a caixa vira
+    esteira, não caça ao tesouro.
+  ⑥ Nota de fato pro sprint conferir: o seletor nativo mostrou
+    "DAS Simples Nacional" DUAS vezes — se for categoria
+    duplicada no catálogo, relatar (não curar sem decisão).
+v2 APROVADA pelo dono em 11/12/2026 23:01 ("ok vamos fazer") — R174 vale como lei.
 ═══════════════════════════════════════════════════════════════════
 -->
 <style>
@@ -169,6 +201,43 @@ body{background:var(--bg);color:var(--ink);padding:26px;max-width:1500px;margin:
   <span class="pill p-gry num">já existem 14 filhos de juros em prod · 413,86 — o mecanismo é provado</span>
 </div>
 
+<div class="secl" style="margin-top:22px">O COMBOBOX COM BUSCA + A LINHA QUE NÃO FOGE (R174)</div>
+<div style="display:grid;grid-template-columns:1fr 1.2fr;gap:14px">
+  <div class="card num" style="margin:0">
+    <div style="font-size:10.5px;letter-spacing:.1em;font-weight:800;color:var(--ink3)">ESCOLHER CATEGORIA · digita e acha (①)</div>
+    <div style="border:1.5px solid var(--ind);border-radius:11px;padding:8px 12px;margin-top:8px;display:flex;gap:8px;align-items:center;font-size:13px;font-weight:800">
+      <span style="color:var(--ink3)">⌕</span><span>del</span><span style="width:2px;height:16px;background:var(--ind)"></span>
+    </div>
+    <div style="border:1px solid var(--line);border-radius:11px;margin-top:6px;overflow:hidden;font-size:12.5px;font-weight:800">
+      <div style="padding:8px 12px;background:var(--indbg);display:flex;justify-content:space-between"><span>EMBALAGENS - <b style="color:var(--ind)">Del</b>IVERY</span><span style="color:var(--ink3)">↵</span></div>
+      <div style="padding:8px 12px;border-top:1px solid var(--line)"><span>ENTREGADOR <b style="color:var(--ind)">DEL</b>IVERY</span></div>
+      <div style="padding:7px 12px;border-top:1px solid var(--line);color:var(--ink3);font-size:10.5px">2 de 46 · ↑↓ navega · ↵ escolhe · esc fecha</div>
+    </div>
+    <div style="margin-top:8px;font-size:10.5px;font-weight:800;color:var(--ink3)">o mesmo combobox do criar-conta e do VARRER · o seletor antigo morre na mesa inteira</div>
+  </div>
+  <div class="card num" style="margin:0">
+    <div style="font-size:10.5px;letter-spacing:.1em;font-weight:800;color:var(--ink3)">A LINHA FICA ONDE ESTÁ (② ③ ④ ⑤)</div>
+    <div style="border:1.5px solid #BFE8D4;background:var(--verbg);border-radius:11px;padding:10px 12px;margin-top:8px">
+      <div style="display:flex;gap:8px;align-items:center;font-size:11px;font-weight:800">
+        <span class="pill" style="background:var(--ver);color:#fff">FEITA ✓</span>
+        <span class="pill" style="background:#fff;color:var(--ink2)">BANRISUL · 11/12</span>
+        <span style="flex:1"></span>
+        <span class="pill p-ver">categoria ENERGIA ELÉTRICA · rastro ✓</span>
+        <span class="pill" style="background:#fff;color:var(--ink2)">desfazer · U</span>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:14px;font-weight:900">
+        <span>Pagamento Boleto</span><span style="color:var(--ros)">− R$ 79,62</span>
+        <span style="flex:1"></span>
+        <span class="btn" style="background:var(--ver);color:#fff;padding:7px 12px">OK · conciliar ↵</span>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <span class="pill p-gry">nada re-ordena e o scroll não pula — reordenar só em novo load/filtro</span>
+      <span class="pill p-ind">próxima pendente ↓ · tecla J</span>
+    </div>
+  </div>
+</div>
+
 <script>
 const P=[];const ok=(n,c)=>P.push((c?'✓ ':'✗ FALHOU ')+n);
 const cent=v=>Math.round(v*100);
@@ -213,6 +282,18 @@ ok('P10 o sentinela conta SÓ linha real do banco: hoje 0 ✓; as 466 cruas são
  && DOSSIE.semCategoria.decomposicaoReconferirNoSprint===true);
 ok('P11 as 192 ESTOQUE_NF (320.749,32 · 30 fornecedores): VERIFICAR a régua da DRE e declarar — a DRE NÃO muda neste sprint; furo vira decisão nomeada do dono',
  DOSSIE.estoqueNF.n===192 && cent(DOSSIE.estoqueNF.soma)===32074932 && R173.estoqueNFVerificar.includes('NÃO muda'));
+const R174={comboboxComBusca:'padrão criar-conta/VARRER: filtra no começo e no MEIO; setas+enter; sugeridas no topo; select nativo morre na mesa inteira',
+ linhaFeitaNoLugar:'pinta verde ALI, com categoria, rastro e desfazer na própria linha; a faixa FEITA do topo morre; reordenar só em novo load/filtro',
+ zeroSaltoDeScroll:true,okMoraNaLinha:'conciliar na linha — nunca subir pra confirmar',
+ proximaPendente:'botão próxima ↓ + tecla J/↓ leva à próxima pendente ABAIXO',
+ dasSimplesDuplicadaConferir:true};
+ok('P12 R174 ① combobox com busca na mesa: digita e filtra pelas letras (começo e meio), mesmo padrão do criar-conta/VARRER; o select nativo morre',
+ R174.comboboxComBusca.includes('MEIO') && R174.comboboxComBusca.includes('morre'));
+ok('P13 R174 ②③ a linha vira FEITA no LUGAR (rastro e desfazer nela); a faixa do topo morre (não se duplica); zero salto de scroll; reordenar só em load/filtro do usuário',
+ R174.linhaFeitaNoLugar.includes('ALI') && R174.linhaFeitaNoLugar.includes('morre') && R174.zeroSaltoDeScroll);
+ok('P14 R174 ④⑤ o OK/conciliar mora NA linha e o fluxo em série existe (próxima ↓ · J) — zerar a caixa vira esteira; e o sprint confere a DAS Simples Nacional em dobro no catálogo',
+ R174.okMoraNaLinha.includes('linha') && R174.proximaPendente.includes('ABAIXO') && R174.dasSimplesDuplicadaConferir);
+
 const falhas=P.filter(p=>p.startsWith('✗'));
 P.forEach(p=>console.log(p));
 console.log(falhas.length?('FALHARAM '+falhas.length):('PINOS OK — '+P.length+'/'+P.length));

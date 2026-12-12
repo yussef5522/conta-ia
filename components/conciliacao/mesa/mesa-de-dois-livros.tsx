@@ -9,13 +9,14 @@
  * ⛔ R87: os gestos saem pelas MESMAS portas do botão velho (`/api/conciliacao/resolver`,
  * `/conciliation/apply-active-transfers`, `/transferencias/[g]/unpair`, `/fluxo-caixa/fila`).
  */
+import { CategoryCombobox } from '@/components/transacoes/category-combobox'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { fetchComTimeout } from '@/lib/http/fetch-com-timeout'
 import { PELE, ACABAMENTO, VIDA, CONCILIADAS, PREVIA } from '@/lib/conciliacao/pele-da-mesa'
 import { criarFilaSerial, podarSaidas, type FilaSerial } from '@/lib/conciliacao/fila-de-gestos'
 import { CHIPS_DE_DIRECAO, contarDirecoes, naDirecao, type Direcao } from '@/lib/conciliacao/filtro-de-direcao'
 import { VistaDasConciliadas } from './vista-das-conciliadas'
-import { textoDeBusca, fmt, fmtR, turboProximo, tempoRestante, acaoDaTecla, progressoDaCaixa, alvoDaBarra } from '@/lib/conciliacao/regua-da-mesa'
+import { textoDeBusca, fmt, fmtR, turboProximo, tempoRestante, acaoDaTecla, progressoDaCaixa, alvoDaBarra, ordemQueNaoFoge, proximaPendente } from '@/lib/conciliacao/regua-da-mesa'
 import type { CategoriaDoMenu } from '@/lib/conciliacao/categorias-do-gesto'
 import type { ExtrasDaMesa } from '@/lib/conciliacao/mesa-extras'
 import type { FaturaPraQuitar } from '@/lib/credit-card-pj/faturas-pra-quitar'
@@ -52,6 +53,14 @@ async function postar<T = Record<string, unknown>>(url: string, corpo: unknown):
   }
   return r.data
 }
+
+/**
+ * ⭐ R174 ⑤ (lei `docs/mesa-emenda-referencia-v2.html`) — os atalhos documentados (o ⓘ da mesa). O J é a esteira;
+ * ↓ ↑ andam só pelas pendentes.
+ */
+export const ATALHOS_DA_MESA: readonly (readonly [string, string])[] = [
+  ['↓ ↑', 'navegar (pendentes)'], ['J', 'próxima pendente ↓'], ['⏎', 'OK'], ['1–9', 'trocar resposta'], ['U', 'desfazer'], ['/', 'buscar'], ['L', 'lote'], ['⚡T', 'turbo'],
+]
 
 export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, onVista }: {
   empresaId: string; nomeDoDono: string; abrir?: string | null
@@ -92,6 +101,14 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
   // ⭐ v7 R117 — os grupos da conta garantida que o dono mandou tratar um a um
   const [separados, setSeparados] = useState<ReadonlySet<string>>(new Set())
   const [feitos, setFeitos] = useState<Feito[]>([])
+  /**
+   * ⭐⭐⭐ R174 ② (lei `docs/mesa-emenda-referencia-v2.html`) — A LINHA FEITA FICA NO LUGAR: o retrato dela no
+   * instante do gesto (a recarga já não a traz, ela foi pro arquivo) — pintada verde, com rastro e desfazer ali.
+   */
+  const [feitasNoLugar, setFeitasNoLugar] = useState<ReadonlyMap<string, LinhaDaCaixaDTO>>(new Map())
+  const marcarFeita = useCallback((ls: LinhaDaCaixaDTO[]) => setFeitasNoLugar((m) => new Map([...m, ...ls.map((l) => [l.id, l] as [string, LinhaDaCaixaDTO])])), [])
+  /** ⭐ R174 ② — a ordem da tela: só um load novo ou um filtro do DONO reordena (`ordemQueNaoFoge`) */
+  const ordemRef = useRef<{ chave: string; ids: string[] } | null>(null)
   /** ⭐ R88 — a retirada que o servidor abriu (PONTE_PJ_PF): o painel do sócio abre NA MESA, igual à tela antiga */
   const [ponte, setPonte] = useState<{ linha: LinhaDaCaixaDTO; titulo: string; ondeReabrir: string; tipo: 'PRO_LABORE' | 'DISTRIBUICAO' | null; antesDe: string | null } | null>(null)
   /** ⭐ v4 R101 — a fila de agora (o painel do sócio abre no LUGAR da linha, mesmo depois dela sair da caixa) */
@@ -187,6 +204,23 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
   const contagemDaDirecao = useMemo(() => contarDirecoes(filaDaBusca), [filaDaBusca])
   const fila = useMemo(() => naDirecao(filaDaBusca, direcao), [filaDaBusca, direcao])
   filaRef.current = fila
+  /**
+   * ⭐⭐⭐ R174 ② — O QUE A TELA DESENHA: a fila viva + as FEITAS no lugar delas, numa ordem que só o DONO muda
+   * (load novo · busca · chip de direção). A recarga em fundo NUNCA reordena (`ordemQueNaoFoge`, puro e testado).
+   */
+  const chaveDoFiltro = `${busca.trim()}|${direcao}`
+  const naTela = useMemo(() => {
+    const anterior = ordemRef.current && ordemRef.current.chave === chaveDoFiltro ? ordemRef.current.ids : null
+    const ids = ordemQueNaoFoge({ anterior, vivas: fila.map((l) => l.id), feitas: new Set(feitasNoLugar.keys()) })
+    ordemRef.current = { chave: chaveDoFiltro, ids }
+    const vivas = new Map(fila.map((l) => [l.id, l]))
+    return ids.flatMap((id) => {
+      const f = feitasNoLugar.get(id)
+      if (f) return [{ l: f, feita: true }]
+      const v = vivas.get(id)
+      return v ? [{ l: v, feita: false }] : []
+    })
+  }, [fila, feitasNoLugar, chaveDoFiltro])
   // ⭐ R122/R123 — o que o L leva pra PRÉVIA: os prontos (caso PALPITE) + a família (que só entra por aqui, nunca sozinha)
   const prontos = useMemo(() => todas.filter((l) => (l.caso?.tipo === 'PALPITE' || daFamiliaNoLote(l.palpite)) && !parDaLinha.has(l.id)), [todas, parDaLinha])
   const desconhecidos = useMemo(() => new Set(extras?.desconhecidos ?? []), [extras])
@@ -212,10 +246,12 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
     if (timerDaRecarga.current) clearTimeout(timerDaRecarga.current)
     timerDaRecarga.current = setTimeout(() => { timerDaRecarga.current = null; void carregar() }, 600)
   }, [carregar])
-  const sairDaTela = useCallback((ids: string[]) => {
+  /** ⭐ R174 ② — sair da CAIXA não é sumir da TELA: a linha do gesto (`feita`) fica FEITA no lugar */
+  const sairDaTela = useCallback((ids: string[], feita?: LinhaDaCaixaDTO) => {
     const t = Date.now()
     setSaidas((m) => new Map([...m, ...ids.map((id) => [id, t] as [string, number])]))
-  }, [])
+    if (feita) marcarFeita([feita])
+  }, [marcarFeita])
 
   // ── O GESTO ──
   const executarAgora = useCallback(async (e: Execucao, l: LinhaDaCaixaDTO, categoriaAnterior: string | null) => {
@@ -240,23 +276,23 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
           desfazer = null
         }
         // ⭐⭐ R128 ② — quem diz se saiu é a ESTAÇÃO relida no servidor; ficou → a linha diz por quê (nunca some calada)
-        else if (r.saiuDaCaixa) sairDaTela([l.id])
+        else if (r.saiuDaCaixa) sairDaTela([l.id], l)
         else setErros((x) => ({ ...x, [l.id]: `gravou ✓ — mas a linha fica: ${r.porQueFica ?? 'ela ainda pede uma resposta'}` }))
       } else if (e.tipo === 'PAR') {
         await postar(`/api/empresas/${empresaId}/conciliation/apply-active-transfers`, { pairs: [{ debitId: e.debitoId, creditId: e.creditoId, confidence: e.confianca }] })
         desfazer = { tipo: 'PAR', groupId: `tx_${e.debitoId}_${e.creditoId}` }
-        sairDaTela([e.debitoId, e.creditoId])
+        sairDaTela([e.debitoId, e.creditoId], l)
       } else if (e.tipo === 'PEDACOS') {
         // ⭐⭐ v7 R117 — os pedaços do dia num gesto só: a MESMA rota do detalhe do contrato (registro idêntico, R87).
         // O "U" desfaz pela porta da mesa, que devolve os pedaços do mesmo dia JUNTOS (o gesto inteiro).
         await postar(`/api/empresas/${empresaId}/emprestimos/${e.loanId}/parcelas/${e.installmentNumber}`, { transactionIds: e.transactionIds })
         desfazer = { tipo: 'GESTO', txId: e.transactionIds[0], categoriaAnterior: null }
-        sairDaTela(e.transactionIds)
+        sairDaTela(e.transactionIds, l)
       } else {
         // ⭐ R70 — as MESMAS portas da fila do fluxo (cadastrar a conta + "é transferência minha")
         if (e.conta) await postar('/api/contas-bancarias', { empresaId, name: e.conta.nome.trim(), bankName: e.conta.banco.trim(), accountType: 'CHECKING', balance: 0 })
         await postar(`/api/empresas/${empresaId}/fluxo-caixa/fila`, { acao: 'TRANSFERENCIA_MINHA', txIds: [e.txId] })
-        sairDaTela([e.txId])
+        sairDaTela([e.txId], l)
       }
       // ⭐⭐ R120 — o gesto ENSINA: UMA resposta com categoria e a regra nasce (pagador declarado, ou a
       // chave da descrição — nunca o valor). Falhar aqui não desfaz o gesto: a linha já foi gravada.
@@ -294,8 +330,8 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
     return filaDeGestos.current!.ate()
   }, [executarAgora])
 
-  const desfazerUltimo = useCallback(async () => {
-    const f = feitos.find((x) => x.desfazer)
+  /** ⭐ R174 ② — o desfazer mora NA LINHA FEITA (o dela); o U desfaz o último, como sempre */
+  const desfazerFeito = useCallback(async (f: Feito | undefined) => {
     if (!f?.desfazer) return
     ocupar(f.linhaId)
     try {
@@ -305,11 +341,14 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
       setFeitasNaSessao((n) => Math.max(0, n - 1))
       // ⭐ R128 ④ — a linha desfeita VOLTA: sai do registro de saídas antes da recarga
       setSaidas((m) => { const n = new Map(m); n.delete(f.linhaId); if (f.desfazer?.tipo === 'PAR') for (const id of f.desfazer.groupId.replace(/^tx_/, '').split('_')) n.delete(id); return n })
+      // ⭐ R174 ② — a linha desfeita volta a ser PENDENTE no MESMO lugar (a ordem não mexe)
+      setFeitasNoLugar((m) => { const n = new Map(m); n.delete(f.linhaId); return n })
       await carregar()
     } catch (err) {
       setErros((x) => ({ ...x, [f.linhaId]: err instanceof Error ? err.message : 'Não consegui desfazer.' }))
     } finally { soltar(f.linhaId) }
-  }, [feitos, empresaId, carregar, ocupar, soltar])
+  }, [empresaId, carregar, ocupar, soltar])
+  const desfazerUltimo = useCallback(() => desfazerFeito(feitos.find((x) => x.desfazer)), [feitos, desfazerFeito])
 
   /** ⭐ 3.5 — cada tipo pela SUA porta: transferência pelo unpair, o resto pela mesa com o `esperado` */
   const desfazerArquivada = useCallback(async (a: NonNullable<ExtrasDaMesa['arquivadas'][number]>) => {
@@ -347,6 +386,8 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
       setLote(`✓ ${r.confirmadas} confirmada${r.confirmadas === 1 ? '' : 's'}${r.puladas ? ` · ${r.puladas} já tinham saído` : ''}${r.erros.length ? ` · ${r.erros.length} pediram tua mão` : ''}`)
       setFeitasNaSessao((n) => n + r.confirmadas)
       for (const x of r.erros) setErros((e) => ({ ...e, [x.txId]: x.erro }))
+      // ⭐ R174 ② — o lote também não faz a linha fugir: as confirmadas ficam FEITAS no lugar (as que pediram a mão seguem pendentes)
+      { const pediram = new Set(r.erros.map((x) => x.txId)); marcarFeita(ids.filter((id) => !pediram.has(id)).map((id) => linhasPorId.get(id)).filter((l): l is LinhaDaCaixaDTO => !!l)) }
       setPrevia(null)
       setFeitos((xs) => xs.map((x, i) => (i === 0 ? { ...x, aprendeu: null } : x)))
       await carregar()
@@ -358,7 +399,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
   const aprenderFamilia = useCallback(async (f: NonNullable<Feito['familia']>) => {
     try {
       const r = await postar<{ familia: { regraId: string } }>('/api/conciliacao/regra-familia', { empresaId, txId: f.txId, categoryId: f.categoryId })
-      setFeitos((xs) => xs.map((x, i) => (i === 0 ? { ...x, familia: null, aprendeu: null, rotulo: `${x.rotulo} · ⚙ família aprendida` } : x)))
+      setFeitos((xs) => xs.map((x) => (x.linhaId === f.txId ? { ...x, familia: null, aprendeu: null, rotulo: `${x.rotulo} · ⚙ família aprendida` } : x)))
       await carregar()
       setLote(null)
       setPrevia({ filtro: r.familia.regraId })
@@ -366,7 +407,15 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
   }, [empresaId, carregar])
 
   // ── R78 — o teclado ──
-  const linhaAtual = modo === 'turbo' ? fila[turboI] : fila[ativa]
+  const linhaAtual = modo === 'turbo' ? fila[turboI] : (naTela[ativa] && !naTela[ativa].feita ? naTela[ativa].l : undefined)
+  /** ⭐⭐ R174 ⑤ — a esteira: a próxima PENDENTE abaixo (em ciclo) — o J, o "próxima ↓" da linha FEITA */
+  const irParaProxima = useCallback((de: number) => {
+    const k = proximaPendente(naTela, de, 1, true)
+    if (k < 0) return
+    setAtiva(k)
+    // ⚠️ é o DONO pedindo pra ir até ela — o único rolar da mesa, e só até ela aparecer ('nearest')
+    requestAnimationFrame(() => document.querySelector(`[data-linha-mesa="${naTela[k].l.id}"]`)?.scrollIntoView({ block: 'nearest' }))
+  }, [naTela])
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
       if (vista) return // ⭐ R114 — na vista, o teclado é dela (Esc volta pra mesa)
@@ -381,7 +430,9 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
       if (!a) return
       if (a === 'mesa') { if (digitando) (alvo as HTMLElement).blur(); else if (voltarDoCasamento) voltarDoCasamento.click(); else setModo('mesa'); return }
       ev.preventDefault()
-      if (a === 'navegar' && modo === 'mesa') setAtiva((i) => Math.max(0, Math.min(fila.length - 1, i + (ev.key === 'ArrowDown' ? 1 : -1))))
+      // ⭐ R174 ⑤ — ↓↑ andam só pelas PENDENTES (a FEITA não pede nada); o J anda em ciclo
+      if (a === 'navegar' && modo === 'mesa') { const k = proximaPendente(naTela, ativa, ev.key === 'ArrowDown' ? 1 : -1, false); if (k >= 0) setAtiva(k) }
+      else if (a === 'proxima' && modo === 'mesa') irParaProxima(ativa)
       else if (a === 'ok' && linhaAtual) (document.querySelector(`[data-linha-mesa="${linhaAtual.id}"] [data-ok-botao]`) as HTMLButtonElement | null)?.click()
       else if (a === 'pular' && modo === 'turbo') setTurboI((i) => { const k = turboProximo(fila.map(() => ({ ok: false })), i); return k < 0 ? i : k })
       else if (a === 'desfazer') void desfazerUltimo()
@@ -403,14 +454,14 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [vista, modo, fila, linhaAtual, desfazerUltimo, abrirPrevia, previa, parDaLinha, desconhecidos])
+  }, [vista, modo, fila, naTela, ativa, irParaProxima, linhaAtual, desfazerUltimo, abrirPrevia, previa, parDaLinha, desconhecidos])
 
   useEffect(() => { if (turboI >= fila.length) setTurboI(Math.max(0, fila.length - 1)) }, [fila.length, turboI])
   useEffect(() => {
-    if (!abrir || !fila.length) return
-    const i = fila.findIndex((l) => l.id === abrir)
+    if (!abrir || !naTela.length) return
+    const i = naTela.findIndex((x) => x.l.id === abrir)
     if (i >= 0) { setAtiva(i); document.querySelector(`[data-linha-mesa="${abrir}"]`)?.scrollIntoView({ block: 'center' }) }
-  }, [abrir, fila])
+  }, [abrir, naTela])
 
   if (erroDeCarga) return <div className="rounded-[26px] p-6" style={{ background: ACABAMENTO.fundoDaMesa, color: PELE.tinta }}>{erroDeCarga} <button type="button" onClick={() => void carregar()} className="ml-2 underline">tentar de novo</button></div>
   if (!caixa) return <div className="rounded-[26px] p-6 text-[13px]" style={{ background: ACABAMENTO.fundoDaMesa, color: PELE.tinta2 }}>carregando a mesa…</div>
@@ -421,7 +472,6 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
   const minutos = tempoRestante(fila.length, ritmo?.porMinuto ?? 0)
   const regras = extras?.regras ?? []
   const ativas = regras.filter((r) => r.ativa)
-  const ultimo = feitos[0]
 
   const linha = (l: LinhaDaCaixaDTO, i: number, palco = false) => grupoDaCabeca.get(l.id) ? (
     <LinhaDaContaGarantida key={l.id} g={grupoDaCabeca.get(l.id)!} apoio={apoio} ativa={!palco && modo === 'mesa' && i === ativa} ocupado={ocupados.has(l.id)} erro={erros[l.id] || null}
@@ -455,8 +505,8 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
         <div className="flex items-baseline gap-3"><div className="min-w-0 font-extrabold tracking-[-.01em]" style={{ fontSize: VIDA.px.alvo }}>{ponte.titulo}</div>
           <div className="ml-auto whitespace-nowrap font-extrabold tabular-nums" style={{ fontSize: VIDA.px.dinheiro }}>R$ {fmt(Math.abs(ponte.linha.valor))}</div></div>
         <SocioNaMesa empresaId={empresaId} linhaId={ponte.linha.id} tipoInicial={ponte.tipo}
-          onConfirmado={(rotulo) => { setFeitos((f) => [{ linhaId: ponte.linha.id, rotulo, quem: nomeDoDono, hora: hora(), desfazer: null, aprendeu: null, consequencia: null }, ...f].slice(0, 20)); setPonte(null); void carregar() }}
-          onPular={() => { setFeitos((f) => [{ linhaId: ponte.linha.id, rotulo: 'retirada gravada · ponte pendente em Retiradas', quem: nomeDoDono, hora: hora(), desfazer: null, aprendeu: null, consequencia: ponte.ondeReabrir }, ...f].slice(0, 20)); setPonte(null) }} />
+          onConfirmado={(rotulo) => { setFeitos((f) => [{ linhaId: ponte.linha.id, rotulo, quem: nomeDoDono, hora: hora(), desfazer: null, aprendeu: null, consequencia: null }, ...f].slice(0, 20)); marcarFeita([ponte.linha]); setPonte(null); void carregar() }}
+          onPular={() => { setFeitos((f) => [{ linhaId: ponte.linha.id, rotulo: 'retirada gravada · ponte pendente em Retiradas', quem: nomeDoDono, hora: hora(), desfazer: null, aprendeu: null, consequencia: ponte.ondeReabrir }, ...f].slice(0, 20)); marcarFeita([ponte.linha]); setPonte(null) }} />
       </div>
     </div>
   )
@@ -467,28 +517,66 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
     return out
   }
 
-  const faixa = ultimo && (
-    <div className="mb-3 flex flex-wrap items-center gap-[10px] rounded-[10px] px-[14px] py-[8px] text-[12px] font-bold" style={{ background: ACABAMENTO.faixaFundo, border: ACABAMENTO.faixaBorda, color: ACABAMENTO.faixaTinta }} data-faixa>
-      <EtiquetaDeModo modo="FEITA" /> {ultimo.rotulo} <span className="text-[10.5px] font-normal" style={{ color: PELE.tinta3 }}>· por {ultimo.quem} · {ultimo.hora} · rastro ✓</span>
-      {ultimo.consequencia && <span className="text-[11px]" style={{ color: PELE.tinta }}>{ultimo.consequencia}</span>}
-      {ultimo.aprendeu && (() => {
-        const n = prontos.filter((l) => l.palpite && chaveDoGrupo(l.palpite) === ultimo.aprendeu!.regraId).length
-        return (
-          <span className="flex flex-wrap items-center gap-[10px]" data-aprendi>
-            <Selo t="⚙ aprendi" tom="rox" />
-            {n > 0 && <>
-              <span className="tabular-nums font-extrabold" style={{ color: PREVIA.faixa.parecidas }} data-parecidas>{n} parecida{n === 1 ? '' : 's'} na caixa</span>
-              <button type="button" onClick={() => abrirPrevia(ultimo.aprendeu!.regraId)} className="rounded-[9px] px-2 py-[5px] text-[11px] font-extrabold"
-                style={{ border: `1px solid ${PREVIA.faixa.revisarBorda}`, color: PREVIA.faixa.parecidas }} data-revisar-parecidas>revisar as {n}</button>
-              <button type="button" onClick={() => setFeitos((xs) => xs.map((x, i) => (i === 0 ? { ...x, aprendeu: null } : x)))} className="text-[11.5px] font-extrabold"
-                style={{ color: PREVIA.faixa.parecidas }} data-agora-nao>agora não</button>
-            </>}
-          </span>
-        )
-      })()}
-      {ultimo.desfazer && <button type="button" onClick={() => void desfazerUltimo()} className="ml-auto underline" data-desfazer>desfazer · U</button>}
-    </div>
-  )
+  /**
+   * ⭐⭐⭐ R174 ②④⑤ (lei `docs/mesa-emenda-referencia-v2.html`) — A LINHA FEITA, NO LUGAR DELA.
+   * ⛔ A faixa "FEITA ✓" do TOPO morreu: o dono trabalhava embaixo e a resposta aparecia lá em cima. Tudo o
+   * que ela dizia mora AQUI agora — o que foi feito, por quem, rastro ✓, a consequência, o "⚙ aprendi"
+   * (parecidas · revisar · agora não), o APRENDER da família, o desfazer DESTA linha e a próxima ↓ (J).
+   */
+  const linhaFeita = (l: LinhaDaCaixaDTO, i: number) => {
+    const f = feitos.find((x) => x.linhaId === l.id)
+    const n = f?.aprendeu ? prontos.filter((x) => x.palpite && chaveDoGrupo(x.palpite) === f.aprendeu!.regraId).length : 0
+    const fam = f?.familia && !previa ? f.familia : null
+    const c = fam ? contagemDaFamilia(todas.map((x) => ({ conta: x.conta, sentido: x.sentido, descricao: x.descricao, pagador: x.contraparte, propriaEmpresa: x.palpite?.alvo.propriaEmpresa === true })), fam) : null
+    const doFeito = (mudar: Partial<Feito>) => setFeitos((xs) => xs.map((x) => (x === f ? { ...x, ...mudar } : x)))
+    return (
+      <div key={l.id} className="grid grid-cols-1 items-stretch gap-[14px] min-[1100px]:grid-cols-[1fr_92px_1fr]" data-linha-mesa={l.id} data-feita-no-lugar
+        onClick={() => setAtiva(i)} style={modo === 'mesa' && i === ativa ? { outline: `2px solid ${PELE.ok}`, outlineOffset: 4, borderRadius: 18 } : undefined}>
+        <LadoDoBanco l={l} />
+        <div className="hidden min-[1100px]:block" />
+        <div className="min-w-0 rounded-[16px] border px-4 py-[13px] text-[12.5px]" style={{ background: ACABAMENTO.ev.bg, borderColor: PELE.ok, boxShadow: VIDA.cartaoSombra, color: PELE.ink }} data-lado="sistema">
+          <div className="flex flex-wrap items-center gap-2">
+            <EtiquetaDeModo modo="FEITA" />
+            <b style={{ color: ACABAMENTO.ev.cor }}>{f?.rotulo ?? 'resolvida'}</b>
+            <span className="text-[10.5px]" style={{ color: PELE.ink2 }} data-rastro-da-feita>{f ? `por ${f.quem} · ${f.hora} · ` : ''}rastro ✓</span>
+          </div>
+          {f?.consequencia && <div className="mt-1 text-[11.5px]" data-consequencia>{f.consequencia}</div>}
+          {f?.aprendeu && (
+            <div className="mt-2 flex flex-wrap items-center gap-[10px]" data-aprendi>
+              <Selo t="⚙ aprendi" tom="rox" />
+              {n > 0 && <>
+                <span className="tabular-nums font-extrabold" style={{ color: PREVIA.faixa.parecidas }} data-parecidas>{n} parecida{n === 1 ? '' : 's'} na caixa</span>
+                <button type="button" onClick={(e) => { e.stopPropagation(); abrirPrevia(f.aprendeu!.regraId) }} className="rounded-[9px] px-2 py-[5px] text-[11px] font-extrabold"
+                  style={{ border: `1px solid ${PREVIA.faixa.revisarBorda}`, color: PREVIA.faixa.parecidas }} data-revisar-parecidas>revisar as {n}</button>
+                <button type="button" onClick={(e) => { e.stopPropagation(); doFeito({ aprendeu: null }) }} className="text-[11.5px] font-extrabold"
+                  style={{ color: PREVIA.faixa.parecidas }} data-agora-nao>agora não</button>
+              </>}
+            </div>
+          )}
+          {/* ⭐⭐ R123 — APRENDER em DOIS NÍVEIS, agora na linha que ensinou: só o pagador · a família (sempre pelo lote) */}
+          {fam && c && (
+            <div className="mt-2" data-aprender>
+              <b className="text-[11px] tracking-[.08em]" style={{ color: PELE.ink2 }}>APRENDER ⌄</b>
+              <Opcao texto={`só ${fam.pagador || 'este pagador'}`} valor="1 pagador" dados={{ 'data-aprender-pagador': 'true' }}
+                onClick={() => { doFeito({ familia: null }); if (n > 0) abrirPrevia(f!.aprendeu!.regraId) }} />
+              <Opcao texto={`${nomeDaFamilia(fam.prefixo, fam.sentido, fam.conta)} → ${fam.categoria}`} extra={<SeloCurto t="SEMPRE PELO LOTE" tom="ng" />}
+                valor={`${c.naCaixa} na caixa · ${c.pagadores} pagador${c.pagadores === 1 ? '' : 'es'}`} dados={{ 'data-aprender-familia': 'true' }}
+                onClick={() => void aprenderFamilia(fam)} />
+            </div>
+          )}
+          {erros[l.id] && <div className="mt-1 text-[11.5px] font-semibold" style={{ color: PELE.ros2 }}>{erros[l.id]}</div>}
+          <div className="mt-[10px] flex flex-wrap items-center gap-3 font-extrabold">
+            {f?.desfazer && (
+              <button type="button" disabled={ocupados.has(l.id)} onClick={(e) => { e.stopPropagation(); void desfazerFeito(f) }} className="underline disabled:opacity-50" data-desfazer data-desfazer-da-linha={l.id}>
+                {ocupados.has(l.id) ? 'desfazendo…' : f === feitos.find((x) => x.desfazer) ? 'desfazer · U' : 'desfazer'}
+              </button>
+            )}
+            <button type="button" onClick={(e) => { e.stopPropagation(); irParaProxima(i) }} className="ml-auto rounded-[10px] px-3 py-[5px]" style={{ background: PELE.ok, color: ACABAMENTO.okGoTinta }} data-proxima>próxima pendente ↓ · J</button>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   const topo = (
     <div className="mb-2 flex flex-wrap items-center gap-4">
@@ -578,25 +666,6 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
             )
           })}
         </div>
-        {faixa}
-        {/* ⭐⭐ R123 — APRENDER em DOIS NÍVEIS: só o pagador (a v9) · a família (sempre pelo lote) */}
-        {ultimo?.familia && !previa && (() => {
-          const f = ultimo.familia
-          const c = contagemDaFamilia(todas.map((l) => ({ conta: l.conta, sentido: l.sentido, descricao: l.descricao, pagador: l.contraparte, propriaEmpresa: l.palpite?.alvo.propriaEmpresa === true })), f)
-          const nPagador = ultimo.aprendeu ? prontos.filter((l) => l.palpite && chaveDoGrupo(l.palpite) === ultimo.aprendeu!.regraId).length : 0
-          return (
-            <div className="mb-[14px]" data-aprender style={{ background: PREVIA.caixa.fundo, borderRadius: PREVIA.caixa.raio, padding: `${PREVIA.caixa.padY}px ${PREVIA.caixa.padX}px`, boxShadow: PREVIA.caixa.sombra }}>
-              <div className="flex items-baseline gap-3 px-1 pb-3" style={{ borderBottom: PREVIA.cabeca.borda }}>
-                <b style={{ fontSize: PREVIA.cabeca.px, letterSpacing: '.8px', color: PREVIA.cabeca.tinta }}>APRENDER ⌄</b>
-              </div>
-              <Opcao texto={`só ${f.pagador || 'este pagador'}`} valor="1 pagador" dados={{ 'data-aprender-pagador': 'true' }}
-                onClick={() => { setFeitos((xs) => xs.map((x, i) => (i === 0 ? { ...x, familia: null } : x))); if (nPagador > 0) abrirPrevia(ultimo.aprendeu!.regraId) }} />
-              <Opcao texto={`${nomeDaFamilia(f.prefixo, f.sentido, f.conta)} → ${f.categoria}`} extra={<SeloCurto t="SEMPRE PELO LOTE" tom="ng" />}
-                valor={`${c.naCaixa} na caixa · ${c.pagadores} pagador${c.pagadores === 1 ? '' : 'es'}`} dados={{ 'data-aprender-familia': 'true' }}
-                onClick={() => void aprenderFamilia(f)} />
-            </div>
-          )
-        })()}
         {/* ⭐⭐ R122 — a prévia do L: o lote se revisa ANTES de gravar (Esc / "não" fecham sem gravar nada) */}
         {previa && gruposDaVez.length > 0 && (
           <PreviaDoLote key={previa.filtro ?? 'todas'} grupos={gruposDaVez} ocupado={loteOcupado}
@@ -609,7 +678,8 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
               <span className="font-extrabold tracking-[.14em]" style={{ fontSize: VIDA.px.livros, color: ACABAMENTO.branco }}>O SISTEMA RESPONDE</span>
             </div>
             <div className="flex flex-col gap-3" data-linhas-da-mesa>
-              {comSocio(fila, (l, i) => linha(l, i))}
+              {/* ⭐⭐ R174 ② — vivas e FEITAS na ordem que não foge; a FEITA tem o seu cartão verde, no lugar */}
+              {comSocio(naTela.filter((x) => !(ponte && x.l.id === ponte.linha.id)).map((x) => x.l), (l) => { const i = naTela.findIndex((x) => x.l.id === l.id); return naTela[i]?.feita ? linhaFeita(l, i) : linha(l, i) })}
               {fila.length === 0 && <div className="py-8 text-center text-[14px] font-bold" style={{ color: ACABAMENTO.faixaTinta }}>{fila.length === 0 && filaDaBusca.length > 0 ? `nenhuma ${direcao === 'ENTRADAS' ? 'entrada' : 'saída'} aqui — ${filaDaBusca.length} ${filaDaBusca.length === 1 ? 'linha espera' : 'linhas esperam'} em «todas»` : busca ? `nada na caixa bate com «${busca}»` : '✓ caixa zerada — nada esperando decisão'}</div>}
             </div>
           </>
@@ -655,7 +725,8 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
           {regrasAbertas && <PainelDeRegras empresaId={empresaId} regras={regras} categorias={apoioBase.categorias} onMudou={() => void carregar()} />}
         </div>
         <div className="mt-3 flex flex-wrap justify-center gap-4" style={{ fontSize: VIDA.px.teclas, color: PELE.tinta2 }} data-teclas>
-          {[['↓ ↑', 'navegar'], ['⏎', 'OK'], ['1–9', 'trocar resposta'], ['U', 'desfazer'], ['/', 'buscar'], ['L', 'lote'], ['⚡T', 'turbo']].map(([k, t]) => (
+          <span className="font-extrabold" data-atalhos-info>ⓘ atalhos</span>
+          {ATALHOS_DA_MESA.map(([k, t]) => (
             <span key={k}><b className="rounded-[6px] border px-2 py-[2px]" style={{ fontSize: VIDA.px.tecla, background: VIDA.tecla.fundo, borderColor: VIDA.tecla.borda, color: VIDA.tecla.tinta }}>{k}</b> {t}</span>
           ))}
         </div>
@@ -687,9 +758,9 @@ function PainelDeRegras({ empresaId, regras, categorias, onMudou }: { empresaId:
             <code className="text-[11.5px]" style={{ color: PELE.tinta }}>{r.rotulo ?? (r.tipoMatch === 'CONTA_DESCRICAO' ? r.padrao.split('|')[1] ?? r.padrao : r.padrao)}</code>
             <span className="text-[10.5px]" style={{ color: PELE.tinta3 }} data-regra-tipo={r.tipoMatch}>{r.tipoMatch === TIPO_FAMILIA ? `${ETIQUETA_DA_FAMILIA} · pegou ${r.vezes} pelo lote` : `${r.tipoMatch.toLowerCase()} · ${r.vezes}×`}</span>
             <span>→ {editando === r.id ? (
-              <select autoFocus defaultValue={r.categoryId ?? ''} onChange={(e) => void trocarCategoria(r.id, e.target.value)} className="rounded px-1 text-[12px]" style={{ background: PELE.banco, color: PELE.ink }}>
-                {categorias.filter((c) => c.isActive !== false).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
+              // ⭐ R174 ① (lei `docs/mesa-emenda-referencia-v2.html`) — o combobox com busca, nunca o nativo
+              <CategoryCombobox value={r.categoryId ?? null} categorias={categorias.filter((c) => c.isActive !== false)} allowClear={false} dataTestId="combobox-categoria"
+                className="h-6 rounded border-solid" onChange={(id) => { if (id) void trocarCategoria(r.id, id) }} />
             ) : <b style={{ color: ACABAMENTO.branco }}>{r.categoria ?? '(sem categoria)'}</b>}</span>
             <span className="ml-auto flex gap-3 text-[11.5px] font-bold" style={{ color: ACABAMENTO.btnTurboTinta }}>
               {r.tipoMatch !== 'CONTA_DESCRICAO' && r.tipoMatch !== TIPO_FAMILIA && <button type="button" onClick={() => setEditando(editando === r.id ? null : r.id)}>editar</button>}

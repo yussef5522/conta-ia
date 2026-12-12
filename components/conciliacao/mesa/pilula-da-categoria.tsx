@@ -9,7 +9,8 @@
  * ⛔ Escolher um chip grava pela porta de sempre (`onEscolher` → `/api/conciliacao/dar-nome` →
  * `darNomeAsContas`, R85) — a pílula é uma CARA da porta, nunca uma segunda gravação.
  */
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useMemo, type CSSProperties, type ReactNode } from 'react'
+import { CategoryCombobox } from '@/components/transacoes/category-combobox'
 import { PELE, ACABAMENTO, PILULA } from '@/lib/conciliacao/pele-da-mesa'
 import { fmt } from '@/lib/conciliacao/regua-da-mesa'
 import { chipsDaPilula, estadoDaPilula, TEXTO_DAR_NOME, TEXTO_BUSCAR_CATEGORIA } from '@/lib/conciliacao/pilula-da-categoria'
@@ -38,11 +39,8 @@ export function ChipsDaPilula({ conta, validas, frequentesDoTipo, onEscolher, oc
   conta: ContaDaPilula; validas: CategoriaDoMenu[]; frequentesDoTipo: string[]
   onEscolher: (categoryId: string) => void; ocupado?: boolean; erro?: string | null
 }) {
-  const [buscando, setBuscando] = useState(false)
-  const [q, setQ] = useState('')
   const chips = useMemo(() => chipsDaPilula(validas, conta.catsDoCredor ?? [], frequentesDoTipo, conta.categoriaId ?? null),
     [validas, conta.catsDoCredor, frequentesDoTipo, conta.categoriaId])
-  const achadas = q.trim() ? validas.filter((c) => c.id !== conta.categoriaId && c.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 8) : []
   const chip = (on: boolean): CSSProperties => ({
     fontSize: PILULA.px.chip, padding: `${PILULA.px.chipY}px ${PILULA.px.chipX}px`,
     ...(on ? { background: PILULA.chipOn.fundo, color: PILULA.chipOn.tinta, border: '1px solid transparent', boxShadow: PILULA.chipOn.sombra }
@@ -55,22 +53,11 @@ export function ChipsDaPilula({ conta, validas, frequentesDoTipo, onEscolher, oc
           <button key={cat.id} type="button" disabled={ocupado} onClick={() => onEscolher(cat.id)} className="rounded-full font-extrabold disabled:opacity-60"
             style={chip(i === 0)} data-chip-categoria={cat.id}>{rotulo}</button>
         ))}
-        <button type="button" onClick={() => setBuscando(!buscando)} className="rounded-full font-extrabold" style={chip(false)} data-buscar-categoria>{TEXTO_BUSCAR_CATEGORIA}</button>
+        {/* ⭐ R174 ① (lei `docs/mesa-emenda-referencia-v2.html`) — "buscar categoria…" é o COMBOBOX com busca (o do criar-conta) */}
+        <CategoryCombobox value={null} categorias={validas.filter((c) => c.id !== conta.categoriaId)} allowClear={false} disabled={ocupado}
+          placeholder={TEXTO_BUSCAR_CATEGORIA} dataTestId="combobox-categoria" className="rounded-full border-solid font-extrabold"
+          onChange={(id) => { if (id) onEscolher(id) }} />
       </div>
-      {buscando && (
-        <div className="mt-[6px]">
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={TEXTO_BUSCAR_CATEGORIA} data-busca-categoria
-            className="h-7 w-full rounded-[10px] border px-3 text-[12px]" style={{ background: PELE.banco, borderColor: PELE.papelb, color: PELE.ink }} />
-          {achadas.length > 0 && (
-            <div className="mt-[6px] flex flex-wrap" style={{ gap: PILULA.px.gap }}>
-              {achadas.map((c) => (
-                <button key={c.id} type="button" disabled={ocupado} onClick={() => { onEscolher(c.id); setQ(''); setBuscando(false) }}
-                  className="rounded-full font-bold disabled:opacity-60" style={chip(false)} data-chip-categoria={c.id}>{c.name}</button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
       {erro && <div className="mt-1 text-[11px]" style={{ color: ACABAMENTO.evRos.cor }} data-erro-pilula>{erro}</div>}
     </div>
   )

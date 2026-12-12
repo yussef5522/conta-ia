@@ -309,7 +309,7 @@ export async function reconcileTransactions(
   let lancarDaPorta: { diferenca: number; motivo: MotivoDaDiferenca | null } | null = input.lancarNoGrupo ?? null
   if (!input.force && !input.allowMultiReconcile) {
     /**
-     * ⭐⭐⭐ R171 ① (11/12, `docs/mesa-emenda-referencia-v1.html`) — A RÉGUA É UMA: a da TELA.
+     * ⭐⭐⭐ R171 ① (11/12, `docs/mesa-emenda-referencia-v2.html`) — A RÉGUA É UMA: a da TELA.
      * ⛔ Antes: `AMOUNT_EQ_TOLERANCE = 0.01` aqui, `FECHA_AO_CENTAVO = 0.02` na tela — a eletrosul
      * (40,02 × 40,00) aparecia "✓ fecha" e o servidor recusava sem porta. Agora a porta é UMA
      * (`portaDaDiferenca`): ±0,02 passa e lança sozinho; acima, só nomeada, com sinal e teto.

@@ -73,6 +73,8 @@ export function seloDoPorque(texto: string, max = 60): string {
 /** ⭐ R78 — o teclado (S pula só no turbo) */
 export const TECLAS: Readonly<Record<string, string>> = {
   Enter: 'ok', s: 'pular', u: 'desfazer', '/': 'buscar', l: 'lote', t: 'turbo',
+  // ⭐ R174 ⑤ (lei `docs/mesa-emenda-referencia-v2.html`) — a esteira: J leva à próxima pendente ABAIXO
+  j: 'proxima',
   ArrowDown: 'navegar', ArrowUp: 'navegar', Escape: 'mesa',
   '1': 'trocar', '2': 'trocar', '3': 'trocar', '4': 'trocar', '5': 'trocar', '6': 'trocar', '7': 'trocar', '8': 'trocar', '9': 'trocar',
 }
@@ -236,3 +238,35 @@ export function opcoesDoDesconhecido(sentido: 'SAIDA' | 'ENTRADA'): string[] {
 }
 /** "Δ −13,43" — o chip da diferença (linha − conta) */
 export const textoDoDelta = (d: number) => `Δ ${d < 0 ? '−' : '+'}${fmt(Math.abs(d))}`
+
+/**
+ * ⭐⭐⭐ R174 ② (11/12, lei `docs/mesa-emenda-referencia-v2.html`) — A LINHA NÃO FOGE DE BAIXO DOS DEDOS.
+ *
+ * ⛔ Antes: a linha resolvida SAÍA da lista (`sairDaTela`), a faixa "FEITA" aparecia no TOPO e a recarga em
+ * fundo podia reordenar — o dono, embaixo, perdia o lugar a cada categoria ("nenhum sistema gigante faz isso").
+ * ⭐ Agora a ordem na tela é ESTÁVEL: a recarga em fundo nunca reordena; quem resolveu fica NO LUGAR (FEITA);
+ * linha nova entra no FIM. Reordenar só em load novo ou troca de filtro pelo dono (`anterior = null`).
+ */
+export function ordemQueNaoFoge(e: { anterior: readonly string[] | null; vivas: readonly string[]; feitas: ReadonlySet<string> }): string[] {
+  if (!e.anterior) return [...e.vivas]
+  const vivas = new Set(e.vivas)
+  const fica = e.anterior.filter((id) => vivas.has(id) || e.feitas.has(id))
+  const ja = new Set(fica)
+  return [...fica, ...e.vivas.filter((id) => !ja.has(id))]
+}
+
+/**
+ * ⭐⭐ R174 ⑤ — a esteira: a próxima PENDENTE abaixo de `de` (FEITA não conta). `circular` volta à primeira
+ * pendente do topo quando acaba (o J e o "próxima ↓"); sem ele, para na última (o ↓). −1 = nenhuma pendente.
+ */
+export function proximaPendente(itens: readonly { feita: boolean }[], de: number, sentido: 1 | -1 = 1, circular = true): number {
+  const n = itens.length
+  for (let k = 1; k <= n; k++) {
+    const i = de + k * sentido
+    if (!circular && (i < 0 || i >= n)) return -1
+    const j = ((i % n) + n) % n
+    if (!itens[j].feita) return j
+  }
+  return -1
+}
+

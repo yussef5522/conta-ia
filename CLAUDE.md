@@ -158,9 +158,10 @@ meio por `lib/vendas/meio.ts`). Caso e fichados: `sprints-historico.md` (08/12).
 reprocessa; partição só por `partesDoPdv`); trava parcial da chave COMPLETA em `venda_diaria` (MANUAL fora); conferência = `conferirAoCentavo`
 (lote do banco, taxa de `taxas_do_contrato`, nunca inventada); recompute só com `CERCA_DA_VENDA` + R67 + C61; Despesa = `computeDreResult`.
 
-**MESA EMENDA v1 (R171–R173, 11/12)** — lei `docs/mesa-emenda-referencia-v1.html`. Diferença banco×conta tem UMA porta
+**MESA EMENDA v2 (R171–R174, 11/12)** — lei `docs/mesa-emenda-referencia-v2.html`. Diferença banco×conta tem UMA porta
 (`portaDaDiferenca`, 1:1 E N:1): ±0,02 fecha e lança o filho sozinho; acima, só nomeada; TODO motivo vira lançamento em casa FIXA
-(`categoriaDaCasa`, nunca regex). Chip da linha + sentinela: `lib/conciliacao/categoria-da-linha.ts`; trava de categoria = `contasSemCategoria`.
+(`categoriaDaCasa`, nunca regex). Chip da linha + sentinela: `categoria-da-linha.ts`; trava de categoria = `contasSemCategoria`.
+R174: categoria na mesa = SÓ o `CategoryCombobox` (⛔ `<select>`); a linha resolvida fica FEITA NO LUGAR (`ordemQueNaoFoge`; ⛔ faixa no topo, re-sort, salto de scroll); J = próxima pendente.
 
 **SUÍTE ESTÁVEL (10/12)** — vermelho = DEFEITO, sempre. ⛔ teste de data usa relógio INJETADO (`vi.setSystemTime`/o `agora` da porta),
 fixo e no PASSADO, nunca o relógio real; runner em `TZ=America/Sao_Paulo`; prova de bomba: `RELOGIO_DA_SUITE=<ISO> npx vitest run`.
