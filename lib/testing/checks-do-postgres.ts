@@ -56,3 +56,44 @@ export async function instalarChecksNoSqlite(db: Executor, checks = checksDeList
   }
   return n
 }
+
+/**
+ * ⭐⭐ R166 ⑤ (12/12/2026) — os ÍNDICES ÚNICOS PARCIAIS das migrations também no banco de teste.
+ *
+ * ⛔ A MESMA classe de verde falso das CHECKs: `CREATE UNIQUE INDEX … WHERE …` vive só no SQL (o Prisma
+ * não expressa índice parcial), então a suíte gravaria a duplicata que prod recusa. A sintaxe destes
+ * índices (aspas duplas, `<>`, `IS NULL`) é a mesma no SQLite — entra VERBATIM, com `IF NOT EXISTS`.
+ */
+export interface IndiceUnicoParcial { nome: string; tabela: string; sql: string }
+
+export function indicesUnicosParciaisDasMigrations(dir = join(process.cwd(), 'prisma/migrations')): IndiceUnicoParcial[] {
+  const vivos = new Map<string, IndiceUnicoParcial>()
+  const pastas = readdirSync(dir).filter((p) => existsSync(join(dir, p, 'migration.sql'))).sort()
+  for (const p of pastas) {
+    const sql = semComentario(readFileSync(join(dir, p, 'migration.sql'), 'utf8'))
+    for (const instrucao of sql.split(';')) {
+      for (const d of instrucao.matchAll(/DROP INDEX(?: IF EXISTS)?\s+"([A-Za-z0-9_]+)"/g)) vivos.delete(d[1])
+      const m = instrucao.match(/CREATE UNIQUE INDEX\s+"([A-Za-z0-9_]+)"\s+ON\s+"([A-Za-z0-9_]+)"\s*\(([^)]*)\)\s*WHERE\s+([\s\S]+)$/)
+      if (!m) continue
+      const [, nome, tabela, colunas, onde] = m
+      vivos.set(nome, { nome, tabela, sql: `CREATE UNIQUE INDEX IF NOT EXISTS "${nome}" ON "${tabela}" (${colunas.trim()}) WHERE ${onde.trim()}` })
+    }
+  }
+  return [...vivos.values()].sort((a, b) => a.nome.localeCompare(b.nome))
+}
+
+export async function instalarIndicesParciaisNoSqlite(db: Executor, indices = indicesUnicosParciaisDasMigrations()): Promise<number> {
+  const tabelas = new Set((await db.$queryRawUnsafe<{ name: string }[]>(`SELECT name FROM sqlite_master WHERE type='table'`)).map((t) => t.name))
+  let n = 0
+  for (const i of indices) {
+    if (!tabelas.has(i.tabela)) continue
+    try {
+      await db.$executeRawUnsafe(i.sql)
+    } catch {
+      // ⛔ não engole: o banco de teste tem duplicata da chave — o verde seria falso
+      throw new Error(`o banco de teste tem linhas que violam "${i.nome}" (${i.tabela}) — limpe o resíduo antes de rodar a suíte`)
+    }
+    n++
+  }
+  return n
+}

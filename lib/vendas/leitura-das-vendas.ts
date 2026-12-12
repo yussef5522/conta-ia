@@ -3,7 +3,8 @@
  *
  * "Quanto vendi por dia" sai DAQUI para a tela de Vendas, a Mesa e a margem ("Vendeu"). Tudo
  * vem da `VendaDiaria`:
- *   - origem PDV      → o VENDIDO do dia (quando existe, manda);
+ *   - origem PDV      → o VENDIDO do dia (quando existe, manda); ⭐ R166: o dia com PDV no estoque e
+ *                       sem linha gravada é EXIBIDO pelo PDV também (mesma partição — `partesDoPdv`);
  *   - origem EXTRATO_INFERIDO → o vendido do dia SEM PDV (o `~`) e, sempre, o RECEBIDO;
  *   - origem MANUAL   → venda lançada à mão: soma no vendido do dia.
  * O `stock_venda_*` entra só pelo que a VendaDiaria não guarda: unidades e "o dia tem import"
@@ -17,7 +18,8 @@ import { whereCruzaOMes } from './janela-mes'
 import { montarDias, vendidoDoPeriodo, type DiaDeVenda, type EntradaDoExtrato } from './dia-a-dia'
 import { totaisDoPdvPorDia } from '@/lib/stock/vendas/total-do-pdv'
 import { whereFluxoCaixa } from '@/lib/fluxo-caixa/motor'
-import { ORIGEM_EXTRATO, ORIGEM_MANUAL, ORIGEM_PDV } from './venda-do-pdv'
+import { ORIGEM_EXTRATO, ORIGEM_MANUAL, ORIGEM_PDV, partesDoPdv, pesosDaSuitPorDia } from './venda-do-pdv'
+import type { Meio } from './meio'
 
 const DIA_MS = 86_400_000
 const dia = (d: Date) => d.toISOString().slice(0, 10)
@@ -49,7 +51,7 @@ export async function lerDiasDeVenda(
   hoje: string,
 ): Promise<LeituraDasVendas> {
   const ateEx = new Date(dt(ate).getTime() + DIA_MS)
-  const [primeira, linhas, pdvStock, importsDaEmpresa] = await Promise.all([
+  const [primeira, linhas, pdvStock, importsDaEmpresa, pesosSuit] = await Promise.all([
     db.regraRecebimento.findFirst({ where: { companyId }, orderBy: { vigenteDe: 'asc' }, select: { vigenteDe: true } }),
     db.vendaDiaria.findMany({
       where: { companyId, ...whereCruzaOMes(dt(de), ateEx) },
@@ -58,8 +60,9 @@ export async function lerDiasDeVenda(
     }),
     totaisDoPdvPorDia(companyId, dt(de), ateEx, db),
     db.stockVendaImport.count({ where: { companyId } }),
+    pesosDaSuitPorDia(db, companyId, de, ate),
   ])
-  return montarLeitura(linhas, pdvStock, primeira ? dia(primeira.vigenteDe) : null, de, ate, hoje, importsDaEmpresa > 0)
+  return montarLeitura(linhas, pdvStock, primeira ? dia(primeira.vigenteDe) : null, de, ate, hoje, importsDaEmpresa > 0, pesosSuit)
 }
 
 /** PURA — separa as origens e monta os dias (testável sem banco) */
@@ -72,6 +75,8 @@ export function montarLeitura(
   hoje: string,
   /** a empresa tem PDV (algum import, em qualquer data)? sem PDV, nenhum dia "pede import" */
   empresaTemPdv = true,
+  /** R166 — os pesos por meio da Suit nos dias que ELA entregou (`pesosDaSuitPorDia`); ausente = OUTRO */
+  pesosSuit: ReadonlyMap<string, ReadonlyMap<Meio, number>> = new Map(),
 ): LeituraDasVendas {
   const pdv = new Map<string, { vendeu: number; unidades: number; produtos?: number; complementos?: number; porMeio: Record<string, number> }>()
   const manual = new Map<string, Record<string, number>>()
@@ -93,6 +98,19 @@ export function montarLeitura(
       extrato.push({ dia: d, fim: dia(l.dataCompetenciaFim), total: l.valorLiquido, meio: l.meio })
       linhasDoExtrato.push(l)
     }
+  }
+  /**
+   * ⭐⭐⭐ R166 — A VENDA REAL MANDA (lei `docs/vendas-referencia-v2.html`). O dia que TEM o PDV no
+   * estoque (`stock_venda_linha`) e NÃO tem linha PDV gravada (o passado anterior a 09/12, que não
+   * se reprocessa) é EXIBIDO pelo PDV: o mesmo total que o gravador escreveria (Σ das linhas do
+   * dia) e a mesma partição por meio (`partesDoPdv` com os pesos da Suit; dia do XLS → OUTRO).
+   * ⛔ Nada é gravado: é régua de EXIBIÇÃO. O extrato desse dia vira só "recebido" (sem `~`).
+   */
+  for (const [d, st] of pdvStock) {
+    if (pdv.has(d) || st.vendeu <= 0) continue
+    const porMeio: Record<string, number> = {}
+    for (const [m, c] of partesDoPdv(Math.round(st.vendeu * 100), pesosSuit.get(d))) porMeio[m] = c / 100
+    pdv.set(d, { vendeu: st.vendeu, unidades: st.unidades, produtos: st.produtos, complementos: st.complementos, porMeio })
   }
   const temImport = new Set(pdvStock.keys())
   const dias = montarDias({ de, ate, pdv, extrato, manual, temImport, empresaTemPdv, hoje, moduleInicio })

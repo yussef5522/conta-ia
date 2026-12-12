@@ -9,6 +9,8 @@ import { computeVendasDiarias, type VendaTxInput, type VendaDiariaComputada, typ
 import { feriadosNacionaisAnos } from './feriados-nacionais'
 import type { Meio, RegraRecebimento } from './perfil-recebimento'
 import { meioDaTransacao } from './meio'
+import { renovacoesDoPeriodo, idsDosPares } from '@/lib/fluxo-caixa/renovacao'
+import { CONTA_GARANTIDA } from '@/lib/loans/link-payment'
 
 type Db = PrismaClient | Prisma.TransactionClient
 
@@ -53,11 +55,24 @@ export async function computeExpectedVendas(
   const estornoCatIds = new Set(cats.filter((c) => /estorno/i.test(c.name)).map((c) => c.id))
 
   // 3. Transactions de venda das contas com regra, a partir do início do módulo.
-  const txs = await db.transaction.findMany({
-    where: { bankAccountId: { in: contasVenda }, categoryId: { in: catIds }, date: { gte: meiaNoite(moduleInicio) } },
-    select: { id: true, bankAccountId: true, date: true, amount: true, type: true, categoryId: true, createdAt: true },
+  /**
+   * ⭐⭐⭐ R170 ③ (lei `docs/vendas-referencia-v2.html`) — só DINHEIRO DE VENDA REAL entra: a mesma
+   * cerca que a DRE e o fluxo já põem (realizado, não ignorado, não transferência, não empréstimo).
+   * Antes daqui, uma linha prevista/ignorada/transferência com categoria de venda virava venda.
+   */
+  const candidatas = await db.transaction.findMany({
+    where: {
+      bankAccountId: { in: contasVenda }, categoryId: { in: catIds }, date: { gte: meiaNoite(moduleInicio) },
+      ...CERCA_DA_VENDA,
+    },
+    select: { id: true, bankAccountId: true, date: true, amount: true, type: true, categoryId: true, createdAt: true, description: true },
     orderBy: [{ date: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
   })
+  // ⭐ R67 — o PAR da renovação de limite (mesma dívida trocando de contrato) nunca é venda; a régua é a do fluxo
+  const ultima = candidatas.length ? candidatas[candidatas.length - 1].date : meiaNoite(moduleInicio)
+  const renovacao = new Set(idsDosPares(await renovacoesDoPeriodo(db, companyId, { de: meiaNoite(moduleInicio), ate: ultima })))
+  // ⭐ C61 — o pedaço da conta garantida do Sicredi é a PARCELA do empréstimo (a mesa a agrupa), nunca venda/estorno
+  const txs = candidatas.filter((t) => !renovacao.has(t.id) && !CONTA_GARANTIDA.test(t.description ?? ''))
 
   const inputs: VendaTxInput[] = txs.map((t) => {
     const isEstorno = (t.categoryId && estornoCatIds.has(t.categoryId)) || t.type !== 'CREDIT'
@@ -84,6 +99,22 @@ export async function computeExpectedVendas(
 
   return computeVendasDiarias(inputs, regras, feriados, moduleInicio)
 }
+
+/**
+ * ⭐ R170 ③ — a cerca de "dinheiro de venda" (a mesma família do `where-da-dre`): realizado, não
+ * ignorado, não transferência (nem a interna nem a pendente), não empréstimo (parcela, pedaço, desembolso).
+ * Exportada pra o teste poder pôr cada campo pra fora e ver a linha sumir (REGRA 11).
+ */
+export const CERCA_DA_VENDA = {
+  lifecycle: 'EFFECTED',
+  status: { not: 'IGNORED' },
+  type: { not: 'TRANSFER' },
+  isInternalTransfer: false,
+  pendingTransfer: false,
+  loanInstallmentPaid: { is: null },
+  loanInstallmentPayments: { none: {} },
+  loanDisbursement: { is: null },
+} satisfies Prisma.TransactionWhereInput
 
 export async function recomputeVendas(
   db: Db,

@@ -21,6 +21,8 @@ import { totaisDoPdvPorDia } from '@/lib/stock/vendas/total-do-pdv'
 import { ORIGEM_EXTRATO, ORIGEM_MANUAL } from './venda-do-pdv'
 import { rotuloDoMeio } from './meio'
 import { montarRecibo } from './recibo-do-banco'
+import { lerConferencia } from './ler-conferencia'
+import { lerMargem } from '@/lib/margem/leitura'
 
 const DIA_MS = 86_400_000
 const dia = (d: Date) => d.toISOString().slice(0, 10)
@@ -53,14 +55,6 @@ const variacao = (atual: number | null, antes: number | null): number | null =>
 
 export interface DegrauDaPonte { qual: 'pdv' | 'taxas' | 'venda' | 'deAntes' | 'praDepois' | 'outros' | 'banco'; rotulo: string; valor: number; total: boolean }
 
-export interface ConferenciaDoDia {
-  dia: string
-  pdv: number
-  banco: number | null
-  selo: 'BATE' | 'DIFERE' | 'AGUARDANDO' | 'NO_BLOCO'
-  difPct: number | null
-  caiuEm: { conta: string; dia: string }[]
-}
 
 export async function lerTelaDeVendas(db: PrismaClient, companyId: string, r: Recorte, hoje: string, agora: Date) {
   const segAtual = segundaDaSemana(hoje)
@@ -111,8 +105,11 @@ export async function lerTelaDeVendas(db: PrismaClient, companyId: string, r: Re
     ponte.push({ qual: 'banco', rotulo: 'banco', valor: caiu.total, total: true })
   }
 
-  // ── banco × PDV, dia a dia ─────────────────────────────────────────────────────
-  const conferencia = await conferirBancoXPdv(db, companyId, dias, pdvStock, leitura.linhasDoExtrato, nomeConta)
+  // ── ⭐ R167 — BATEU NO BANCO? a conferência ao centavo, por meio e por lote (substitui o selo banco×PDV de v1) ──
+  const conferencia = await lerConferencia(db, companyId, r.de, r.ate, dias, hoje)
+
+  // ── ⭐ R168 — O QUE SOBROU (margem pela ficha técnica, custo médio VIGENTE → sempre ~). Sem estoque, sem margem.
+  const margem = await margemDaTela(db, companyId, r, agora, dias)
 
   // ── top produtos (o PDV) ───────────────────────────────────────────────────────
   const grupos = await db.stockVendaLinha.groupBy({
@@ -123,9 +120,18 @@ export async function lerTelaDeVendas(db: PrismaClient, companyId: string, r: Re
   const topProdutos = grupos
     .map((g) => ({ nome: g.nomeSuitable, valor: round2(g._sum.valorTotal ?? 0), unidades: g._sum.quantidade ?? 0 }))
     .sort((a, b) => b.valor - a.valor)
-  const pedidosDoPeriodo = temSuit
-    ? await db.suitPedido.count({ where: { companyId, dia: { gte: r.de, lte: r.ate }, sumidoEm: null, status: { notIn: ['abandoned', 'cancelled'] } } })
+  /**
+   * ⭐ R166 ④ — pedidos e ticket do PDV, na MESMA janela de dias: o ticket divide o vendido SÓ dos
+   * dias que têm pedido da Suit (o dia do XLS não tem pedido contado — misturar inflaria o ticket).
+   */
+  const pedidosPorDia = temSuit
+    ? await db.suitPedido.groupBy({ by: ['dia'], where: { companyId, dia: { gte: r.de, lte: r.ate }, sumidoEm: null, status: { notIn: ['abandoned', 'cancelled'] } }, _count: { _all: true } })
     : null
+  // só os dias que o PDV fechou (o dia aberto/sem PDV tem pedido e não tem vendido — sairia torto)
+  const diasDoPdv = new Map(dias.filter((x) => x.fonte === 'PDV').map((x) => [x.dia, x.total ?? 0]))
+  const comPdv = pedidosPorDia?.filter((g) => diasDoPdv.has(g.dia)) ?? null
+  const pedidosDoPeriodo = comPdv ? comPdv.reduce((s, g) => s + g._count._all, 0) : null
+  const vendidoDosDiasComPedido = comPdv ? round2(comPdv.reduce((s, g) => s + (diasDoPdv.get(g.dia) ?? 0), 0)) : null
 
   // ── hoje ao vivo (Suit) / hoje pelo extrato (sem PDV) ──────────────────────────
   let aoVivo: null | {
@@ -161,7 +167,7 @@ export async function lerTelaDeVendas(db: PrismaClient, companyId: string, r: Re
   })
 
   return {
-    recorte: r, hoje, moduleInicio: leitura.moduleInicio,
+    companyId, recorte: r, hoje, moduleInicio: leitura.moduleInicio,
     dias, cartoes,
     vendido, anterior: { ...ant, vendido: vendidoAnt, caiu: caiuAnt.total, pctVendido: variacao(vendido, vendidoAnt), pctCaiu: variacao(caiu.total, caiuAnt.total) },
     caiu: caiu.total,
@@ -173,9 +179,10 @@ export async function lerTelaDeVendas(db: PrismaClient, companyId: string, r: Re
     /** ⭐ v1.2/v1.3 — o RECIBO do ⓘ do "caiu no banco" (a ponte em equação morreu da tela) */
     recibo: montarRecibo({ ponte, vendido, caiu: caiu.total, recorte: r, hoje, comPdvEscrito: dias.some((x) => x.fonte === 'PDV') }),
     conferencia,
+    margem,
     topProdutos: topProdutos.slice(0, 5), produtosNoPeriodo: topProdutos.length,
     pedidosDoPeriodo,
-    ticketDoPeriodo: pedidosDoPeriodo && vendido != null && pdvTotal != null ? round2(pdvTotal / pedidosDoPeriodo) : null,
+    ticketDoPeriodo: pedidosDoPeriodo && vendidoDosDiasComPedido ? round2(vendidoDosDiasComPedido / pedidosDoPeriodo) : null,
     aoVivo,
     temPdv: temPdvDb > 0 || temSuit > 0,
     extratoAte, extratoAtrasado: extratoAte != null && extratoAte < (r.ate < hoje ? r.ate : mais(hoje, -1)),
@@ -221,60 +228,37 @@ async function prazosDaPonte(db: PrismaClient, companyId: string, r: Recorte) {
   return { deAntes: round2(deAntes), praDepois: round2(praDepois) }
 }
 
-/** ⑨ banco × PDV — cada dia com PDV ganha o selo: bate ✓ ao centavo · difere N% (sem julgar) */
-async function conferirBancoXPdv(
-  db: PrismaClient,
-  companyId: string,
-  dias: DiaDeVenda[],
-  pdvStock: Map<string, { vendeu: number }>,
-  linhasDoExtrato: LinhaDaDona[],
-  nomeConta: Map<string, string>,
-): Promise<ConferenciaDoDia[]> {
-  const unicos = new Map<string, number>()
-  const blocos: { ini: string; fim: string }[] = []
-  for (const l of linhasDoExtrato) {
-    const a = dia(l.dataCompetencia), b = dia(l.dataCompetenciaFim)
-    if (a === b) unicos.set(a, round2((unicos.get(a) ?? 0) + l.valorLiquido))
-    else blocos.push({ ini: a, fim: b })
+/**
+ * ⭐⭐ R168 — o "sobrou ~" por dia e do período: vendeu (o PDV do dia) − o custo do que saiu (`cmvPorDia`
+ * da margem, a porta única do custo). Só dia com PDV (o extrato não sabe o que saiu). Profit (sem estoque):
+ * `null` — a tela NÃO mostra margem, não inventa.
+ */
+async function margemDaTela(db: PrismaClient, companyId: string, r: Recorte, agora: Date, dias: DiaDeVenda[]) {
+  const temEstoque = (await db.stockItem.count({ where: { companyId } })) > 0
+  const diasPdv = dias.filter((d) => d.fonte === 'PDV' && d.total != null)
+  if (!temEstoque || diasPdv.length === 0) return null
+  const m = await lerMargem(companyId, 'DATAS', agora, { de: r.de, ate: r.ate }, db)
+  const cmv = new Map(m.cmvPorDia.map((c) => [c.dia, c]))
+  const porDia: Record<string, { sobrou: number; pct: number | null }> = {}
+  let vendeuC = 0
+  let sobrouC = 0
+  let unidadesFora = 0
+  for (const d of diasPdv) {
+    const c = cmv.get(d.dia)
+    if (!c) continue
+    const v = Math.round(d.total! * 100)
+    const so = v - Math.round(c.cmv * 100)
+    porDia[d.dia] = { sobrou: so / 100, pct: v > 0 ? so / v : null }
+    vendeuC += v
+    sobrouC += so
+    unidadesFora += c.unidadesFora
   }
-  const candidatos = dias.filter((d) => d.fonte === 'PDV' || pdvStock.has(d.dia))
-  if (candidatos.length === 0) return []
-  // de onde caiu (conta + dia em que o dinheiro entrou) — pelos vínculos da dona
-  const linhas = await db.vendaDiaria.findMany({
-    where: { companyId, origem: ORIGEM_EXTRATO, dataCompetencia: { in: candidatos.map((d) => dt(d.dia)) } },
-    select: { dataCompetencia: true, dataCompetenciaFim: true, origens: { select: { transactionId: true } } },
-  })
-  const ids = [...new Set(linhas.flatMap((l) => l.origens.map((o) => o.transactionId)))]
-  const txs = ids.length
-    ? await db.transaction.findMany({ where: { id: { in: ids }, bankAccount: { companyId } }, select: { id: true, date: true, bankAccountId: true } })
-    : []
-  const txPor = new Map(txs.map((t) => [t.id, t]))
-  const caiuEmPorDia = new Map<string, { conta: string; dia: string }[]>()
-  for (const l of linhas) {
-    const d = dia(l.dataCompetencia)
-    if (d !== dia(l.dataCompetenciaFim)) continue
-    const lista = caiuEmPorDia.get(d) ?? []
-    for (const o of l.origens) {
-      const t = txPor.get(o.transactionId)
-      if (!t) continue
-      const item = { conta: nomeConta.get(t.bankAccountId ?? '') ?? '(conta)', dia: dia(t.date) }
-      if (!lista.some((x) => x.conta === item.conta && x.dia === item.dia)) lista.push(item)
-    }
-    caiuEmPorDia.set(d, lista)
+  if (vendeuC === 0) return null
+  return {
+    porDia,
+    periodo: { vendeu: vendeuC / 100, sobrou: sobrouC / 100, pct: sobrouC / vendeuC },
+    /** a honestidade: produtos vendidos sem ficha/custo (fora da conta — contados, nunca como zero) */
+    produtosFora: m.sobras.fora.length,
+    unidadesFora,
   }
-  const out: ConferenciaDoDia[] = []
-  for (const d of candidatos) {
-    const pdv = d.fonte === 'PDV' ? (d.total ?? 0) : (pdvStock.get(d.dia)?.vendeu ?? 0)
-    const noBloco = blocos.some((b) => d.dia >= b.ini && d.dia <= b.fim)
-    const banco = unicos.get(d.dia) ?? null
-    let selo: ConferenciaDoDia['selo'] = 'AGUARDANDO'
-    let difPct: number | null = null
-    if (noBloco) selo = 'NO_BLOCO'
-    else if (banco != null) {
-      selo = Math.abs(banco - pdv) < 0.005 ? 'BATE' : 'DIFERE'
-      difPct = pdv > 0 ? (banco - pdv) / pdv : null
-    }
-    out.push({ dia: d.dia, pdv: round2(pdv), banco, selo, difPct, caiuEm: (caiuEmPorDia.get(d.dia) ?? []).sort((a, b) => a.dia.localeCompare(b.dia)) })
-  }
-  return out.sort((a, b) => b.dia.localeCompare(a.dia))
 }

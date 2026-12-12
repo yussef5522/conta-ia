@@ -34,6 +34,9 @@ const TABELAS_POR_COMPANY = [
   'stockNfeItem', 'stockNfeDup', 'stockNfeEmit', 'stockNfe',
   'stockMovement', 'stockSaldoCache', 'stockItemCustoVigente', 'stockCompraConfig',
   'stockItem', 'stockSupplier',
+  // ⭐ R166 ⑤ (12/12) — a venda diária também é `companyId`-valor: o resíduo órfão dela (3.079 empresas de
+  // teste de agosto, com a duplicata do 26/08) impedia a TRAVA da chave natural de nascer no banco de teste
+  'vendaDiaria', 'taxasDoContrato',
 ] as const
 
 /** fotografia das empresas ANTES da rodada — o que existir além disso é resíduo dela */
@@ -73,7 +76,7 @@ export interface ResultadoLimpeza {
  * arquivos de teste de estoque liste as 36 tabelas é um combinado que o próximo arquivo
  * esquece. A rede de baixo passa a pegar sozinha.
  */
-async function varrerOrfas(db: PrismaClient): Promise<number> {
+export async function varrerOrfas(db: PrismaClient): Promise<number> {
   const vivas = new Set((await db.company.findMany({ select: { id: true } })).map((c) => c.id))
   let n = 0
   for (const tabela of TABELAS_POR_COMPANY) {

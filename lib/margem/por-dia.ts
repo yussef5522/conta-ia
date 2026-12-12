@@ -118,3 +118,35 @@ export function acumular(
       return { dia: d.dia, acumulado: acc }
     })
 }
+
+/**
+ * ⭐⭐ R168 (12/12/2026, lei `docs/vendas-referencia-v2.html`) — O CUSTO DO QUE SAIU, POR DIA: Σ (custo
+ * unitário × unidades) dos produtos DENTRO da obra + o custo dos complementos do dia. É a mesma conta do
+ * `cmvMedido` (vendeu dos produtos − sobra + complementos), aberta por dia — Σ dos dias = o CMV do período.
+ * ⛔ Produto FORA da obra (sem ficha/custo) não entra como zero: entra contado em `unidadesFora`, nomeado.
+ */
+export interface CmvDeUmDia { dia: string; cmv: number; unidadesFora: number }
+
+export function cmvPorDia(
+  linhas: readonly LinhaDeVendaDoDia[],
+  dentro: readonly ProdutoComSobra[],
+  nomesPorChave: ReadonlyMap<string, readonly string[]>,
+  complementoPorDia: ReadonlyMap<string, { custo: number }>,
+): CmvDeUmDia[] {
+  const custoPorNome = new Map<string, number>()
+  for (const p of dentro) for (const n of nomesPorChave.get(p.chave) ?? []) custoPorNome.set(n, p.custo)
+  const porDia = new Map<string, { cmv: number; fora: number }>()
+  for (const l of linhas) {
+    const a = porDia.get(l.dia) ?? { cmv: 0, fora: 0 }
+    const c = custoPorNome.get(l.nomeSuitable)
+    if (c == null) a.fora += l.quantidade
+    else a.cmv += c * l.quantidade
+    porDia.set(l.dia, a)
+  }
+  for (const [dia, c] of complementoPorDia) {
+    const a = porDia.get(dia) ?? { cmv: 0, fora: 0 }
+    a.cmv += c.custo
+    porDia.set(dia, a)
+  }
+  return [...porDia].map(([dia, a]) => ({ dia, cmv: round2(a.cmv), unidadesFora: a.fora })).sort((a, b) => a.dia.localeCompare(b.dia))
+}

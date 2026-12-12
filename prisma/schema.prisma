@@ -3420,7 +3420,26 @@ model VendaDiaria {
   origens VendaDiariaTransacao[]
 
   @@index([companyId, dataCompetencia])
+  // ⭐ R166 ⑤ (12/12) — a TRAVA da chave natural mora SÓ no SQL (índice PARCIAL: MANUAL fora), migration
+  // 20261212010000_vendas2_trava_e_taxas: (companyId, origem, dataCompetencia, dataCompetenciaFim, meio, tipo)
   @@map("venda_diaria")
+}
+
+// ⭐⭐ R167 ① (12/12/2026, lei docs/vendas-referencia-v2.html) — AS TAXAS DO CONTRATO da maquininha/banco.
+// Uma versão por vigência; `null` = sem taxa cadastrada (a tela mostra "— %" e confere no BRUTO — nunca 0 inventado).
+// Editar = gravar a versão (porta `lib/vendas/taxas-do-contrato.ts`, rastro no audit_log). CHECK 0 ≤ pct < 100 no SQL.
+model TaxasDoContrato {
+  id           String   @id @default(cuid())
+  companyId    String // REGRA 8 — valor (destino LGPD: DELETE por companyId)
+  vigenteDe    DateTime
+  pixPct       Float?
+  debitoPct    Float?
+  creditoPct   Float?
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@unique([companyId, vigenteDe])
+  @@map("taxas_do_contrato")
 }
 
 model VendaDiariaTransacao {

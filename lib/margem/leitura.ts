@@ -27,7 +27,7 @@ import { montarProdutosDoVeredito, type ProdutoDoVeredito } from './produto-do-v
 import { secoesPorNome } from '@/lib/stock/cardapio/secoes-db'
 import { linhaDeChegada, type LinhaDeChegada } from './dia'
 import { janelaDaMargem, custoFixoDaJanela, type JanelaDaMargem, type PeriodoDaMargem } from './janela'
-import { sobraPorDia, custoComplementoPorDia, acumular } from './por-dia'
+import { sobraPorDia, custoComplementoPorDia, acumular, cmvPorDia, type CmvDeUmDia } from './por-dia'
 
 export interface SaborSemFicha {
   nomeSuitable: string
@@ -82,6 +82,8 @@ export interface MargemDaTela {
    * período da tela de Vendas (P-3, ao centavo). `null` = nenhuma venda medida no recorte.
    */
   vendidoDaVenda: number | null
+  /** ⭐ R168 (12/12) — o custo do que saiu, POR DIA (a tela de Vendas faz vendeu − cmv do dia: o "sobrou ~") */
+  cmvPorDia: CmvDeUmDia[]
 }
 
 import { ehPizza, ehSaborDeVerdade, vereditoDoDia, PISO_DE_PIZZAS } from '@/lib/stock/vendas/razao-sabor-pizza'
@@ -269,6 +271,12 @@ export async function lerMargem(
 
   return {
     janela,
+    cmvPorDia: cmvPorDia(
+      linhasDeVenda.map((l) => ({ dia: iso(l.data), nomeSuitable: l.nomeSuitable, quantidade: l.quantidade })),
+      sobras.dentro,
+      nomesPorChave,
+      compPorDia,
+    ),
     linhaDeChegada: linhaDeChegada(diasLiquidos, casa.custoFixoDiario, agora),
     casa,
     liga: montarLiga(sobras.dentro, opts.aba ?? 'CAIXA'),

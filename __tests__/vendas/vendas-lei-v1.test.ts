@@ -95,7 +95,10 @@ describe('⛔⛔ R143 — ZERO PROSA (rótulo curto; explicação só no ⓘ)', 
       .replace(/<Info>[\s\S]*?<\/Info>/g, '')
       .replace(/<span className=\{s\.infPop\}>[\s\S]*?<\/span>/g, '')
       .replace(/function Info[\s\S]*$/, '')
-    const textoDaLei = LEI.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').toLowerCase()
+    // ⭐ ADAPTADO pela lei v2 (`docs/vendas-referencia-v2.html`, R167, 12/12): a frase verbatim da lei VIGENTE
+    //    também vale — a conferência ao centavo nasceu com as frases dela (o guard continua: prosa minha é vermelha)
+    const LEI_V2 = readFileSync(R('docs/vendas-referencia-v2.html'), 'utf8')
+    const textoDaLei = (LEI + ' ' + LEI_V2).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').toLowerCase()
     const longos: string[] = []
     // texto de JSX: entre o fim de uma tag (`>` que não é `=>`) e o começo de outra (`<` + letra ou `/`)
     for (const m of visivel.matchAll(/(?<![=-])>([^<>{}]*[a-zà-ú][^<>{}]*)<(?=[/A-Za-z])/gi)) {

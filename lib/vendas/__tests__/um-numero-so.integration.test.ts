@@ -53,11 +53,17 @@ describe('P-2 — o dia dos dois lados', () => {
     expect(t.faixa.recebido).toBe(3275.5)
     expect(t.faixa.aCaminho).toBe(74.5)
   })
-  it('a conferência banco × PDV do 10/11: PDV 1.000 · banco 975,50 · DIFERE −2,45%', async () => {
+  /**
+   * ⭐ ADAPTADO pela lei `docs/vendas-referencia-v2.html` R167 (12/12): o selo "difere N%" do dia morreu;
+   * a conferência é por MEIO e por LOTE, ao centavo. Sem taxa cadastrada, no BRUTO — e a diferença diz
+   * que inclui as taxas (R167 ④). PIX 600 → 590 (−10,00) · cartão 400 → 385,50 (−14,50).
+   */
+  it('a conferência ao centavo do 10/11, por meio: PIX −10,00 · cartão −14,50 (bruto, inclui as taxas)', async () => {
     const t = await lerTelaDeVendas(db, companyId, R, HOJE, new Date('2026-12-08T15:00:00Z'))
-    const c = t.conferencia.find((x) => x.dia === '2026-11-10')!
-    expect(c).toMatchObject({ pdv: 1000, banco: 975.5, selo: 'DIFERE' })
-    expect(c.difPct).toBeCloseTo(-0.0245, 4)
+    const l = (meio: string) => t.conferencia.lotes.find((x) => x.meio === meio && x.dias.includes('2026-11-10'))!
+    expect(l('PIX')).toMatchObject({ vendeu: 600, esperado: 600, caiu: 590, dif: -10, bruto: true, estado: 'A_MENOS', motivo: 'inclui as taxas (sem taxa cadastrada)' })
+    expect(l('CARTAO')).toMatchObject({ vendeu: 400, caiu: 385.5, dif: -14.5, estado: 'A_MENOS' })
+    expect(t.conferencia.taxasDeHoje).toBeNull()
   })
 })
 

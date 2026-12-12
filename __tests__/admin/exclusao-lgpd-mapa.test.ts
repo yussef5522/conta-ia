@@ -30,7 +30,7 @@ describe('R163③ — o mapa único cobre CADA tabela do banco', () => {
     const v = conferirMapa(doSchema, MAPA_DA_EXCLUSAO, SO_NO_SQL)
     expect(v.semDestino).toEqual([])
     expect(v.destinoSemTabela).toEqual([])
-    expect(Object.keys(MAPA_DA_EXCLUSAO)).toHaveLength(218) // a contagem do banco de prod em 11/12
+    expect(Object.keys(MAPA_DA_EXCLUSAO)).toHaveLength(219) // 11/12: 218 · 12/12 Vendas 2 (R167): + taxas_do_contrato = 219
   })
 
   it('PROVA DE QUE O GUARD MORDE: tabela-fake sem destino → vermelho; com destino → verde (schema de TESTE)', () => {

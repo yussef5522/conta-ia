@@ -33,6 +33,15 @@ export const ORIGEM_MANUAL = 'MANUAL'
 
 export type FonteDoPdv = 'API' | 'XLS'
 
+/**
+ * ⭐ O EVENTO MANDA (25/11): quem entregou o dia é o REGISTRO do fechamento da Suit
+ * (`suit_dia_materializado`), nunca um palpite. Sem registro, ou com o XLS por cima → XLS (sem meio).
+ * Porta única: `gravarVenda` (quem grava) e `pesosDaSuitPorDia` (quem lê o passado, R166).
+ */
+export function fonteDoMaterializado(status: string | null | undefined): FonteDoPdv {
+  return status != null && status !== 'XLS_POR_CIMA' ? 'API' : 'XLS'
+}
+
 const diaUtc = (dia: string) => new Date(`${dia}T00:00:00.000Z`)
 
 /**
@@ -63,20 +72,19 @@ export function repartirCentavos(totalCent: number, pesos: ReadonlyMap<Meio, num
   return out
 }
 
+interface PedidoDaRegua {
+  status: string
+  sumidoEm: Date | null
+  itens: { precoCent: number; canceladoEm: Date | null }[]
+  pagamentos: { tipo: string | null; valorCent: number }[]
+}
+
 /**
- * Os centavos do dia por meio, pela SuitAPI — mesma régua do `linhasDaRegua` (pula pedido
- * sumido/abandonado e item cancelado). Devolve `null` quando a Suit não tem pedido no dia.
+ * PURA — os centavos por meio de um conjunto de pedidos, na régua do materializado (pula pedido
+ * sumido/abandonado e item cancelado). ⭐ É a ÚNICA conta de "meio do PDV": quem GRAVA
+ * (`centavosPorMeioDaSuit`) e quem LÊ o passado (`pesosDaSuitPorDia`, R166) passam por aqui.
  */
-export async function centavosPorMeioDaSuit(db: Db, companyId: string, dia: string): Promise<Map<Meio, number> | null> {
-  const pedidos = await db.suitPedido.findMany({
-    where: { companyId, dia },
-    select: {
-      status: true, sumidoEm: true,
-      itens: { select: { precoCent: true, canceladoEm: true } },
-      pagamentos: { select: { tipo: true, valorCent: true } },
-    },
-  })
-  if (pedidos.length === 0) return null
+export function centavosPorMeioDosPedidos(pedidos: readonly PedidoDaRegua[]): Map<Meio, number> {
   const total = new Map<Meio, number>()
   for (const p of pedidos) {
     if (p.sumidoEm || p.status === STATUS_FORA_DA_REGUA) continue
@@ -92,6 +100,57 @@ export async function centavosPorMeioDaSuit(db: Db, companyId: string, dia: stri
   return total
 }
 
+const SELECT_DA_REGUA = {
+  dia: true, status: true, sumidoEm: true,
+  itens: { select: { precoCent: true, canceladoEm: true } },
+  pagamentos: { select: { tipo: true, valorCent: true } },
+} as const
+
+/**
+ * Os centavos do dia por meio, pela SuitAPI — mesma régua do `linhasDaRegua` (pula pedido
+ * sumido/abandonado e item cancelado). Devolve `null` quando a Suit não tem pedido no dia.
+ */
+export async function centavosPorMeioDaSuit(db: Db, companyId: string, dia: string): Promise<Map<Meio, number> | null> {
+  const pedidos = await db.suitPedido.findMany({ where: { companyId, dia }, select: SELECT_DA_REGUA })
+  if (pedidos.length === 0) return null
+  return centavosPorMeioDosPedidos(pedidos)
+}
+
+/**
+ * ⭐⭐⭐ R166 (lei `docs/vendas-referencia-v2.html`) — os PESOS por meio de cada dia de uma janela,
+ * pela mesma conta do `centavosPorMeioDaSuit` (em lote: uma consulta, não uma por dia). Dia sem
+ * pedido na Suit, ou que a Suit não entregou (`fonteDoMaterializado` = XLS), não entra no mapa (o XLS não traz meio → OUTRO, nunca meio inventado).
+ * `de`/`ate` são `YYYY-MM-DD` INCLUSIVOS (o `dia` da Suit é o dia de venda 06h→06h).
+ */
+export async function pesosDaSuitPorDia(db: Db, companyId: string, de: string, ate: string): Promise<Map<string, Map<Meio, number>>> {
+  const [pedidos, materializados] = await Promise.all([
+    db.suitPedido.findMany({ where: { companyId, dia: { gte: de, lte: ate } }, select: SELECT_DA_REGUA }),
+    db.suitDiaMaterializado.findMany({ where: { companyId, dia: { gte: de, lte: ate } }, select: { dia: true, status: true } }),
+  ])
+  // ⛔ só o dia que a SuitAPI ENTREGOU tem meio (o mesmo critério de quem grava): o dia do XLS fica OUTRO
+  const daApi = new Set(materializados.filter((m) => fonteDoMaterializado(m.status) === 'API').map((m) => m.dia))
+  const porDia = new Map<string, PedidoDaRegua[]>()
+  for (const p of pedidos) {
+    if (!daApi.has(p.dia)) continue
+    const l = porDia.get(p.dia) ?? []
+    l.push(p)
+    porDia.set(p.dia, l)
+  }
+  const out = new Map<string, Map<Meio, number>>()
+  for (const [dia, ps] of porDia) out.set(dia, centavosPorMeioDosPedidos(ps))
+  return out
+}
+
+/**
+ * ⭐ R166 — a PARTIÇÃO do vendido do PDV de um dia pelos meios: o total (Σ das linhas do estoque)
+ * repartido na proporção dos pesos da Suit (sem pesos → OUTRO). Σ das partes = total, ao centavo.
+ * ⛔ PORTA ÚNICA: `gravarVendaDoPdv` (quem grava) e `montarLeitura` (o dia do PDV sem linha
+ * gravada — o passado que não se reprocessa, só se EXIBE) chamam esta, nunca `repartirCentavos` direto.
+ */
+export function partesDoPdv(totalCent: number, pesos: ReadonlyMap<Meio, number> | null | undefined): Map<Meio, number> {
+  return repartirCentavos(totalCent, pesos ?? new Map())
+}
+
 /**
  * Grava (substitui) as linhas PDV do dia. `totalCent` = Σ das `stock_venda_linha` do dia;
  * `pesos` = os centavos por meio da Suit (ou `null` → OUTRO).
@@ -99,7 +158,7 @@ export async function centavosPorMeioDaSuit(db: Db, companyId: string, dia: stri
 export async function gravarVendaDoPdv(db: Db, companyId: string, dia: string, totalCent: number, pesos: ReadonlyMap<Meio, number> | null): Promise<{ linhas: number; totalCent: number }> {
   const d = diaUtc(dia)
   await db.vendaDiaria.deleteMany({ where: { companyId, origem: ORIGEM_PDV, dataCompetencia: d } })
-  const partes = repartirCentavos(totalCent, pesos ?? new Map())
+  const partes = partesDoPdv(totalCent, pesos)
   for (const [meio, cent] of partes) {
     await db.vendaDiaria.create({
       data: {

@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config'
+import { defineConfig, configDefaults } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import path from 'path'
 
@@ -19,6 +19,9 @@ export default defineConfig({
     setupFiles: ['./vitest.setup.ts'],
     // ⭐ limpa o resíduo da rodada no fim (01/09) — o dev.db chegou a 663 empresas de teste
     globalSetup: ['./vitest.global-setup.ts'],
+    // ⛔ (12/12) as worktrees de subagente moram em `.claude/worktrees/` — são CÓPIAS do repo, não o repo:
+    // coletá-las rodaria testes de outro estado do código contra ESTE banco (vermelho falso medido em 12/12)
+    exclude: [...configDefaults.exclude, '.claude/**'],
     // Ignora imports de CSS nos testes (não são necessários para lógica de negócio)
     css: false,
     /**

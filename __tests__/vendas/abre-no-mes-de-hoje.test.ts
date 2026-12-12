@@ -204,9 +204,16 @@ describe('⛔⛔⛔ 3. OS VERMELHOS DA TELA (os outros três que o dono nomeou)'
    */
   it('⛔⛔ o bloco agrupado do fim de semana MORREU', () => {
     expect(TELA, 'o card de 3 colunas voltou').not.toContain('col-span-3')
-    for (const morta of ['fim de semana ', 'blocoCobreFDS', 'fimDeSemanaAgg', 'absorvido']) {
+    for (const morta of ['blocoCobreFDS', 'fimDeSemanaAgg', 'absorvido']) {
       expect(TELA, `a peça do bloco agrupado voltou: "${morta}"`).not.toContain(morta)
     }
+    /**
+     * ⭐ ADAPTADO pela lei v2 (`docs/vendas-referencia-v2.html`, R167, 12/12): a conferência ao centavo traz,
+     * VERBATIM da lei, "pix do fim de semana cai na segunda" — a mesma classe de falso vermelho que a nota
+     * abaixo (10/10) já mediu com "sex+sáb+dom". O que o card agrupado escrevia era "fim de semana D–D" (com
+     * as DATAS) — é ISSO que segue proibido, estruturalmente (dígito ou interpolação logo depois).
+     */
+    expect(TELA, 'a peça do bloco agrupado voltou: "fim de semana D–D"').not.toMatch(/fim de semana \s*(\d|\{)/)
     /**
      * ⚠️⚠️ CORREÇÃO DE UMA ASSERÇÃO MINHA, MEDIDA EM 10/10: eu tinha proibido a FRASE
      * `"sex+sáb+dom"` e ela deu **falso vermelho contra a tela CERTA**. As duas ocorrências

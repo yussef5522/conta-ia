@@ -244,6 +244,7 @@ export const MAPA_DA_EXCLUSAO: Readonly<Record<string, Destino>> = {
   user_tema_preferencia: { destino: 'DELETE', chaves: ['userId'] },
   users: { destino: 'DELETE', chaves: ['id'], nota: 'o alvo do machado — último passo' },
   venda_diaria: { destino: 'DELETE', chaves: ['companyId'] },
+  taxas_do_contrato: { destino: 'DELETE', chaves: ['companyId'] }, // R167 (12/12) — contrato da EMPRESA, morre com ela
   venda_diaria_transacao: { destino: 'CASCADE', via: 'venda_diaria' },
   vendor_discovery_logs: { destino: 'DELETE', chaves: ['companyId'] },
   webhook_events: { destino: 'ANONIMIZA', como: 'payload do Asaas vira resumo sem dado pessoal (evento · status · valor)' },

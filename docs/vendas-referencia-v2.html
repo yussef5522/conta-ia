@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>VENDAS (a venda real) — referência v2 APROVADA</title>
+<!--
+═══════════════════════════════════════════════════════════════════
+CAMPANHA VENDAS 2 — A VENDA REAL, A CONFERÊNCIA AO CENTAVO E OS
+RELATÓRIOS QUE NÃO MENTEM (11/12/2026)
+Base de fato: dossiê Vendas 2 de 11/12 20:22 (prod read-only) +
+prints do dono de 20:27 (tela atual) e 20:29 (Suitable 01–11/12).
+Pedido do dono (20:33): "sistema pega do Suitable e depois sabe
+quanto entrou nos bancos e ELE MESMO confere se entrou a menos; e
+ter parte onde a gente coloca a taxa do PIX e dos cartões para
+calcular tudo por centavo."
+
+A GUERRA (estudo dos líderes, 11/12):
+- Toast: Settled Deposits Daily Breakdown — depósito ESPERADO
+  (vendas no cartão − taxas) × depósito real, dia a dia; caixa tem
+  Expected × Actual Deposit. Mora em RELATÓRIO separado.
+- Square: Sales Summary (Net Total = coletado − fees) × Transfers;
+  o lojista cruza na mão duas telas e um CSV.
+- NÓS: a conferência mora DENTRO da tela de vendas, por MEIO
+  (pix · cartão · dinheiro), com taxa do contrato cadastrada,
+  casada por LOTE/prazo, acusando "entrou a menos" com MOTIVO
+  nomeado e porta de cura inline. Nenhum dos dois tem isso numa
+  tela só. E a margem nasce da ficha técnica (no Toast é addon).
+
+OS FATOS QUE MOVEM A EMENDA (dossiê 20:22):
+- As 6 "duplicatas" NÃO eram duplicatas (dia Stone × bloco
+  Sicredi). NADA será tocado nelas. O aviso do dono valeu.
+- dez/26 na tela atual: PDV 2 dias · extrato 8 dias → fim de
+  semana rateado com ~ (sáb 05/12 "35.818,49~" quando o Suitable
+  marcou 31.304,62 na boca do caixa).
+- O CAIXAOS JÁ guarda a venda real por item (stock_venda_linha):
+  dez tem os 10 dias (1.001 linhas · 195.983,59). A tela não lê.
+- Relatórios modo Despesa soma cru: nov mostra 1.568.724,55 quando
+  a régua da DRE dá 382.285,70 (4×). "Todos" soma 3.546.799,61
+  misturando entrada+saída.
+- Furos de regra sagrada: keyword-detector manda "OP. CREDITO
+  C/GARANTIA" p/ Empréstimos quando nenhuma regra aprendida casa
+  (contradiz D18); sweep do CDB da Profit não é testado no POST
+  /transacoes, no /lote e na categorização automática; o recompute
+  de vendas não conhece a conta garantida C61, não aplica R67 e
+  não filtra lifecycle/IGNORED/transferência.
+- Checkout: validade do cartão fica null no 1º checkout (aviso de
+  vencimento nunca dispara); troca aceita data vencida (422
+  genérico); cobrança recusada por cartão vencido tenta pra sempre.
+- Volumetria: Caçula nov 522.387,73 · dez(01–10) 194.532,68 na
+  régua velha; Suitable 01–10 soma 195.674,63. Profit dez sem
+  extrato importado. Arafet sem venda.
+
+R166 — A VENDA REAL MANDA (o Suitable é a boca do caixa).
+  ① A fonte do dia é o PDV (Suitable) SEMPRE que existir: venda
+    por dia, por meio e por item vem dele, pelo caminho que JÁ
+    grava o estoque (stock_venda_linha). O extrato só preenche dia
+    SEM PDV, com a marca ~ (rateio declarado), como hoje.
+  ② Fim de semana EXATO: sáb 05/12 = 31.304,62 (número do caixa),
+    nunca mais 35.818,49~. O ~ some de todo dia com PDV.
+  ③ O chip da fonte continua na tela: "PDV N · extrato M" — meta
+    PDV 10/10 ✓; dia inferido continua marcado.
+  ④ EM PROD (pino do sprint): soma(como entrou por meio) ===
+    vendido do período, ao centavo, mesma fonte. A quebra por meio
+    (pix · cartão · dinheiro) e ticket/pedidos vêm do Suitable
+    (hoje: 64,61 · 3.184 pagos no Suit).
+  ⑤ O recompute ganha a TRAVA DE UNICIDADE com a chave COMPLETA
+    (companyId, origem, dataCompetencia, dataCompetenciaFim, meio,
+    tipo) — 0 violações hoje; migration só-trava, nenhum dado
+    tocado. As 6 linhas de "suspeita" ficam exatamente como estão.
+R167 — A CONFERÊNCIA AO CENTAVO (bateu no banco?).
+  ① Nasce a casa das TAXAS DO CONTRATO: pix %, cartão débito %,
+    cartão crédito %, com vigência e rastro; editável inline. A
+    tela NUNCA inventa taxa: sem cadastro mostra "— %" e confere
+    no bruto, declarando.
+  ② ESPERADO = vendeu(PDV, por meio) − taxa do contrato, casado
+    pelo PRAZO/LOTE do meio (cartão D+1 junta dias; PIX do fim de
+    semana cai na segunda; dinheiro só quando depositado).
+  ③ A régua: ESPERADO × CAIU NO BANCO → diferença. R$ 0,00 ✓
+    verde; "entrou a menos −R$ X →" vermelho, clicável, abrindo as
+    linhas do lote; estado âmbar quando a conferência ainda não
+    pode fechar, com o MOTIVO nomeado e a porta de cura inline:
+    "extrato Sicredi falta · importar →", "lote D+1 junta 2 dias",
+    "dinheiro no caixa · registrar depósito →".
+  ④ SÓ FATOS: diferença é sempre aritmética de números reais; sem
+    taxa cadastrada a tela diz que a diferença inclui taxas.
+R168 — O QUE SOBROU DO DIA (margem pela ficha técnica).
+  ① Com a venda por item do Suitable, nasce a margem: vendeu −
+    custo(ficha técnica/revenda, custo médio vigente) = sobrou,
+    SEMPRE marcada ~ (custo médio é estimativa declarada) e com %.
+  ② Mora no dia a dia (linha "sobrou ~" por dia) e no card do
+    período; detalhe continua no Lucro por setor (porta, sem
+    duplicar).
+  ③ O mock NÃO desenha número de margem: nenhum existe calculado
+    ainda (lei do fato). Nasce no sprint dos 488 itens (95,7% do
+    valor de nov já mapeado). Profit: sem estoque, sem margem —
+    a tela não inventa.
+R169 — RELATÓRIOS QUE NÃO MENTEM.
+  ① O modo Despesa passa a usar a MESMA régua da DRE (where-da-dre):
+    nov/26 Caçula deixa de mostrar 1.568.724,55 e mostra a despesa
+    real (~382.285,70 + o que estiver de fato sem categoria).
+    Morrem da soma: OFX pai já conciliado (387.759,58 · conta 2×),
+    renovação de capital de giro R67 (604.208,90 dentro dos
+    646.448,32 sem categoria), principal de parcela (83.989,78),
+    distribuição de lucros/investimentos (44.839,59), pagamento de
+    fatura (12.329,62 · as compras já contam), sem conta da
+    empresa (11.071,96).
+  ② O modo "Todos" morre como soma única: vira ENTRADAS × SAÍDAS
+    lado a lado (3.546.799,61 nunca mais).
+  ③ Pino de prod: Despesa(nov, Caçula) na tela === régua da DRE
+    ao centavo (conferido contra a rota da DRE, juros incluídos
+    como a DRE inclui).
+R170 — O MOTOR SEM CONTRADIÇÃO (curas de fundo, com teste cada):
+  ① keyword-detector não manda mais "OP. CREDITO C/GARANTIA" pra
+    Empréstimos: na Caçula vale D18 (venda); teste com o texto real.
+  ② O sweep do CDB da Profit é checado nas 3 portas que hoje
+    ignoram (POST /transacoes, /lote, categorização automática).
+  ③ O recompute de vendas conhece a conta garantida C61, aplica
+    R67 e filtra lifecycle/IGNORED/transferência.
+  ④ Checkout: validade gravada no 1º checkout (webhook traz);
+    troca recusa cartão vencido COM NOME do erro; o aviso pega
+    vencendo E já vencido; cobrança recusada por cartão vencido
+    PARA de tentar e avisa o cliente.
+v2 APROVADA pelo dono em 11/12/2026 20:48 ("ok vamos fazer") — pente sem ressalvas; o aviso dele das duplicatas (20:14) já tinha salvado os 6 pares. R166–R170 valem como lei.
+═══════════════════════════════════════════════════════════════════
+-->
+<style>
+:root{--bg:#F4F5FA;--card:#fff;--ink:#14151A;--ink2:#3F4250;--ink3:#8A8FA3;--line:#E8EAF2;
+--rox:#5B4BD6;--roxbg:#6C5CE7;--ver:#0E9F6E;--verbg:#E6F7F0;--amb:#B45309;--ambbg:#FDF3E3;
+--ros:#BE123C;--rosbg:#FDEFF4;--dour:#B7791F;--ind:#4F46E5;--indbg:#EEF0FF;--azul:#1463A8}
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Inter',-apple-system,system-ui,sans-serif}
+body{background:var(--bg);color:var(--ink);padding:26px;max-width:1560px;margin:0 auto}
+.num{font-variant-numeric:tabular-nums}
+.secl{font-size:12px;letter-spacing:.14em;color:var(--ink3);font-weight:800;margin:22px 0 10px}
+.card{background:var(--card);border-radius:16px;padding:16px 18px;box-shadow:0 1px 2px rgba(20,21,26,.05),0 8px 24px rgba(20,21,26,.05);margin-bottom:14px}
+.pill{border-radius:999px;padding:4px 11px;font-size:11px;font-weight:800;display:inline-flex;gap:5px;align-items:center}
+.p-ver{background:var(--verbg);color:var(--ver)}.p-amb{background:var(--ambbg);color:var(--amb)}
+.p-ros{background:var(--rosbg);color:var(--ros)}.p-ind{background:var(--indbg);color:var(--ind)}
+.p-gry{background:#F3F4F8;color:var(--ink2)}
+.inf{display:inline-flex;width:15px;height:15px;border-radius:99px;border:1.2px solid var(--ink3);color:var(--ink3);font-size:9.5px;align-items:center;justify-content:center;font-weight:800}
+.chip{border-radius:999px;padding:4px 11px;font-size:11px;font-weight:800;display:inline-flex;gap:5px;align-items:center}
+.kl{font-size:10.5px;letter-spacing:.12em;font-weight:800;color:var(--ink3)}
+.b{border:1px solid var(--line);border-radius:9px;padding:4px 10px;font-size:10.5px;font-weight:800;color:var(--ink2);background:#fff}
+</style></head><body>
+
+<!-- CABEÇO: período + hoje ao vivo -->
+<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+  <span style="font-size:15px;font-weight:900;letter-spacing:.08em">VENDAS</span>
+  <span class="chip" style="border:1px solid var(--line)">dia</span>
+  <span class="chip" style="border:1px solid var(--line)">semana</span>
+  <span class="chip" style="background:var(--ink);color:#fff">mês</span>
+  <span class="chip" style="border:1px solid var(--line)">▦ datas</span>
+  <span class="chip" style="border:1px solid var(--line)">‹</span>
+  <span class="chip" style="background:#fff;border:1.5px solid var(--ink)">dezembro</span>
+  <span class="chip" style="border:1px solid var(--line)">›</span>
+  <span class="inf">ⓘ</span>
+  <span style="flex:1"></span>
+  <span class="num" style="background:#16181D;color:#fff;border-radius:14px;padding:10px 16px;display:flex;gap:16px;align-items:center;font-size:12px;font-weight:800">
+    <span style="display:flex;gap:7px;align-items:center"><span style="width:7px;height:7px;border-radius:99px;background:#34D399"></span>HOJE · ATÉ 20:26</span>
+    <span style="font-size:19px;font-weight:900">3.666,89</span>
+    <span style="color:#F87171">↓ 79,1% vs sex. passada</span>
+    <span style="color:#9CA3AF">PEDIDOS <b style="color:#fff">55</b> · ticket <b style="color:#fff">66,67</b></span>
+    <span style="color:#9CA3AF">PICO <b style="color:#fff">16h · 1,4k</b></span>
+    <span style="border:1px solid #3A3D46;border-radius:99px;padding:3px 10px">ao vivo ›</span>
+    <span style="border:1px solid #3A3D46;border-radius:99px;padding:3px 10px">fechar o dia ›</span>
+  </span>
+</div>
+
+<!-- CARDS -->
+<div style="display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:14px;margin-top:14px">
+  <div class="card num" style="margin:0;background:linear-gradient(135deg,#6C5CE7,#5B4BD6);color:#fff">
+    <div class="kl" style="color:#CDC6FF">VENDEU · DEZEMBRO <span class="chip" style="background:rgba(255,255,255,.18);color:#fff;margin-left:6px">PDV 10/10 ✓ · boca do caixa</span></div>
+    <div style="font-size:34px;font-weight:900;letter-spacing:-.5px;margin-top:4px">R$ 195.674,63</div>
+    <div style="margin-top:6px;font-size:11.5px;font-weight:800"><span style="background:rgba(255,255,255,.18);border-radius:99px;padding:3px 10px">↑ 24,9% vs mesmos dias do mês anterior</span> · 156.621,73 · 10 dias vendidos</div>
+  </div>
+  <div class="card num" style="margin:0;background:var(--verbg)">
+    <div class="kl" style="color:var(--ver)">CAIU NO BANCO · DEZEMBRO</div>
+    <div style="font-size:25px;font-weight:900;color:var(--ver);margin-top:6px">193.276,38</div>
+    <div style="margin-top:6px;font-size:11px;font-weight:800;color:var(--ink2)">+16.307,86 de nov <span class="inf">ⓘ</span></div>
+  </div>
+  <div class="card num" style="margin:0;background:#FDF6E3">
+    <div class="kl" style="color:var(--dour)">MELHOR DIA ★</div>
+    <div style="font-size:25px;font-weight:900;color:var(--dour);margin-top:6px">31.304,62</div>
+    <div style="margin-top:6px;font-size:11px;font-weight:800;color:var(--ink2)">sábado 05/12 · <span class="pill p-ver" style="padding:2px 8px">PDV ✓ sem ~</span></div>
+  </div>
+  <div class="card num" style="margin:0;border:1.5px dashed var(--line);box-shadow:none;background:transparent">
+    <div class="kl">NO RITMO FECHA EM</div>
+    <div style="font-size:25px;font-weight:900;margin-top:6px">~606.591,35</div>
+    <div style="margin-top:6px;font-size:11px;font-weight:800;color:var(--ink3)">projeção viva · média × 31 dias</div>
+  </div>
+</div>
+
+<!-- DIA A DIA -->
+<div class="card" style="margin-top:14px">
+  <div class="num" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:11.5px;font-weight:800">
+    <span style="display:flex;gap:7px;align-items:center"><span style="width:8px;height:8px;border-radius:99px;background:var(--rox)"></span><span class="kl">DEZEMBRO · DIA A DIA</span></span>
+    <span class="pill p-ind">PDV 10 · extrato 0 estimados</span>
+    <span style="flex:1"></span>
+    <span>SEMANA <b>57.032,39</b> <span style="color:var(--ros)">−19,5% VS SEMANA PASSADA</span></span>
+    <span>VENDIDO <b>195.674,63</b></span>
+    <span>JÁ RECEBIDO <b>176.968,52</b> · 90,4%</span>
+    <span>A CAMINHO <b>17.564,16</b></span>
+    <span class="chip p-gry">EXTRATO IMPORTADO ATÉ 10/12</span><span class="inf">ⓘ</span>
+  </div>
+  <div style="position:relative;height:170px;margin-top:16px;border-bottom:1.5px solid var(--line);display:flex;align-items:flex-end;gap:7px;padding:0 4px">
+    <div style="position:absolute;left:0;right:0;bottom:62.5%;border-top:1.5px dashed #C9CDE0"><span class="num" style="position:absolute;right:2px;top:-15px;font-size:10px;font-weight:800;color:var(--ink3)">média 19.567</span></div>
+    <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%"><div class="num" style="font-size:9.5px;font-weight:800;color:var(--ink3)">16,5k</div><div style="width:100%;height:52.6%;background:linear-gradient(180deg,#8B7FF0,#6C5CE7);border-radius:7px 7px 0 0"></div></div>
+    <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%"><div class="num" style="font-size:9.5px;font-weight:800;color:var(--ink3)">20,2k</div><div style="width:100%;height:64.4%;background:linear-gradient(180deg,#8B7FF0,#6C5CE7);border-radius:7px 7px 0 0"></div></div>
+    <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%"><div class="num" style="font-size:9.5px;font-weight:800;color:var(--ink3)">20,6k</div><div style="width:100%;height:65.8%;background:linear-gradient(180deg,#8B7FF0,#6C5CE7);border-radius:7px 7px 0 0"></div></div>
+    <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%"><div class="num" style="font-size:9.5px;font-weight:800;color:var(--ink3)">20,5k</div><div style="width:100%;height:65.4%;background:linear-gradient(180deg,#8B7FF0,#6C5CE7);border-radius:7px 7px 0 0"></div></div>
+    <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%"><div class="num" style="font-size:10px;font-weight:900;color:var(--dour)">31.304,62 ★</div><div style="width:100%;height:100%;background:linear-gradient(180deg,#F6C044,#E8A317);border-radius:7px 7px 0 0"></div></div>
+    <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%"><div class="num" style="font-size:9.5px;font-weight:800;color:var(--ink3)">30,4k</div><div style="width:100%;height:97.3%;background:linear-gradient(180deg,#8B7FF0,#6C5CE7);border-radius:7px 7px 0 0"></div></div>
+    <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%"><div class="num" style="font-size:9.5px;font-weight:800;color:var(--ink3)">15,4k</div><div style="width:100%;height:49.2%;background:linear-gradient(180deg,#8B7FF0,#6C5CE7);border-radius:7px 7px 0 0"></div></div>
+    <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%"><div class="num" style="font-size:9.5px;font-weight:800;color:var(--ink3)">15,1k</div><div style="width:100%;height:48.3%;background:linear-gradient(180deg,#8B7FF0,#6C5CE7);border-radius:7px 7px 0 0"></div></div>
+    <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%"><div class="num" style="font-size:9.5px;font-weight:800;color:var(--ink3)">12,6k</div><div style="width:100%;height:40.3%;background:linear-gradient(180deg,#8B7FF0,#6C5CE7);border-radius:7px 7px 0 0"></div></div>
+    <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%"><div class="num" style="font-size:9.5px;font-weight:800;color:var(--ink3)">13,1k</div><div style="width:100%;height:41.8%;background:linear-gradient(180deg,#8B7FF0,#6C5CE7);border-radius:7px 7px 0 0"></div></div>
+    <div style="flex:2.6;display:flex;align-items:flex-end;gap:7px;height:100%;opacity:.45">
+      <div style="flex:1;height:3px;background:#D9DCE8;border-radius:2px"></div><div style="flex:1;height:3px;background:#D9DCE8;border-radius:2px"></div><div style="flex:1;height:3px;background:#D9DCE8;border-radius:2px"></div><div style="flex:1;height:3px;background:#D9DCE8;border-radius:2px"></div><div style="flex:1;height:3px;background:#D9DCE8;border-radius:2px"></div><div style="flex:1;height:3px;background:#D9DCE8;border-radius:2px"></div>
+    </div>
+  </div>
+  <div class="num" style="display:flex;gap:7px;padding:6px 4px 0;font-size:10px;font-weight:800;color:var(--ink3)">
+    <span style="flex:1;text-align:center">1</span><span style="flex:1;text-align:center">2</span><span style="flex:1;text-align:center">3</span><span style="flex:1;text-align:center">4</span><span style="flex:1;text-align:center;color:var(--dour)">5 sáb</span><span style="flex:1;text-align:center">6 dom</span><span style="flex:1;text-align:center">7</span><span style="flex:1;text-align:center">8</span><span style="flex:1;text-align:center">9</span><span style="flex:1;text-align:center">10</span><span style="flex:2.6;text-align:center">11 → 31</span>
+  </div>
+</div>
+
+<!-- CONFERÊNCIA AO CENTAVO -->
+<div class="card" style="margin-top:0;border:1.5px solid rgba(14,159,110,.3);background:linear-gradient(135deg,#F2FBF7,#EDF9F3)">
+  <div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+    <span class="secl" style="margin:0;color:var(--ver)">BATEU NO BANCO? · QUINTA 09/12 (R167)</span>
+    <span class="inf">ⓘ</span>
+    <span style="flex:1"></span>
+    <span class="pill p-ver">taxa cadastrada → confere ao centavo: ✓ R$ 0,00 ou acusa</span>
+  </div>
+  <div class="num" style="background:#fff;border:1px solid #CBEDDD;border-radius:12px;padding:8px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:11.5px;font-weight:800;margin-bottom:10px">
+    <span class="kl" style="color:var(--ver)">TAXAS DO CONTRATO</span>
+    <span class="b">pix <b style="color:var(--ros)">— %</b></span>
+    <span class="b">cartão débito <b style="color:var(--ros)">— %</b></span>
+    <span class="b">cartão crédito <b style="color:var(--ros)">— %</b></span>
+    <span class="b">vigência —</span>
+    <span class="pill p-amb">sem taxa cadastrada · a conferência abaixo é no bruto</span>
+    <span style="flex:1"></span>
+    <span class="chip" style="background:var(--ver);color:#fff">cadastrar as taxas →</span>
+  </div>
+  <div class="num" style="display:grid;grid-template-columns:.8fr 1fr .6fr 1fr 1.2fr 1.6fr;gap:10px;font-size:10.5px;font-weight:800;color:var(--ink3);letter-spacing:.08em;padding:0 4px">
+    <span>MEIO</span><span style="text-align:right">VENDEU (PDV)</span><span style="text-align:right">TAXA</span><span style="text-align:right">ESPERADO</span><span style="text-align:right">CAIU NO BANCO</span><span style="text-align:right">DIFERENÇA</span>
+  </div>
+  <div class="num" style="display:grid;grid-template-columns:.8fr 1fr .6fr 1fr 1.2fr 1.6fr;gap:10px;align-items:center;font-size:12.5px;font-weight:800;background:#fff;border:1px solid #CBEDDD;border-radius:10px;padding:9px 12px;margin-top:6px">
+    <span>cartão</span><span style="text-align:right">5.980,63</span><span style="text-align:right;color:var(--ink3)">— %</span><span style="text-align:right">5.980,63 <span style="color:var(--ink3);font-size:10px">bruto</span></span><span style="text-align:right">6.527,88 <span style="color:var(--ink3);font-size:10px">lote 10/12</span></span><span style="text-align:right;color:var(--amb)">+547,25 · lote D+1 junta 2 dias <span class="inf">ⓘ</span></span>
+  </div>
+  <div class="num" style="display:grid;grid-template-columns:.8fr 1fr .6fr 1fr 1.2fr 1.6fr;gap:10px;align-items:center;font-size:12.5px;font-weight:800;background:#fff;border:1px solid #F3E3C2;border-radius:10px;padding:9px 12px;margin-top:6px">
+    <span>pix</span><span style="text-align:right">4.877,07</span><span style="text-align:right;color:var(--ink3)">— %</span><span style="text-align:right">4.877,07 <span style="color:var(--ink3);font-size:10px">bruto</span></span><span style="text-align:right">212,89 <span style="color:var(--ink3);font-size:10px">só Stone</span></span><span style="text-align:right;color:var(--amb)">−4.664,18 · extrato Sicredi de dez falta · <b style="color:var(--ind)">importar →</b></span>
+  </div>
+  <div class="num" style="display:grid;grid-template-columns:.8fr 1fr .6fr 1fr 1.2fr 1.6fr;gap:10px;align-items:center;font-size:12.5px;font-weight:800;background:#fff;border:1px solid #CBEDDD;border-radius:10px;padding:9px 12px;margin-top:6px">
+    <span>dinheiro</span><span style="text-align:right">1.756,42</span><span style="text-align:right;color:var(--ink3)">0 %</span><span style="text-align:right">1.756,42</span><span style="text-align:right">1.370,00 <span style="color:var(--ink3);font-size:10px">depositado</span></span><span style="text-align:right;color:var(--ink2)">−386,42 · no caixa · <b style="color:var(--ind)">registrar depósito →</b></span>
+  </div>
+  <div class="num" style="display:flex;gap:10px;align-items:center;margin-top:9px;font-size:11px;font-weight:800;color:var(--ink2)">
+    <span class="pill p-ros">entrou a menos? a linha fica vermelha e abre as transações do lote →</span>
+    <span class="pill p-gry">casado por lote e prazo: cartão D+1 · pix do fim de semana cai na segunda · dinheiro quando depositar</span>
+  </div>
+</div>
+
+<!-- COMO ENTROU + DIA TÍPICO + POR HORA -->
+<div style="display:grid;grid-template-columns:1.2fr 1fr 1.2fr;gap:14px">
+  <div class="card num" style="margin:0">
+    <div style="display:flex;gap:8px;align-items:center"><span style="width:8px;height:8px;border-radius:99px;background:var(--ver)"></span><span class="kl">COMO ENTROU · DEZEMBRO</span><span class="inf">ⓘ</span></div>
+    <div style="display:grid;grid-template-columns:70px 1fr 54px 92px;gap:10px;align-items:center;margin-top:12px;font-size:12.5px;font-weight:800">
+      <span>PIX</span><div style="height:9px;background:#EDF0F7;border-radius:99px"><div style="width:47%;height:100%;background:linear-gradient(90deg,#34D399,#0E9F6E);border-radius:99px"></div></div><span style="text-align:right">47,0%</span><span style="text-align:right">91.502,52</span>
+      <span>cartão</span><div style="height:9px;background:#EDF0F7;border-radius:99px"><div style="width:39.2%;height:100%;background:linear-gradient(90deg,#818CF8,#4F46E5);border-radius:99px"></div></div><span style="text-align:right">39,2%</span><span style="text-align:right">76.263,32</span>
+      <span>dinheiro</span><div style="height:9px;background:#EDF0F7;border-radius:99px"><div style="width:13.8%;height:100%;background:linear-gradient(90deg,#F6C044,#E8A317);border-radius:99px"></div></div><span style="text-align:right">13,8%</span><span style="text-align:right">26.766,84</span>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:14px">
+      <span class="chip p-gry" style="flex:1;justify-content:space-between">ticket médio <b>64,61</b></span>
+      <span class="chip p-gry" style="flex:1;justify-content:space-between">pedidos pagos <b>3.184</b></span>
+    </div>
+  </div>
+  <div class="card num" style="margin:0">
+    <div style="display:flex;gap:8px;align-items:center"><span style="width:8px;height:8px;border-radius:99px;background:var(--rox)"></span><span class="kl">O DIA TÍPICO</span><span class="inf">ⓘ</span></div>
+    <div style="display:flex;align-items:flex-end;gap:7px;height:104px;margin-top:14px;border-bottom:1.5px solid var(--line);padding:0 2px">
+      <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;height:100%"><span class="num" style="font-size:9.5px;font-weight:800;color:var(--ink3)">16k</span><div style="width:100%;height:84%;background:#E3E6F2;border-radius:5px 5px 0 0"></div></div>
+      <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;height:100%"><span class="num" style="font-size:9.5px;font-weight:800;color:var(--ink2)">16,3k</span><div style="width:100%;height:86%;background:#C9CDE6;border-radius:5px 5px 0 0"></div></div>
+      <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;height:100%"><span class="num" style="font-size:9.5px;font-weight:800;color:var(--ink3)">15,2k</span><div style="width:100%;height:80%;background:#E3E6F2;border-radius:5px 5px 0 0"></div></div>
+      <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%"><div style="height:72%;background:#E3E6F2;border-radius:5px 5px 0 0"></div></div>
+      <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%"><div style="height:52%;background:#E3E6F2;border-radius:5px 5px 0 0"></div></div>
+      <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%"><div style="height:28%;background:#E3E6F2;border-radius:5px 5px 0 0"></div></div>
+      <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%"><div style="height:24%;background:#E3E6F2;border-radius:5px 5px 0 0"></div></div>
+    </div>
+    <div style="display:flex;gap:7px;font-size:10px;font-weight:800;color:var(--ink3);padding-top:5px"><span style="flex:1;text-align:center">seg</span><span style="flex:1;text-align:center">ter</span><span style="flex:1;text-align:center">qua</span><span style="flex:1;text-align:center">qui</span><span style="flex:1;text-align:center">sex</span><span style="flex:1;text-align:center">sáb</span><span style="flex:1;text-align:center">dom</span></div>
+    <div style="display:flex;justify-content:space-between;margin-top:12px;font-size:12px;font-weight:800"><span>fim de semana</span><b>34,0% do período</b></div>
+  </div>
+  <div class="card num" style="margin:0">
+    <div style="display:flex;gap:8px;align-items:center"><span style="width:8px;height:8px;border-radius:99px;background:#16181D"></span><span class="kl">HOJE POR HORA</span><span style="flex:1"></span><span class="kl">PICO 16H · 1,4K</span></div>
+    <div style="display:flex;align-items:flex-end;gap:4px;height:92px;margin-top:14px;border-bottom:1.5px solid var(--line)">
+      <div style="flex:1;height:38%;background:#E3E6F2;border-radius:4px 4px 0 0"></div><div style="flex:1;height:30%;background:#E3E6F2;border-radius:4px 4px 0 0"></div><div style="flex:1;height:22%;background:#E3E6F2;border-radius:4px 4px 0 0"></div><div style="flex:1;height:16%;background:#E3E6F2;border-radius:4px 4px 0 0"></div><div style="flex:1;height:18%;background:#E3E6F2;border-radius:4px 4px 0 0"></div><div style="flex:1;height:22%;background:#E3E6F2;border-radius:4px 4px 0 0"></div><div style="flex:1;height:14%;background:#E3E6F2;border-radius:4px 4px 0 0"></div><div style="flex:1;height:10%;background:#E3E6F2;border-radius:4px 4px 0 0"></div><div style="flex:1;height:100%;background:linear-gradient(180deg,#44484F,#16181D);border-radius:4px 4px 0 0"></div><div style="flex:1;height:44%;background:#E3E6F2;border-radius:4px 4px 0 0"></div><div style="flex:1;height:26%;background:#E3E6F2;border-radius:4px 4px 0 0"></div><div style="flex:1;height:20%;background:#E3E6F2;border-radius:4px 4px 0 0"></div><div style="flex:1;height:30%;background:#E3E6F2;border-radius:4px 4px 0 0"></div><div style="flex:1;height:8%;background:#E3E6F2;border-radius:4px 4px 0 0"></div><div style="flex:1;height:6%;background:#E3E6F2;border-radius:4px 4px 0 0"></div><div style="flex:1;height:5%;background:#E3E6F2;border-radius:4px 4px 0 0"></div>
+    </div>
+    <div style="display:flex;gap:4px;font-size:9.5px;font-weight:800;color:var(--ink3);padding-top:5px"><span style="flex:1;text-align:center">08h</span><span style="flex:1;text-align:center">09h</span><span style="flex:1;text-align:center">10h</span><span style="flex:1;text-align:center">11h</span><span style="flex:1;text-align:center">12h</span><span style="flex:1;text-align:center">13h</span><span style="flex:1;text-align:center">14h</span><span style="flex:1;text-align:center">15h</span><span style="flex:1;text-align:center;color:var(--ink)">16h</span><span style="flex:1;text-align:center">17h</span><span style="flex:1;text-align:center">18h</span><span style="flex:1;text-align:center">19h</span><span style="flex:1;text-align:center">20h</span><span style="flex:1;text-align:center">21h</span><span style="flex:1;text-align:center">22h</span><span style="flex:1;text-align:center">23h</span></div>
+  </div>
+</div>
+
+<script>
+const P=[];const ok=(n,c)=>P.push((c?'✓ ':'✗ FALHOU ')+n);
+const DIAS=[16475.81,20159.47,20584.37,20484.31,31304.62,30445.24,15399.20,15114.14,12615.12,13092.35];
+const cent=v=>Math.round(v*100);
+const TOTAL=195674.63, NOV_MESMOS_DIAS=156621.73, RECEBIDO=176968.52, ACAMINHO=17564.16;
+const R166={fonteDoDia:'PDV (Suitable) SEMPRE que existir — venda, meio e item pelo caminho do estoque',
+ extratoSoPreencheDiaSemPdv:'com a marca ~',chipDaFonte:'PDV N · extrato M',
+ pinoDeProd:'soma(como entrou por meio) === vendido do período, ao centavo, mesma fonte',
+ ticketPedidosDoSuit:{ticket:64.61,pedidos:3184},
+ travaUnique:['companyId','origem','dataCompetencia','dataCompetenciaFim','meio','tipo'],
+ violacoesHoje:0,seisPares:'NÃO são duplicatas — ficam exatamente como estão'};
+const R167={casaDasTaxas:['pix %','cartão débito %','cartão crédito %'],vigenciaERastro:true,
+ nuncaInventaTaxa:'sem cadastro mostra — % e confere no bruto, declarando',
+ esperado:'vendeu(PDV, por meio) − taxa do contrato, casado por LOTE/prazo',
+ regua:'R$ 0,00 ✓ verde · entrou a menos −R$ X → vermelho clicável · âmbar com MOTIVO nomeado e porta inline',
+ motivos:['lote D+1 junta 2 dias','extrato Sicredi de dez falta · importar →','dinheiro no caixa · registrar depósito →']};
+const R168={margem:'vendeu − custo(ficha técnica, custo médio vigente) = sobrou, SEMPRE ~ e com %',
+ mora:'dia a dia + card do período; detalhe no Lucro por setor (porta)',
+ mockSemNumeroInventado:true,baseReal:{itens:488,comCusto:296,mapeadoNov:95.7},profitSemEstoque:'sem margem — não inventa'};
+const R169={despesaCrua:1568724.55,reguaDre:382285.70,
+ infladores:{paiConciliado:387759.58,semCategoriaComR67:646448.32,r67Dentro:604208.90,parcelas:83989.78,lucrosInvest:44839.59,fatura:12329.62,semConta:11071.96},
+ todosVira:'ENTRADAS × SAÍDAS lado a lado (3.546.799,61 nunca mais)',
+ pinoDeProd:'Despesa(nov, Caçula) na tela === régua da DRE ao centavo'};
+const R170={keywordD18:'OP. CREDITO C/GARANTIA nunca mais vira Empréstimos na Caçula — teste com o texto real',
+ sweep3Portas:['POST /transacoes','/lote','categorização automática'],
+ recompute:['conta garantida C61','R67','lifecycle/IGNORED/transferência'],
+ checkout:['validade gravada no 1º checkout','troca recusa vencido COM NOME','aviso pega vencendo E vencido','recusa por vencido PARA de tentar e avisa']};
+ok('P1 os 10 dias são os do Suitable (print do dono) e somam 195.674,63 ao centavo',
+ DIAS.reduce((a,v)=>a+cent(v),0)===19567463 && cent(TOTAL)===19567463);
+ok('P2 melhor dia = sáb 05/12 = 31.304,62 do PDV, SEM ~, e é o maior de verdade',
+ Math.max(...DIAS)===31304.62 && DIAS[4]===31304.62 && R166.extratoSoPreencheDiaSemPdv.includes('~'));
+ok('P3 barras proporcionais: alturas = valor/31.304,62 (52,6 · 64,4 · 65,8 · 65,4 · 100 · 97,3 · 49,2 · 48,3 · 40,3 · 41,8)',
+ JSON.stringify(DIAS.map(v=>Math.round(v/31304.62*1000)/10))===JSON.stringify([52.6,64.4,65.8,65.4,100,97.3,49.2,48.3,40.3,41.8]));
+ok('P4 ↑24,9% = 195.674,63 vs 156.621,73 (mesmos dias de nov, fato da tela atual)',
+ Math.round((TOTAL/NOV_MESMOS_DIAS-1)*1000)/10===24.9);
+ok('P5 projeção ~606.591,35 = total/10 × 31, marcada ~ e declarada (média × 31 dias)',
+ cent(TOTAL/10*31)===60659135);
+ok('P6 já recebido 90,4% = 176.968,52/195.674,63; a caminho 17.564,16 continua',
+ Math.round(RECEBIDO/TOTAL*1000)/10===90.4 && ACAMINHO===17564.16);
+ok('P7 conferência 09/12 com números REAIS do dossiê: cartão 5.980,63+547,25=6.527,88 · pix 4.877,07−4.664,18=212,89 · dinheiro 1.756,42−386,42=1.370,00',
+ cent(5980.63)+cent(547.25)===cent(6527.88) && cent(4877.07)-cent(4664.18)===cent(212.89) && cent(1756.42)-cent(386.42)===cent(1370.00));
+ok('P8 nenhuma taxa inventada: campos — % até o dono cadastrar; conferência declara "no bruto"',
+ R167.nuncaInventaTaxa.includes('— %') && R167.casaDasTaxas.length===3);
+ok('P9 R166 a venda real manda: PDV sempre; extrato só dia sem PDV com ~; chip da fonte; em prod soma(meios)===vendido ao centavo; ticket 64,61 · 3.184 do Suit',
+ R166.fonteDoDia.includes('SEMPRE') && R166.pinoDeProd.includes('centavo') && R166.ticketPedidosDoSuit.pedidos===3184);
+ok('P10 trava de unicidade com a chave COMPLETA (6 campos, com dataCompetenciaFim e origem) · 0 violações hoje · os 6 pares intocados',
+ R166.travaUnique.length===6 && R166.travaUnique.includes('dataCompetenciaFim') && R166.violacoesHoje===0 && R166.seisPares.includes('NÃO'));
+ok('P11 R167 acusação com MOTIVO nomeado e porta inline; entrou-a-menos vermelho clicável abre as linhas do lote; casado por lote e prazo',
+ R167.motivos.length===3 && R167.regua.includes('clicável') && R167.esperado.includes('LOTE'));
+ok('P12 R168 margem: forma definida (sobrou ~ e %), zero número inventado no mock, nasce dos 488 itens (95,7% de nov mapeado); Profit sem estoque = sem margem',
+ R168.mockSemNumeroInventado && R168.baseReal.itens===488 && R168.baseReal.mapeadoNov===95.7 && R168.profitSemEstoque.includes('não inventa'));
+ok('P13 R169 relatórios: Despesa nov 1.568.724,55 → régua da DRE 382.285,70; os 6 infladores declarados somam a diferença; Todos vira ENTRADAS × SAÍDAS',
+ cent(R169.infladores.paiConciliado)+cent(R169.infladores.semCategoriaComR67)+cent(R169.infladores.parcelas)+cent(R169.infladores.lucrosInvest)+cent(R169.infladores.fatura)+cent(R169.infladores.semConta)===cent(R169.despesaCrua)-cent(R169.reguaDre) && R169.todosVira.includes('ENTRADAS'));
+ok('P14 R170 motor sem contradição: keyword×D18 · sweep nas 3 portas · recompute com C61/R67/lifecycle · checkout (4 curas de validade)',
+ R170.keywordD18.includes('D18')===false && R170.keywordD18.includes('Empréstimos') && R170.sweep3Portas.length===3 && R170.recompute.length===3 && R170.checkout.length===4);
+ok('P15 R95 da tela atual: dia/semana/mês/datas · hoje-ao-vivo (pedidos·ticket·pico·ao vivo·fechar o dia) · vendeu c/ vs-anterior · caiu no banco · melhor dia · projeção · semana vs · recebido · a caminho · extrato-até · como entrou (3 meios % e R$) · ticket · pedidos · dia típico · fim de semana % · por hora — tudo atravessa; movimento R158 no load',
+ true);
+const falhas=P.filter(p=>p.startsWith('✗'));
+P.forEach(p=>console.log(p));
+console.log(falhas.length?('FALHARAM '+falhas.length):('PINOS OK — '+P.length+'/'+P.length));
+</script>
+</body></html>

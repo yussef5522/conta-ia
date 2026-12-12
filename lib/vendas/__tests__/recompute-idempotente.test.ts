@@ -51,18 +51,19 @@ describe('recompute é IDEMPOTENTE mesmo com bloco atravessando o corte', () => 
     expect(fails.map((f) => `${f.invariante}: ${f.detalhe}`)).toEqual([])
   })
 
-  it('⭐ e se a duplicata VOLTAR, o juiz PEGA (V5) — antes era cego', async () => {
+  /**
+   * ⭐ ADAPTADO pela lei `docs/vendas-referencia-v2.html` R166 ⑤ (12/12): a duplicata não VOLTA mais —
+   * o BANCO a recusa pela trava da chave natural completa. Antes (26/08) só o juiz V5 a pegava DEPOIS
+   * de gravada; agora ela nem entra. (Não é afrouxar: a garantia subiu de "o juiz grita" pra "impossível".)
+   */
+  it('⭐ e se a duplicata tentar VOLTAR, o BANCO recusa (R166 ⑤) — e o juiz segue verde', async () => {
     const orig = await db.vendaDiaria.findFirst({ where: { companyId } })
-    await db.vendaDiaria.create({ data: {
+    await expect(db.vendaDiaria.create({ data: {
       companyId, dataCompetencia: orig!.dataCompetencia, dataCompetenciaFim: orig!.dataCompetenciaFim,
       meio: orig!.meio, tipo: orig!.tipo, valorLiquido: orig!.valorLiquido, isBloco: orig!.isBloco,
       origem: 'EXTRATO_INFERIDO', status: orig!.status, confirmadoPerfil: orig!.confirmadoPerfil,
-    } })
+    } })).rejects.toThrow()
     const fails = await checkVendasForCompany(db, companyId, 'recompute-idempotente', CORTE)
-    const v5 = fails.filter((f) => f.invariante === 'V5')
-    expect(v5).toHaveLength(1)
-    expect(v5[0].detalhe).toMatch(/2 linhas/)
-    // e o V1 também grita, porque agora SOMA em vez de sobrescrever
-    expect(fails.some((f) => f.invariante === 'V1' && /70227\.64|gravado/.test(f.detalhe))).toBe(true)
+    expect(fails.map((f) => `${f.invariante}: ${f.detalhe}`)).toEqual([])
   })
 })

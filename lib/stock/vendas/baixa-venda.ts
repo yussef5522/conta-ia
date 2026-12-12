@@ -3,7 +3,7 @@
 // lote (beef, porção) baixa o PACK; matéria-prima/revenda baixa direto. Idempotente por dia
 // (reprocessar estorna as baixas anteriores e refaz — movimento é imutável). Só stock_.
 
-import { gravarVendaDoPdv, centavosPorMeioDaSuit, type FonteDoPdv } from '@/lib/vendas/venda-do-pdv'
+import { gravarVendaDoPdv, centavosPorMeioDaSuit, fonteDoMaterializado, type FonteDoPdv } from '@/lib/vendas/venda-do-pdv'
 import type { PrismaClient } from '@prisma/client'
 import { prisma as defaultPrisma } from '@/lib/db'
 import { explodirReceita } from '@/lib/stock/explodir-receita'
@@ -428,7 +428,7 @@ export async function reprocessarDia(companyId: string, data: string, userId: st
 /** quem entregou o dia, pelo REGISTRO: dia materializado pela Suit (e não sobrescrito por XLS) = API */
 async function fonteRegistradaDoDia(db: PrismaClient, companyId: string, data: string): Promise<FonteDoPdv> {
   const m = await db.suitDiaMaterializado.findUnique({ where: { companyId_dia: { companyId, dia: data } }, select: { status: true } })
-  return m && m.status !== 'XLS_POR_CIMA' ? 'API' : 'XLS'
+  return fonteDoMaterializado(m?.status)
 }
 
 /** EXECUTA: cria/atualiza o import do dia (idempotente), estorna baixas anteriores e refaz,

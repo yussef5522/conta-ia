@@ -16,7 +16,7 @@
  * R95: os 8 órgãos atuais atravessam (mês até agora · no ritmo fecha em · melhor dia ★ · semana ·
  * vendido/recebido/a caminho · calendário do período [o gráfico dia a dia] · como entrou · dia típico).
  */
-import { use, useCallback, useEffect, useRef, useState } from 'react'
+import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { valorDoCartao } from '@/lib/custos-fixos/cartao-de-dono'
 import { pctBR } from '@/lib/format/percentual'
@@ -137,6 +137,7 @@ export default function VendasPage({ params }: { params: Promise<{ id: string }>
           <OsQuatroCartoes d={d} rotulo={rotuloDoPeriodo} />
           <Calendario d={d} rotulo={rotuloDoPeriodo} aberto={diaAberto} onAbrir={(dia) => setDiaAberto((x) => (x === dia ? null : dia))} />
           {diaAberto && <DiaAberto id={id} dia={diaAberto} d={d} onFechar={() => setDiaAberto(null)} onMudou={() => void carregar()} />}
+          <BateuNoBanco d={d} id={id} onMudou={() => void carregar()} />
           <div className={s.p3}>
             <ComoEntrou d={d} rotulo={rotuloDoPeriodo} />
             <DiaTipico d={d} />
@@ -144,7 +145,6 @@ export default function VendasPage({ params }: { params: Promise<{ id: string }>
           </div>
           <div className={`${s.p3} ${s.p3b}`}>
             <TopProdutos d={d} id={id} rotulo={rotuloDoPeriodo} />
-            <BancoXPdv d={d} onAbrir={(dia) => setDiaAberto(dia)} />
             <PerfilDeRecebimento d={d} id={id} onMudou={() => void carregar()} />
           </div>
         </>
@@ -219,9 +219,10 @@ function OsQuatroCartoes({ d, rotulo }: { d: TelaDeVendas; rotulo: string }) {
   return (
     <div className={s.kgrid} data-testid="os-quatro-cartoes">
       <div className={`${s.k} ${s.hero}`} data-orgao="mes-ate-agora">
-        <div className={s.kl}>vendeu · {rotulo}</div>
+        <div className={s.kl}>vendeu · {rotulo} <ChipDaFonte d={d} /></div>
         <div className={`${s.kv} ${s.big}`} data-testid="vendeu">{periodo?.valor == null ? '—' : `R$ ${cent(periodo.valor)}`}</div>
         <div className={s.ks}>{pV != null && <span className={s.pill}>{sinal(pV)} vs {d.anterior.rotulo}</span>} {d.anterior.vendido != null && <>· {cent(d.anterior.vendido)}</>}{' '}<span title={periodo?.sub}>· {periodo?.sub}</span></div>
+        <SobrouDoPeriodo d={d} />
       </div>
       <div className={`${s.k} ${s.verde}`} data-testid="caiu-no-banco">
         <div className={s.kl}>caiu no banco · {rotulo}</div>
@@ -236,13 +237,37 @@ function OsQuatroCartoes({ d, rotulo }: { d: TelaDeVendas; rotulo: string }) {
       <div className={`${s.k} ${s.ouro}`} data-orgao="melhor-dia">
         <div className={s.kl}>melhor dia ★</div>
         <div className={s.kv}>{melhor?.valor == null ? '—' : `${cent(melhor.valor)}${melhorTil}`}</div>
-        <div className={s.ks}>{melhor?.sub}</div>
+        <div className={s.ks}>{melhor?.sub}{diaDoMelhor?.fonte === 'PDV' && diaDoMelhor.rateioDoBloco == null && <> · <span className={s.cok}>PDV ✓ sem ~</span></>}</div>
       </div>
       <div className={`${s.k} ${s.ritmo}`} data-orgao="no-ritmo">
         <div className={s.kl}>no ritmo fecha em</div>
         <div className={s.kv}>{proj?.valor == null ? '—' : `~${cent(proj.valor)}`}</div>
         <div className={s.ks} title={proj?.sub}>{proj?.valor == null ? (d.recorte.ehMesInteiro ? 'mês fechado' : 'só no mês') : 'projeção viva'}</div>
       </div>
+    </div>
+  )
+}
+
+/** ⭐ R166 ③ — o chip da fonte no "vendeu": PDV N/T ✓ quando todo dia com venda é do caixa (boca do caixa) */
+function ChipDaFonte({ d }: { d: TelaDeVendas }) {
+  const c = d.cobertura
+  const total = c.comPdv + c.peloExtrato
+  if (total === 0) return null
+  return <span className={s.pill} data-testid="chip-da-fonte">{c.peloExtrato === 0 ? `PDV ${c.comPdv}/${total} ✓ · boca do caixa` : `PDV ${c.comPdv}/${total} · extrato ${c.peloExtrato} ~`}</span>
+}
+
+/**
+ * ⭐⭐ R168 — O QUE SOBROU (sempre ~: custo médio VIGENTE é estimativa declarada). Sem estoque (Profit) a
+ * tela não mostra margem nenhuma. Os produtos sem ficha/custo ficam FORA da conta e são contados — porta pro estoque.
+ */
+function SobrouDoPeriodo({ d }: { d: TelaDeVendas }) {
+  const m = d.margem
+  if (!m) return null
+  return (
+    <div className={s.ks} data-testid="sobrou-do-periodo">
+      sobrou <b>~{cent(m.periodo.sobrou)}</b> · {pctBR(m.periodo.pct)}
+      {m.produtosFora > 0 && <> · <Link className={s.fact} style={{ color: 'inherit' }} href={`/empresas/${d.companyId}/estoque/lucro-setor`}>{m.produtosFora} produto(s) sem ficha · {m.unidadesFora} un. fora →</Link></>}
+      {m.produtosFora === 0 && <> · <Link className={s.fact} style={{ color: 'inherit' }} href={`/empresas/${d.companyId}/estoque/lucro-setor`}>lucro por setor →</Link></>}
     </div>
   )
 }
@@ -297,7 +322,7 @@ function LinhaDaFonte({ d }: { d: TelaDeVendas }) {
   const c = d.cobertura
   return (
     <details style={{ display: 'inline-block' }}>
-      <summary className={s.amo} style={{ cursor: 'pointer', listStyle: 'none' }}>PDV {c.comPdv} · extrato {c.peloExtrato}{c.pedemImport > 0 ? ` · importar ⚠ ${c.pedemImport}` : ''}</summary>
+      <summary className={s.amo} style={{ cursor: 'pointer', listStyle: 'none' }}>PDV {c.comPdv} · extrato {c.peloExtrato} estimados{c.pedemImport > 0 ? ` · importar ⚠ ${c.pedemImport}` : ''}</summary>
       <span className={s.infPop}>de onde vem o número: PDV = o caixa registrou · extrato = o dinheiro conciliado, no dia pelo prazo do perfil · ~ = parte de um bloco de sábado/domingo rateada</span>
     </details>
   )
@@ -411,28 +436,161 @@ function TopProdutos({ d, id, rotulo }: { d: TelaDeVendas; id: string; rotulo: s
 }
 
 /* ═══════════════ ⑨ BANCO × PDV, DIA A DIA ═══════════════ */
-function BancoXPdv({ d, onAbrir }: { d: TelaDeVendas; onAbrir: (dia: string) => void }) {
-  const SELO: Record<string, { cls: string; txt: (difPct: number | null) => string }> = {
-    BATE: { cls: s.bOk, txt: () => 'bate ✓' },
-    DIFERE: { cls: s.bAt, txt: (p) => `difere ${p == null ? '' : `${p >= 0 ? '+' : '−'}${pctBR(Math.abs(p))}`}` },
-    AGUARDANDO: { cls: s.bAb, txt: () => 'aguardando banco' },
-    NO_BLOCO: { cls: s.bAb, txt: () => 'no bloco' },
+type Lote = TelaDeVendas['conferencia']['lotes'][number]
+const ORDEM_DO_ESTADO = { OK: 0, AMBAR: 1, A_MENOS: 2 } as const
+const pctTaxa = (v: number | null | undefined) => (v == null ? '— %' : `${v.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} %`)
+
+/** a semana (seg→dom) que contém o dia */
+function semanaDe(dia: string): { de: string; ate: string } {
+  const d = new Date(`${dia}T00:00:00Z`)
+  const off = (d.getUTCDay() + 6) % 7
+  const de = new Date(d.getTime() - off * 86_400_000).toISOString().slice(0, 10)
+  return { de, ate: new Date(new Date(`${de}T00:00:00Z`).getTime() + 6 * 86_400_000).toISOString().slice(0, 10) }
+}
+
+/**
+ * ⭐⭐⭐ R167 — BATEU NO BANCO? (lei `docs/vendas-referencia-v2.html`). Por meio, no dia ou na semana:
+ * vendeu (PDV) · taxa do contrato · esperado · caiu no banco (o LOTE do prazo) · diferença.
+ * ✓ R$ 0,00 verde · "entrou a menos −R$ X →" vermelho que ABRE as transações do lote · âmbar com MOTIVO e porta.
+ * ⛔ Os números vêm prontos do servidor (`conferirAoCentavo`): a tela só agrupa a semana (Σ dos lotes).
+ */
+function BateuNoBanco({ d, id, onMudou }: { d: TelaDeVendas; id: string; onMudou: () => void }) {
+  // ── REGRA 9: os hooks no topo ──
+  const [dia, setDia] = useState<string | null>(null)
+  const [modo, setModo] = useState<'DIA' | 'SEMANA'>('DIA')
+  const [aberto, setAberto] = useState<string | null>(null)
+  const [editando, setEditando] = useState(false)
+  const lotes = d.conferencia.lotes
+  const diasComLote = [...new Set(lotes.flatMap((l) => l.dias))].sort()
+  const padrao = [...diasComLote].reverse().find((x) => lotes.some((l) => l.dias.includes(x) && l.caiu > 0)) ?? diasComLote[diasComLote.length - 1] ?? null
+  const atual = dia && diasComLote.includes(dia) ? dia : padrao
+  const t = d.conferencia.taxasDeHoje
+
+  const linhas = useMemo(() => {
+    if (!atual) return []
+    const sem = semanaDe(atual)
+    const doRecorte = lotes.filter((l) => (modo === 'DIA' ? l.dias.includes(atual) : l.dias.some((x) => x >= sem.de && x <= sem.ate)))
+    const porMeio = new Map<string, Lote[]>()
+    for (const l of doRecorte) porMeio.set(l.meio, [...(porMeio.get(l.meio) ?? []), l])
+    return ['CARTAO', 'PIX', 'DINHEIRO'].filter((m) => porMeio.has(m)).map((m) => {
+      const ls = porMeio.get(m)!
+      const soma = (f: (l: Lote) => number) => Math.round(ls.reduce((a, l) => a + Math.round(f(l) * 100), 0)) / 100
+      const pior = ls.reduce((a, l) => (ORDEM_DO_ESTADO[l.estado] > ORDEM_DO_ESTADO[a.estado] ? l : a), ls[0])
+      return {
+        meio: m, chave: `${m}|${ls.map((l) => l.ini).join(',')}`, lotes: ls,
+        vendeu: soma((l) => l.vendeu), esperado: soma((l) => l.esperado), caiu: soma((l) => l.caiu), dif: soma((l) => l.dif),
+        bruto: ls.some((l) => l.bruto), taxaPct: ls.length === 1 ? ls[0].taxaPct : null,
+        estado: ls.every((l) => l.estado === 'OK') ? 'OK' as const : pior.estado, motivo: pior.estado === 'OK' ? null : pior.motivo, porta: pior.porta,
+        txs: ls.flatMap((l) => l.txs),
+        loteRotulo: ls.length === 1 && ls[0].ini !== ls[0].fim ? `lote ${ddmm(ls[0].ini)}–${ddmm(ls[0].fim)}` : ls.length === 1 && ls[0].txs.length ? `lote ${ddmm(ls[0].txs[ls[0].txs.length - 1].dia)}` : null,
+      }
+    })
+  }, [atual, modo, lotes])
+
+  const idx = atual ? diasComLote.indexOf(atual) : -1
+  const rotulo = !atual ? '' : modo === 'DIA' ? diaCurto(atual) : `semana ${ddmm(semanaDe(atual).de)}–${ddmm(semanaDe(atual).ate)}`
+  return (
+    <div className={s.card} data-orgao="banco-x-pdv" data-testid="bateu-no-banco">
+      <div className={s.cab}>
+        <span className={s.dot} style={{ background: 'var(--vnd-sobe)' }} />
+        <span className={s.bl}>bateu no banco? · {rotulo}</span>
+        <Info>{'Esperado = o que o PDV vendeu no meio − a taxa do contrato. Caiu = o que o extrato pagou no LOTE do prazo (cartão D+1 junta dias; pix do fim de semana cai na segunda; dinheiro quando depositar). Diferença = caiu − esperado, ao centavo.'}</Info>
+        {atual && (
+          <span className={s.top} style={{ gap: 4 }}>
+            <button type="button" className={s.tchip} aria-label="dia anterior" disabled={idx <= 0} onClick={() => setDia(diasComLote[idx - 1])}>‹</button>
+            <button type="button" className={`${s.tchip} ${modo === 'DIA' ? s.on : ''}`} onClick={() => setModo('DIA')}>dia</button>
+            <button type="button" className={`${s.tchip} ${modo === 'SEMANA' ? s.on : ''}`} onClick={() => setModo('SEMANA')}>semana</button>
+            <button type="button" className={s.tchip} aria-label="próximo dia" disabled={idx < 0 || idx >= diasComLote.length - 1} onClick={() => setDia(diasComLote[idx + 1])}>›</button>
+          </span>
+        )}
+        <span className={s.mola} />
+        <span className={s.amo}>taxa cadastrada → confere ao centavo: ✓ R$ 0,00 ou acusa</span>
+      </div>
+
+      <div className={s.taxas} data-testid="taxas-do-contrato">
+        <span className={s.bl}>taxas do contrato</span>
+        {editando
+          ? <FormDasTaxas id={id} atual={t} hoje={d.hoje} onFeito={() => { setEditando(false); onMudou() }} onCancelar={() => setEditando(false)} />
+          : <>
+            <span>pix <b>{pctTaxa(t?.pixPct)}</b></span>
+            <span>cartão débito <b>{pctTaxa(t?.debitoPct)}</b></span>
+            <span>cartão crédito <b>{pctTaxa(t?.creditoPct)}</b></span>
+            <span>vigência {t ? `desde ${ddmm(t.vigenteDe)}` : '—'}</span>
+            {!t && <span className={s.amo}>sem taxa cadastrada · a conferência abaixo é no bruto</span>}
+            <span className={s.mola} />
+            <button type="button" className={s.fact} onClick={() => setEditando(true)} data-testid="editar-taxas">{t ? 'editar as taxas →' : 'cadastrar as taxas →'}</button>
+          </>}
+      </div>
+
+      {linhas.length === 0
+        ? <span className={s.est}>{d.temPdv ? 'nenhum dia com PDV no período para conferir' : 'PDV · não ligado — a conferência precisa da venda do caixa'}</span>
+        : (
+          <div className={s.conf}>
+            <div className={`${s.crow} ${s.chead}`}><span>meio</span><span>vendeu (PDV)</span><span>taxa</span><span>esperado</span><span>caiu no banco</span><span>diferença</span></div>
+            {linhas.map((l) => (
+              <div key={l.chave} data-conferencia-meio={l.meio} data-estado={l.estado}>
+                <div className={s.crow}>
+                  <span className={s.bl}>{rotuloDoMeio(l.meio)}</span>
+                  <span>{cent(l.vendeu)}</span>
+                  <span>{l.meio === 'DINHEIRO' ? '0 %' : l.bruto ? '— %' : pctTaxa(l.taxaPct)}</span>
+                  <span>{cent(l.esperado)}{l.bruto && <span className={s.sub}>bruto</span>}</span>
+                  <span>{cent(l.caiu)}{l.loteRotulo && <span className={s.sub}>{l.loteRotulo}</span>}</span>
+                  <span>
+                    {l.estado === 'OK' && <span className={s.cok}>✓ R$ 0,00</span>}
+                    {l.estado === 'A_MENOS' && (
+                      <button type="button" className={s.cmenos} data-testid="entrou-a-menos" onClick={() => setAberto((x) => (x === l.chave ? null : l.chave))}>
+                        entrou a menos −R$ {cent(Math.abs(l.dif))} →{l.motivo && <span className={s.sub}>{l.motivo}</span>}
+                      </button>
+                    )}
+                    {l.estado === 'AMBAR' && (
+                      <span className={s.cambar}>
+                        {l.dif >= 0 ? '+' : '−'}{cent(Math.abs(l.dif))} · {l.motivo}
+                        {l.porta && <> · <Link className={s.fact} href={l.porta.href}>{l.porta.rotulo}</Link></>}
+                      </span>
+                    )}
+                  </span>
+                </div>
+                {aberto === l.chave && (
+                  <div className={s.ctx} data-testid="transacoes-do-lote">
+                    {l.txs.length === 0 ? 'nenhuma transação caiu neste lote' : l.txs.map((x) => `${ddmm(x.dia)} · ${x.conta} · ${cent(x.valor)}`).join('  ·  ')}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      <div className={s.top} style={{ marginTop: 8 }}>
+        <span className={s.amo}>entrou a menos? a linha fica vermelha e abre as transações do lote →</span>
+        <span className={s.mola} />
+        <span className={s.amo}>casado por lote e prazo: cartão D+1 · pix do fim de semana cai na segunda · dinheiro quando depositar</span>
+      </div>
+    </div>
+  )
+}
+
+/** a casa das taxas, inline: vazio = sem taxa ("— %"), nunca 0 inventado */
+function FormDasTaxas({ id, atual, hoje, onFeito, onCancelar }: { id: string; atual: TelaDeVendas['conferencia']['taxasDeHoje']; hoje: string; onFeito: () => void; onCancelar: () => void }) {
+  const [v, setV] = useState({ pix: atual?.pixPct?.toString() ?? '', deb: atual?.debitoPct?.toString() ?? '', cred: atual?.creditoPct?.toString() ?? '', vig: hoje })
+  const [erro, setErro] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const num = (x: string) => (x.trim() === '' ? null : Number(x.replace(',', '.')))
+  const salvar = async () => {
+    setOcupado(true); setErro('')
+    const r = await fetchComTimeout(`/api/empresas/${id}/vendas/taxas`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ vigenteDe: v.vig, pixPct: num(v.pix), debitoPct: num(v.deb), creditoPct: num(v.cred) }) })
+    setOcupado(false)
+    if (!r.ok) { setErro(r.erro ?? 'não gravou'); return }
+    onFeito()
   }
   return (
-    <div className={s.card} data-orgao="banco-x-pdv">
-      <div className={s.cab}><span className={s.dot} style={{ background: 'var(--vnd-sobe)' }} /><span className={s.bl}>banco × PDV · dia a dia</span>
-        <Info>{'PDV do dia contra o que o extrato atribuiu ao mesmo dia (pelo perfil). Bate = igual ao centavo; difere = a diferença, sem julgar (taxa esperada por meio: fichada).'}</Info></div>
-      {d.conferencia.length === 0
-        ? <span className={s.est}>PDV · não ligado</span>
-        : d.conferencia.slice(0, 8).map((c) => (
-          <div key={c.dia} className={s.lrow} data-conferencia={c.dia}>
-            <span className={s.d}>{diaCurto(c.dia)}</span>
-            <span>PDV {cent(c.pdv)}{c.caiuEm.length > 0 && <> → {c.caiuEm.map((x) => `${x.conta} ${ddmm(x.dia)}`).join(' · ')}</>}</span>
-            <span><span className={`${s.badge} ${SELO[c.selo].cls}`}>{SELO[c.selo].txt(c.difPct)}</span></span>
-            <button type="button" className={s.fact} style={{ textAlign: 'right' }} onClick={() => onAbrir(c.dia)}>abrir o dia →</button>
-          </div>
-        ))}
-    </div>
+    <>
+      <label>pix <input className={s.tchip} inputMode="decimal" aria-label="taxa do pix %" value={v.pix} onChange={(e) => setV({ ...v, pix: e.target.value })} /> %</label>
+      <label>débito <input className={s.tchip} inputMode="decimal" aria-label="taxa do cartão débito %" value={v.deb} onChange={(e) => setV({ ...v, deb: e.target.value })} /> %</label>
+      <label>crédito <input className={s.tchip} inputMode="decimal" aria-label="taxa do cartão crédito %" value={v.cred} onChange={(e) => setV({ ...v, cred: e.target.value })} /> %</label>
+      <label>vigente desde <input type="date" className={s.tchip} value={v.vig} onChange={(e) => setV({ ...v, vig: e.target.value })} /></label>
+      <button type="button" className={s.fact} disabled={ocupado} onClick={() => void salvar()}>{ocupado ? 'gravando…' : 'gravar'}</button>
+      <button type="button" className={s.fact} onClick={onCancelar}>cancelar</button>
+      {erro && <span className={s.dn}>{erro}</span>}
+    </>
   )
 }
 
@@ -596,6 +754,7 @@ function DiaAberto({ id, dia, d, onFechar, onMudou }: { id: string; dia: string;
     <div className={`${s.card} ${s.diaAberto}`} data-testid="dia-aberto">
       <div className={s.cab}><span className={s.dot} style={{ background: 'var(--vnd-venda)' }} /><span className={s.bl}>{diaCurto(dia)}{fimDoBloco ? ` → ${ddmm(fimDoBloco)}` : ''}</span>
         {x?.noGrafico != null && <span className={s.tag}>vendido {cent(x.noGrafico)}{x.rateioDoBloco != null ? ' ~' : ''}</span>}
+        {d.margem?.porDia[dia] && <span className={s.tag} data-testid="sobrou-do-dia">sobrou ~{cent(d.margem.porDia[dia].sobrou)}{d.margem.porDia[dia].pct != null && ` · ${pctBR(d.margem.porDia[dia].pct!)}`}</span>}
         {x?.pedeImport && <Link className={`${s.badge} ${s.bAt}`} href={`/empresas/${id}/estoque/vendas?aba=processados#dia-${dia}`}>importar ⚠</Link>}
         <span className={s.mola} /><button type="button" className={s.fact} onClick={onFechar}>fechar ×</button></div>
       {erro && <span className={s.dn}>{erro}</span>}

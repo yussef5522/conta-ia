@@ -9,8 +9,8 @@
 // (teste interrompido, `afterEach` que esqueceu uma tabela, crash no meio).
 
 import { PrismaClient } from '@prisma/client'
-import { fotografarEmpresas, limparResiduo } from './lib/testing/limpar-residuo'
-import { instalarChecksNoSqlite } from './lib/testing/checks-do-postgres'
+import { fotografarEmpresas, limparResiduo, varrerOrfas } from './lib/testing/limpar-residuo'
+import { instalarChecksNoSqlite, instalarIndicesParciaisNoSqlite } from './lib/testing/checks-do-postgres'
 
 let antes: Set<string> = new Set()
 
@@ -28,6 +28,11 @@ export async function setup() {
   if (ehSqlite) {
     const n = await instalarChecksNoSqlite(db)
     if (n === 0) throw new Error('nenhuma CHECK do Postgres instalada no banco de teste — o verde falso voltaria')
+    // ⭐ R166 ⑤ (12/12) — e os índices únicos PARCIAIS (a trava da venda diária mora só no SQL). Antes, a
+    // varredura de ÓRFÃS (empresa que não existe mais): resíduo velho não pode impedir a trava de nascer.
+    await varrerOrfas(db)
+    const u = await instalarIndicesParciaisNoSqlite(db)
+    if (u === 0) throw new Error('nenhum índice único parcial do Postgres instalado no banco de teste — o verde falso voltaria')
   }
   await db.$disconnect().catch(() => {})
 }
