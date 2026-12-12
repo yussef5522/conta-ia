@@ -16,6 +16,12 @@ export function BannerDaCobranca({ c }: { c: CobrancaDoCliente }) {
           {c.podeAgir && <Link href="/assinatura/cartao">atualizar cartão →</Link>}
         </div>
       )}
+      {c.vencido && c.cartao && (
+        <div className={s.bannerF} role="alert" data-testid="banner-vencido">
+          ⚠ Teu cartão ·••• {c.cartao.ultimos4 ?? '????'} venceu em {c.cartao.validade} — a próxima cobrança não passa nele
+          {c.podeAgir && <Link href="/assinatura/cartao">atualizar cartão →</Link>}
+        </div>
+      )}
       {c.vencendo && c.cartao && (
         <div className={s.bannerV} data-testid="banner-validade">
           Teu cartão ·••• {c.cartao.ultimos4 ?? '????'} vence em {c.cartao.validade} — troca antes da próxima cobrança

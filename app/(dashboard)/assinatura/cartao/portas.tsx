@@ -13,7 +13,7 @@ export function PortasDoCartao({ c }: { c: CobrancaDoCliente }) {
   const router = useRouter()
   const [form, setForm] = useState(VAZIO)
   const [ocupado, setOcupado] = useState(false)
-  const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null)
+  const [msg, setMsg] = useState<{ ok: boolean; t: string; codigo?: string } | null>(null)
   const [pix, setPix] = useState<{ copiaECola: string; imagemBase64: string } | null>(null)
   const f = c.fatura?.temCobranca ? c.fatura : null
   const set = (k: keyof typeof VAZIO) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((x) => ({ ...x, [k]: e.target.value }))
@@ -25,7 +25,7 @@ export function PortasDoCartao({ c }: { c: CobrancaDoCliente }) {
     try {
       const r = await fetch(url, { method: 'POST', headers: corpo ? { 'content-type': 'application/json' } : undefined, body: corpo ? JSON.stringify(corpo) : undefined })
       const j = await r.json().catch(() => ({}))
-      return r.ok ? { ok: true as const, j } : { ok: false as const, erro: (j as { erro?: string }).erro ?? `HTTP ${r.status}` }
+      return r.ok ? { ok: true as const, j } : { ok: false as const, erro: (j as { erro?: string }).erro ?? `HTTP ${r.status}`, codigo: (j as { code?: string }).code }
     } catch { return { ok: false as const, erro: 'sem resposta — tente de novo' } } finally { setOcupado(false) }
   }
 
@@ -33,7 +33,8 @@ export function PortasDoCartao({ c }: { c: CobrancaDoCliente }) {
     const { nome, email, cpfCnpj, cep, numeroEndereco, telefone, ...cartao } = form
     const r = await post('/api/assinatura/cartao', { ...cartao, titular: { nome, email, cpfCnpj, cep, numeroEndereco, telefone } })
     setForm(VAZIO)
-    if (!r.ok) { setMsg({ ok: false, t: r.erro }); return }
+    // R170 ④b — a recusa COM NOME (ex.: CARTAO_VENCIDO "Cartão vencido em MM/AAAA") aparece como veio, nunca um 422 genérico
+    if (!r.ok) { setMsg({ ok: false, t: r.erro, codigo: 'codigo' in r ? r.codigo : undefined }); return }
     setMsg({ ok: true, t: `✓ cartão ${r.j.bandeira ?? ''} ·••• ${r.j.ultimos4 ?? '????'} guardado — nada foi cobrado agora` })
     router.refresh()
   }
@@ -75,7 +76,7 @@ export function PortasDoCartao({ c }: { c: CobrancaDoCliente }) {
           <button type="button" className={s.salvar} disabled={ocupado || form.numero.replace(/\D/g, '').length < 13} onClick={trocar}>{ocupado ? 'guardando…' : 'guardar cartão'}</button>
         </div>
       </div>
-      {msg && <div className={msg.ok ? s.ok : s.erroClaro}>{msg.t}</div>}
+      {msg && <div className={msg.ok ? s.ok : s.erroClaro} data-codigo={msg.codigo}>{msg.t}</div>}
     </>
   )
 }

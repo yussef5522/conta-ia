@@ -189,9 +189,13 @@ describe('trava 1 — VENDA EM SWEEP SÓ COM A DUPLA (as portas que gravam categ
     const recusa = F.indexOf('throw new FilaDoFluxoError(CODIGO_DA_VENDA_EM_SWEEP')
     expect(recusa).toBeGreaterThan(0)
     expect(recusa).toBeLessThan(F.indexOf('await classifyWithLearning('))
-    const P = ler('app/api/transacoes/[id]/route.ts')
-    expect(P).toContain('vendaEmSweep = sweepComVenda(antiga.description, antiga.type, nova?.type)')
-    expect(P).toContain("if (vendaEmSweep && (body as { vendaEmSweep?: unknown })?.vendaEmSweep !== true) {")
+    // R170 ② — a trava saiu do PUT pra UMA porta (`conferirVendaEmSweep`), que o PUT, o POST e o lote chamam
+    // (o comportamento é provado contra o banco em __tests__/r170/sweep-tres-portas.integration.test.ts)
+    for (const rota of ['app/api/transacoes/[id]/route.ts', 'app/api/transacoes/route.ts', 'app/api/transacoes/lote/route.ts']) {
+      const P = ler(rota)
+      expect(P, rota).toContain('await conferirVendaEmSweep(prisma, {')
+      expect(P, rota).toContain('if (trava.recusa) return NextResponse.json(trava.recusa, { status: 422 })')
+    }
   })
   it('a mesa: a recusa VENDA_EM_SWEEP vira a pergunta; "sim, é venda" reenvia com a dupla; voltar é o caminho fácil', () => {
     const M = ler('components/conciliacao/mesa/mesa-de-dois-livros.tsx')

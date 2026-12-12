@@ -27,6 +27,7 @@ import {
 } from '@/lib/categorization/match-setor-pattern'
 import { loadActiveRules, buildRuleIndex } from '@/lib/ai-categorizer/apply'
 import { predictCategory } from '@/lib/ai-categorizer/predict'
+import { carregarTipoPorCategoria, sweepVetaAutoClassificacao } from '@/lib/cdb/trava-da-venda'
 import { extractDescriptionStem } from '@/lib/rules/extract-stem'
 
 interface Params {
@@ -58,6 +59,10 @@ export async function POST(request: NextRequest, { params }: Params) {
         loadPatternsForSetor(setorEmpresa),
       ])
     const ruleIndex = buildRuleIndex(companyId, activeRules)
+    // ⛔ R170 ② (irmã das 3 portas) — o sweep do CDB nunca vira venda sozinho nesta varredura também
+    const tipoPorCategoria = await carregarTipoPorCategoria(prisma, companyId)
+    const vetaSweep = (tx: { description: string | null; type: string | null }, categoryId: string) =>
+      sweepVetaAutoClassificacao(tx, categoryId, (id) => tipoPorCategoria.get(id))
 
     // Pega TODAS as pendentes (sem categoria, status PENDING, lifecycle effected)
     // — não filtra por PIX agora; queremos atacar tudo.
@@ -207,7 +212,7 @@ export async function POST(request: NextRequest, { params }: Params) {
       // ───────────────────────────────────────────────────────────
       if (tx.description) {
         const pred = predictCategory({ description: tx.description }, ruleIndex)
-        if (pred && pred.categoryId && pred.confidence >= 0.95) {
+        if (pred && pred.categoryId && pred.confidence >= 0.95 && !vetaSweep(tx, pred.categoryId)) {
           await prisma.transaction.update({
             where: { id: tx.id },
             data: {
@@ -236,7 +241,7 @@ export async function POST(request: NextRequest, { params }: Params) {
             break
           }
         }
-        if (matchedContains && matchedContains.categoryId) {
+        if (matchedContains && matchedContains.categoryId && !vetaSweep(tx, matchedContains.categoryId)) {
           await prisma.transaction.update({
             where: { id: tx.id },
             data: {
@@ -270,7 +275,7 @@ export async function POST(request: NextRequest, { params }: Params) {
           systemCategories.list,
           setorMatch.pattern.categoryName,
         )
-        if (categoryId) {
+        if (categoryId && !vetaSweep(tx, categoryId)) {
           await prisma.transaction.update({
             where: { id: tx.id },
             data: {

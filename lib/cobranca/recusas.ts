@@ -10,7 +10,8 @@
 //
 // Medido no sandbox (08/12): token inexistente → 400 `invalid_creditCard` "CreditCardToken … não encontrado." — os cartões
 // "de recusa" da doc do Asaas APROVAM nesta conta (o sandbox não simula recusa); o resto do mapa vem da tabela de recusas
-// das bandeiras (motivos que o Asaas repassa no texto). Cartão VENCIDO é passageira com aviso de troca (a amostra da lei).
+// das bandeiras (motivos que o Asaas repassa no texto). Cartão VENCIDO é DEFINITIVA desde a R170 ④d (era passageira e
+// re-tentava pra sempre).
 
 export type TipoDeRecusa = 'DEFINITIVA' | 'PASSAGEIRA'
 
@@ -34,10 +35,14 @@ export const MAPA_DE_RECUSAS: readonly Regra[] = [
   { chave: 'ROUBADO', rotulo: 'cartão bloqueado (perda/roubo)', tipo: 'DEFINITIVA', invalidaToken: true, texto: /roubad|furtad|perdid|extraviad/i },
   { chave: 'CONTA_ENCERRADA', rotulo: 'conta do cartão encerrada', tipo: 'DEFINITIVA', invalidaToken: true, texto: /conta encerrad|encerrad[ao]/i },
   { chave: 'CARTAO_INVALIDO', rotulo: 'cartão inválido', tipo: 'DEFINITIVA', invalidaToken: true, texto: /cart[aã]o inv[aá]lid|n[uú]mero.*inv[aá]lid|inexistente/i },
+  // ⛔ R170 ④d — cartão VENCIDO não volta a valer amanhã: re-tentar é cobrar um cartão morto pra sempre (era PASSAGEIRA e
+  // re-tentava até esgotar a régua). Agora para, invalida o cartão guardado (o mesmo trilho do TOKEN_INVALIDO) e o aviso
+  // da falha pede cartão novo. O texto exige "cartão"/"validade" junto do vencido — "cobrança vencida" NÃO é cartão vencido
+  // (matar o token por isso seria pior que o defeito).
+  { chave: 'CARTAO_VENCIDO', rotulo: 'cartão vencido', tipo: 'DEFINITIVA', invalidaToken: true, texto: /cart[aã]o[^.;]*\b(vencid|expirad)|validade[^.;]*\b(vencid|expirad|inv[aá]lid)|(vencid|expirad)[^.;]*\bcart[aã]o|expired card|card expired/i },
   { chave: 'NAO_AUTORIZA_SEMPRE', rotulo: 'banco não autoriza (não tente de novo)', tipo: 'DEFINITIVA', invalidaToken: true, texto: /n[aã]o (tente|refa[cç]a) novamente|transa[cç][aã]o n[aã]o permitida/i },
   // ── passageiras ──
   { chave: 'SEM_LIMITE', rotulo: 'sem limite', tipo: 'PASSAGEIRA', texto: /limite|saldo insuficiente|insuficiente/i },
-  { chave: 'CARTAO_VENCIDO', rotulo: 'cartão vencido', tipo: 'PASSAGEIRA', texto: /vencid|expirad|validade/i },
   { chave: 'INDISPONIVEL', rotulo: 'banco indisponível', tipo: 'PASSAGEIRA', texto: /indispon[ií]vel|tente novamente em|instabilidade|momento/i },
   { chave: 'TIMEOUT', rotulo: 'sem resposta do gateway', tipo: 'PASSAGEIRA', codigo: /^ASAAS_REDE$/ },
   { chave: 'NAO_AUTORIZADA', rotulo: 'recusada pelo banco', tipo: 'PASSAGEIRA', texto: /n[aã]o autorizad/i },

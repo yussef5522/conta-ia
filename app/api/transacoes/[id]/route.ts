@@ -11,7 +11,7 @@ import { recordRuleOverride } from '@/lib/ai-categorizer/apply'
 import { autoMemorizeVendor } from '@/lib/categorization/auto-memorize-vendor'
 import { counterpartyRulePattern, CONTRAPARTE_TIPO_MATCH } from '@/lib/counterparty/rules'
 import { recomputeVendasSeVenda } from '@/lib/vendas/recompute-hook'
-import { sweepComVenda, TRAVA_DA_VENDA_EM_SWEEP, CODIGO_DA_VENDA_EM_SWEEP } from '@/lib/cdb/detect'
+import { conferirVendaEmSweep, confirmouVendaEmSweep } from '@/lib/cdb/trava-da-venda'
 import { reAncorarContas } from '@/lib/balance/recalcular'
 import { prepararMudancaDeConta, MoverDeContaError, podeExcluirLancamento } from '@/lib/transacoes/mover-de-conta'
 import { mensagemSegura } from '@/lib/security/erro-seguro'
@@ -74,13 +74,15 @@ export async function PUT(request: NextRequest, { params }: Params) {
      * conciliadas e as telas de transação gravam por aqui — e aqui também se aprende regra). Categoria de
      * RECEITA numa linha de aplicação/resgate automático do CDB só com a dupla confirmação (`vendaEmSweep`).
      */
+    // R170 ②: a mesma porta do POST e do lote (`conferirVendaEmSweep`)
     let vendaEmSweep = false
     if (data.categoryId && data.categoryId !== antiga.categoryId) {
-      const nova = await prisma.category.findFirst({ where: { id: data.categoryId, companyId: antiga.bankAccount.companyId }, select: { type: true } })
-      vendaEmSweep = sweepComVenda(antiga.description, antiga.type, nova?.type)
-      if (vendaEmSweep && (body as { vendaEmSweep?: unknown })?.vendaEmSweep !== true) {
-        return NextResponse.json({ erro: TRAVA_DA_VENDA_EM_SWEEP, code: CODIGO_DA_VENDA_EM_SWEEP }, { status: 422 })
-      }
+      const trava = await conferirVendaEmSweep(prisma, {
+        companyId: antiga.bankAccount.companyId, categoryId: data.categoryId,
+        linhas: [{ description: antiga.description, type: antiga.type }], confirmado: confirmouVendaEmSweep(body),
+      })
+      vendaEmSweep = trava.vendaEmSweep
+      if (trava.recusa) return NextResponse.json(trava.recusa, { status: 422 })
     }
 
     /**

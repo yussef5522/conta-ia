@@ -33,6 +33,6 @@ export async function POST(req: NextRequest) {
   const p = schema.safeParse(corpo)
   if (!p.success) return NextResponse.json({ erro: `Confira o campo: ${p.error.issues[0]?.path.join('.') || 'cartão'}` }, { status: 400 })
   const r = await trocarCartao(prisma, gatewayAsaas, cobranca, p.data, ipDoPedido(req), user.sub, new Date())
-  if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status })
+  if (!r.ok) return NextResponse.json({ erro: r.erro, ...(r.code ? { code: r.code } : {}) }, { status: r.status }) // R170 ④b: CARTAO_VENCIDO vem com nome
   return NextResponse.json({ ok: true, ultimos4: r.ultimos4, bandeira: r.bandeira, validade: r.validade, faturasNaFila: r.faturasNaFila })
 }

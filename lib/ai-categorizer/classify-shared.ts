@@ -24,6 +24,7 @@
 // Garantia arquitetural: preview e confirm mostram/criam EXATAMENTE o mesmo
 // resultado porque rodam a MESMA função pura com o MESMO ctx.
 
+import { sweepVetaAutoClassificacao } from '@/lib/cdb/trava-da-venda'
 import { classifyForImport } from './pipeline'
 import type { RuleIndex } from './predict'
 import type { SetorPatternSnapshot } from '@/lib/categorization/match-setor-pattern'
@@ -53,6 +54,12 @@ export interface SharedClassifyContext {
   setorPatterns?: SetorPatternSnapshot[]
   /** Resolver categoryName → categoryId pra Camada SETOR. */
   setorResolver?: (categoryName: string) => string | null
+  /**
+   * ⛔ R170 ② — categoryId → `Category.type` (INCOME/EXPENSE/…). É o que deixa a trava do sweep do
+   * CDB (`sweepVetaAutoClassificacao`) saber se a categoria é de venda. AUSENTE = a linha de sweep
+   * nunca se classifica sozinha (fail-closed).
+   */
+  tipoDaCategoria?: (categoryId: string) => string | null | undefined
 }
 
 /**
@@ -125,11 +132,18 @@ export function classifyTransactionsShared(
       ctx.setorPatterns,
     )
 
+    // ⛔⛔ R170 ② — O SWEEP NUNCA É VENDA, nem na categorização automática do import: aqui não
+    // há dono pra dar a dupla confirmação, então a linha de aplicação/resgate automático do CDB
+    // com categoria de receita (ou de tipo desconhecido) cai em PENDING — a mesa pergunta.
+    const vetado = (categoryId: string | null | undefined) =>
+      !!categoryId && sweepVetaAutoClassificacao(tx, categoryId, ctx.tipoDaCategoria)
+
     // CAMADA 1 — RULE com confidence auto (≥0.95): RECONCILED
     if (
       pipelineResult.layer === 'RULE' &&
       pipelineResult.rulePrediction &&
-      pipelineResult.rulePrediction.confidence >= RULE_AUTO_THRESHOLD
+      pipelineResult.rulePrediction.confidence >= RULE_AUTO_THRESHOLD &&
+      !vetado(pipelineResult.rulePrediction.categoryId)
     ) {
       const pred = pipelineResult.rulePrediction
       result.set(hash, {
@@ -173,7 +187,7 @@ export function classifyTransactionsShared(
     ) {
       const s = pipelineResult.setorMatch
       const categoryId = ctx.setorResolver(s.pattern.categoryName)
-      if (categoryId) {
+      if (categoryId && !vetado(categoryId)) {
         result.set(hash, {
           status: 'RECONCILED',
           categoryId,

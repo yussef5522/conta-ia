@@ -509,6 +509,8 @@ export function autoClassifyTransactions(
   setorPatterns?: SetorPatternSnapshot[],
   /** Sprint 5.0.2.l — resolver categoryName → categoryId pra Camada SETOR. */
   setorResolver?: (categoryName: string) => string | null,
+  /** ⛔ R170 ② — categoryId → Category.type, pra trava do sweep do CDB (ausente = sweep nunca auto). */
+  tipoDaCategoria?: (categoryId: string) => string | null | undefined,
 ): AutoClassifyResult {
   // Sprint Unificar-Pipelines-Import (01/07/2026): delega classificação de
   // cada tx pra função pura compartilhada `classifyTransactionsShared`.
@@ -524,6 +526,7 @@ export function autoClassifyTransactions(
     ruleIndex: index,
     setorPatterns,
     setorResolver,
+    tipoDaCategoria,
   }
   const sharedMap = classifyTransactionsShared(
     txs.map((t) => ({

@@ -24,6 +24,7 @@ import { descontoAteAncorado } from '@/lib/coupons/efeito'
 import { ancorarDuracaoSePendente } from '@/lib/coupons/ancorar'
 import { lerReguaVigente, reguaDaFatura } from './regua-do-dono'
 import { classificarRecusa } from './recusas'
+import { estadoDaValidade } from './validade'
 import { cortesiaNaFatura, pagarFatura, registrarEvento, suspenderPorCobranca, naTransacao, EM_ABERTO } from './fatura'
 
 const num = (d: { toString(): string } | null) => (d === null ? null : Math.round(Number(d.toString()) * 100) / 100)
@@ -311,30 +312,47 @@ export async function suspender(db: PrismaClient, agora: Date): Promise<Contagem
 
 // ─────────────────────────────────────────────────────────────── 6. VALIDADE DO CARTÃO (aviso no mês ANTERIOR)
 
-/** "MM/AAAA" do mês seguinte a `agora` (no Brasil) */
-export function mesSeguinte(agora: Date): string {
-  const [a, m] = diaBR(agora).split('-').map(Number)
-  const am = m === 12 ? [a + 1, 1] : [a, m + 1]
-  return `${String(am[1]).padStart(2, '0')}/${am[0]}`
-}
+// ⭐ R170 ④ — a régua da validade mora em ./validade (mesSeguinte segue exportado daqui pelos chamadores antigos)
+export { mesSeguinte } from './validade'
 
-export async function avisarValidade(db: PrismaClient, agora: Date): Promise<Contagem> {
-  const c: Contagem = { avisados: 0 }
-  const alvo = mesSeguinte(agora)
+/**
+ * ⭐ R170 ④c — o aviso pega os DOIS casos: VENCENDO (vence no mês seguinte — azul, troque antes de falhar) e VENCIDO
+ * (o mês já passou — vermelho, a próxima cobrança VAI falhar). Só cartão guardado ainda válido (`cartaoInvalidoEm` nulo:
+ * o recusado já tem o aviso da falha) e assinatura ACTIVE/PAST_DUE. Idempotente: `origem + alvo` (sub:validade) é a
+ * chave do upsert da central — rodar 2× no mesmo dia não duplica.
+ * ⚠️ Validade DESCONHECIDA (null — o checkout hospedado não a devolve) não é avisada: o mês que não se sabe não se
+ * afirma. A rede de baixo é a recusa "cartão vencido" virar DEFINITIVA (para de tentar e pede outro cartão).
+ * `escopo` (opcional) restringe às assinaturas dadas — o cron passa nada (a tabela inteira); o teste passa as suas.
+ */
+export async function avisarValidade(db: PrismaClient, agora: Date, escopo?: { subscriptionIds: string[] }): Promise<Contagem> {
+  const c: Contagem = { avisados: 0, vencidos: 0 }
   const subs = await db.subscription.findMany({
-    where: { cartaoToken: { not: null }, cartaoInvalidoEm: null, cartaoValidade: alvo, status: { in: ['ACTIVE', 'PAST_DUE'] }, companyId: { not: null } },
+    where: {
+      cartaoToken: { not: null }, cartaoInvalidoEm: null, cartaoValidade: { not: null }, status: { in: ['ACTIVE', 'PAST_DUE'] }, companyId: { not: null },
+      ...(escopo ? { id: { in: escopo.subscriptionIds } } : {}),
+    },
     select: { id: true, companyId: true, cartaoUltimos4: true, cartaoValidade: true },
   })
   for (const s of subs) {
-    const r = await registrarAviso({
+    const estado = estadoDaValidade(s.cartaoValidade, agora)
+    if (estado !== 'VENCENDO' && estado !== 'VENCIDO') continue
+    const final = s.cartaoUltimos4 ?? '????'
+    const r = await registrarAviso(estado === 'VENCENDO' ? {
       companyId: s.companyId!, setor: 'financeiro', severidade: 'azul',
-      titulo: `Troque o cartão ·••• ${s.cartaoUltimos4 ?? '????'} antes de ele vencer`,
+      titulo: `Troque o cartão ·••• ${final} antes de ele vencer`,
       corpo: `O cartão da assinatura vence em ${s.cartaoValidade}. Trocando antes, a próxima mensalidade passa sem falhar.`,
       oQueFazer: 'Atualize o cartão na tela da assinatura.',
       acaoRotulo: 'atualizar cartão', acaoHref: '/assinatura/cartao',
       origem: 'CARTAO_VENCENDO', alvo: `${s.id}:${s.cartaoValidade}`,
+    } : {
+      companyId: s.companyId!, setor: 'financeiro', severidade: 'vermelho',
+      titulo: `Troque o cartão ·••• ${final} — ele já venceu`,
+      corpo: `O cartão da assinatura venceu em ${s.cartaoValidade}. A próxima mensalidade não vai passar nele.`,
+      oQueFazer: 'Atualize o cartão ou pague com Pix na tela da assinatura.',
+      acaoRotulo: 'atualizar cartão', acaoHref: '/assinatura/cartao',
+      origem: 'CARTAO_VENCIDO', alvo: `${s.id}:${s.cartaoValidade}`,
     }, db)
-    if (!r.reaberto) c.avisados++
+    if (!r.reaberto) { if (estado === 'VENCENDO') c.avisados++; else c.vencidos++ }
   }
   return c
 }

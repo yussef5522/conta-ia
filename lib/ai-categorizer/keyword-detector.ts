@@ -104,7 +104,7 @@ const KEYWORDS: KeywordEntry[] = [
   { keyword: 'EMPRESTIMO', displayName: 'Empréstimo Bancário', dreGroup: 'DESPESAS_FINANCEIRAS', categoryNameHint: 'Empréstimos' },
   { keyword: 'MUTUO', displayName: 'Mútuo', dreGroup: 'DESPESAS_FINANCEIRAS', categoryNameHint: 'Empréstimos' },
   { keyword: 'BBH', displayName: 'Empréstimo BBH', dreGroup: 'DESPESAS_FINANCEIRAS', categoryNameHint: 'Empréstimos' },
-  { keyword: 'CREDITO C/GARANTIA', displayName: 'Crédito com Garantia', dreGroup: 'DESPESAS_FINANCEIRAS', categoryNameHint: 'Empréstimos' },
+  // ⛔ R170 ① (11/12/2026): 'CREDITO C/GARANTIA' SAIU desta tabela — ver HISTORICOS_SEM_PALPITE abaixo.
 
   // Combustível
   { keyword: 'POSTO', displayName: 'Posto de Combustível', dreGroup: 'DESPESAS_ADMINISTRATIVAS', categoryNameHint: 'Combustível' },
@@ -134,6 +134,29 @@ const KEYWORDS: KeywordEntry[] = [
   // Consórcio
   { keyword: 'CONSORCIO', displayName: 'Consórcio', dreGroup: 'DESPESAS_FINANCEIRAS', categoryNameHint: 'Consórcio' },
 ]
+
+// ⛔⛔ R170 ① — HISTÓRICOS EM QUE A HEURÍSTICA NÃO DÁ PALPITE (11/12/2026).
+//
+// O Banrisul escreve "OP.CREDITO C/GARANTIA" / "OP. CREDITO C/GARANTIA" na liquidação da
+// bandeira via Conta Única (D18: o CRÉDITO é Receita de Vendas da Caçula). Esta tabela mandava
+// o mesmo texto pra "Empréstimos" (DESPESAS_FINANCEIRAS) sempre que nenhuma regra aprendida
+// casava — contradizendo D18 e criando o fornecedor "Crédito com Garantia" com a categoria
+// errada. ⚠️ Também NÃO trocamos por RECEITA_BRUTA: o MESMO nome já apareceu como DÉBITO
+// ("OP CRED C GARANT −3.700", sinal-da-regra.ts) que o dono ainda vai descobrir o que é.
+// Princípio da casa: *heurística SUGERE, nunca DECIDE* e *categoria é decisão do DONO* — o
+// texto livre aqui é ambíguo, então a Camada 2A fica calada: a linha cai na regra que o dono
+// ensinou (Camada 1, com trava de sinal) ou em "a classificar".
+// Fora do alcance (textos DIFERENTES, não casam): a renovação R67 "OPERACAO DE CRED COM
+// GARANTIA" e a conta garantida do Sicredi C61 ("AMORTIZACAO/LIQUIDACAO CONTRATO-…").
+const HISTORICOS_SEM_PALPITE: ReadonlyArray<RegExp> = [
+  /\bop\s*\.?\s*credito\s+c\s*\/\s*garantia\b/,
+]
+
+/** O histórico é um dos que a Camada 2A nunca classifica (R170 ①)? PURA. */
+export function historicoSemPalpite(rawDescription: string): boolean {
+  const h = normalizeExact(rawDescription ?? '')
+  return HISTORICOS_SEM_PALPITE.some((re) => re.test(h))
+}
 
 // Indexação por keyword normalizada (lower + sem acentos). Pré-compilada
 // pra busca O(1) por palavra encontrada na descrição.
@@ -167,6 +190,8 @@ export function detectKeyword(rawDescription: string): KeywordMatch | null {
   // Mas mantém estrutura suficiente pra word boundary trabalhar.
   const haystack = normalizeExact(rawDescription)
   if (!haystack) return null
+  // R170 ①: nenhuma keyword (nem uma futura, tipo 'CREDITO') classifica estes históricos.
+  if (historicoSemPalpite(rawDescription)) return null
 
   for (const kw of KEYWORDS_NORMALIZED_SORTED) {
     // Word boundary com regex. \b funciona com [a-z0-9_] então funciona

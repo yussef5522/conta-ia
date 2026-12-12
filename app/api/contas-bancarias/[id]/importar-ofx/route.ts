@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthUser } from '@/lib/auth'
 import { prisma } from '@/lib/db'
+import { carregarTipoPorCategoria } from '@/lib/cdb/trava-da-venda'
 import { parseOFX } from '@/lib/ofx/parser'
 import { detectarBanco, bateComPerfilDaConta } from '@/lib/ofx/bancos'
 import { dedupHashOFX, filtrarNovasOFX } from '@/lib/ofx/dedup'
@@ -1115,6 +1116,7 @@ export async function POST(request: NextRequest, { params }: Params) {
   const setorPatterns = await loadPatternsForSetor(setorEmpresa)
   const setorResolver = (name: string) =>
     resolveSetorCategoryId(systemCats.list, name)
+  const tipoPorCategoria = await carregarTipoPorCategoria(prisma, conta.companyId)
 
   const {
     classified: classifiedRaw,
@@ -1137,6 +1139,8 @@ export async function POST(request: NextRequest, { params }: Params) {
     ruleIndex,
     setorPatterns,
     setorResolver,
+    // ⛔ R170 ② — o tipo da categoria: a linha de sweep do CDB nunca vira venda sozinha
+    (id: string) => tipoPorCategoria.get(id),
   )
   // Sprint Import Categoria Editável (18/06/2026): override de categorias
   // editadas pelo user na UI (formData.categoryOverrides). Pipeline IA é

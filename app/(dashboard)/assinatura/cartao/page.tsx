@@ -29,6 +29,8 @@ export default async function CartaoDaAssinaturaPage() {
             <div className={s.cardc} data-testid="cartao-guardado">
               {c.cartao ? (
                 <>cartão guardado: <b>{c.cartao.bandeira ?? 'cartão'} ·••• {c.cartao.ultimos4 ?? '????'}{c.cartao.validade ? ` · válido ${c.cartao.validade}` : ''}</b>
+                  {/* R170 ④a — validade DESCONHECIDA (o checkout do Asaas não a devolve): diz isso, nunca finge "em dia" */}
+                  {!c.cartao.validade && <span data-testid="validade-desconhecida"> · validade não informada pelo meio de pagamento — trocando o cartão aqui, avisamos antes de vencer</span>}
                   {c.cartao.invalido && <b className={s.erroClaro}> · recusado — troque</b>}</>
               ) : <>nenhum cartão guardado</>}
             </div>

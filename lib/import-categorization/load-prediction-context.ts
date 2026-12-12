@@ -5,6 +5,7 @@ import { buildRuleIndex, loadActiveRules } from '@/lib/ai-categorizer/apply'
 import { ensureAllSystemCategories } from '@/lib/categorias/ensure-system-categories'
 import { loadPatternsForSetor } from '@/lib/categorization/match-setor-pattern'
 import type { PreviewSuggestionContext } from './predict-for-preview'
+import { carregarTipoPorCategoria } from '@/lib/cdb/trava-da-venda'
 
 export async function loadPredictionContext(
   companyId: string,
@@ -37,11 +38,14 @@ export async function loadPredictionContext(
   for (const c of allCats) {
     categoryById.set(c.id, { name: c.name, dreGroup: c.dreGroup })
   }
+  // 5) ⛔ R170 ② — o tipo de cada categoria (a trava do sweep do CDB), pela MESMA porta do confirm
+  const tipoPorCategoria = await carregarTipoPorCategoria(prisma, companyId)
 
   return {
     ruleIndex,
     setorPatterns,
     setorCategoryByName,
     categoryById,
+    tipoPorCategoria,
   }
 }

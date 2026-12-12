@@ -18,6 +18,7 @@
 //   - Subscription não localizada → ERROR + 200 (não trava fila Asaas)
 //   - Doc Asaas: 15 falhas consecutivas pausam a fila
 
+import { validadeDoFormulario } from '@/lib/cobranca/validade'
 import { NextRequest, NextResponse } from 'next/server'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/db'
@@ -408,14 +409,28 @@ async function acharFaturaDaRegua(body: AsaasWebhookEvent): Promise<string | nul
 }
 
 /** R134 — o que se GUARDA do cartão: o token + o que se MOSTRA (últimos 4, bandeira). Número completo nunca vem nem fica.
- *  Validade: o Asaas não devolve no pagamento → NULL (não sabemos; o aviso de validade só vale pra cartão tokenizado por nós). */
+ *  ⛔ R170 ④a (11/12/2026) — VALIDADE: a lei pediu "gravada no 1º checkout (webhook traz)", e o webhook NÃO traz. Provas no
+ *  repo: o objeto `payment.creditCard` do Asaas (lib/asaas/types.ts) só tem token/últimos 4/bandeira; o GET /payments/{id}
+ *  (gateway.tokenDoCartao) idem; o checkout é HOSPEDADO (o cartão é digitado no Asaas — __tests__/asaas/checkout-hosted
+ *  prova que nenhum campo de validade passa por nós). Então NULL = DESCONHECIDA, declarada: a tela diz "validade não
+ *  informada", o aviso de validade não afirma mês que não sabe, e a rede de baixo é a recusa "cartão vencido" virar
+ *  DEFINITIVA (R170 ④d: para de tentar e pede cartão novo). Se um payload futuro trouxer expiryMonth/expiryYear, grava. */
 function dadosDoCartao(token: string, body: AsaasWebhookEvent) {
   const cc = body.payment?.creditCard
   const u4 = (cc?.creditCardNumber ?? '').replace(/\D/g, '').slice(-4)
   return {
     cartaoToken: token, cartaoUltimos4: u4.length === 4 ? u4 : null, cartaoBandeira: cc?.creditCardBrand ?? null,
-    cartaoValidade: null, cartaoGuardadoEm: new Date(), cartaoInvalidoEm: null,
+    cartaoValidade: validadeDoPayload(cc), cartaoGuardadoEm: new Date(), cartaoInvalidoEm: null,
   }
+}
+
+/** "MM/AAAA" só se o payload DECLARAR mês e ano (hoje o Asaas não manda — ver acima); senão null = desconhecida */
+function validadeDoPayload(cc: unknown): string | null {
+  const c = (cc ?? {}) as { expiryMonth?: unknown; expiryYear?: unknown }
+  const mes = String(c.expiryMonth ?? '').replace(/\D/g, '')
+  const ano = String(c.expiryYear ?? '').replace(/\D/g, '')
+  if (!/^(0?[1-9]|1[0-2])$/.test(mes) || !/^(\d{2}|\d{4})$/.test(ano)) return null
+  return validadeDoFormulario(mes, ano)
 }
 
 function formaDoPagamento(b: string | null | undefined): Forma | null {

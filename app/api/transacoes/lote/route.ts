@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { ZodError } from 'zod'
 import { getAuthUser } from '@/lib/auth'
 import { prisma } from '@/lib/db'
+import { conferirVendaEmSweep, confirmouVendaEmSweep } from '@/lib/cdb/trava-da-venda'
 import { transacaoLoteClassificacaoSchema } from '@/lib/validations/transacao-lote'
 import { montarUpdateClassificacaoManual } from '@/lib/transacoes/classificar'
 import { recomputeVendasSeVenda } from '@/lib/vendas/recompute-hook'
@@ -40,8 +41,22 @@ export async function PATCH(request: NextRequest) {
     // Categorias ANTES do update (pra o gatilho de venda pegar venda→não-venda).
     const antes = await prisma.transaction.findMany({
       where: { id: { in: data.transactionIds }, bankAccount: { company: { users: { some: { userId: user.sub } } } } },
-      select: { categoryId: true, bankAccount: { select: { companyId: true } } },
+      select: { categoryId: true, description: true, type: true, bankAccount: { select: { companyId: true } } },
     })
+
+    // ⛔ R170 ② — o sweep do CDB nunca é venda: o lote passa pela MESMA porta do PATCH. Uma linha
+    // de sweep no lote com categoria de receita, sem a dupla confirmação, recusa o lote INTEIRO
+    // (nada gravado pela metade — o dono tira a linha ou confirma).
+    if (data.categoryId) {
+      for (const companyId of new Set(antes.map((t) => t.bankAccount?.companyId).filter((c): c is string => !!c))) {
+        const trava = await conferirVendaEmSweep(prisma, {
+          companyId, categoryId: data.categoryId,
+          linhas: antes.filter((t) => t.bankAccount?.companyId === companyId),
+          confirmado: confirmouVendaEmSweep(body),
+        })
+        if (trava.recusa) return NextResponse.json(trava.recusa, { status: 422 })
+      }
+    }
 
     const result = await prisma.transaction.updateMany({
       where: {

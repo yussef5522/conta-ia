@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
+import { conferirVendaEmSweep, confirmouVendaEmSweep } from '@/lib/cdb/trava-da-venda'
 import { seloDoSistema, SELO_PELO_SISTEMA } from '@/lib/conciliacao/selo-do-sistema'
 import { paraSelo } from '@/lib/conciliacao/carimbar-vinculo'
 import { transacaoSchema } from '@/lib/validations/transacao'
@@ -309,6 +310,12 @@ export async function POST(request: NextRequest) {
         where: { id: data.categoryId, companyId: conta.companyId },
       })
       if (!cat) return NextResponse.json({ erro: 'Categoria inválida' }, { status: 400 })
+      // ⛔ R170 ② — o sweep do CDB nunca é venda nesta porta também (a mesma do PATCH)
+      const trava = await conferirVendaEmSweep(prisma, {
+        companyId: conta.companyId, categoryId: data.categoryId,
+        linhas: [{ description: data.description, type: data.type }], confirmado: confirmouVendaEmSweep(body),
+      })
+      if (trava.recusa) return NextResponse.json(trava.recusa, { status: 422 })
     }
 
     // Balance check: bloqueia se DEBIT estoura -creditLimit (ou 0 se !allowNegativeBalance).

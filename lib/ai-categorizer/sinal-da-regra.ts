@@ -19,7 +19,9 @@
 // como um alarme morre.
 
 /** Grupos que só fazem sentido ENTRANDO dinheiro. */
-const GRUPOS_DE_ENTRADA = new Set(['RECEITA_BRUTA', 'OUTRAS_RECEITAS', 'RECEITA_FINANCEIRA'])
+const GRUPOS_DE_ENTRADA = new Set(['RECEITA_BRUTA', 'OUTRAS_RECEITAS', 'RECEITAS_FINANCEIRAS'])
+// ⚠️ R170 ①: era 'RECEITA_FINANCEIRA' (singular) — nome que não existe em lib/dre/types.ts; a
+// trava de sinal nunca valia pra rendimento/juros recebidos.
 
 /** Grupos que só fazem sentido SAINDO dinheiro. */
 const GRUPOS_DE_SAIDA = new Set([

@@ -7,7 +7,7 @@ import { prisma as defaultPrisma } from '@/lib/db'
 import { empresasDoUsuario } from '@/lib/subscription/por-empresa'
 import { SUSPENSO_POR_COBRANCA, diaBR } from './regua'
 import { rotuloDaRecusa } from './recusas'
-import { mesSeguinte } from './ciclo'
+import { estadoDaValidade } from './validade'
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 
@@ -25,6 +25,8 @@ export interface CobrancaDoCliente {
   cartao: { ultimos4: string | null; bandeira: string | null; validade: string | null; invalido: boolean } | null
   /** o cartão guardado vence no mês seguinte (R136: avisa ANTES de falhar) */
   vencendo: boolean
+  /** ⭐ R170 ④c — o cartão guardado JÁ venceu (o mês impresso passou): a próxima cobrança vai falhar */
+  vencido: boolean
 }
 
 /**
@@ -66,7 +68,8 @@ export async function lerCobrancaDoCliente(
           motivo: rotuloDaRecusa(f.ultimaRecusa)?.rotulo ?? null,
         } : null,
         cartao: sub.cartaoToken ? { ultimos4: sub.cartaoUltimos4, bandeira: sub.cartaoBandeira, validade: sub.cartaoValidade, invalido: !!sub.cartaoInvalidoEm } : null,
-        vencendo: !!sub.cartaoToken && !sub.cartaoInvalidoEm && sub.cartaoValidade === mesSeguinte(agora),
+        vencendo: !!sub.cartaoToken && !sub.cartaoInvalidoEm && estadoDaValidade(sub.cartaoValidade, agora) === 'VENCENDO',
+        vencido: !!sub.cartaoToken && !sub.cartaoInvalidoEm && estadoDaValidade(sub.cartaoValidade, agora) === 'VENCIDO',
       }
     }
     return null

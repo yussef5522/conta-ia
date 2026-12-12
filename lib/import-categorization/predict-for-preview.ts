@@ -69,6 +69,8 @@ export interface PreviewSuggestionContext {
   setorCategoryByName: Map<string, { id: string; dreGroup: string | null }>
   /** Mapa categoryId → { name, dreGroup } pra etiqueta na UI */
   categoryById: Map<string, { name: string; dreGroup: string | null }>
+  /** ⛔ R170 ② — categoryId → Category.type (trava do sweep do CDB; o confirm usa o MESMO mapa) */
+  tipoPorCategoria?: Map<string, string>
 }
 
 /**
@@ -102,6 +104,7 @@ export function predictSuggestionsForPreview(
       ruleIndex: ctx.ruleIndex,
       setorPatterns: ctx.setorPatterns,
       setorResolver,
+      tipoDaCategoria: ctx.tipoPorCategoria ? (id: string) => ctx.tipoPorCategoria!.get(id) : undefined,
     },
   )
 
