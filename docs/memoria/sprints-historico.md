@@ -7153,3 +7153,17 @@ das conciliadas segue com a busca própria; "revisar as N" abre a prévia no top
   despedida apaga da ordem 1×) todos vermelhos, restaurados por md5 · deploy 5/5 EXIT=0 BUILD_ID t-2r70upGk58scQcL_98h · foto de prod idêntica
   antes/depois (tx 10390 · dif 15 · cats 269 · última alteração 03:29 UTC = uso do dono, anterior ao sprint).
 - Ficou: "suave, sem pulo" só se vê no navegador (o dono); a FEITA da ponte pulada fica até o reload (intermediária por decisão de leitura da lei).
+
+## 12/12/2026 — MESA v4 · R176 O ESCOLHEDOR ÚNICO + R177 A CATEGORIA NASCE NA ORIGEM (commit 4506d799)
+- Pente de 4 rodadas (01:12 três caras + desgarrado · 01:23 diferença é motivo · 01:27 categoria na origem · 01:34 selo pequeno).
+  Lei `docs/mesa-emenda-referencia-v4.html` (PINOS 22/22).
+- R176: `components/categoria/escolhedor.tsx` (o `CategoryCombobox` é apelido → ~25 telas ganharam a cara). Âncora própria
+  (`posicaoDoEscolhedor`, puro) no lugar do Radix: o desgarrado era âncora perdida em gatilho que remonta. Recriações mortas: VARRER,
+  "dar nome" da lista, folha em lote (<select>), categoria em lote (<select>, achada no caminho), troca da conciliada.
+- R177: estado ANTERIOR do criar conta = "categoria OU fornecedor" (opcional com fornecedor). LEGADO medido em prod 12/12:
+  Caçula 96 abertas, 87 sem categoria (R$ 163.935,59) — TODAS ESTOQUE_NF; 0 de outras origens; outras empresas 0 abertas; 0 séries ativas.
+  Agora `exigirCategoriaNaOrigem` em todo criador; exceções tipadas ESTOQUE_NF (decisão do dono sobre CMV, pendente) e lixeira.
+- Provas: suíte 15.374 verdes / 0 (1.170 arquivos) · TS 0 · REGRA 11 12/12 defeitos vermelhos (D8 "selo sem par" só mordeu depois
+  de a prova pura entrar no arquivo do Escolhedor) · deploy 5/5 BUILD_ID nJFIFAQ3YRY6_9b7qHZJ7 · foto de prod idêntica.
+- Ficou: selects nativos de categoria FORA dos fluxos da lei (cartões ×3, importar fatura, despesas PF ×2, lançamento rápido PF,
+  fila do fluxo de caixa) · import Excel de linha JÁ PAGA (EFFECTED) segue podendo nascer sem categoria (R177 é conta a pagar).
