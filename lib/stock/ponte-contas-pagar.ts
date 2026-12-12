@@ -281,6 +281,8 @@ export async function enviarParaContasPagar(
         notes: `Gerada pelo estoque na conferência da NF-e ${s.chave}.`
           + (ehEquip ? ' Nota de EQUIPAMENTO (imobilizado): não entra no DRE como despesa.' : ''),
         origin: ORIGEM_PONTE,
+        // ⭐ R177 — a exceção DITA: o destino das duplicatas de mercadoria no DRE é decisão do dono (pendente desde 11/12)
+        semCategoriaPorLei: 'ESTOQUE_NF',
       }, input.ctx)
 
       await db.stockPayableLink.create({
@@ -335,6 +337,8 @@ export async function enviarEntradaManual(
     supplierId,
     notes: `Gerada pelo estoque na entrada manual de ${e.data.toISOString().slice(0, 10)}.`,
     origin: ORIGEM_PONTE,
+    // ⭐ R177 — a exceção DITA (mesma da NF-e): compra de estoque sem nota, destino no DRE é do dono
+    semCategoriaPorLei: 'ESTOQUE_NF',
   }, input.ctx)
 
   await db.stockPayableLink.create({

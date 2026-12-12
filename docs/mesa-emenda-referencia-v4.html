@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
-<title>MESA DE CONCILIAÇÃO (juros e categoria) — emenda v3 APROVADA</title>
+<title>MESA DE CONCILIAÇÃO (juros e categoria) — emenda v4 APROVADA</title>
 <!--
 ═══════════════════════════════════════════════════════════════════
 EMENDA DA MESA — A DIFERENÇA TEM PORTA E A CATEGORIA MORA À ESQUERDA
@@ -139,6 +139,89 @@ R175 — A FEITA SAI DE CENA SOZINHA.
     (ex.: "categorizada, mas sem vínculo") FICA na mesa, porque
     ainda tem trabalho nela.
 v3 APROVADA pelo dono em 12/12/2026 00:33 ("vamos fazer") — R175 vale como lei.
+
+═══ EMENDA v4 — O ESCOLHEDOR: UM SÓ LUGAR DE ESCOLHER CATEGORIA (R176) ═══
+Pente do dono (12/12 01:12, 3 prints): "tá bem bagunçado — cara de
+sistema fraco. Estuda quem resolve e coloca num lugar só."
+O que os prints mostram: TRÊS interfaces de categoria convivendo na
+mesma tela (o "escolher..." do cartão esquerdo · o painel do gesto
+DESPESA DIRETA com chips + "buscar categoria..." · o combobox novo)
+e os popovers abrindo DESGARRADOS no canto da tela, longe do dedo
+(bug de ancoragem). Padrão dos líderes (Polaris/Spectrum/shadcn):
+combobox é UM componente (campo + popover ANCORADO no ativador);
+"popup não ancorado" é defeito catalogado; NÃO se recria interação
+parecida em cada canto; no celular o popover vira gaveta de baixo.
+R176 — O ESCOLHEDOR DE CATEGORIA (um componente, todas as portas).
+  ① Existe UM componente só — o ESCOLHEDOR — e TODA porta do
+    sistema abre ELE: o chip do cartão esquerdo · o campo do gesto
+    DESPESA DIRETA · o "outro motivo" · o PEDE_CATEGORIA do casar ·
+    a edição de regra · o VARRER · o criar conta. PROIBIDO recriar
+    interface parecida fora dele (vira teste).
+  ② SEMPRE ANCORADO em quem o chamou: abre COLADO no gatilho
+    (embaixo; acima quando faltar espaço), largura nunca menor que
+    o gatilho. O desgarrado-no-canto morre. No CELULAR vira gaveta
+    de baixo (bottom sheet) — popover apertado é bagunça.
+  ③ A ORDEM interna é UMA: busca no topo → ✨ SUGESTÃO (uma seção
+    só: da IA, da regra do fornecedor ou frequente — sempre
+    marcada de onde veio) → FREQUENTES · RECENTES → os grupos da
+    DRE com cabeçalho e bolinha de cor → rodapé "N de M · ↑↓
+    navega · ↵ escolhe · esc fecha".
+  ④ O conteúdo é IDÊNTICO em toda porta (mesmas 55 categorias,
+    mesmos grupos, mesmas cores). O que muda por contexto é SÓ a
+    sugestão do topo.
+  ⑤ Os CHIPS de atalho do gesto (frequentes · transferências)
+    continuam — atalho de 1 clique é bom — mas com a MESMA pele de
+    pill de categoria do resto do sistema. O campo de busca deles
+    abre o Escolhedor ancorado nele.
+  ⑥ O esqueleto do Escolhedor (popover ancorado + busca + grupos +
+    teclado + gaveta no celular) vira a base dos irmãos (fornecedor
+    e meio do criar conta já reusam o núcleo — agora a CARA também
+    é uma).
+  ⑦ (pente do dono 01:23) NA DIFERENÇA NÃO SE ESCOLHE CATEGORIA —
+    SE ESCOLHE O MOTIVO: juros de atraso · multa de atraso ·
+    desconto · tarifa, pills de 1 clique, e CADA MOTIVO JÁ TEM
+    CASA FIXA (R171 ⑤: juros/multa → "Juros e Multas Bancárias" ·
+    desconto → "Descontos Obtidos" · tarifa → tarifa bancária) —
+    o sistema lança sozinho, ninguém cata categoria em lista.
+    O Escolhedor das 55 só aparece ali no raríssimo OUTRO.
+    Os lugares do Escolhedor na mesa são DOIS: o cartão esquerdo
+    e o gesto despesa direta.
+R177 — A CATEGORIA NASCE NA ORIGEM (pente do dono 01:27).
+  O raciocínio dele, que vira lei: "se tem conta no contas a
+  pagar, ela TEM que ter categoria na hora de criar. Aí na
+  conciliação não precisa escolher nada — só a despesa direta
+  escolhe na hora. O chip do lado esquerdo só incomoda, é
+  duplicado."
+  ① CRIAR CONTA A PAGAR passa a EXIGIR categoria (a regra do
+    fornecedor já preenche sozinha quando existe; sem regra, o
+    Escolhedor ali mesmo; erro com nome se faltar). O sprint
+    INVESTIGA o estado de hoje: é opcional? quantas contas
+    abertas estão sem categoria (legado)? Rateio e parcelas
+    herdam da mãe, como já é.
+  ② O EDITOR de categoria no cartão esquerdo MORRE. Linha
+    pendente NÃO pede categoria — "sem categoria" é o estado
+    normal de quem ainda não foi respondida. A categoria chega
+    PELA RESPOSTA: casar herda da conta (agora obrigatória na
+    origem) · despesa direta escolhe no gesto · venda/estorno/
+    avulsa já têm as suas.
+  ③ O que fica: a linha FEITA mostra a categoria que ficou (lei
+    v2); o PEDE_CATEGORIA continua SÓ como rede pro legado (conta
+    velha sem categoria), abrindo o Escolhedor padrão; o VARRER
+    continua pros lotes antigos.
+  ④ O sentinela "conciliadas sem categoria · 0 ✓" continua — a
+    garantia do dono não depende de chip nenhum.
+  ⑤ (pente do dono 01:34) NO CARTÃO ESQUERDO A CATEGORIA É UM
+    REFLEXO PEQUENO E MUDO — nunca um bloco, nunca texto, nunca
+    controle. O destaque do cartão continua sendo o que vem do
+    banco: banco · boleto/pix · valor · data. Quando o sistema JÁ
+    SABE o par no contas a pagar, aparece só um selo pequeno com a
+    categoria da conta casada (padrão QuickBooks: Pair badge).
+    Quando NÃO sabe, o lugar fica VAZIO — nada de "sem categoria",
+    nada de escolher — até casar com uma conta (que já tem
+    categoria, pela origem obrigatória) ou responder direto
+    (despesa direta, e a escolha é lá no gesto).
+    Isso REVOGA o chip âmbar "sem categoria · escolher" do R173 ①.
+v4 APROVADA pelo dono em 12/12/2026 01:36 ("ok vamos fazer") — pente de 4 rodadas (01:12 bagunça das 3 caras · 01:23 diferença é motivo · 01:27 categoria nasce na origem · 01:34 selo pequeno, nunca bloco): R176 + R177 valem como lei.
 ═══════════════════════════════════════════════════════════════════
 -->
 <style>
@@ -271,6 +354,60 @@ body{background:var(--bg);color:var(--ink);padding:26px;max-width:1500px;margin:
   </div>
 </div>
 
+<div class="secl" style="margin-top:22px">COMO FICA NA TELA (R176 + R177)</div>
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px">
+  <div class="card num" style="margin:0;background:transparent;box-shadow:none;border:none;padding:0">
+    <div style="font-size:10px;letter-spacing:.1em;font-weight:800;color:#9BA3BC">O CARTÃO ESQUERDO · O SISTEMA JÁ SABE O PAR (⑤)</div>
+    <div style="background:#fff;border-radius:14px;padding:13px 15px;margin-top:8px">
+      <div style="display:flex;gap:7px;align-items:center;font-size:10.5px;font-weight:800"><span class="pill" style="background:#16181D;color:#fff;font-size:10px">STONE</span><span style="color:var(--ink3)">11/12 · SAÍDA</span></div>
+      <div style="font-weight:900;font-size:13.5px;margin-top:7px">NC ELETROSUL MONITORAMENTO LTDA</div>
+      <div style="font-size:19px;font-weight:900;color:var(--ros);margin-top:2px">− R$ 40,02</div>
+      <div style="display:inline-flex;gap:5px;align-items:center;margin-top:7px;font-size:9.5px;font-weight:800;color:var(--ver)"><span style="width:6px;height:6px;border-radius:99px;background:var(--ver)"></span>MONITORAMENTO E SEGURANÇA · da conta casada</div>
+    </div>
+    <div style="font-size:10px;letter-spacing:.1em;font-weight:800;color:#9BA3BC;margin-top:14px">O SISTEMA NÃO SABE → VAZIO. NADA.</div>
+    <div style="background:#fff;border-radius:14px;padding:13px 15px;margin-top:8px">
+      <div style="display:flex;gap:7px;align-items:center;font-size:10.5px;font-weight:800"><span class="pill" style="background:#1B3FAA;color:#fff;font-size:10px">BANRISUL</span><span style="color:var(--ink3)">11/12 · SAÍDA</span></div>
+      <div style="font-weight:900;font-size:13.5px;margin-top:7px">Pagamento Boleto</div>
+      <div style="font-size:19px;font-weight:900;color:var(--ros);margin-top:2px">− R$ 79,62</div>
+    </div>
+    <div style="margin-top:8px;font-size:10px;font-weight:800;color:#9BA3BC">o selo nasce quando casar (a conta já tem categoria, da origem) ou quando responder despesa direta</div>
+  </div>
+  <div class="card num" style="margin:0">
+    <div style="font-size:10px;letter-spacing:.1em;font-weight:800;color:var(--ink3)">LUGAR 2 · DESPESA DIRETA (gesto)</div>
+    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px">
+      <span class="pill p-gry" style="font-size:10px">Matéria-Prima - Alimentos · frequente</span>
+      <span class="pill p-gry" style="font-size:10px">Salários</span>
+      <span class="pill p-gry" style="font-size:10px">Embalagens - Delivery</span>
+    </div>
+    <div style="border:1.5px solid var(--ind);border-radius:10px;padding:6px 11px;margin-top:6px;font-size:11.5px;font-weight:800;color:var(--ink3)">⌕ buscar categoria…</div>
+<div style="border:1.5px solid var(--line);border-radius:12px;margin-top:4px;box-shadow:0 10px 26px rgba(16,19,28,.16);overflow:hidden;background:#fff">
+      <div style="display:flex;gap:7px;align-items:center;padding:8px 11px;border-bottom:1px solid var(--line);font-size:11.5px;font-weight:800;color:var(--ink3)"><span>⌕</span><span style="color:var(--ink)">buscar categoria…</span><span style="width:2px;height:13px;background:var(--ind)"></span></div>
+      <div style="padding:6px 11px 2px;font-size:9px;letter-spacing:.1em;font-weight:800;color:var(--ind)">✨ SUGESTÃO · da IA</div>
+      <div style="padding:6px 11px;background:var(--indbg);display:flex;gap:7px;align-items:center;font-size:11.5px;font-weight:800"><span style="width:7px;height:7px;border-radius:99px;background:#D23B4E"></span>Matéria-Prima - Alimentos<span style="flex:1"></span><span style="color:var(--ink3)">↵</span></div>
+      <div style="padding:6px 11px 2px;font-size:9px;letter-spacing:.1em;font-weight:800;color:var(--ink3)">CUSTOS</div>
+      <div style="padding:5px 11px;display:flex;gap:7px;align-items:center;font-size:11.5px;font-weight:800"><span style="width:7px;height:7px;border-radius:99px;background:#D23B4E"></span>Embalagens - Delivery</div>
+      <div style="padding:5px 11px;display:flex;gap:7px;align-items:center;font-size:11.5px;font-weight:800"><span style="width:7px;height:7px;border-radius:99px;background:#D23B4E"></span>Matéria-Prima - Bebidas</div>
+      <div style="padding:6px 11px 2px;font-size:9px;letter-spacing:.1em;font-weight:800;color:var(--ink3)">DESPESAS COM PESSOAL</div>
+      <div style="padding:5px 11px;display:flex;gap:7px;align-items:center;font-size:11.5px;font-weight:800"><span style="width:7px;height:7px;border-radius:99px;background:#3B6FD2"></span>Salários</div>
+      <div style="padding:6px 11px;border-top:1px solid var(--line);font-size:9.5px;font-weight:800;color:var(--ink3)">55 de 55 · ↑↓ · ↵ escolhe · esc</div>
+    </div>
+  </div>
+  <div class="card num" style="margin:0">
+    <div style="font-size:10px;letter-spacing:.1em;font-weight:800;color:var(--ink3)">LUGAR 3 · DIFERENÇA — AQUI É MOTIVO, NÃO CATEGORIA (⑦)</div>
+    <div style="display:inline-flex;margin-top:8px"><span class="pill p-amb" style="font-size:10.5px">pagou R$ 11,64 A MENOS</span></div>
+    <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px;font-size:11.5px;font-weight:800">
+      <span style="border:1.5px solid #CBEDDD;background:var(--verbg);border-radius:10px;padding:7px 11px;display:flex;justify-content:space-between;align-items:center"><span>✓ desconto</span><span style="color:var(--ver);font-size:10px">→ Descontos Obtidos · sozinho</span></span>
+      <span style="border:1px solid var(--line);border-radius:10px;padding:7px 11px;display:flex;justify-content:space-between;align-items:center"><span>juros de atraso</span><span style="color:var(--ink3);font-size:10px">→ Juros e Multas Bancárias · sozinho</span></span>
+      <span style="border:1px solid var(--line);border-radius:10px;padding:7px 11px;display:flex;justify-content:space-between;align-items:center"><span>multa de atraso</span><span style="color:var(--ink3);font-size:10px">→ Juros e Multas Bancárias · sozinho</span></span>
+      <span style="border:1px solid var(--line);border-radius:10px;padding:7px 11px;display:flex;justify-content:space-between;align-items:center"><span>tarifa</span><span style="color:var(--ink3);font-size:10px">→ Tarifas Bancárias · sozinho</span></span>
+      <span style="border:1px dashed var(--line);border-radius:10px;padding:7px 11px;color:var(--ink3)">outro… <span style="font-size:10px">→ só AÍ abre o painel das 55</span></span>
+    </div>
+  </div>
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px">
+  <span class="pill p-ind num">categoria nasce OBRIGATÓRIA no criar conta (a regra preenche sozinha) · no casar a linha HERDA sem clique · despesa direta escolhe no gesto · na DIFERENÇA é MOTIVO com casa automática · painel sempre COLADO onde clicaste · celular sobe de baixo</span>
+  <span class="pill p-gry num">resultado: na mesa quase nunca se escolhe categoria — ela já vem pronta da origem</span>
+</div>
+
 <script>
 const P=[];const ok=(n,c)=>P.push((c?'✓ ':'✗ FALHOU ')+n);
 const cent=v=>Math.round(v*100);
@@ -336,6 +473,45 @@ ok('P15 R175 a FEITA sai de cena sozinha: ~5s e colapso suave R158 (nada reorden
  R175.feitaSaiDeCena.includes('5s') && R175.feitaSaiDeCena.includes('R158')
  && R175.mouseSegura && R175.jColapsaNaHora && R175.uTrazDeVolta.includes('CONCILIADAS')
  && R175.soFeitaCompletaColapsa.includes('FICA'));
+
+const R176={umComponente:'o ESCOLHEDOR — toda porta abre ele; PROIBIDO recriar interface parecida (vira teste)',
+ portas:['chip do cartão esquerdo','gesto DESPESA DIRETA','outro motivo','PEDE_CATEGORIA do casar','edição de regra','VARRER','criar conta'],
+ ancoragem:'colado no gatilho (flip quando falta espaço) · largura ≥ gatilho · desgarrado-no-canto morre · celular = gaveta de baixo',
+ ordemInterna:'busca → ✨ SUGESTÃO (uma seção, marcada de onde veio: IA · regra · frequente) → FREQUENTES/RECENTES → grupos da DRE com bolinha de cor → rodapé N de M · ↑↓ · ↵ · esc',
+ conteudoIdentico:'mesmas 55 · mesmos grupos e cores em toda porta; só a sugestão muda',
+ chipsDeAtalhoFicam:'1 clique é bom — mas com a MESMA pele de pill',
+ esqueletoViraBase:'fornecedor e meio herdam a cara'};
+ok('P16 R176 UM componente: as 7 portas abrem o ESCOLHEDOR; recriar parecido fora dele = teste vermelho',
+ R176.portas.length===7 && R176.umComponente.includes('PROIBIDO'));
+ok('P17 R176 ancoragem de lei: colado no gatilho com flip · largura ≥ gatilho · o desgarrado-no-canto morre · no celular vira gaveta de baixo',
+ R176.ancoragem.includes('flip') && R176.ancoragem.includes('gaveta'));
+ok('P18 R176 ordem interna UNA (busca · ✨ sugestão marcada de onde veio · frequentes · grupos com cor · rodapé) e conteúdo IDÊNTICO em toda porta — só a sugestão muda; chips de atalho ficam com a pele de pill',
+ R176.ordemInterna.includes('✨') && R176.conteudoIdentico.includes('só a sugestão')
+ && R176.chipsDeAtalhoFicam.includes('MESMA pele'));
+
+const R176_7={naDiferencaEscolheMotivo:['juros de atraso','multa de atraso','desconto','tarifa'],
+ casaFixaAutomatica:'o sistema lança sozinho (R171 ⑤) — ninguém cata categoria em lista',
+ escolhedorSoNoOutro:true, lugaresDoEscolhedorNaMesa:['cartão esquerdo','gesto despesa direta']};
+ok('P19 R176 ⑦ (pente 01:23): na diferença escolhe-se MOTIVO (4 pills de 1 clique) e cada um tem casa FIXA automática; o painel das 55 só no OUTRO; o Escolhedor vive em 2 lugares da mesa',
+ R176_7.naDiferencaEscolheMotivo.length===4 && R176_7.casaFixaAutomatica.includes('sozinho')
+ && R176_7.escolhedorSoNoOutro && R176_7.lugaresDoEscolhedorNaMesa.length===2);
+
+const R177={criarContaExigeCategoria:'obrigatória; regra do fornecedor preenche sozinha; sem regra, Escolhedor ali; erro com nome; rateio/parcelas herdam da mãe',
+ investigarNoSprint:'é opcional hoje? quantas abertas sem categoria (legado)?',
+ editorDoCartaoEsquerdoMorre:'pendente não pede categoria — a resposta traz (casar herda · despesa direta escolhe · venda/estorno/avulsa já têm)',
+ redeDoLegado:'PEDE_CATEGORIA continua só pra conta velha sem categoria, abrindo o Escolhedor; VARRER continua',
+ sentinelaContinua:true};
+ok('P20 R177 a categoria nasce na ORIGEM: criar conta a pagar EXIGE categoria (regra preenche sozinha; erro com nome); sprint investiga o estado atual e o tamanho do legado; rateio/parcelas herdam',
+ R177.criarContaExigeCategoria.includes('obrigatória') && R177.investigarNoSprint.includes('legado'));
+ok('P21 R177 o editor do cartão esquerdo MORRE (pendente não pede categoria; a FEITA mostra a que ficou); PEDE_CATEGORIA vira rede do legado com o Escolhedor; o sentinela 0 ✓ continua de guarda',
+ R177.editorDoCartaoEsquerdoMorre.includes('resposta') && R177.redeDoLegado.includes('Escolhedor') && R177.sentinelaContinua);
+
+const R177_5={cartaoEsquerdo:'categoria é REFLEXO pequeno e mudo: selo só quando o sistema JÁ SABE o par (padrão QuickBooks Pair badge); destaque segue sendo banco · boleto/pix · valor · data',
+ semSaber:'VAZIO — nada de sem-categoria, nada de escolher, até casar ou responder',
+ revogaChipAmbar:'o chip âmbar sem-categoria·escolher do R173 ① morre'};
+ok('P22 R177 ⑤ o cartão esquerdo: selo pequeno SÓ quando o par é conhecido; sem par = VAZIO; o chip âmbar do R173 ① está REVOGADO; o destaque do cartão é o que veio do banco',
+ R177_5.cartaoEsquerdo.includes('REFLEXO') && R177_5.semSaber.includes('VAZIO')
+ && R177_5.revogaChipAmbar.includes('morre'));
 
 const falhas=P.filter(p=>p.startsWith('✗'));
 P.forEach(p=>console.log(p));

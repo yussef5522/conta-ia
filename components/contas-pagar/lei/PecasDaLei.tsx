@@ -16,6 +16,7 @@ import type { AtoDaHistoria } from '@/lib/contas-pagar/historia'
 import { diaEmBrasilia } from '@/lib/datas/relogio-de-brasilia'
 import type { Meio } from '@/lib/contas-pagar/meio'
 import { EscolhaDoMeio } from './MeioDaConta'
+import { CategoryCombobox } from '@/components/transacoes/category-combobox'
 
 const fmt = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
@@ -26,7 +27,7 @@ export function Chip({ tipo, children }: { tipo: keyof typeof CHIP_DE_ORIGEM; ch
   return <span className="inline-flex items-center gap-[5px] whitespace-nowrap rounded-full px-[9px] py-[3px] text-[10.5px] font-extrabold tracking-[.04em]" style={{ background: c.fundo, color: c.tinta }} data-chip={tipo}>{children}</span>
 }
 
-interface CategoriaSimples { id: string; name: string; type?: string }
+interface CategoriaSimples { id: string; name: string; type?: string | null; dreGroup?: string | null; color?: string | null }
 
 function mesAnteriorDe(iso: string) {
   const [a, m] = iso.split('-').map(Number)
@@ -78,10 +79,9 @@ export function FolhaEmLote({ empresaId, categorias, aberta, onAberta, onLancou 
       {aberta && (
         <div className="mt-2 flex flex-col gap-2 text-[12.5px]">
           <div className="flex flex-wrap items-center gap-2">
-            <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className="h-8 rounded-[10px] border bg-white px-2" aria-label="categoria da folha">
-              <option value="">categoria…</option>
-              {categorias.filter((c) => !c.type || c.type === 'EXPENSE').map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
+            {/* ⭐ R176 ① / R177 — a folha (lote que CRIA conta) escolhe a categoria no ESCOLHEDOR; ⛔ <select> nativo */}
+            <div className="min-w-[220px]"><CategoryCombobox value={categoryId || null} categorias={categorias.filter((c) => !c.type || c.type === 'EXPENSE')} allowClear={false}
+              gatilho="busca" placeholder="categoria…" ariaLabel="categoria da folha" dataTestId="folha-categoria" onChange={(id) => setCategoryId(id ?? '')} /></div>
             <input type="date" value={venc} onChange={(e) => setVenc(e.target.value)} className="h-8 rounded-[10px] border bg-white px-2" aria-label="vencimento" />
             <button type="button" disabled={!categoryId || ocupado} onClick={() => void verPrevia('mes-anterior')} className="rounded-full bg-white px-[13px] py-[7px] font-extrabold disabled:opacity-50" style={{ color: PECAS.indTinta, boxShadow: PELE_CONTAS.sh }} data-repetir-folha>repetir folha de {mesAnteriorDe(venc).slice(5, 7)}/{mesAnteriorDe(venc).slice(0, 4)} →</button>
             <button type="button" onClick={() => setFonte('lista')} className="rounded-full bg-white px-[13px] py-[7px] font-extrabold" style={{ color: PECAS.indTinta, boxShadow: PELE_CONTAS.sh }} data-colar-lista>colar lista</button>

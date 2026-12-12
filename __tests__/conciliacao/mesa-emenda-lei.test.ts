@@ -1,6 +1,6 @@
 /**
- * ⭐⭐⭐ A LEI DA EMENDA DA MESA v3 (R171–R175, 11–12/12/2026) — o guard ABRE `docs/mesa-emenda-referencia-v3.html`.
- * Prova 1 dos sprints: o título exato e os 15 pinos EXECUTAM verdes; as réguas puras da emenda (sinal do palpite,
+ * ⭐⭐⭐ A LEI DA EMENDA DA MESA v4 (R171–R177, 11–12/12/2026) — o guard ABRE `docs/mesa-emenda-referencia-v4.html`.
+ * Prova 1 dos sprints: o título exato e os 22 pinos EXECUTAM verdes; as réguas puras da emenda (sinal do palpite,
  * selo inteiro, porta ao centavo, régua única da soma) rodam; e os órgãos novos estão na tela.
  * (O comportamento de gravação mora nos testes de integração `lib/conciliacao/__tests__/mesa-emenda-*.integration.test.ts`.)
  */
@@ -17,17 +17,17 @@ import { destinoDaDiferenca } from '@/lib/conciliacao/diferenca-financeira'
 const R = (p: string) => join(process.cwd(), p)
 /** o Intl põe NBSP depois do "R$" — a comparação é do texto, não do espaço */
 const sp = (t: string | undefined) => (t ?? '').replace(/\u00a0/g, ' ')
-const LEI = readFileSync(R('docs/mesa-emenda-referencia-v3.html'), 'utf8')
+const LEI = readFileSync(R('docs/mesa-emenda-referencia-v4.html'), 'utf8')
 const LINHA = semComentarios(readFileSync(R('components/conciliacao/mesa/linha-da-mesa.tsx'), 'utf8'))
 const MESA = semComentarios(readFileSync(R('components/conciliacao/mesa/mesa-de-dois-livros.tsx'), 'utf8'))
 
-describe('a emenda v3 é a lei (PASSO 0-A) — v1 (R171–R173) + R174 + R175, a v1 e a v2 moram no git', () => {
-  it('título exato e os 15 pinos executam verdes', () => {
-    expect(LEI).toContain('<title>MESA DE CONCILIAÇÃO (juros e categoria) — emenda v3 APROVADA</title>')
+describe('a emenda v4 é a lei (PASSO 0-A) — v1 (R171–R173) + R174 + R175 + R176/R177, as anteriores moram no git', () => {
+  it('título exato e os 22 pinos executam verdes', () => {
+    expect(LEI).toContain('<title>MESA DE CONCILIAÇÃO (juros e categoria) — emenda v4 APROVADA</title>')
     const scripts = [...LEI.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)]
     const saida: string[] = []
     vm.runInNewContext(scripts[scripts.length - 1][1], { console: { log: (...a: unknown[]) => saida.push(a.join(' ')) } })
-    expect(saida.join('\n')).toContain('PINOS OK — 15/15')
+    expect(saida.join('\n')).toContain('PINOS OK — 22/22')
   })
 })
 
@@ -71,12 +71,14 @@ describe('os órgãos da emenda na tela (o clique é do dono; aqui, que a tela o
     ['R171 ② a porta ao centavo', LINHA, 'data-porta-ao-centavo'],
     ['R171 ③ a categoria do OUTRO', LINHA, 'data-categoria-do-outro'],
     ['R171 ④ o selo por pedaço inteiro', LINHA, 'seloDoPorque(p.detalhe)'],
-    ['R173 ① o chip da categoria da linha', LINHA, 'data-categoria-da-linha'],
-    ['R173 ① a regra do fornecedor com aplicar', LINHA, 'data-aplicar-regra'],
-    ['R173 ① o combobox de 1 clique', LINHA, 'data-combobox-categoria-da-linha'],
+    ['R177 ⑤ o selo-reflexo do par (pequeno e mudo, só com par conhecido)', LINHA, 'data-selo-reflexo'],
+    ['R176 ⑦ as pills do MOTIVO com a casa automática', LINHA, 'data-pills-do-motivo'],
     ['R173 ④ o sentinela no topo', MESA, 'data-sentinela'],
     ['R173 ④ o ⓘ dos gestos fora da régua', MESA, 'data-sentinela-info'],
   ])('%s', (_, fonte, marca) => expect(fonte).toContain(marca))
 
   it('⛔ o corte cego de 60 chars morreu', () => expect(LINHA).not.toContain('p.detalhe.slice(0, 60)'))
+  it('⛔ R177 ⑤ REVOGA o R173 ①: o chip âmbar "sem categoria · escolher", o "aplicar" da regra e o combobox do cartão esquerdo MORRERAM', () => {
+    for (const morto of ['data-categoria-da-linha', 'data-aplicar-regra', 'data-combobox-categoria-da-linha', 'regra do fornecedor sugere:']) expect(LINHA, morto).not.toContain(morto)
+  })
 })

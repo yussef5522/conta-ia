@@ -124,7 +124,9 @@ describe('⭐ R161 ④ — a TRAVA honesta e a conta PREVISTA', () => {
     const antes = await contarContas()
     const e = await criarPelaPorta(prisma, ctx, { ...base(), contaPrevistaId: ids.stone }).catch((x) => x)
     expect(e).toBeInstanceOf(PortaError)
-    expect((e as PortaError).campo).toBe('categoriaOuFornecedor')
+    // ⭐ R177 (lei `docs/mesa-emenda-referencia-v4.html`) — a trava é a CATEGORIA (com nome), não mais "categoria OU fornecedor"
+    expect((e as PortaError).campo).toBe('categoryId')
+    expect((e as PortaError).message).toContain('Falta a categoria')
     expect(await contarContas()).toBe(antes)
   })
 
@@ -210,7 +212,8 @@ describe('⭐ R161 ⑭ — PARECIDA avisa e NUNCA bloqueia (caso real BOX PAPER)
   it('mesmo fornecedor + mesmo valor em aberto → as 2 de 15/12 e 30/12; e a 3ª nasce assim mesmo', async () => {
     const p = await parecidasNaMesa(prisma, companyId, ids.box, 5975.71)
     expect(p.map((x) => x.dueDate?.slice(0, 10))).toEqual(['2026-12-15', '2026-12-30'])
-    const r = await criarPelaPorta(prisma, ctx, { ...base(), description: 'BOX PAPER', supplierId: ids.box, amount: 5975.71, dueDate: dia('2027-01-29') })
+    // ⭐ R177 — a 3ª nasce assim mesmo (a parecida NUNCA bloqueia) — e nasce com categoria, como toda conta agora
+    const r = await criarPelaPorta(prisma, ctx, { ...base(), description: 'BOX PAPER', supplierId: ids.box, categoryId: ids.limp, amount: 5975.71, dueDate: dia('2027-01-29') })
     expect(r.criadas).toHaveLength(1)
     expect(await parecidasNaMesa(prisma, companyId, ids.casper, 5975.71)).toEqual([])
   })

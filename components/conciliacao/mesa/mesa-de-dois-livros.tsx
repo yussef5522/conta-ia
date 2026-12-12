@@ -10,6 +10,7 @@
  * `/conciliation/apply-active-transfers`, `/transferencias/[g]/unpair`, `/fluxo-caixa/fila`).
  */
 import { CategoryCombobox } from '@/components/transacoes/category-combobox'
+import { Bolinha } from '@/components/categoria/escolhedor'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { fetchComTimeout } from '@/lib/http/fetch-com-timeout'
 import { PELE, ACABAMENTO, VIDA, CONCILIADAS, PREVIA } from '@/lib/conciliacao/pele-da-mesa'
@@ -40,7 +41,9 @@ interface CaixaDTO {
   /** ⭐ R173 ④ — conciliadas sem categoria (só linha real do banco) */
   sentinela?: { n: number; soma: number; fora: readonly string[] }
 }
-interface Feito { linhaId: string; rotulo: string; quem: string; hora: string; desfazer: { tipo: 'GESTO'; txId: string; categoriaAnterior: string | null } | { tipo: 'PAR'; groupId: string } | null; aprendeu?: { regraId: string; rotulo: string; categoria: string } | null; familia?: { txId: string; categoryId: string; categoria: string; prefixo: string; sentido: 'ENTRADA' | 'SAIDA'; conta: string | null; pagador: string } | null; consequencia?: string | null }
+interface Feito { linhaId: string; rotulo: string; quem: string; hora: string; desfazer: { tipo: 'GESTO'; txId: string; categoriaAnterior: string | null } | { tipo: 'PAR'; groupId: string } | null; aprendeu?: { regraId: string; rotulo: string; categoria: string } | null; familia?: { txId: string; categoryId: string; categoria: string; prefixo: string; sentido: 'ENTRADA' | 'SAIDA'; conta: string | null; pagador: string } | null; consequencia?: string | null
+  /** ⭐ R177 ③ — a categoria que FICOU (a da resposta: a escolhida no gesto, ou a herdada da conta casada) */
+  categoria?: { nome: string; dreGroup: string | null } | null }
 
 const hora = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 const ehCelular = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
@@ -57,7 +60,7 @@ async function postar<T = Record<string, unknown>>(url: string, corpo: unknown):
 }
 
 /**
- * ⭐ R174 ⑤ (lei `docs/mesa-emenda-referencia-v3.html`) — os atalhos documentados (o ⓘ da mesa). O J é a esteira;
+ * ⭐ R174 ⑤ (lei `docs/mesa-emenda-referencia-v4.html`) — os atalhos documentados (o ⓘ da mesa). O J é a esteira;
  * ↓ ↑ andam só pelas pendentes.
  */
 export const ATALHOS_DA_MESA: readonly (readonly [string, string])[] = [
@@ -107,12 +110,12 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
   const [separados, setSeparados] = useState<ReadonlySet<string>>(new Set())
   const [feitos, setFeitos] = useState<Feito[]>([])
   /**
-   * ⭐⭐⭐ R174 ② (lei `docs/mesa-emenda-referencia-v3.html`) — A LINHA FEITA FICA NO LUGAR: o retrato dela no
+   * ⭐⭐⭐ R174 ② (lei `docs/mesa-emenda-referencia-v4.html`) — A LINHA FEITA FICA NO LUGAR: o retrato dela no
    * instante do gesto (a recarga já não a traz, ela foi pro arquivo) — pintada verde, com rastro e desfazer ali.
    */
   const [feitasNoLugar, setFeitasNoLugar] = useState<ReadonlyMap<string, LinhaDaCaixaDTO>>(new Map())
   /**
-   * ⭐⭐⭐ R175 (lei `docs/mesa-emenda-referencia-v3.html`) — A FEITA SAI DE CENA SOZINHA. `relogio` = o prazo de
+   * ⭐⭐⭐ R175 (lei `docs/mesa-emenda-referencia-v4.html`) — A FEITA SAI DE CENA SOZINHA. `relogio` = o prazo de
    * cada FEITA-COMPLETA (puro, `armarFeitas`…); `saindo` = as que estão colapsando agora; `foram` = as que já se
    * despediram (somem do DESENHO, mas seguem na ORDEM guardada — o U as devolve no MESMO lugar).
    * ⚠️ `completa = false` (estado intermediário) NÃO arma o relógio: a linha fica, ainda tem trabalho nela.
@@ -367,7 +370,16 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
         const fam = familiaDaLinha({ descricao: l.descricao, pagador: l.contraparte }, l.sentido)
         if (fam) familia = { txId: l.id, categoryId: e.corpo.categoryId, categoria: e.rotulo, prefixo: fam.prefixo, sentido: l.sentido, conta: l.conta, pagador: fam.pagador }
       }
-      setFeitos((f) => [{ linhaId: l.id, rotulo: e.rotulo, quem: nomeDoDono, hora: hora(), desfazer, aprendeu, familia, consequencia }, ...f].slice(0, 20))
+      // ⭐ R177 ③ — a FEITA mostra a categoria que ficou: a do gesto, ou a da conta casada (a maior primeiro — R173 N:1)
+      const categoria = ((): Feito['categoria'] => {
+        if (e.tipo !== 'GESTO') return null
+        const porId = (id: string | null | undefined) => { const c = id ? apoioBase.categorias.find((x) => x.id === id) : undefined; return c ? { nome: c.name, dreGroup: c.dreGroup ?? null } : null }
+        if (typeof e.corpo.categoryId === 'string') return porId(e.corpo.categoryId)
+        const ids = Array.isArray(e.corpo.contaIds) ? (e.corpo.contaIds as unknown[]).filter((x): x is string => typeof x === 'string') : typeof e.corpo.contaId === 'string' ? [e.corpo.contaId] : []
+        const contas = ids.map((id) => extras?.abertas.find((a) => a.id === id)).filter((a): a is NonNullable<typeof a> => !!a).sort((a, b) => Math.abs(b.valor) - Math.abs(a.valor))
+        return contas[0]?.categoriaId ? porId(contas[0].categoriaId) : contas[0]?.categoria ? { nome: contas[0].categoria, dreGroup: null } : null
+      })()
+      setFeitos((f) => [{ linhaId: l.id, rotulo: e.rotulo, quem: nomeDoDono, hora: hora(), desfazer, aprendeu, familia, consequencia, categoria }, ...f].slice(0, 20))
       setFeitasNaSessao((n) => n + 1)
       setPedeCat((x) => ({ ...x, [l.id]: false }))
       recarregarEmFundo()
@@ -382,7 +394,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
       if (code === CODIGO_DA_VENDA_EM_SWEEP) { setTravaVenda((x) => ({ ...x, [l.id]: { e, categoriaAnterior } })); return }
       setErros((x) => ({ ...x, [l.id]: err instanceof Error ? err.message : 'Não gravou.' }))
     }
-  }, [empresaId, nomeDoDono, carregar, recarregarEmFundo, sairDaTela])
+  }, [empresaId, nomeDoDono, carregar, recarregarEmFundo, sairDaTela, apoioBase.categorias, extras])
 
   /** ⭐⭐ R128 ③ — o clique ENTRA NA FILA: marca a linha na hora e grava na vez dela (serial) */
   const executar = useCallback((e: Execucao, l: LinhaDaCaixaDTO, categoriaAnterior: string | null) => {
@@ -594,7 +606,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
   }
 
   /**
-   * ⭐⭐⭐ R174 ②④⑤ (lei `docs/mesa-emenda-referencia-v3.html`) — A LINHA FEITA, NO LUGAR DELA.
+   * ⭐⭐⭐ R174 ②④⑤ (lei `docs/mesa-emenda-referencia-v4.html`) — A LINHA FEITA, NO LUGAR DELA.
    * ⛔ A faixa "FEITA ✓" do TOPO morreu: o dono trabalhava embaixo e a resposta aparecia lá em cima. Tudo o
    * que ela dizia mora AQUI agora — o que foi feito, por quem, rastro ✓, a consequência, o "⚙ aprendi"
    * (parecidas · revisar · agora não), o APRENDER da família, o desfazer DESTA linha e a próxima ↓ (J).
@@ -617,7 +629,14 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
       <div style={{ minHeight: 0, overflow: sai ? 'hidden' : undefined }}>
       <div className="grid grid-cols-1 items-stretch gap-[14px] min-[1100px]:grid-cols-[1fr_92px_1fr]" data-linha-mesa={l.id} data-feita-no-lugar
         onClick={() => setAtiva(i)} style={modo === 'mesa' && i === ativa ? { outline: `2px solid ${PELE.ok}`, outlineOffset: 4, borderRadius: 18 } : undefined}>
-        <LadoDoBanco l={l} />
+        <LadoDoBanco l={l}>
+          {/* ⭐ R177 ③ — a FEITA mostra a categoria que ficou (o mesmo reflexo pequeno e mudo do par) */}
+          {f?.categoria && (
+            <div className="mt-[6px] inline-flex items-center gap-[6px] text-[10.5px] font-semibold" style={{ color: PELE.ink2 }} data-categoria-que-ficou>
+              <Bolinha cat={{ color: null, dreGroup: f.categoria.dreGroup }} /><span className="uppercase tracking-[.04em]">{f.categoria.nome}</span>
+            </div>
+          )}
+        </LadoDoBanco>
         <div className="hidden min-[1100px]:block" />
         <div className="min-w-0 rounded-[16px] border px-4 py-[13px] text-[12.5px]" style={{ background: ACABAMENTO.ev.bg, borderColor: PELE.ok, boxShadow: VIDA.cartaoSombra, color: PELE.ink }} data-lado="sistema">
           <div className="flex flex-wrap items-center gap-2">
@@ -845,7 +864,7 @@ function PainelDeRegras({ empresaId, regras, categorias, onMudou }: { empresaId:
             <code className="text-[11.5px]" style={{ color: PELE.tinta }}>{r.rotulo ?? (r.tipoMatch === 'CONTA_DESCRICAO' ? r.padrao.split('|')[1] ?? r.padrao : r.padrao)}</code>
             <span className="text-[10.5px]" style={{ color: PELE.tinta3 }} data-regra-tipo={r.tipoMatch}>{r.tipoMatch === TIPO_FAMILIA ? `${ETIQUETA_DA_FAMILIA} · pegou ${r.vezes} pelo lote` : `${r.tipoMatch.toLowerCase()} · ${r.vezes}×`}</span>
             <span>→ {editando === r.id ? (
-              // ⭐ R174 ① (lei `docs/mesa-emenda-referencia-v3.html`) — o combobox com busca, nunca o nativo
+              // ⭐ R174 ① (lei `docs/mesa-emenda-referencia-v4.html`) — o combobox com busca, nunca o nativo
               <CategoryCombobox value={r.categoryId ?? null} categorias={categorias.filter((c) => c.isActive !== false)} allowClear={false} dataTestId="combobox-categoria"
                 className="h-6 rounded border-solid" onChange={(id) => { if (id) void trocarCategoria(r.id, id) }} />
             ) : <b style={{ color: ACABAMENTO.branco }}>{r.categoria ?? '(sem categoria)'}</b>}</span>

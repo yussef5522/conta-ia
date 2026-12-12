@@ -163,10 +163,10 @@ describe('⭐⭐⭐ R157 — VARRER e a REGRA POR FORNECEDOR', () => {
     expect((await prisma.transaction.findUnique({ where: { id: ids.box1 } }))?.categoryId).toBe(ids.emb)
     expect((await prisma.transaction.findUnique({ where: { id: ids.box2 } }))?.categoryId).toBeNull()
     expect(await prisma.regraDoFornecedor.count({ where: { companyId } })).toBe(0)
-    const nova = await createContaPendente({ companyId, lifecycle: 'PAYABLE', description: 'box', amount: 5, dueDate: dia('2027-02-10'), supplierId: ids.box }, ctx)
-    expect(nova.categoryId).toBeNull()
-    await prisma.auditLog.deleteMany({ where: { companyId, entityId: nova.id } })
-    await prisma.transaction.delete({ where: { id: nova.id } })
+    // ⭐ R177 (lei `docs/mesa-emenda-referencia-v4.html`) — sem regra, a próxima da Box Paper NÃO nasce sem categoria:
+    // é recusada COM NOME (a categoria nasce na origem). A regra seguir sem nascer sozinha é o que esta prova mede.
+    await expect(createContaPendente({ companyId, lifecycle: 'PAYABLE', description: 'box', amount: 5, dueDate: dia('2027-02-10'), supplierId: ids.box }, ctx))
+      .rejects.toMatchObject({ campo: 'categoryId', message: expect.stringContaining('Falta a categoria de «box»') })
   })
 
   it('"aplicar às outras N" — só depois do clique; e DESFAZER devolve o nome que o RASTRO guarda', async () => {
@@ -191,12 +191,13 @@ describe('⭐⭐⭐ R157 — VARRER e a REGRA POR FORNECEDOR', () => {
     expect(await prisma.transaction.count({ where: { supplierId: ids.box, categoryId: null } })).toBe(2)
     expect(await prisma.auditLog.count({ where: { companyId, metadata: { contains: '"LEMBRAR_REGRA_FORNECEDOR"' } } })).toBe(1)
     expect(await desfazerRegra(prisma, ctx, { companyId, regraId: r.regraId })).toEqual({ desfeita: true })
-    const b = await createContaPendente({ companyId, lifecycle: 'PAYABLE', description: 'box', amount: 6, dueDate: dia('2027-02-11'), supplierId: ids.box }, ctx)
-    expect(b.categoryId).toBeNull()
+    // ⭐ R177 — desfeita a regra, a próxima sem categoria é RECUSADA com nome (antes: nascia sem)
+    await expect(createContaPendente({ companyId, lifecycle: 'PAYABLE', description: 'box', amount: 6, dueDate: dia('2027-02-11'), supplierId: ids.box }, ctx))
+      .rejects.toMatchObject({ campo: 'categoryId' })
     const rastro = await prisma.regraDoFornecedor.findUnique({ where: { id: r.regraId } })
     expect(rastro?.desfeitaEm).not.toBeNull()
     expect(rastro?.ativa).toBeNull()
-    for (const x of [a.id, b.id]) { await prisma.auditLog.deleteMany({ where: { companyId, entityId: x } }); await prisma.transaction.delete({ where: { id: x } }) }
+    for (const x of [a.id]) { await prisma.auditLog.deleteMany({ where: { companyId, entityId: x } }); await prisma.transaction.delete({ where: { id: x } }) }
   })
 
   it('UMA regra viva por fornecedor: lembrar outra categoria troca (a anterior fica desfeita, com rastro)', async () => {

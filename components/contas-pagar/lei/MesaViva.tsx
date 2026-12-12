@@ -27,6 +27,7 @@ import type { EscopoEmAberto, MedidaDoTempo } from '@/lib/contas-pagar/rotulo-do
 import { textoDaTriade, type TriadeDasPagas } from '@/lib/contas-pagar/lista-da-lei'
 import { ROTULO_DO_MEIO, type Meio } from '@/lib/contas-pagar/meio'
 import { MeioNaLinha } from './MeioDaConta'
+import { CategoryCombobox } from '@/components/transacoes/category-combobox'
 
 // ─────────────────────────── números ───────────────────────────
 export const fmt = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -331,7 +332,7 @@ export function BannerVarrer({ total, maior, onAbrir, aberto }: { total: { n: nu
   )
 }
 
-interface CategoriaSimples { id: string; name: string; type?: string }
+interface CategoriaSimples { id: string; name: string; type?: string | null; dreGroup?: string | null; color?: string | null }
 /** ⭐ R159 — o gesto feito: de NOME (categoria) ou de MEIO; as ofertas (aplicar às N · lembrar · desfazer) valem pros dois */
 type Feito = { chave: string; campo: 'nome' | 'meio'; contaId: string; categoria: string; supplierId: string | null; nome: string; outras: number; categoryId: string; meio?: Meio; aplicadas?: string[]; regraId?: string }
 
@@ -343,8 +344,6 @@ type Feito = { chave: string; campo: 'nome' | 'meio'; contaId: string; categoria
 export function PainelVarrer({ empresaId, categorias, onMudou, onFechar, foco = 'nome', onFoco }: { empresaId: string; categorias: CategoriaSimples[]; onMudou: () => void; onFechar: () => void; foco?: 'nome' | 'meio'; onFoco?: (f: 'nome' | 'meio') => void }) {
   const [d, setD] = useState<Varrer | null>(null)
   const [erro, setErro] = useState<string | null>(null)
-  const [aberta, setAberta] = useState<string | null>(null)
-  const [busca, setBusca] = useState('')
   const [feitos, setFeitos] = useState<Feito[]>([])
   const [ocupado, setOcupado] = useState(false)
   const carregar = useCallback(async () => {
@@ -354,7 +353,8 @@ export function PainelVarrer({ empresaId, categorias, onMudou, onFechar, foco = 
   useEffect(() => { void carregar() }, [carregar])
   const post = async <T,>(corpo: Record<string, unknown>) => fetchComTimeout<T>(`/api/empresas/${empresaId}/contas-pagar/varrer`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) })
   const nomeDa = (id: string) => categorias.find((c) => c.id === id)?.name ?? 'categoria'
-  const cats = categorias.filter((c) => (!c.type || c.type === 'EXPENSE') && c.name.toLowerCase().includes(busca.toLowerCase()))
+  // ⭐ R176 — o catálogo de despesa, o MESMO do Escolhedor em toda porta (a busca é dele)
+  const cats = categorias.filter((c) => !c.type || c.type === 'EXPENSE')
 
   async function dar(l: LinhaDoVarrer, categoryId: string) {
     setOcupado(true); setErro(null)
@@ -362,7 +362,6 @@ export function PainelVarrer({ empresaId, categorias, onMudou, onFechar, foco = 
     setOcupado(false)
     if (!r.ok || !r.data) { setErro(r.erro ?? 'não gravou'); return }
     setFeitos((f) => [{ chave: `nome:${l.id}`, campo: 'nome', contaId: l.id, categoria: nomeDa(categoryId), categoryId, supplierId: r.data!.oferta.supplierId, nome: l.nome, outras: r.data!.oferta.outras }, ...f])
-    setAberta(null); setBusca('')
     await carregar(); onMudou()
   }
   /** ⭐ R159 — o MEIO na mesma passada: 1 clique grava SÓ esta conta (porta `darMeio`) e devolve a oferta */
@@ -449,8 +448,10 @@ export function PainelVarrer({ empresaId, categorias, onMudou, onFechar, foco = 
                 {l.semDono && <span className="rounded-full px-2 py-[2px] text-[9.5px] font-extrabold" style={{ background: 'var(--cap-ambbg)', color: 'var(--cap-amb)' }}>dar fornecedor ⚠</span>}
                 <span className="flex-1" />
                 {sug && <Sel destaque onClick={() => void dar(l, sug.categoryId)} disabled={ocupado} testid="sugestao">✓ {nomeDa(sug.categoryId)} · sugestão</Sel>}
+                {/* ⭐⭐ R176 ① — o VARRER abre o ESCOLHEDOR (✨ a sugestão diz de onde veio); ⛔ a lista de botões recriada morreu */}
                 {l.semCategoria
-                  ? <Sel onClick={() => { setAberta(aberta === l.id ? null : l.id); setBusca('') }} disabled={ocupado} testid="escolher-categoria">escolher categoria ⌄</Sel>
+                  ? <span data-escolhedor-varrer={l.id}><CategoryCombobox value={null} categorias={cats} allowClear={false} disabled={ocupado} placeholder="escolher categoria ⌄"
+                      sugestao={sug ? { categoryId: sug.categoryId, fonte: 'FREQUENTE' } : null} dataTestId="escolher-categoria" onChange={(id) => { if (id) void dar(l, id) }} /></span>
                   : <span className="text-[10px] font-bold" style={{ color: 'var(--cap-k-verde-kv)' }} data-tem-categoria>categoria ✓</span>}
                 {/* ⭐ R159 — o meio na MESMA passada: sugestão só com história; sem base → "meio ⌄" */}
                 {!l.meio && sugMeio && <Sel destaque onClick={() => void darMeioAqui(l, sugMeio.meio)} disabled={ocupado} testid="sugestao-meio">✓ {ROTULO_DO_MEIO[sugMeio.meio]} · sugestão</Sel>}
@@ -459,13 +460,6 @@ export function PainelVarrer({ empresaId, categorias, onMudou, onFechar, foco = 
                   : (l.outras > 0 && <span className="text-[10px] font-bold" style={{ color: 'var(--cap-ink3)' }}>+{l.outras} do mesmo fornecedor</span>)}
                 <b className="text-[12.5px] tabular-nums">{fmt(l.valor)}</b>
               </div>
-              {aberta === l.id && (
-                <div className="mb-2 flex flex-wrap gap-2 rounded-[12px] p-[10px]" style={{ background: 'var(--cap-card)' }} data-seletor-categoria={l.id}>
-                  <input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="buscar categoria…" className="rounded-full px-[13px] py-[6px] text-[12px] outline-none" style={{ background: 'var(--cap-indbg)', color: 'var(--cap-ink)' }} />
-                  {cats.slice(0, 16).map((c) => <button key={c.id} type="button" disabled={ocupado} onClick={() => void dar(l, c.id)} className="cap-act rounded-full px-[12px] py-[6px] text-[12px] font-bold" style={{ background: 'var(--cap-act)', color: 'var(--cap-ink2)' }} data-opcao-categoria={c.id}>{c.name}</button>)}
-                  <span className="py-[6px] text-[11px] font-bold tabular-nums" style={{ color: 'var(--cap-ink3)' }}>{cats.length} de {categorias.length} categorias</span>
-                </div>
-              )}
             </div>
           )
         })}

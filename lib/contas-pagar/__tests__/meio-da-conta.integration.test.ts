@@ -27,6 +27,8 @@ const r2 = (n: number) => Math.round(n * 100) / 100
 
 let companyId = ''
 let ctx: never
+// ⭐ R177 (lei `docs/mesa-emenda-referencia-v4.html`) — toda conta a pagar NASCE com categoria: as provas do MEIO declaram
+// `categoryId: ids.mp` (o meio é o que se mede aqui; a categoria obrigatória tem a prova dela em `categoria-na-origem`)
 const ids: Record<string, string> = {}
 
 async function limpar() {
@@ -103,8 +105,8 @@ describe('⭐ R159⑤ — ESTADO INICIAL HONESTO e o FATO do caixa (só leitura)
 
 describe('⭐⭐ R159① — a ENTRADA pergunta (avulsa · folha · recorrência)', () => {
   it('nova avulsa: declarado grava; vazio sem regra = null (nunca default)', async () => {
-    const a = await createContaPendente({ companyId, lifecycle: 'PAYABLE', description: 'avulsa pix', amount: 10, dueDate: dia('2026-12-20'), supplierId: ids.casper, meioPlanejado: 'pix' }, ctx)
-    const b = await createContaPendente({ companyId, lifecycle: 'PAYABLE', description: 'avulsa vazia', amount: 11, dueDate: dia('2026-12-21'), supplierId: ids.casper }, ctx)
+    const a = await createContaPendente({ companyId, lifecycle: 'PAYABLE', categoryId: ids.mp, description: 'avulsa pix', amount: 10, dueDate: dia('2026-12-20'), supplierId: ids.casper, meioPlanejado: 'pix' }, ctx)
+    const b = await createContaPendente({ companyId, lifecycle: 'PAYABLE', categoryId: ids.mp, description: 'avulsa vazia', amount: 11, dueDate: dia('2026-12-21'), supplierId: ids.casper }, ctx)
     expect(await meioDe(a.id)).toEqual({ meioPlanejado: 'pix', meioRegraId: null })
     expect(await meioDe(b.id)).toEqual({ meioPlanejado: null, meioRegraId: null })
   })
@@ -117,7 +119,7 @@ describe('⭐⭐ R159① — a ENTRADA pergunta (avulsa · folha · recorrência
   })
 
   it('recorrência: a série HERDA o meio que o dono já pôs numa conta dela', async () => {
-    const s = await prisma.recurringSchedule.create({ data: { companyId, description: 'aluguel', type: 'PAYABLE', amount: 5234, frequency: 'MONTHLY', dayOfMonth: 10, startDate: dia('2026-11-10'), supplierId: ids.frigo, createdById: (ctx as { user: { id: string } }).user.id }, select: { id: true } })
+    const s = await prisma.recurringSchedule.create({ data: { companyId, description: 'aluguel', type: 'PAYABLE', amount: 5234, frequency: 'MONTHLY', dayOfMonth: 10, startDate: dia('2026-11-10'), supplierId: ids.frigo, categoryId: ids.mp, createdById: (ctx as { user: { id: string } }).user.id }, select: { id: true } })
     await conta({ supplierId: ids.frigo, amount: 5234, date: dia('2026-11-10'), dueDate: dia('2026-11-10'), recurringScheduleId: s.id, meioPlanejado: 'boleto' })
     await generateRecurringTransactions({ referenceDate: NOW, scheduleId: s.id, windowDays: 40 })
     const geradas = await prisma.transaction.findMany({ where: { recurringScheduleId: s.id, dueDate: { gt: dia('2026-11-10') } }, select: { meioPlanejado: true, meioRegraId: true } })
@@ -144,7 +146,7 @@ describe('⭐⭐⭐ R159② — o meio pelo GESTO; a regra só depois do 1º cli
     expect((await meioDe(ids.box1)).meioPlanejado).toBe('boleto')
     expect((await meioDe(ids.box2)).meioPlanejado).toBeNull()
     expect(await prisma.regraDoFornecedor.count({ where: { companyId } })).toBe(0)
-    const nova = await createContaPendente({ companyId, lifecycle: 'PAYABLE', description: 'box nova', amount: 1, dueDate: dia('2027-02-01'), supplierId: ids.box }, ctx)
+    const nova = await createContaPendente({ companyId, lifecycle: 'PAYABLE', categoryId: ids.mp, description: 'box nova', amount: 1, dueDate: dia('2027-02-01'), supplierId: ids.box }, ctx)
     expect(await meioDe(nova.id)).toEqual({ meioPlanejado: null, meioRegraId: null })
     await prisma.transaction.delete({ where: { id: nova.id } })
     // o rastro é POR CONTA
@@ -159,9 +161,9 @@ describe('⭐⭐⭐ R159② — o meio pelo GESTO; a regra só depois do 1º cli
     const { regraId } = await lembrarRegra(prisma, ctx, { companyId, supplierId: ids.box, meio: 'boleto' })
     const regra = await prisma.regraDoFornecedor.findUniqueOrThrow({ where: { id: regraId } })
     expect([regra.categoryId, regra.meio, regra.ativa]).toEqual([null, 'boleto', ids.box])
-    const herda = await createContaPendente({ companyId, lifecycle: 'PAYABLE', description: 'box herda', amount: 2, dueDate: dia('2027-02-02'), supplierId: ids.box }, ctx)
+    const herda = await createContaPendente({ companyId, lifecycle: 'PAYABLE', categoryId: ids.mp, description: 'box herda', amount: 2, dueDate: dia('2027-02-02'), supplierId: ids.box }, ctx)
     expect(await meioDe(herda.id)).toEqual({ meioPlanejado: 'boleto', meioRegraId: regraId })
-    const declara = await createContaPendente({ companyId, lifecycle: 'PAYABLE', description: 'box pix', amount: 3, dueDate: dia('2027-02-03'), supplierId: ids.box, meioPlanejado: 'pix' }, ctx)
+    const declara = await createContaPendente({ companyId, lifecycle: 'PAYABLE', categoryId: ids.mp, description: 'box pix', amount: 3, dueDate: dia('2027-02-03'), supplierId: ids.box, meioPlanejado: 'pix' }, ctx)
     expect(await meioDe(declara.id)).toEqual({ meioPlanejado: 'pix', meioRegraId: null })
     expect(await meioPelaRegra(prisma, ids.box, null)).toEqual({ meioPlanejado: 'boleto', meioRegraId: regraId })
     await prisma.transaction.deleteMany({ where: { id: { in: [herda.id, declara.id] } } })
@@ -173,7 +175,7 @@ describe('⭐⭐⭐ R159② — o meio pelo GESTO; a regra só depois do 1º cli
     expect([r.categoryId, r.meio]).toEqual([ids.mp, 'boleto'])
     expect(await prisma.regraDoFornecedor.count({ where: { companyId, desfeitaEm: null } })).toBe(1)
     await desfazerRegra(prisma, ctx, { companyId, regraId })
-    const sem = await createContaPendente({ companyId, lifecycle: 'PAYABLE', description: 'box sem', amount: 4, dueDate: dia('2027-02-04'), supplierId: ids.box }, ctx)
+    const sem = await createContaPendente({ companyId, lifecycle: 'PAYABLE', categoryId: ids.mp, description: 'box sem', amount: 4, dueDate: dia('2027-02-04'), supplierId: ids.box }, ctx)
     expect(await meioDe(sem.id)).toEqual({ meioPlanejado: null, meioRegraId: null })
     await prisma.transaction.delete({ where: { id: sem.id } })
   })

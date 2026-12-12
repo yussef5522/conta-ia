@@ -70,7 +70,7 @@ describe('⭐ R88 — a régua pura', () => {
     expect(sinalConfere('DESCONTO', -25)).toBe(true)
     expect(sinalConfere('DESCONTO', 25)).toBe(false)
     expect(destinoDaDiferenca('JUROS', 25)).toMatchObject({ lancamento: 'DESPESA_FINANCEIRA', valor: 25, dre: true, tipo: 'DEBIT', casa: 'JUROS_MULTAS_BANCARIAS' })
-    // ⭐ R171 ③ (lei `docs/mesa-emenda-referencia-v3.html`) — o desconto deixou de ser só rastro: vira receita financeira
+    // ⭐ R171 ③ (lei `docs/mesa-emenda-referencia-v4.html`) — o desconto deixou de ser só rastro: vira receita financeira
     expect(destinoDaDiferenca('DESCONTO', -25)).toMatchObject({ lancamento: 'RECEITA_FINANCEIRA', dre: true, tipo: 'CREDIT', casa: 'DESCONTOS_OBTIDOS' })
   })
 })

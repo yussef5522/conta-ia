@@ -74,14 +74,16 @@ export const NOMES_DOS_CAMPOS: Record<string, string> = {
 }
 
 /** ⑦ o que FALTA antes de ir ao servidor (a mesma régua do servidor, para a tela não pagar pedágio) */
-export function faltasLocais(e: EstadoDaPorta): string[] {
+export function faltasLocais(e: EstadoDaPorta, o: { regraPreencheCategoria?: boolean } = {}): string[] {
   const f: string[] = []
   if (!e.empresaId) f.push('empresa')
   if (!e.descricao.trim()) f.push('descrição')
   if (!(Number(lerValor(e.valor)) > 0)) f.push('valor')
   if (!e.vencimento) f.push('vencimento')
-  const temCategoria = e.modo === 'rateio' ? e.linhas.every((l) => !!l.categoryId) : !!e.categoryId
-  if (!temCategoria && !e.supplierId) f.push('categoria OU fornecedor')
+  // ⭐⭐ R177 (lei `docs/mesa-emenda-referencia-v4.html`) — a categoria NASCE NA ORIGEM: a escolhida, ou a da REGRA do
+  // fornecedor (o servidor preenche com rastro). ⛔ "categoria OU fornecedor" (R161 ④) morreu: fornecedor sem regra não basta.
+  const temCategoria = e.modo === 'rateio' ? e.linhas.every((l) => !!l.categoryId) : (!!e.categoryId || !!o.regraPreencheCategoria)
+  if (!temCategoria) f.push('categoria')
   if (e.jaPaguei && !e.contaDeSaidaId) f.push('conta de saída')
   if (e.jaPaguei && !e.pagaEm) f.push('paga em')
   return f

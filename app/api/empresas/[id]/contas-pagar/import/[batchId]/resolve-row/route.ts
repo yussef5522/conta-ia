@@ -16,6 +16,7 @@
 // pra auditoria.
 
 import { categoriaPelaRegra } from '@/lib/contas-pagar/regra-do-fornecedor'
+import { exigirCategoriaNaOrigem, CategoriaObrigatoriaError } from '@/lib/contas-pagar/categoria-na-origem'
 import { meioPelaRegra, MEIOS } from '@/lib/contas-pagar/meio'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
@@ -197,10 +198,13 @@ export async function POST(request: NextRequest, { params }: Params) {
             ? categoryIdOverride
             : row.matchedCategoryId
 
+        // ⭐ R157③ — a regra por fornecedor (porta única) quando a linha não trouxe categoria
+        const categoria = await categoriaPelaRegra(tx, supplierId, categoryId)
+        // ⭐⭐ R177 — conta A PAGAR nasce com categoria: faltou (nem a linha, nem a edição, nem a regra) → recusa com nome
+        if (lifecycle === 'PAYABLE') exigirCategoriaNaOrigem({ categoryId: categoria.categoryId, descricao: descricao ?? favorecido })
         const created = await tx.transaction.create({
           data: {
-            // ⭐ R157③ — a regra por fornecedor (porta única) quando a linha não trouxe categoria
-            ...(await categoriaPelaRegra(tx, supplierId, categoryId)),
+            ...categoria,
             ...(await meioPelaRegra(tx, supplierId, input.action === 'IMPORT_EDITED' && overrides.meio !== undefined ? overrides.meio : row.meio)),
             supplierId,
             employeeId,
@@ -236,6 +240,7 @@ export async function POST(request: NextRequest, { params }: Params) {
         transactionId: result.transactionId,
       })
     } catch (err) {
+      if (err instanceof CategoriaObrigatoriaError) return NextResponse.json({ erro: err.message, code: err.code, campo: err.campo }, { status: 400 })
       if (isUniqueConstraintError(err)) {
         return NextResponse.json(
           {

@@ -1,5 +1,5 @@
 /**
- * ⭐⭐⭐ R175 — A FEITA SAI DE CENA SOZINHA (12/12/2026, lei `docs/mesa-emenda-referencia-v3.html`).
+ * ⭐⭐⭐ R175 — A FEITA SAI DE CENA SOZINHA (12/12/2026, lei `docs/mesa-emenda-referencia-v4.html`).
  * Provas 2–4 do mini-sprint. ⚠️ A suíte roda em `node` (sem DOM): o relógio da despedida é PURO (o `agora` vem
  * de fora) e a mesa o USA — os guards de USO leem a fonte SEM comentário. O "suave, sem pulo" de verdade só se
  * vê no navegador (é do dono); aqui se prova o prazo, a pausa, o J, o U no MESMO índice, o contador e a régua.

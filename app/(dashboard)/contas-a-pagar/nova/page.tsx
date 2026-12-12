@@ -197,7 +197,7 @@ function PortaRapida() {
 
   async function salvar(destino: 'outra' | 'mesa') {
     if (saving) return
-    const locais = faltasLocais(e)
+    const locais = faltasLocais(e, { regraPreencheCategoria: !!regra?.categoryId })
     if (!fecha) locais.push('linhas do rateio')
     if (locais.length) { setFaltas(locais); return }
     setFaltas([])
@@ -346,9 +346,11 @@ function PortaRapida() {
           />
         </div>
         <div className="cc-fld">
-          <label>Categoria · vínculo</label>
+          {/* ⭐⭐ R177 — a categoria NASCE NA ORIGEM: obrigatória (a regra do fornecedor preenche sozinha; sem regra, escolhe aqui) */}
+          <label data-categoria-obrigatoria>Categoria · vínculo *</label>
           <CategoryCombobox
-            value={e.categoryId || null} categorias={categoriasLite}
+            value={e.categoryId || null} categorias={categoriasLite} allowClear={false}
+            sugestao={regra?.categoryId && !e.categoryId ? { categoryId: regra.categoryId, fonte: 'REGRA_DO_FORNECEDOR' } : null}
             onChange={(v) => { set('categoryId', v ?? ''); setDoCostume((d) => ({ ...d, categoria: false })) }}
             onCreate={criarCategoria} disabled={!empresaId || e.modo === 'rateio'}
             placeholder={e.modo === 'rateio' ? 'nas linhas ↓' : categoriaPelaRegra ? `pela regra · ${categoriaPelaRegra}` : 'buscar ou criar…'}

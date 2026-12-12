@@ -73,7 +73,7 @@ export function seloDoPorque(texto: string, max = 60): string {
 /** ⭐ R78 — o teclado (S pula só no turbo) */
 export const TECLAS: Readonly<Record<string, string>> = {
   Enter: 'ok', s: 'pular', u: 'desfazer', '/': 'buscar', l: 'lote', t: 'turbo',
-  // ⭐ R174 ⑤ (lei `docs/mesa-emenda-referencia-v3.html`) — a esteira: J leva à próxima pendente ABAIXO
+  // ⭐ R174 ⑤ (lei `docs/mesa-emenda-referencia-v4.html`) — a esteira: J leva à próxima pendente ABAIXO
   j: 'proxima',
   ArrowDown: 'navegar', ArrowUp: 'navegar', Escape: 'mesa',
   '1': 'trocar', '2': 'trocar', '3': 'trocar', '4': 'trocar', '5': 'trocar', '6': 'trocar', '7': 'trocar', '8': 'trocar', '9': 'trocar',
@@ -240,7 +240,7 @@ export function opcoesDoDesconhecido(sentido: 'SAIDA' | 'ENTRADA'): string[] {
 export const textoDoDelta = (d: number) => `Δ ${d < 0 ? '−' : '+'}${fmt(Math.abs(d))}`
 
 /**
- * ⭐⭐⭐ R174 ② (11/12, lei `docs/mesa-emenda-referencia-v3.html`) — A LINHA NÃO FOGE DE BAIXO DOS DEDOS.
+ * ⭐⭐⭐ R174 ② (11/12, lei `docs/mesa-emenda-referencia-v4.html`) — A LINHA NÃO FOGE DE BAIXO DOS DEDOS.
  *
  * ⛔ Antes: a linha resolvida SAÍA da lista (`sairDaTela`), a faixa "FEITA" aparecia no TOPO e a recarga em
  * fundo podia reordenar — o dono, embaixo, perdia o lugar a cada categoria ("nenhum sistema gigante faz isso").
@@ -272,7 +272,7 @@ export function proximaPendente(itens: readonly { feita: boolean }[], de: number
 
 
 /**
- * ⭐⭐⭐ R175 (12/12, lei `docs/mesa-emenda-referencia-v3.html`) — A FEITA SAI DE CENA SOZINHA.
+ * ⭐⭐⭐ R175 (12/12, lei `docs/mesa-emenda-referencia-v4.html`) — A FEITA SAI DE CENA SOZINHA.
  *
  * ⛔ Antes (v2): a linha FEITA ficava NO LUGAR pra sempre — "já fez a conciliação delas, a gente tem outra tela só
  * pra isso. O que elas vão ficar fazendo aí?" (pente do dono, 12/12 00:31). FEITA não é morada, é despedida.

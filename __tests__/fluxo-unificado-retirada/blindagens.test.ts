@@ -121,7 +121,8 @@ describe('d) BridgeConviteModal — 3 CTAs', () => {
 })
 
 describe('e) CategoryCombobox — opt-in askIfBridge', () => {
-  const code = read('components/transacoes/category-combobox.tsx')
+  // ⭐ R176 (lei `docs/mesa-emenda-referencia-v4.html`) — o `CategoryCombobox` virou apelido do ESCOLHEDOR: o convite mora lá
+  const code = read('components/categoria/escolhedor.tsx')
   it('props askIfBridge + bridgeContext + onBridgeCreated opcionais', () => {
     expect(code).toMatch(/askIfBridge\?:\s*boolean/)
     expect(code).toMatch(/bridgeContext\?:/)

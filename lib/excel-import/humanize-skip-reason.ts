@@ -7,6 +7,8 @@ export type SkipMotivo =
   | 'NO_FAVORECIDO'
   | 'DUPLICATE'
   | 'EXCLUDED_BY_USER'
+  /** ⭐ R177 — conta a pagar sem categoria (nem da planilha, nem da revisão, nem da regra): não nasce */
+  | 'SEM_CATEGORIA'
 
 export interface SkippedRowContext {
   motivo: SkipMotivo
@@ -39,6 +41,8 @@ export function humanizarMotivoSkip(ctx: SkippedRowContext): string {
       return 'Linha já existe (mesma data + valor + favorecido bate com outra já importada).'
     case 'EXCLUDED_BY_USER':
       return 'Você marcou pra excluir na tela de revisão.'
+    case 'SEM_CATEGORIA':
+      return 'Falta a categoria desta conta — escolha uma na revisão (o fornecedor não tem regra que a preencha).'
   }
 }
 

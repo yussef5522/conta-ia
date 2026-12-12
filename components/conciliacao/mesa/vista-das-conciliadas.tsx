@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PELE, ACABAMENTO, VIDA, GRAMATICA, CONCILIADAS as C } from '@/lib/conciliacao/pele-da-mesa'
 import { fmt, opcoesDaCategoria } from '@/lib/conciliacao/regua-da-mesa'
 import { secoesDaMesa, type CategoriaDoMenu } from '@/lib/conciliacao/categorias-do-gesto'
+import { CategoryCombobox } from '@/components/transacoes/category-combobox'
 import { alvosDaTrocaDeCategoria, ultimos30Dias, type ConciliadaDTO, type ContagensDasConciliadas, type FiltroDasConciliadas } from '@/lib/conciliacao/conciliadas'
 import { ChipDoBanco, EtiquetaDeModo, LadoDoBanco } from './linha-da-mesa'
 
@@ -339,34 +340,19 @@ function SeletorDaTroca({ chave, atual, sentido, aberto, categorias, frequentes,
   chave: string; atual: string | null; sentido: 'SAIDA' | 'ENTRADA'; aberto: boolean; categorias: CategoriaDoMenu[]; frequentes: { EXPENSE: string[]; INCOME: string[] }
   onAbrir: (chave: string) => void; onEscolher: (categoria: string) => void; ocupado: boolean
 }) {
-  const [q, setQ] = useState('')
   // ⭐ v11 R126 — a troca na vista lê o MESMO menu da mesa (transferências e aplicações incluídas)
   const validas = useMemo(() => secoesDaMesa(categorias, sentido).flatMap((s) => s.itens), [categorias, sentido])
   const freq = opcoesDaCategoria(validas, frequentes[sentido === 'SAIDA' ? 'EXPENSE' : 'INCOME'])
+  const atualId = validas.find((c) => c.name === atual)?.id ?? null
+  // ⭐⭐ R176 ① (lei `docs/mesa-emenda-referencia-v4.html`) — a troca abre o ESCOLHEDOR, ancorado no gatilho
+  // (✨ a mais usada como sugestão "frequente"); ⛔ os chips + input + lista de botões recriados aqui morreram.
+  void aberto; void onAbrir
   return (
-    <span className="inline-flex flex-col" data-troca-categoria={chave}>
-      <button type="button" onClick={(e) => { e.stopPropagation(); onAbrir(chave) }} disabled={ocupado} aria-expanded={aberto}
-        className="rounded-[9px] border bg-white px-[11px] py-[6px] text-left font-bold" style={{ fontSize: C.px.chip, borderColor: GRAMATICA.sel.borda, color: PELE.ink }} data-abrir-troca>
-        categoria · {atual ?? '—'} ⌄</button>
-      {aberto && (
-        <span className="mt-2 block" onClick={(e) => e.stopPropagation()} data-seletor-categoria>
-          <span className="flex flex-wrap gap-[5px]">
-            {freq.frequentes.map((cat, i) => (
-              <button key={cat.id} type="button" onClick={() => onEscolher(cat.id)} className="rounded-full px-[9px] py-[3px] text-[10.5px] font-extrabold" data-chip-categoria={cat.id}
-                style={{ background: i === 0 ? ACABAMENTO.ev.bg : ACABAMENTO.evAmb.bg, color: i === 0 ? ACABAMENTO.ev.cor : ACABAMENTO.evAmb.cor }}>{cat.name}{i === 0 ? ' · frequente' : ''}</button>
-            ))}
-          </span>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="buscar categoria…" data-busca-categoria
-            className="mt-2 h-8 w-full rounded-[10px] border px-3 text-[12.5px]" style={{ background: PELE.banco, borderColor: PELE.papelb, color: PELE.ink }} />
-          {q.trim() && (
-            <span className="mt-1 flex max-h-[150px] flex-wrap gap-[5px] overflow-y-auto">
-              {validas.filter((cat) => cat.name.toLowerCase().includes(q.toLowerCase())).map((cat) => (
-                <button key={cat.id} type="button" onClick={() => onEscolher(cat.id)} className="rounded-full px-[9px] py-[3px] text-[10.5px] font-bold" style={{ background: PELE.banco, color: PELE.ink2, boxShadow: PELE.shc }}>{cat.name}</button>
-              ))}
-            </span>
-          )}
-        </span>
-      )}
+    <span className="inline-flex items-center gap-1 font-bold" style={{ fontSize: C.px.chip, color: PELE.ink }} data-troca-categoria={chave} onClick={(e) => e.stopPropagation()}>
+      categoria ·
+      <CategoryCombobox value={atualId} categorias={validas} allowClear={false} disabled={ocupado} placeholder={atual ?? '—'}
+        sugestao={freq.frequentes[0] ? { categoryId: freq.frequentes[0].id, fonte: 'FREQUENTE' } : null} dataTestId="troca-categoria"
+        className="rounded-[9px] border border-solid bg-white px-[11px] py-[6px] font-bold" onChange={(id) => { if (id) onEscolher(id) }} />
     </span>
   )
 }

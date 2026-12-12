@@ -442,7 +442,7 @@ describe('a mesa no USO (sem comentário)', () => {
     expect(MESA).not.toContain('WithdrawalPanel')
     expect(MESA).not.toContain('data-ponte-do-socio')
     expect(MESA).toContain('out.splice(posicaoDoSocio(ls.map((l) => l.id), ponte.linha.id, ponte.antesDe), 0, linhaDoSocio)')
-    // ⭐ R174 ② (lei `docs/mesa-emenda-referencia-v3.html`) — a lista desenha o que está NA TELA (vivas + FEITAS no lugar), o sócio segue no lugar da linha
+    // ⭐ R174 ② (lei `docs/mesa-emenda-referencia-v4.html`) — a lista desenha o que está NA TELA (vivas + FEITAS no lugar), o sócio segue no lugar da linha
     expect(MESA).toContain('{comSocio(naTela.filter((x) => !(ponte && x.l.id === ponte.linha.id)).map((x) => x.l), (l) => {')
     expect(MESA).toContain('{ponte && linhaDoSocio}{linha(atualTurbo, turboI, true)}')
     const SOCIO = ler('components/conciliacao/mesa/socio-na-mesa.tsx')
@@ -528,13 +528,17 @@ describe('⭐⭐ v5 — R112 ESCOLHEU, ESCOLHIDO + R113 a categoria no casamento
     expect(v).toContain('DIVINE ALIMENTOS LTDA. · venceu 27/11 · NF 171.035 ✓ dar nome ⌄ 1.123,00 trocar conta →')
     expect(v).toContain('1.123,00 de 1.191,49 diferença +68,49')
     expect(v).toContain('POR QUE PAGOU 68,49 A MAIS?')
-    expect(h).toMatch(/data-motivo="JUROS"[^>]*>juros de atraso ✓<\/button>/)
-    expect(h).toMatch(/data-motivo="DESCONTO" data-riscado="true"[^>]*text-decoration:line-through;opacity:0.6[^>]*>desconto concedido ⊘ sinal<\/button>/)
+    // ⭐ R176 ⑦ (lei `docs/mesa-emenda-referencia-v4.html`) — na diferença é MOTIVO: a pill diz a CASA fixa onde o filho nasce
+    // sozinho; o juros marcado (✓) e o desconto riscado (⊘ sinal) atravessam
+    expect(h).toMatch(/data-motivo="JUROS"[^>]*>✓ juros de atraso → Juros e Multas Bancárias · sozinho<\/button>/)
+    expect(h).toMatch(/data-motivo="DESCONTO" data-riscado="true"[^>]*text-decoration:line-through;opacity:0.6[^>]*>desconto ⊘ sinal<\/button>/)
+    expect(h).toMatch(/data-motivo="OUTRO"[^>]*>outro… → escolher a categoria<\/button>/)
     expect(v).toContain('68,49 → despesa financeira ✓ rastro')
     expect(v).toContain('DAR NOME — a conta veio da nota sem categoria:')
-    expect([...h.matchAll(/data-chip-categoria="[^"]+"[^>]*>([^<]+)<\/button>/g)].map((m) => m[1]))
+    // ⭐ R176 ⑤ (lei v4) — os atalhos ganharam a PELE DE PILL do sistema (bolinha + nome); a ordem e o texto atravessam
+    expect([...h.matchAll(/data-chip-categoria="[^"]+"[^>]*>(?:<span[^>]*><\/span>)?<span class="truncate">([^<]+)<\/span><\/button>/g)].map((m) => m[1]))
       .toEqual(['MP Alimentos · frequente deste credor', 'MP Bebidas', 'Despesa fixa'])
-    // ⭐ R174 ① (lei `docs/mesa-emenda-referencia-v3.html`) — "buscar categoria…" segue À VISTA, agora no gatilho do COMBOBOX (o nativo/campo solto morreu)
+    // ⭐ R174 ① (lei `docs/mesa-emenda-referencia-v4.html`) — "buscar categoria…" segue À VISTA, agora no gatilho do COMBOBOX (o nativo/campo solto morreu)
     expect(h).toContain('buscar categoria…')
     expect(h).toContain('data-testid="combobox-categoria"')
     // a ORDEM da coluna: cartão → soma → quadro → DAR NOME
@@ -633,7 +637,9 @@ describe('⭐⭐ v6 — R114 a conciliada mora na mesa + R115 o desfazer na linh
     const h = linha(OESA, { aberta: true })
     expect(h).toContain('data-par-aberto="oesa"')
     const v = visivel(h)
-    for (const t of ['FEITA', 'R$ 700,47', 'R$ 665,01', '+35,46 → Juros e Multas Bancárias · lançamento filho ✓', 'casada por yussef · 01/12 18:21 · rastro ✓', 'desfazer — volta pra mesa', 'categoria · Matéria-Prima - Alimentos ⌄'])
+    for (const t of ['FEITA', 'R$ 700,47', 'R$ 665,01', '+35,46 → Juros e Multas Bancárias · lançamento filho ✓', 'casada por yussef · 01/12 18:21 · rastro ✓', 'desfazer — volta pra mesa', 'categoria · Matéria-Prima - Alimentos'])
+      // ⭐ R176 ① — o "⌄" virou o chevron do ESCOLHEDOR (a troca abre ele, ancorado); o texto da lei atravessa
+
       expect(v, t).toContain(t)
     expect(h).not.toMatch(/<a\s/)
   })

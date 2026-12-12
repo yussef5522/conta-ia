@@ -1,8 +1,9 @@
 /**
- * ⭐⭐⭐ R173 — A CATEGORIA MORA NA MESA (11/12/2026, lei `docs/mesa-emenda-referencia-v3.html`).
+ * ⭐⭐⭐ R173 — A CATEGORIA MORA NA MESA (11/12/2026, lei `docs/mesa-emenda-referencia-v4.html`).
  * Provas 7 e 8 do sprint, contra o banco de TESTE e pela ROTA da caixa de verdade:
- *  7 · o DTO traz a categoria DA LINHA (TEM) e, sem ela, a sugestão da REGRA DO FORNECEDOR (SUGERE);
- *      aplicar = o gesto CATEGORIA pela porta única → grava NA LINHA com rastro
+ *  7 · ⛔ REVOGADA pelo R177 ⑤ (lei v4, pente do dono 01:34): o chip TEM/SUGERE/SEM no cartão esquerdo virou o
+ *      SELO-REFLEXO (só com par conhecido; sem par = vazio). Fica a prova de que a rota NÃO manda mais o chip e de
+ *      que a categoria chega pela RESPOSTA (o gesto CATEGORIA pela porta única → grava NA LINHA com rastro)
  *  8 · o sentinela conta SÓ linha real do banco; transferência · fatura · ignorada · com filhas ficam fora;
  *      o número da rota é o MESMO da régua (query bate com a tela)
  */
@@ -11,7 +12,7 @@ import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/db'
 import { resolverLinha } from '../resolver-linha'
 import { corpoDoGesto, entradaDoResolver } from '../prontos'
-import { categoriaDaLinha, contarSentinela } from '../categoria-da-linha'
+import { seloReflexo, contarSentinela } from '../categoria-da-linha'
 
 let CTX: unknown = null
 vi.mock('@/lib/auth/rbac', async (orig) => ({ ...(await orig<object>()), getAuthContext: vi.fn(async () => CTX) }))
@@ -69,24 +70,23 @@ async function caixa() {
   return r.json() as Promise<{ linhas: Array<{ id: string; categoriaDaLinha?: Record<string, unknown> }>; sentinela: { n: number; soma: number; fora: string[] } }>
 }
 
-describe('⭐ R173 ① — o chip, puro', () => {
-  const nomes = new Map([['c1', 'Segurança']])
-  it('TEM quando a linha tem · SUGERE pela regra (da linha, depois do palpite) · SEM sem regra', () => {
-    expect(categoriaDaLinha({ categoryId: 'c1', supplierDaLinha: null, supplierDoPalpite: null, regras: new Map(), nomeDaCategoria: nomes })).toEqual({ estado: 'TEM', categoryId: 'c1', nome: 'Segurança' })
-    expect(categoriaDaLinha({ categoryId: null, supplierDaLinha: null, supplierDoPalpite: 's1', regras: new Map([['s1', 'c1']]), nomeDaCategoria: nomes })).toMatchObject({ estado: 'SUGERE', categoryId: 'c1', fonte: 'REGRA_DO_FORNECEDOR' })
-    expect(categoriaDaLinha({ categoryId: null, supplierDaLinha: 's9', supplierDoPalpite: null, regras: new Map([['s1', 'c1']]), nomeDaCategoria: nomes })).toEqual({ estado: 'SEM' })
+describe('⭐ R177 ⑤ — o SELO-REFLEXO, puro (revoga o chip do R173 ①)', () => {
+  it('só com o par conhecido E a categoria da conta; sem par = nada (nem "sem categoria")', () => {
+    expect(seloReflexo({ casar: true, categoria: 'Monitoramento e Segurança', categoryId: 'c1', dreGroup: 'DESPESAS_ADMINISTRATIVAS' }))
+      .toEqual({ nome: 'Monitoramento e Segurança', categoryId: 'c1', dreGroup: 'DESPESAS_ADMINISTRATIVAS' })
+    expect(seloReflexo({ casar: false, categoria: 'Monitoramento e Segurança', categoryId: 'c1', dreGroup: null })).toBeNull()
+    expect(seloReflexo({ casar: true, categoria: null, categoryId: null, dreGroup: null })).toBeNull()
   })
 })
 
-describe('⭐⭐ prova 7 — o cartão esquerdo pela ROTA da caixa', () => {
-  it('a linha categorizada vem TEM; a sem categoria com fornecedor vem SUGERE pela regra dele', async () => {
+describe('⭐⭐ prova 7 (R177) — a rota da caixa não manda mais o chip; a categoria chega PELA RESPOSTA', () => {
+  it('nenhuma linha traz `categoriaDaLinha` (o editor do cartão esquerdo morreu)', async () => {
     const r = await caixa()
-    const porId = new Map(r.linhas.map((l) => [l.id, l.categoriaDaLinha]))
-    expect(porId.get(categorizada)).toEqual({ estado: 'TEM', categoryId: seg, nome: 'Monitoramento e Segurança' })
-    expect(porId.get(comSupplier)).toMatchObject({ estado: 'SUGERE', categoryId: seg, fonte: 'REGRA_DO_FORNECEDOR' })
+    expect(r.linhas.length).toBeGreaterThan(0)
+    for (const l of r.linhas) expect(l.categoriaDaLinha, l.id).toBeUndefined()
   })
 
-  it('aplicar (gesto CATEGORIA pela porta única) grava NA LINHA, com rastro do gesto', async () => {
+  it('a resposta (gesto CATEGORIA pela porta única) grava NA LINHA, com rastro do gesto', async () => {
     await resolverLinha(entradaDoResolver(corpoDoGesto(companyId, comSupplier, 'CATEGORIA', {}, { categoryId: seg }), ctx), prisma)
     expect((await prisma.transaction.findUnique({ where: { id: comSupplier }, select: { categoryId: true } }))?.categoryId).toBe(seg)
     const rastro = await prisma.auditLog.findFirst({ where: { companyId, entityId: comSupplier }, orderBy: { timestamp: 'desc' }, select: { metadata: true } })

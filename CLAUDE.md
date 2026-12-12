@@ -158,12 +158,16 @@ meio por `lib/vendas/meio.ts`). Caso e fichados: `sprints-historico.md` (08/12).
 reprocessa; partição só por `partesDoPdv`); trava parcial da chave COMPLETA em `venda_diaria` (MANUAL fora); conferência = `conferirAoCentavo`
 (lote do banco, taxa de `taxas_do_contrato`, nunca inventada); recompute só com `CERCA_DA_VENDA` + R67 + C61; Despesa = `computeDreResult`.
 
-**MESA EMENDA v3 (R171–R175, 11–12/12)** — lei `docs/mesa-emenda-referencia-v3.html`. Diferença banco×conta tem UMA porta
+**MESA EMENDA v4 (R171–R177, 11–12/12)** — lei `docs/mesa-emenda-referencia-v4.html`. Diferença banco×conta tem UMA porta
 (`portaDaDiferenca`, 1:1 E N:1): ±0,02 fecha e lança o filho sozinho; acima, só nomeada; TODO motivo vira lançamento em casa FIXA
 (`categoriaDaCasa`, nunca regex). Chip da linha + sentinela: `categoria-da-linha.ts`; trava de categoria = `contasSemCategoria`.
 R174: categoria na mesa = SÓ o `CategoryCombobox` (⛔ `<select>`); a linha resolvida fica FEITA NO LUGAR (`ordemQueNaoFoge`; ⛔ faixa no topo, re-sort, salto de scroll); J = próxima pendente.
 R175: a FEITA-COMPLETA se despede sozinha (~5s, relógio PURO `armarFeitas`… em `regua-da-mesa.ts`; mouse/foco segura; J despede já;
 sai só do DESENHO — `foram`, a ordem a guarda, o U a devolve no lugar; contador sobe no colapso); intermediária (`marcarFeita(…, false)`) FICA.
+R176: categoria se escolhe SÓ no ESCOLHEDOR (`components/categoria/escolhedor.tsx`; `CategoryCombobox` é apelido) — ancorado por
+`posicaoDoEscolhedor` (flip · largura ≥ gatilho · gaveta < 640px), ✨ sugestão com fonte; ⛔ recriar seletor = vermelho. Diferença = MOTIVO
+(`PILLS_DO_MOTIVO`, casa fixa). R177: conta a pagar NASCE com categoria (`exigirCategoriaNaOrigem`, depois da regra; exceção só TIPADA:
+ESTOQUE_NF · lixeira); cartão esquerdo mudo — só o `seloReflexo` com par (R173 ① revogado).
 
 **SUÍTE ESTÁVEL (10/12)** — vermelho = DEFEITO, sempre. ⛔ teste de data usa relógio INJETADO (`vi.setSystemTime`/o `agora` da porta),
 fixo e no PASSADO, nunca o relógio real; runner em `TZ=America/Sao_Paulo`; prova de bomba: `RELOGIO_DA_SUITE=<ISO> npx vitest run`.

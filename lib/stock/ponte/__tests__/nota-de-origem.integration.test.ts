@@ -20,6 +20,7 @@ let companyId: string
 let userId: string
 let supplierId: string
 let nfeId: string
+let categoryId: string
 
 const ctx = () => buildAuthContextForTest({ user: { id: userId }, company: { id: companyId }, permissions: ['*'] })
 
@@ -27,7 +28,7 @@ async function criarConta(descricao: string) {
   const t = await createContaPendente(
     {
       companyId, description: descricao, amount: 100, dueDate: new Date('2026-09-10'),
-      lifecycle: 'PAYABLE', supplierId,
+      lifecycle: 'PAYABLE', supplierId, categoryId,
     } as Parameters<typeof createContaPendente>[0],
     ctx(),
   )
@@ -39,6 +40,8 @@ beforeEach(async () => {
   companyId = (await prisma.company.create({ data: { cnpj: CNPJ, name: 'EMPRESA VOLTA' } })).id
   userId = (await prisma.user.create({ data: { email: `volta-${Date.now()}@teste.com`, name: 'Dono', password: 'x' } })).id
   supplierId = (await prisma.supplier.create({ data: { companyId, razaoSocial: 'FRIGORIFICO SILVA', cnpj: CNPJ_FORN } })).id
+  // ⭐ R177 (lei `docs/mesa-emenda-referencia-v4.html`) — a conta a pagar NASCE com categoria (a do teste é declarada)
+  categoryId = (await prisma.category.create({ data: { companyId, name: 'Matéria-Prima', type: 'EXPENSE' } })).id
   nfeId = (await prisma.stockNfe.create({
     data: { companyId, chave: CHAVE, nsu: '1', status: 'CONFIRMADA', temXmlCompleto: true, emitNome: 'FRIGORIFICO SILVA', emitCnpj: CNPJ_FORN, vNF: 6006.45 },
   })).id
@@ -50,6 +53,7 @@ afterEach(async () => {
   await prisma.stockNfe.deleteMany({ where: { companyId } })
   await prisma.transaction.deleteMany({ where: { supplier: { companyId } } })
   await prisma.supplier.deleteMany({ where: { companyId } })
+  await prisma.category.deleteMany({ where: { companyId } })
   await prisma.user.deleteMany({ where: { id: userId } })
   await prisma.company.deleteMany({ where: { id: companyId } })
 })

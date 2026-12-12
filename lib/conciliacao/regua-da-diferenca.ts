@@ -82,6 +82,19 @@ export const MOTIVOS_DA_DIFERENCA = [
 export type MotivoDaDiferenca = (typeof MOTIVOS_DA_DIFERENCA)[number]['chave']
 
 /**
+ * ⭐⭐ R176 ⑦ (lei `docs/mesa-emenda-referencia-v4.html`, pente do dono 01:23) — NA DIFERENÇA NÃO SE ESCOLHE
+ * CATEGORIA, SE ESCOLHE O MOTIVO: 4 pills de 1 clique, cada uma com a CASA FIXA automática ao lado (o motor R171 já
+ * lança sozinho — `destinoDaDiferenca` + `categoriaDaCasa`), e o "outro…" é o ÚNICO que abre o Escolhedor das 55.
+ */
+export const PILLS_DO_MOTIVO = [
+  { chave: 'DESCONTO', rotulo: 'desconto' },
+  { chave: 'JUROS', rotulo: 'juros de atraso' },
+  { chave: 'MULTA', rotulo: 'multa de atraso' },
+  { chave: 'TARIFA', rotulo: 'tarifa' },
+  { chave: 'OUTRO', rotulo: 'outro…' },
+] as const satisfies ReadonlyArray<{ chave: MotivoDaDiferenca; rotulo: string }>
+
+/**
  * ⭐ O TEXTO QUE VAI PRO RASTRO — um dono só, pros 4 chamadores.
  *
  * ⛔ Antes era cravado (*"= juros/tarifa de boleto"*) em `reconcile.ts`, o que fazia toda

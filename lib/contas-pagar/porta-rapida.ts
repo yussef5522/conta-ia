@@ -23,6 +23,8 @@ import { criarContaEm, ContaCreateError } from '@/lib/contas-ap-ar/create'
 import { recomputeVendasSeVenda } from '@/lib/vendas/recompute-hook'
 import { generateRecurringTransactions } from '@/lib/recurrence/generator'
 import { GERA_PROXIMAS } from './recorrencia'
+import { categoriaPelaRegra } from './regra-do-fornecedor'
+import { fraseDaCategoriaObrigatoria } from './categoria-na-origem'
 
 export class PortaError extends Error {
   constructor(message: string, public code: string, public campo?: string, public status = 422) { super(message); this.name = 'PortaError' }
@@ -123,11 +125,14 @@ export async function criarPelaPorta(db: PrismaClient, ctx: AuthContext, input: 
         }
       } else {
         if (modo.tipo === 'repete') {
+          // ⭐ R177 — a SÉRIE guarda a categoria RESOLVIDA (declarada ou regra): as próximas herdam a da mãe
+          const categoriaDaSerie = (await categoriaPelaRegra(trx, input.supplierId ?? null, input.categoryId ?? null)).categoryId
+          if (!categoriaDaSerie) throw new PortaError(fraseDaCategoriaObrigatoria(input.description), 'CONTA', 'categoryId', 400)
           const s = await trx.recurringSchedule.create({
             data: {
               companyId: input.companyId, description: input.description, type: 'PAYABLE', amount: input.amount,
               frequency: 'MONTHLY', dayOfMonth: input.dueDate.getUTCDate(), startDate: input.dueDate, active: true,
-              supplierId: input.supplierId ?? null, categoryId: input.categoryId ?? null, createdById: ctx.user.id,
+              supplierId: input.supplierId ?? null, categoryId: categoriaDaSerie, createdById: ctx.user.id,
               notes: input.notes ?? null,
             },
             select: { id: true },

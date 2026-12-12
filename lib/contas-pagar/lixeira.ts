@@ -208,6 +208,8 @@ export async function restaurarConta(
     dueDate: venc,
     supplierId: str(m.supplierId),
     categoryId: input.categoryId ?? str(m.categoryId),
+    // ⭐ R177 — restaurar devolve como era (PASSADO NÃO SE REPROCESSA): a exceção DITA à categoria obrigatória
+    semCategoriaPorLei: 'RESTAURAR_DA_LIXEIRA',
     competenceDate: dat(m.competenceDate),
     // ⛔ nasce SEM conta bancária e SEM pagamento: restaurar é trazer a obrigação de volta,
     //    nunca reafirmar que ela foi paga — quem diz isso é a conciliação.

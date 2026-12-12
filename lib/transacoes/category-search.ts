@@ -163,7 +163,7 @@ export function groupColor(dreGroup: string | null | undefined): string {
 }
 
 /**
- * ⭐ R174 ① (11/12, lei `docs/mesa-emenda-referencia-v3.html`) — o teclado do combobox, PURO (o componente o usa).
+ * ⭐ R174 ① (11/12, lei `docs/mesa-emenda-referencia-v4.html`) — o teclado do combobox, PURO (o componente o usa).
  * ↑↓ navegam (presos nas pontas), ↵ escolhe o focado (ou cria, quando nada casa e há quem crie), esc fecha.
  */
 export type GestoDoTeclado =

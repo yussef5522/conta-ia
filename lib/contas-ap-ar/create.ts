@@ -6,6 +6,7 @@
 
 import { categoriaPelaRegra } from '@/lib/contas-pagar/regra-do-fornecedor'
 import { meioPelaRegra } from '@/lib/contas-pagar/meio'
+import { exigirCategoriaNaOrigem, CategoriaObrigatoriaError, type RazaoSemCategoria } from '@/lib/contas-pagar/categoria-na-origem'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/db'
 import { pagarContasEm } from '@/lib/contas-pagar/pagar'
@@ -37,6 +38,11 @@ export interface CreateContaInput {
   paymentDate?: Date | null
   /** Marca de ORIGEM da conta. Default 'MANUAL' (o form do financeiro). A ponte do estoque passa 'ESTOQUE_NF'. */
   origin?: string
+  /**
+   * ⭐ R177 — a ÚNICA saída da categoria obrigatória (conta a pagar): a razão DITA (ESTOQUE_NF · restaurar da
+   * lixeira). Sem ela, a conta a pagar sem categoria (nem declarada nem pela regra do fornecedor) é recusada com nome.
+   */
+  semCategoriaPorLei?: RazaoSemCategoria
   /** ⭐ R159① — "como vamos pagar" (boleto · pix · dinheiro · cartao). Vazio → a regra; sem regra → null. */
   meioPlanejado?: string | null
   /** ⭐ R161 ④ — a conta de saída PREVISTA (só PAYABLE). Coluna própria: nunca entra em saldo. */
@@ -59,7 +65,9 @@ export class ContaCreateError extends Error {
   }
 }
 
-/** ⭐ R161 ④ — A TRAVA HONESTA: vínculo é o que FICA gravado. PAYABLE = categoria OU fornecedor (a conta
+/** ⭐ R177 — PAYABLE: a régua do VÍNCULO só vale pras exceções tipadas (`semCategoriaPorLei`); o resto exige a
+ *  CATEGORIA, conferida DEPOIS da regra do fornecedor (`exigirCategoriaNaOrigem`).
+ *  ⭐ R161 ④ — A TRAVA HONESTA: vínculo é o que FICA gravado. PAYABLE = categoria OU fornecedor (a conta
  *  bancária saiu da lista: ela era descartada e deixava nascer a órfã). RECEIVABLE = categoria OU cliente,
  *  ou o banco quando a conta nasce recebida (aí ele fica gravado). */
 export function temVinculo(input: Pick<CreateContaInput, 'lifecycle' | 'categoryId' | 'supplierId' | 'customerId' | 'bankAccountId' | 'paymentDate'>): boolean {
@@ -105,7 +113,8 @@ export async function criarContaEm(
   const paymentDateEfetivo = lancaJaPagaClassico ? input.paymentDate : null
   const statusEfetivo = lancaJaPagaClassico ? 'RECONCILED' : 'PENDING'
 
-  if (!temVinculo(input)) {
+  // ⭐ R177 — a conta a pagar comum vai pela categoria (depois da regra); só a exceção tipada cai no vínculo
+  if ((!ehPagar || input.semCategoriaPorLei) && !temVinculo(input)) {
     throw new ContaCreateError(
       ehPagar ? 'Escolha a categoria ou o fornecedor.' : 'Escolha a categoria ou o cliente.',
       400,
@@ -154,6 +163,11 @@ export async function criarContaEm(
   const categoriaEfetiva = ehPagar
     ? await categoriaPelaRegra(trx, input.supplierId, input.categoryId)
     : { categoryId: input.categoryId ?? null, categoriaRegraId: null }
+  // ⭐⭐ R177 — A CATEGORIA NASCE NA ORIGEM: declarada ou pela regra; faltou → recusa COM NOME (campo categoryId)
+  if (ehPagar) {
+    try { exigirCategoriaNaOrigem({ categoryId: categoriaEfetiva.categoryId, descricao: input.description, semCategoriaPorLei: input.semCategoriaPorLei }) }
+    catch (err) { if (err instanceof CategoriaObrigatoriaError) throw new ContaCreateError(err.message, 400, 'categoryId'); throw err }
+  }
   // ⭐ R159① — o meio: declarado manda; senão a regra por fornecedor (com rastro `meioRegraId`); só PAYABLE/DEBIT
   const meioEfetivo = ehPagar
     ? await meioPelaRegra(trx, input.supplierId, input.meioPlanejado)

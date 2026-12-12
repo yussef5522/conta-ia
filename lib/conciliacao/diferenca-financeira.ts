@@ -12,7 +12,7 @@
  *      · DRE realizado conta as filhas e exclui a linha-pai (`dre/route.ts`): 110 + 25 = 135 ✓
  *      · saldo e fluxo leem só `reconciledWithId: null`: a linha de 135 conta UMA vez ✓
  *    O rastro aponta a conta e a linha (notas + audit). O desfazer da conta apaga o filho junto.
- * ⭐⭐ R171 (11/12, `docs/mesa-emenda-referencia-v3.html`): TODO motivo vira lançamento — desconto
+ * ⭐⭐ R171 (11/12, `docs/mesa-emenda-referencia-v4.html`): TODO motivo vira lançamento — desconto
  *    (filho CREDIT em Descontos Obtidos), tarifa (Tarifas Bancárias), outro (a categoria do dono) — e
  *    a diferença AO CENTAVO (≤ 0,02) nasce sozinha, sem pergunta. O "só rastro" acabou.
  */
@@ -44,7 +44,7 @@ export function porqueDoSinal(motivo: MotivoDaDiferenca, diferenca: number): str
 }
 
 /**
- * ⭐⭐⭐ R171 (11/12/2026, lei `docs/mesa-emenda-referencia-v3.html`) — A CASA DE CADA DIFERENÇA É FIXA.
+ * ⭐⭐⭐ R171 (11/12/2026, lei `docs/mesa-emenda-referencia-v4.html`) — A CASA DE CADA DIFERENÇA É FIXA.
  *
  * ⛔ Antes: `categoriaDeJuros` pegava a PRIMEIRA categoria com /juros|multa/ entre três concorrentes
  * ("Juros e Encargos", "Juros e Multas Bancárias", "Multas Administrativas") — o juro caía onde o regex
@@ -249,3 +249,13 @@ export async function apagarDiferencaFinanceira(trx: Trx, donoId: string, compan
 /** ⭐ o filho da diferença não é "conta casada" — quem conta reconciledFrom pula ele */
 export const ehFilhoDaDiferenca = (t: { origin?: string | null; reconcileGroupId?: string | null }) =>
   t.origin === 'ADJUSTMENT' && !!t.reconcileGroupId?.startsWith('dif-')
+
+/**
+ * ⭐⭐ R176 ⑦ — o texto da PILL do motivo: o motivo e a CASA FIXA onde o filho nasce sozinho ("desconto → Descontos
+ * Obtidos · sozinho"). O "outro…" diz que ali (e só ali) se escolhe a categoria.
+ */
+export function fraseDaPillDoMotivo(m: { chave: string; rotulo: string }, diferenca: number): string {
+  if (m.chave === 'OUTRO') return `${m.rotulo} → escolher a categoria`
+  const d = destinoDaDiferenca(m.chave as Parameters<typeof destinoDaDiferenca>[0], diferenca)
+  return d.casa ? `${m.rotulo} → ${nomeDaCasa(d.casa)} · sozinho` : m.rotulo
+}

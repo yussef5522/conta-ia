@@ -13,6 +13,11 @@ import { Plus, Loader2, AlertCircle, Search } from 'lucide-react'
 export interface CategoryOption {
   id: string
   name: string
+  /** ⭐ R176 ④ — o catálogo é o MESMO em toda porta: grupo da DRE e cor viajam junto (os grupos com bolinha) */
+  type?: string | null
+  dreGroup?: string | null
+  color?: string | null
+  isActive?: boolean
 }
 
 interface Props {

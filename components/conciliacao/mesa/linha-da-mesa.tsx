@@ -13,13 +13,14 @@ import { PELE, ACABAMENTO, VIDA, GRAMATICA, CASAMENTO, PONTES, CDB, seloDoBanco,
 import { fmt, fmtR, somaFecha, seloDoPorque, buscarAbertas, porqueZero, opcoesDaCategoria, PESO_DA_CONFIANCA, tipoDoOk, ACAO_TRANSFERENCIA, ETIQUETAS, modoDaResposta, opcoesDoSemPalpite, opcoesDoDesconhecido, textoDoDelta, type ModoDaResposta } from '@/lib/conciliacao/regua-da-mesa'
 import type { QuasePalpite } from '@/lib/conciliacao/quase-palpite'
 import { corpoDoGesto, type EscolhasDoGesto } from '@/lib/conciliacao/prontos'
-import { MOTIVOS_DA_DIFERENCA, type MotivoDaDiferenca } from '@/lib/conciliacao/regua-da-diferenca'
+import { MOTIVOS_DA_DIFERENCA, PILLS_DO_MOTIVO, type MotivoDaDiferenca } from '@/lib/conciliacao/regua-da-diferenca'
 import { quadroDaDiferenca, type Quadro } from '@/lib/conciliacao/quadro-da-diferenca'
 import { podeDisparar } from '@/lib/conciliacao/categoria-antes-do-gesto'
 import { motivoPalpitado, faltaNoCasamento, categoriasDoCasamento, corpoDoCasamento } from '@/lib/conciliacao/casamento'
-import { sinalConfere, destinoDaDiferenca, nomeDaCasa, type DestinoDaDiferenca } from '@/lib/conciliacao/diferenca-financeira'
-import type { CategoriaDaLinha } from '@/lib/conciliacao/categoria-da-linha'
+import { sinalConfere, destinoDaDiferenca, nomeDaCasa, fraseDaPillDoMotivo, type DestinoDaDiferenca } from '@/lib/conciliacao/diferenca-financeira'
 import { CategoryCombobox } from '@/components/transacoes/category-combobox'
+import { PillDeCategoria, Bolinha } from '@/components/categoria/escolhedor'
+import { seloReflexo } from '@/lib/conciliacao/categoria-da-linha'
 import { secoesDaMesa, secaoDeTransferencias, type CategoriaDoMenu } from '@/lib/conciliacao/categorias-do-gesto'
 import { SELO_NAO_AFETA_DRE, SELO_NUNCA_E_VENDA, SECAO_DE_TRANSFERENCIAS } from '@/lib/cdb/detect'
 import { fetchComTimeout } from '@/lib/http/fetch-com-timeout'
@@ -44,8 +45,6 @@ export interface LinhaDaCaixaDTO {
   contraparte?: string | null
   sentido: 'SAIDA' | 'ENTRADA'; estacao: string; palpite: PalpiteDaLinha | null; categoriaDaConta: string | null
   caso: { tipo: string } | null; avisoCategoriaSemVinculo?: string | null; categoryId?: string | null
-  /** ⭐ R173 ① — o chip da categoria DA LINHA (TEM · SUGERE pela regra do fornecedor · SEM) */
-  categoriaDaLinha?: CategoriaDaLinha
 }
 export interface ApoioDaMesa {
   empresaId: string
@@ -294,6 +293,13 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
   const contaDoPalpite = l.palpite && (l.palpite.acao === 'CASAR_PAGAR' || l.palpite.acao === 'CASAR_RECEBER')
     ? apoio.abertas.find((a) => a.id === idsDoAlvo(l.palpite!)[0]) : undefined
   const categoriaDoPalpite = contaDoPalpite ? contaDoPalpite.categoria : l.categoriaDaConta
+  /** ⭐⭐ R177 ⑤ — o SELO-REFLEXO: só com o par conhecido (palpite de casar com candidato) e a categoria DELE */
+  const selo = seloReflexo({
+    casar: !!contaDoPalpite,
+    categoria: contaDoPalpite?.categoria ?? null,
+    categoryId: contaDoPalpite?.categoriaId ?? null,
+    dreGroup: contaDoPalpite?.categoriaId ? apoio.categorias.find((c) => c.id === contaDoPalpite.categoriaId)?.dreGroup ?? null : null,
+  })
   // ── ⭐ R99 — as contas do MESMO sentido e os quase-palpites por nome ──
   const quase = (apoio.quase[l.id] ?? []).map((q) => ({ q, c: apoio.abertas.find((a) => a.id === q.contaId) })).filter((x): x is { q: QuasePalpite; c: ContaAberta } => !!x.c)
   /**
@@ -464,19 +470,16 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
   /** ⭐ R85 — a porta da categoria (UMA): chips primeiro + busca; R113 só troca QUAIS chips vêm primeiro */
   const seletor = (chips: { c: CategoriaDoMenu; sufixo: string }[]) => (
     <div className="mt-2" data-seletor-categoria>
+      {/* ⭐ R176 ⑤ (lei `docs/mesa-emenda-referencia-v4.html`) — os ATALHOS de 1 clique ficam, com a PELE DE PILL do sistema */}
       <div className="flex flex-wrap gap-[5px]">
-        {chips.map(({ c, sufixo }, i) => (
-          <button key={c.id} type="button" onClick={() => setCategoria(c.id)} className="rounded-full px-[9px] py-[3px] text-[10.5px] font-extrabold" data-chip-categoria={c.id}
-            style={categoria === c.id ? { background: PELE.ok, color: ACABAMENTO.okGoTinta } : { background: i === 0 ? ACABAMENTO.ev.bg : ACABAMENTO.evAmb.bg, color: i === 0 ? ACABAMENTO.ev.cor : ACABAMENTO.evAmb.cor }}>
-            {c.name}{sufixo}
-          </button>
+        {chips.map(({ c, sufixo }) => (
+          <PillDeCategoria key={c.id} cat={c} on={categoria === c.id} sufixo={sufixo} onClick={() => setCategoria(c.id)} dados={{ 'data-chip-categoria': c.id }} />
         ))}
       </div>
-      {/* ⭐ R174 ① (lei `docs/mesa-emenda-referencia-v3.html`) — a busca é o COMBOBOX do criar-conta (digita e filtra; ↑↓ ↵ esc) */}
+      {/* ⭐⭐ R176 ①② — o campo de busca É o ESCOLHEDOR, ancorado nele (✨ a sugestão diz de onde veio: frequente) */}
       <div className="mt-2">
-        <CategoryCombobox value={categoria} categorias={validas} suggestedCategoryId={chips[0]?.c.id ?? null} allowClear={false}
-          placeholder="buscar categoria…" dataTestId="combobox-categoria" className="h-8 w-full max-w-none justify-between rounded-[10px] border-solid"
-          onChange={(id) => setCategoria(id)} />
+        <CategoryCombobox value={categoria} categorias={validas} sugestao={chips[0] ? { categoryId: chips[0].c.id, fonte: 'FREQUENTE' } : null} allowClear={false}
+          gatilho="busca" placeholder="buscar categoria…" dataTestId="combobox-categoria" onChange={(id) => setCategoria(id)} />
       </div>
       {/* ⭐⭐ v11 R126 — A PORTA QUE FALTAVA: transferências e aplicações, SEMPRE, nas duas direções */}
       {transferencias && (
@@ -484,10 +487,7 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
           <div className="flex flex-wrap items-center gap-2"><b className="font-extrabold" style={{ fontSize: CDB.secao.px, color: CDB.secao.tinta }}>{SECAO_DE_TRANSFERENCIAS}</b><SeloCurto t={SELO_NAO_AFETA_DRE} tom="ng" /></div>
           <div className="mt-[6px] flex flex-wrap gap-[5px]">
             {transferencias.itens.map((c) => (
-              <button key={c.id} type="button" onClick={() => setCategoria(c.id)} className="rounded-full px-[9px] py-[3px] text-[10.5px] font-extrabold" data-chip-categoria={c.id} data-chip-transferencia
-                style={categoria === c.id ? { background: PELE.ok, color: ACABAMENTO.okGoTinta } : { background: ACABAMENTO.evRox.bg, color: ACABAMENTO.evRox.cor }}>
-                {categoria === c.id ? '✓ ' : ''}{c.name}
-              </button>
+              <PillDeCategoria key={c.id} cat={c} on={categoria === c.id} onClick={() => setCategoria(c.id)} dados={{ 'data-chip-categoria': c.id, 'data-chip-transferencia': true }} />
             ))}
             {/* o "é transferência minha" segue sendo a MESMA porta de sempre (R70 — aguarda o par) */}
             <button type="button" onClick={() => onExecutar({ tipo: 'DESTINO', txId: l.id, rotulo: 'transferência minha — aguardando o par' }, l, null)}
@@ -508,25 +508,20 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
       {cara === 'casamento' && q.perguntaDiferenca && (
         <div className="font-extrabold tracking-[.09em]" style={{ fontSize: CASAMENTO.px.pt, color: CASAMENTO.porque }} data-porque>POR QUE PAGOU {fmt(Math.abs(q.diferenca))} A {q.diferenca > 0 ? 'MAIS' : 'MENOS'}?</div>
       )}
-      {cara === 'casamento' && q.perguntaDiferenca && (
-        <div className="mt-[6px] flex flex-wrap gap-[5px]">{MOTIVOS_DA_DIFERENCA.map((m) => {
+      {/* ⭐⭐ R176 ⑦ — AQUI É MOTIVO, NÃO CATEGORIA: 4 pills de 1 clique com a casa automática; só o "outro…" abre as 55 */}
+      {q.perguntaDiferenca && (
+        <div className="mt-[6px] flex flex-col items-start gap-[5px]" data-pills-do-motivo>{PILLS_DO_MOTIVO.map((m) => {
           const on = motivo === m.chave
-          const riscado = !sinalConfere(m.chave, q.diferenca)
+          const riscado = m.chave !== 'OUTRO' && !sinalConfere(m.chave, q.diferenca)
           return (
-            <button key={m.chave} type="button" onClick={(x) => { x.stopPropagation(); setMotivo(m.chave) }} className="rounded-full px-[10px] py-[3px] text-[10.5px] font-extrabold" data-motivo={m.chave} data-riscado={riscado || undefined}
-              style={{ background: on ? ACABAMENTO.ev.bg : ACABAMENTO.evAmb.bg, color: on ? ACABAMENTO.ev.cor : ACABAMENTO.evAmb.cor, ...(riscado ? { textDecoration: 'line-through', opacity: 0.6 } : {}) }}>
-              {m.rotulo}{on ? ' ✓' : ''}{riscado ? ' ⊘ sinal' : ''}
+            <button key={m.chave} type="button" onClick={(x) => { x.stopPropagation(); setMotivo(m.chave) }} className="rounded-full px-[11px] py-[4px] text-left text-[11px] font-bold" data-motivo={m.chave} data-riscado={riscado || undefined}
+              style={{ background: on ? PELE.ok : PELE.banco, color: on ? ACABAMENTO.okGoTinta : PELE.ink, boxShadow: PELE.shc, ...(riscado ? { textDecoration: 'line-through', opacity: 0.6 } : {}) }}>
+              {on ? '✓ ' : ''}{fraseDaPillDoMotivo(m, q.diferenca)}{riscado ? ' ⊘ sinal' : ''}
             </button>
           )
         })}</div>
       )}
       {(cara === 'linha' ? (q.perguntaDiferenca || q.vd.degrau === 'RECUSA') : q.vd.degrau === 'RECUSA') && <div>{q.vd.frase}</div>}
-      {cara === 'linha' && q.perguntaDiferenca && (
-        <div className="mt-1 flex flex-wrap gap-1">{MOTIVOS_DA_DIFERENCA.map((m) => (
-          <button key={m.chave} type="button" onClick={() => setMotivo(m.chave)} className="rounded-full px-2 py-[2px] text-[10.5px] font-bold" data-motivo={m.chave}
-            style={{ background: motivo === m.chave ? PELE.ok : PELE.banco, color: motivo === m.chave ? ACABAMENTO.okGoTinta : PELE.ink2 }}>{m.rotulo}</button>
-        ))}</div>
-      )}
       {/* ⭐⭐ R171 ② — AO CENTAVO: sem pergunta; o botão diz o que nasce (o OK grava; o servidor lança o filho sozinho) */}
       {q.aoCentavo && l.sentido === 'SAIDA' && (
         <div className="mt-1" data-porta-ao-centavo>
@@ -1015,32 +1010,14 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
       style={ativa ? { outline: `2px solid ${PELE.rox}`, outlineOffset: 4, borderRadius: 18 } : undefined}>
       {/* O BANCO DIZ — o cartão flutua e CENTRA o conteúdo quando sobra altura */}
       <LadoDoBanco l={l} palco={palco}>
-        {/* ⭐⭐ R173 ① — a categoria DA LINHA mora no cartão: verde quando tem; âmbar com a regra do fornecedor + 1 clique */}
-        {l.categoriaDaLinha && (
-          <div className="mt-[7px] flex flex-wrap items-center gap-[6px] text-[11px] font-extrabold" data-categoria-da-linha={l.categoriaDaLinha.estado} onClick={(e) => e.stopPropagation()}>
-            {l.categoriaDaLinha.estado === 'TEM' && (
-              <span className="rounded-full px-[9px] py-[2px]" style={{ background: ACABAMENTO.ev.bg, color: ACABAMENTO.ev.cor }} data-chip-categoria>{l.categoriaDaLinha.nome.toUpperCase()} ✓</span>
-            )}
-            {l.categoriaDaLinha.estado !== 'TEM' && (
-              <span className="rounded-full px-[9px] py-[2px]" style={{ background: ACABAMENTO.evAmb.bg, color: ACABAMENTO.evAmb.cor }} data-chip-categoria>sem categoria</span>
-            )}
-            {l.categoriaDaLinha.estado === 'SUGERE' && (() => {
-              const s = l.categoriaDaLinha
-              return (
-                <button type="button" disabled={!!ocupado} data-aplicar-regra={s.categoryId}
-                  onClick={() => onExecutar({ tipo: 'GESTO', corpo: corpoDoGesto(apoio.empresaId, l.id, 'CATEGORIA', {}, { categoryId: s.categoryId }), rotulo: `categoria ${s.nome} (regra do fornecedor)` }, l, categoriaAnteriorDa(l))}
-                  className="rounded-full px-[9px] py-[2px] disabled:opacity-50" style={{ background: PELE.banco, color: PELE.ink }}>
-                  regra do fornecedor sugere: {s.nome.toUpperCase()} · aplicar ✓
-                </button>
-              )
-            })()}
-            {l.categoriaDaLinha.estado !== 'TEM' && (
-              <span data-combobox-categoria-da-linha>
-                <CategoryCombobox value={null} categorias={validas} allowClear={false} disabled={!!ocupado} placeholder="escolher…" dataTestId="combobox-categoria"
-                  suggestedCategoryId={l.categoriaDaLinha.estado === 'SUGERE' ? l.categoriaDaLinha.categoryId : null}
-                  onChange={(id) => { const c = validas.find((x) => x.id === id); if (c) onExecutar({ tipo: 'GESTO', corpo: corpoDoGesto(apoio.empresaId, l.id, 'CATEGORIA', {}, { categoryId: c.id }), rotulo: `categoria ${c.name}` }, l, categoriaAnteriorDa(l)) }} />
-              </span>
-            )}
+        {/* ⭐⭐ R177 ⑤ (lei `docs/mesa-emenda-referencia-v4.html`) — a categoria no cartão do banco é um REFLEXO PEQUENO E
+            MUDO: só quando o sistema JÁ SABE o par (o palpite de casar com candidato), a categoria DA CONTA casada.
+            Sem par = VAZIO. ⛔ O chip âmbar "sem categoria · escolher" do R173 ① está REVOGADO (o editor morreu). */}
+        {selo && (
+          <div className="mt-[6px] inline-flex items-center gap-[6px] text-[10.5px] font-semibold" style={{ color: PELE.ink2 }} data-selo-reflexo={selo.categoryId ?? ''}>
+            <Bolinha cat={{ color: null, dreGroup: selo.dreGroup }} />
+            <span className="uppercase tracking-[.04em]">{selo.nome}</span>
+            <span style={{ color: PELE.ink2, opacity: 0.75 }}>· da conta casada</span>
           </div>
         )}
         {espelho && (

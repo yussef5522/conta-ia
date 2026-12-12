@@ -14,6 +14,7 @@
 
 import { categoriaPelaRegra } from '@/lib/contas-pagar/regra-do-fornecedor'
 import { meioPelaRegra } from '@/lib/contas-pagar/meio'
+import { exigirCategoriaNaOrigem } from '@/lib/contas-pagar/categoria-na-origem'
 import { prisma } from '@/lib/db'
 import {
   calculateNextDueDates,
@@ -84,6 +85,10 @@ export async function generateRecurringTransactions(options?: {
       const meioDaSerie = lifecycle === 'PAYABLE'
         ? await meioPelaRegra(prisma, schedule.supplierId, (await prisma.transaction.findFirst({ where: { recurringScheduleId: schedule.id, meioPlanejado: { not: null } }, orderBy: [{ dueDate: 'asc' }, { id: 'asc' }], select: { meioPlanejado: true } }))?.meioPlanejado)
         : { meioPlanejado: null, meioRegraId: null }
+      // ⭐ R157③ — a regra por fornecedor (porta única); a do agendamento, se declarada, manda
+      const categoriaDaSerie = lifecycle === 'PAYABLE' ? await categoriaPelaRegra(prisma, schedule.supplierId, schedule.categoryId) : { categoryId: schedule.categoryId }
+      // ⭐⭐ R177 — a conta a pagar da série nasce com categoria; série sem nenhuma → erro COM NOME no relatório da série
+      if (lifecycle === 'PAYABLE') exigirCategoriaNaOrigem({ categoryId: categoriaDaSerie.categoryId, descricao: schedule.description })
       for (const dueDate of candidates) {
         try {
           await prisma.transaction.create({
@@ -100,8 +105,7 @@ export async function generateRecurringTransactions(options?: {
               recurringScheduleId: schedule.id,
               supplierId: schedule.supplierId,
               customerId: schedule.customerId,
-              // ⭐ R157③ — a regra por fornecedor (porta única); a do agendamento, se declarada, manda
-              ...(lifecycle === 'PAYABLE' ? await categoriaPelaRegra(prisma, schedule.supplierId, schedule.categoryId) : { categoryId: schedule.categoryId }),
+              ...categoriaDaSerie,
               ...meioDaSerie,
               notes: schedule.notes,
             },

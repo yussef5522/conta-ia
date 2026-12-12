@@ -11,6 +11,8 @@ import type { PrismaClient } from '@prisma/client'
 import type { AuthContext } from '@/lib/auth/rbac'
 import { logAudit } from '@/lib/audit'
 import { generateRecurringTransactions } from '@/lib/recurrence/generator'
+import { categoriaPelaRegra } from '@/lib/contas-pagar/regra-do-fornecedor'
+import { fraseDaCategoriaObrigatoria } from '@/lib/contas-pagar/categoria-na-origem'
 
 export const MESES_PRA_OFERECER = 2
 export const MESES_CERTEIRO = 5
@@ -95,12 +97,15 @@ export async function ligarRecorrencia(
   const ja = await db.recurringSchedule.findFirst({ where: { companyId: input.companyId, supplierId: sup.id, active: true }, select: { id: true } })
   if (ja) throw new RecorrenciaError('Este fornecedor já tem repetição ligada.', 'JA_LIGADA')
   if (!(input.valor > 0) || input.dia < 1 || input.dia > 28) throw new RecorrenciaError('Valor e dia (1–28) da repetição.', 'VALOR')
+  // ⭐⭐ R177 — a SÉRIE nasce com categoria (a declarada, ou a da regra do fornecedor): toda conta que ela gerar herda
+  const categoriaDaSerie = (await categoriaPelaRegra(db, sup.id, input.categoryId)).categoryId
+  if (!categoriaDaSerie) throw new RecorrenciaError(fraseDaCategoriaObrigatoria(sup.nomeFantasia ?? sup.razaoSocial), 'CATEGORIA')
   const inicio = new Date(Date.UTC(input.hoje.getUTCFullYear(), input.hoje.getUTCMonth(), input.hoje.getUTCDate()))
   const s = await db.recurringSchedule.create({
     data: {
       companyId: input.companyId, description: `${sup.nomeFantasia ?? sup.razaoSocial}${input.aproximado ? ' (~)' : ''}`,
       type: 'PAYABLE', amount: input.valor, frequency: 'MONTHLY', dayOfMonth: input.dia, startDate: inicio, active: true,
-      supplierId: sup.id, categoryId: input.categoryId, createdById: ctx.user.id,
+      supplierId: sup.id, categoryId: categoriaDaSerie, createdById: ctx.user.id,
       notes: input.aproximado ? 'valor aproximado (~) — confira quando a conta chegar' : null,
     },
     select: { id: true },

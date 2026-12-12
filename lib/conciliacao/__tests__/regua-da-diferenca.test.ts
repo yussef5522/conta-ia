@@ -16,7 +16,7 @@ import {
   avaliarDiferenca, tetoDoGestoManual,
   FECHA_AO_CENTAVO, TETO_QUE_O_SISTEMA_OFERECE,
 } from '../regua-da-diferenca'
-// ⭐ R171 ① (lei `docs/mesa-emenda-referencia-v3.html`): o `servidorAceitaADiferenca` morto MORREU;
+// ⭐ R171 ① (lei `docs/mesa-emenda-referencia-v4.html`): o `servidorAceitaADiferenca` morto MORREU;
 // o veredicto do servidor é `portaDaDiferenca` — chamado de verdade pelo reconcile 1:1 e pelo N:1.
 import { portaDaDiferenca } from '../diferenca-financeira'
 

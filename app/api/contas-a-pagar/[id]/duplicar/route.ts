@@ -9,6 +9,7 @@
 
 import { categoriaPelaRegra } from '@/lib/contas-pagar/regra-do-fornecedor'
 import { meioPelaRegra } from '@/lib/contas-pagar/meio'
+import { exigirCategoriaNaOrigem, CategoriaObrigatoriaError } from '@/lib/contas-pagar/categoria-na-origem'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { getAuthContext } from '@/lib/auth/rbac'
@@ -74,11 +75,14 @@ export async function POST(request: NextRequest, { params }: Params) {
       : new Date()
 
     const nova = await prisma.$transaction(async (tx) => {
+      // ⭐ R177 — a cópia também NASCE com categoria: a da original, ou a regra do fornecedor; faltou → recusa com nome
+      const categoria = await categoriaPelaRegra(tx, original.supplierId, original.categoryId)
+      exigirCategoriaNaOrigem({ categoryId: categoria.categoryId, descricao: original.description })
       const created = await tx.transaction.create({
         data: {
           // bankAccountId fica NULL (PAYABLE pendente)
           // ⭐ R157③ — a original sem nome herda a regra por fornecedor (porta única)
-          ...(await categoriaPelaRegra(tx, original.supplierId, original.categoryId)),
+          ...categoria,
           // ⭐ R159 — a cópia leva o meio da original (declarado manda), senão a regra
           ...(await meioPelaRegra(tx, original.supplierId, original.meioPlanejado)),
           supplierId: original.supplierId,
@@ -119,6 +123,7 @@ export async function POST(request: NextRequest, { params }: Params) {
 
     return NextResponse.json({ conta: nova }, { status: 201 })
   } catch (error) {
+    if (error instanceof CategoriaObrigatoriaError) return NextResponse.json({ erro: error.message, code: error.code, campo: error.campo }, { status: 400 })
     return handleApiError(error)
   }
 }

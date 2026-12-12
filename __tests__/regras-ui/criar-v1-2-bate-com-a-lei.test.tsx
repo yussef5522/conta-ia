@@ -157,7 +157,11 @@ describe('⛔ 5 — ⑦ ⑧ ⑫ as peças puras da tela', () => {
     expect(faltasDoServidor({ dueDate: 'Required', categoriaOuFornecedor: 'x' }, 'Dados inválidos')).toEqual(['vencimento', 'categoria OU fornecedor'])
     expect(faltasDoServidor({}, 'O caixa não tem esse dinheiro')).toEqual(['O caixa não tem esse dinheiro'])
     const e = estadoInicial('emp', '2026-12-10')
-    expect(faltasLocais(e)).toEqual(['descrição', 'valor', 'vencimento', 'categoria OU fornecedor'])
+    // ⭐⭐ R177 (lei `docs/mesa-emenda-referencia-v4.html`) — a categoria NASCE NA ORIGEM: "categoria OU fornecedor" morreu;
+    // fornecedor sem regra não basta, a regra que preenche basta (o servidor grava com rastro)
+    expect(faltasLocais(e)).toEqual(['descrição', 'valor', 'vencimento', 'categoria'])
+    expect(faltasLocais({ ...e, descricao: 'x', valor: '1', vencimento: '2026-12-10', supplierId: 's' })).toEqual(['categoria'])
+    expect(faltasLocais({ ...e, descricao: 'x', valor: '1', vencimento: '2026-12-10', supplierId: 's' }, { regraPreencheCategoria: true })).toEqual([])
     expect(faltasLocais({ ...e, jaPaguei: true, descricao: 'x', valor: '1', vencimento: '2026-12-10', categoryId: 'c' })).toEqual(['conta de saída'])
     for (const k of ['description', 'amount', 'dueDate', 'categoriaOuFornecedor', 'linhas', 'jaPaguei', 'anexo']) expect(NOMES_DOS_CAMPOS[k], k).toBeTruthy()
   })
@@ -204,7 +208,9 @@ describe('⛔ 6 — R95: os MANTIDOS do rodapé do gabarito atravessam', () => {
     expect(pag).toContain('empresa * ⌄')
     // validações do servidor (Zod no POST + travas do create)
     expect(rota).toContain('contaAPagarCreateSchema.parse(body)')
-    expect(create).toContain('if (!temVinculo(input))')
+    // ⭐ R177 — PAYABLE comum: a CATEGORIA (depois da regra) é a trava; o vínculo só vale pras exceções TIPADAS
+    expect(create).toContain('if ((!ehPagar || input.semCategoriaPorLei) && !temVinculo(input))')
+    expect(create).toContain('exigirCategoriaNaOrigem({ categoryId: categoriaEfetiva.categoryId, descricao: input.description, semCategoriaPorLei: input.semCategoriaPorLei })')
     // categoria cria inline · só EXPENSE
     expect(pag).toContain('onCreate={criarCategoria}')
     expect(pag).toContain("createCategoryForPJ(empresaId, name, 'EXPENSE')")
@@ -213,7 +219,7 @@ describe('⛔ 6 — R95: os MANTIDOS do rodapé do gabarito atravessam', () => {
     expect(create).toMatch(/await logAudit\(ctx, \{\s*action: 'CREATE',\s*entityType: ehPagar \? 'AccountPayable' : 'AccountReceivable'/)
     // toast com a criada
     expect(pag).toContain("toast({ title: 'Conta a pagar criada', description: resumo })")
-    // trava CURADA: categoria OU fornecedor (o banco saiu) · a prevista GRAVA
+    // trava CURADA: categoria OU fornecedor (o banco saiu) — hoje só pras exceções tipadas do R177 · a prevista GRAVA
     expect(create).toContain("if (input.lifecycle === 'PAYABLE') return !!input.categoryId || !!input.supplierId")
     expect(create).toContain('contaPrevistaId: ehPagar ? input.contaPrevistaId ?? null : null')
   })

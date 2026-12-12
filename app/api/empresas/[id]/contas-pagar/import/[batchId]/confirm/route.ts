@@ -29,6 +29,7 @@
 //     excludedSkipped, noFavorecidoSkipped → UI mostra mensagem precisa.
 
 import { categoriaPelaRegra } from '@/lib/contas-pagar/regra-do-fornecedor'
+import { fraseDaCategoriaObrigatoria } from '@/lib/contas-pagar/categoria-na-origem'
 import { meioPelaRegra, MEIOS } from '@/lib/contas-pagar/meio'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
@@ -161,6 +162,8 @@ export async function POST(request: NextRequest, { params }: Params) {
         const skippedNeedsReviewRowIds: string[] = []
         const skippedNoFavorecidoRowIds: string[] = []
         const skippedDuplicateRowIds: string[] = []
+        // ⭐ R177 — conta a pagar sem categoria (nem da planilha, nem da revisão, nem da regra) NÃO nasce: volta pra revisão COM NOME
+        const skippedSemCategoriaRowIds: string[] = []
         // Sprint Resumo-Contador: rows excluídas via override no body do confirm
         // precisam ser persistidas como userDecision='EXCLUDE' no DB. Sem isso,
         // a query skippedRows (WHERE userDecision='NEEDS_REVIEW') retorna essas
@@ -307,12 +310,19 @@ export async function POST(request: NextRequest, { params }: Params) {
           // (interpretação contábil mais correta). Hoje fica auto pra não
           // bloquear import.
           const isCashCodedFromOrphanEffected = isPaid // Excel sem bank + EFFECTED
+          // ⭐ R157③ — sem centro de custo, a regra por fornecedor (porta única) dá a categoria
+          const categoriaDaLinha = await categoriaPelaRegra(tx, supplierId, categoryId)
+          // ⭐⭐ R177 — A CATEGORIA NASCE NA ORIGEM: a conta A PAGAR sem categoria não nasce (fica pra revisão, com o motivo)
+          if (lifecycle === 'PAYABLE' && !categoriaDaLinha.categoryId) {
+            needsReviewSkipped++
+            skippedSemCategoriaRowIds.push(row.id)
+            continue
+          }
           try {
             await tx.transaction.create({
               data: {
                 // bankAccountId nulo enquanto PAYABLE (Sprint 4.0.1.a)
-                // ⭐ R157③ — sem centro de custo, a regra por fornecedor (porta única) dá a categoria
-                ...(await categoriaPelaRegra(tx, supplierId, categoryId)),
+                ...categoriaDaLinha,
                 // ⭐ R159① — o meio: o da revisão manda, senão o do arquivo, senão a regra (com rastro)
                 ...(await meioPelaRegra(tx, supplierId, override?.meio !== undefined ? override.meio : row.meio)),
                 supplierId,
@@ -378,10 +388,10 @@ export async function POST(request: NextRequest, { params }: Params) {
             data: { userDecision: 'IMPORTED' },
           })
         }
-        // skippedDuplicateRowIds → marca como NEEDS_REVIEW (precisa atenção)
-        if (skippedDuplicateRowIds.length > 0) {
+        // skippedDuplicateRowIds (e as sem categoria, R177) → marca como NEEDS_REVIEW (precisa atenção)
+        if (skippedDuplicateRowIds.length + skippedSemCategoriaRowIds.length > 0) {
           await tx.stagedPayableRow.updateMany({
-            where: { id: { in: skippedDuplicateRowIds } },
+            where: { id: { in: [...skippedDuplicateRowIds, ...skippedSemCategoriaRowIds] } },
             data: { userDecision: 'NEEDS_REVIEW' },
           })
         }
@@ -397,6 +407,7 @@ export async function POST(request: NextRequest, { params }: Params) {
         // NEEDS_REVIEW + NO_FAVORECIDO já vêm com userDecision correto
 
         return {
+          skippedSemCategoriaRowIds,
           createdTransactions,
           createdSuppliers,
           createdEmployees,
@@ -440,8 +451,9 @@ export async function POST(request: NextRequest, { params }: Params) {
       },
       orderBy: { rowIndex: 'asc' },
     })
+    const semCategoria = new Set(result.skippedSemCategoriaRowIds)
     const skippedRows = skippedRowsRaw.map((r) => {
-      const motivo = detectSkipMotivo(r)
+      const motivo = semCategoria.has(r.id) ? 'SEM_CATEGORIA' as const : detectSkipMotivo(r)
       return {
         rowId: r.id,
         rowIndex: r.rowIndex,
@@ -451,7 +463,7 @@ export async function POST(request: NextRequest, { params }: Params) {
         vencimento: r.vencimento ? r.vencimento.toISOString() : null,
         descricao: r.rawDescricao ?? null,
         motivo,
-        motivoHumano: humanizarMotivoSkip({
+        motivoHumano: motivo === 'SEM_CATEGORIA' ? fraseDaCategoriaObrigatoria(r.rawDescricao ?? r.rawFavorecido) : humanizarMotivoSkip({
           motivo,
           favorecidoConfidence: r.favorecidoConfidence,
           rawFavorecido: r.rawFavorecido,

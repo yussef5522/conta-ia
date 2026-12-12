@@ -29,6 +29,7 @@ import type { AtoDaHistoria } from '@/lib/contas-pagar/historia'
 import type { PayableRow } from '@/components/contas-pagar/PayableTable'
 import type { Meio } from '@/lib/contas-pagar/meio'
 import { MeioNaLinha, ChipDoMeio } from './MeioDaConta'
+import { CategoryCombobox } from '@/components/transacoes/category-combobox'
 
 const brl = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
@@ -69,7 +70,7 @@ export interface ListaDaLeiProps extends GestosDaLinha {
   pagasMeta: { mes: string; triade: TriadeDasPagas }
   /** ⭐ R152 — o número do grupo ANTES da lista chegar é o do cartão (nunca '…') */
   totaisIniciais?: Partial<Record<Grupo, { n: number; v: number }>>
-  categorias: Array<{ id: string; name: string; type?: string }>
+  categorias: Array<{ id: string; name: string; type?: string | null; dreGroup?: string | null; color?: string | null }>
   contas: Array<{ id: string; name: string }>
   /** ⭐ R95 — "selecionar todas do filtro" (era o checkbox do cabeçalho da tabela velha) */
   selecaoDoFiltro: { estado: 'NENHUMA' | 'PARCIAL' | 'TODAS' | 'CARREGANDO'; marcarTodas: () => void; limpar: () => void }
@@ -300,14 +301,14 @@ export function LinhaDaLeiView(p: ListaDaLeiProps & { row: PayableRow }) {
   const l = useMemo(() => linhaDaLei(r as unknown as LinhaFonte), [r])
   const aberta = p.abrirLinha === r.id
   const [painel, setPainel] = useState<'categoria' | 'declarar' | null>(null)
-  const [busca, setBusca] = useState('')
   const [salvando, setSalvando] = useState(false)
   const marcada = !!p.selection[r.id]
   const paga = l.estado === 'PAGA'
   const letra = LETRA_DO_GRUPO[l.estado]
   const corDoValor = `var(--cap-valor-${letra})`
   const alternar = () => { const n = { ...p.selection }; if (marcada) delete n[r.id]; else n[r.id] = true; p.onSelection(n) }
-  const cats = p.categorias.filter((c) => (!c.type || c.type === 'EXPENSE') && c.name.toLowerCase().includes(busca.toLowerCase())).slice(0, 12)
+  // ⭐ R176 — o catálogo de despesa INTEIRO (a busca, os grupos e o rodapé são do Escolhedor)
+  const cats = p.categorias.filter((c) => !c.type || c.type === 'EXPENSE')
   async function escolherCategoria(id: string) { setSalvando(true); try { await p.onCategoria(r, id); setPainel(null) } finally { setSalvando(false) } }
   async function declarar(id: string) { setSalvando(true); try { await p.onDeclarar(r, id); setPainel(null) } finally { setSalvando(false) } }
 
@@ -403,11 +404,11 @@ export function LinhaDaLeiView(p: ListaDaLeiProps & { row: PayableRow }) {
       </div>
 
       {/* dar nome / declarar — inline, logo abaixo da linha */}
+      {/* ⭐⭐ R176 ① — "dar nome" (a rede do legado na lista) abre o ESCOLHEDOR, ancorado aqui; ⛔ a lista de botões recriada morreu */}
       {painel === 'categoria' && (
-        <div className="mx-1 mb-2 flex flex-wrap gap-2 rounded-[14px] border bg-white p-[10px]" style={{ borderColor: PELE_CONTAS.line, boxShadow: PELE_CONTAS.sh }} data-menu-dar-nome={r.id}>
-          <input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="buscar categoria…" className="rounded-full px-[13px] py-[7px] text-[12.5px] outline-none" style={{ background: PELE_CONTAS.indbg }} />
-          {cats.map((c) => <button key={c.id} type="button" disabled={salvando} onClick={() => void escolherCategoria(c.id)} className="rounded-full px-[13px] py-[7px] text-[12.5px] font-bold" style={{ background: LINHA.mesa }} data-opcao-categoria={c.id}>{c.name}</button>)}
-          <span className="py-[7px] text-[12px] font-bold tabular-nums" style={{ color: 'var(--cap-ink3)' }} data-contagem-categorias>{cats.length} de {p.categorias.filter((c) => !c.type || c.type === 'EXPENSE').length} categorias</span>
+        <div className="mx-1 mb-2 flex flex-wrap items-center gap-2 rounded-[14px] border bg-white p-[10px]" style={{ borderColor: PELE_CONTAS.line, boxShadow: PELE_CONTAS.sh }} data-menu-dar-nome={r.id}>
+          <div className="min-w-[240px] flex-1"><CategoryCombobox value={r.category?.id ?? null} categorias={cats} allowClear={false} disabled={salvando} gatilho="busca"
+            placeholder="buscar categoria…" ariaLabel="categoria da conta" dataTestId="dar-nome-categoria" onChange={(id) => { if (id) void escolherCategoria(id) }} /></div>
         </div>
       )}
       {painel === 'declarar' && (

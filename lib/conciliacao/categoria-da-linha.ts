@@ -1,43 +1,28 @@
 /**
- * ⭐⭐⭐ R173 — A CATEGORIA MORA NA MESA (11/12/2026, lei `docs/mesa-emenda-referencia-v3.html`).
+ * ⭐⭐⭐ R173 — A CATEGORIA MORA NA MESA (11/12/2026, lei `docs/mesa-emenda-referencia-v4.html`).
  *
- * ① O cartão esquerdo mostra a categoria DA LINHA: chip verde quando tem; sem ela, chip âmbar
- *    "sem categoria" + o palpite da REGRA DO FORNECEDOR (R157/R159) + o combobox de 1 clique.
- *    ⛔ Antes o DTO já trazia `categoryId` e só o desfazer o lia — a linha chegava muda.
+ * ① (REVOGADO pelo R177 ⑤ — v4) o chip TEM/SUGERE/SEM no cartão esquerdo virou o SELO-REFLEXO (abaixo).
  * ④ O SENTINELA: "conciliadas sem categoria · N" — SÓ linha real do banco. Os gestos legítimos
  *    (transferência · parcela de empréstimo · fatura · aporte · ignorar) ficam FORA, declarados.
  *
- * ⚠️ A regra SUGERE, nunca grava sozinha ("heurística sugere, nunca decide em silêncio"): o
- * "aplicar" é o gesto CATEGORIA de sempre, pela porta única do resolver (rastro incluso).
  */
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { WHERE_ORIGEM_DO_EXTRATO } from './origem-do-extrato'
 
-export type CategoriaDaLinha =
-  | { estado: 'TEM'; categoryId: string; nome: string }
-  | { estado: 'SUGERE'; categoryId: string; nome: string; fonte: 'REGRA_DO_FORNECEDOR' }
-  | { estado: 'SEM' }
-
 /**
- * ⭐ R173 ① — o chip, puro. O fornecedor da linha vem dela (quando o import o reconheceu) ou da
- * conta do palpite de casar; a regra viva DESTE fornecedor é a sugestão. Sem fornecedor ou sem
- * regra: só "sem categoria" (nunca inventa).
+ * ⭐⭐⭐ R177 ⑤ (12/12, lei `docs/mesa-emenda-referencia-v4.html`, pente do dono 01:34) — O SELO-REFLEXO.
+ * "No cartão esquerdo a categoria é um REFLEXO PEQUENO E MUDO — nunca um bloco, nunca texto, nunca controle."
+ * Aparece SÓ quando o sistema JÁ SABE o par (o MESMO gatilho do palpite "casar com conta" com candidato) e mostra a
+ * categoria DA CONTA casada (que nasce obrigatória na origem — R177 ①). Sem par: NADA (nem "sem categoria").
+ * ⛔ REVOGA o chip TEM/SUGERE/SEM do R173 ① (o âmbar "sem categoria · escolher" + o "aplicar" da regra + o combobox):
+ * a categoria chega PELA RESPOSTA — casar herda da conta · despesa direta escolhe no gesto. A sugestão da regra do
+ * fornecedor ganhou casa melhor: a ✨ SUGESTÃO do Escolhedor (fonte "da regra do fornecedor", no criar conta).
  */
-export function categoriaDaLinha(e: {
-  categoryId: string | null
-  supplierDaLinha: string | null
-  supplierDoPalpite: string | null
-  /** supplierId → categoryId da regra viva */
-  regras: ReadonlyMap<string, string>
-  nomeDaCategoria: ReadonlyMap<string, string>
-}): CategoriaDaLinha {
-  if (e.categoryId) return { estado: 'TEM', categoryId: e.categoryId, nome: e.nomeDaCategoria.get(e.categoryId) ?? 'categoria' }
-  for (const s of [e.supplierDaLinha, e.supplierDoPalpite]) {
-    const cat = s ? e.regras.get(s) : undefined
-    const nome = cat ? e.nomeDaCategoria.get(cat) : undefined
-    if (cat && nome) return { estado: 'SUGERE', categoryId: cat, nome, fonte: 'REGRA_DO_FORNECEDOR' }
-  }
-  return { estado: 'SEM' }
+export type SeloReflexo = { nome: string; categoryId: string | null; dreGroup: string | null }
+
+export function seloReflexo(e: { casar: boolean; categoria: string | null; categoryId: string | null; dreGroup: string | null }): SeloReflexo | null {
+  if (!e.casar || !e.categoria) return null
+  return { nome: e.categoria, categoryId: e.categoryId, dreGroup: e.dreGroup }
 }
 
 /** ⭐ R173 ④ — os gestos que resolvem a linha SEM categoria, por natureza (o ⓘ do sentinela lê daqui) */

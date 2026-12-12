@@ -1,5 +1,5 @@
 /**
- * ⭐⭐⭐ R174 — A MESA NÃO FOGE DE BAIXO DOS DEDOS (11/12/2026, lei `docs/mesa-emenda-referencia-v3.html`).
+ * ⭐⭐⭐ R174 — A MESA NÃO FOGE DE BAIXO DOS DEDOS (11/12/2026, lei `docs/mesa-emenda-referencia-v4.html`).
  * Provas 2–5 do sprint. ⚠️ A suíte roda em `node` (sem DOM): o comportamento mora em funções PURAS que o
  * componente USA (ordem, esteira, teclado do combobox) e o render é estático; os guards de USO leem a fonte
  * SEM comentário. O salto de scroll de verdade só se mede no navegador — o guard prova que NENHUM gesto rola
@@ -47,11 +47,14 @@ describe('⭐ prova 2 — R174 ① o COMBOBOX que busca (o do criar-conta, reusa
     expect(teclaDoCombobox({ key: 'Enter', focusIdx: 1, linearIds: ids, podeCriar: false })).toEqual({ tipo: 'ESCOLHER', id: 'd2' })
     expect(teclaDoCombobox({ key: 'Enter', focusIdx: 0, linearIds: ['__SUG__e1'], podeCriar: false })).toEqual({ tipo: 'ESCOLHER', id: 'e1' })
     expect(teclaDoCombobox({ key: 'Escape', focusIdx: 0, linearIds: ids, podeCriar: false })).toEqual({ tipo: 'FECHAR' })
-    expect(ler('components/transacoes/category-combobox.tsx')).toContain('const g = teclaDoCombobox({ key: e.key, focusIdx, linearIds,')
+    // ⭐ R176 (lei v4) — o combobox virou o ESCOLHEDOR (o `CategoryCombobox` é apelido dele): a MESMA função pura manda no teclado
+    expect(ler('components/categoria/escolhedor.tsx')).toContain('const g = teclaDoCombobox({ key: e.key, focusIdx: Math.max(0, i), linearIds: ids,')
+    expect(ler('components/transacoes/category-combobox.tsx')).toContain('export { Escolhedor as CategoryCombobox')
   })
   it('o contador "N de M" e os atalhos, como na lei', () => {
     expect(contadorDoCombobox(2, 46)).toBe('2 de 46 · ↑↓ navega · ↵ escolhe · esc fecha')
-    expect(ler('components/transacoes/category-combobox.tsx')).toContain('{contadorDoCombobox(filtered.length, categorias.length)}')
+    // ⭐ R176 ③ — o rodapé do Escolhedor: N = o que a busca deixou no CATÁLOGO (os atalhos do topo não contam)
+    expect(ler('components/categoria/escolhedor.tsx')).toContain('{contadorDoCombobox(achadasNoCatalogo(secoes), total)}')
   })
   it('o gatilho é um combobox de verdade (role + marca)', () => {
     const h = renderToStaticMarkup(<CategoryCombobox value={null} categorias={CATS} onChange={() => {}} dataTestId="combobox-categoria" placeholder="escolher…" />)
@@ -63,11 +66,13 @@ describe('⭐ prova 2 — R174 ① o COMBOBOX que busca (o do criar-conta, reusa
       expect(src, n).not.toContain('<select')
       expect(src, n).toContain('<CategoryCombobox')
     }
-    const l: LinhaDaCaixaDTO = { id: 'L1', tipo: 'DEBIT', valor: 79.62, data: '2026-12-11', descricao: 'Pagamento Boleto', conta: 'BANRISUL', sentido: 'SAIDA', estacao: 'CAIXA', palpite: null, categoriaDaConta: null, caso: null, categoriaDaLinha: { estado: 'SEM' } }
+    const l: LinhaDaCaixaDTO = { id: 'L1', tipo: 'DEBIT', valor: 79.62, data: '2026-12-11', descricao: 'Pagamento Boleto', conta: 'BANRISUL', sentido: 'SAIDA', estacao: 'CAIXA', palpite: null, categoriaDaConta: null, caso: null }
     const apoio: ApoioDaMesa = { empresaId: 'e', categorias: CATS.map((c) => ({ ...c, type: 'EXPENSE' })), frequentes: { EXPENSE: ['e1'], INCOME: [] }, abertas: [], cartoes: [], contratos: [], investimentos: [], linhasPorId: new Map([[l.id, l]]), quase: {} }
     const h = renderToStaticMarkup(<LinhaDaMesa l={l} apoio={apoio} par={null} desconhecido={false} ativa={false} ocupado={false} erro={null} pedeCategoria={false} onExecutar={() => {}} onFocar={() => {}} trocaPedida={null} />)
     expect(h).not.toContain('<select')
-    expect(h).toContain('data-testid="combobox-categoria"')
+    // ⭐ R177 ② (lei v4) — a linha PENDENTE não pede categoria: o editor do cartão esquerdo MORREU (R173 ① revogado);
+    // o Escolhedor da mesa vive no gesto DESPESA DIRETA (e no raro "outro…" da diferença)
+    expect(h).not.toContain('data-testid="combobox-categoria"')
     expect(h).toContain('data-ok-botao') // ④ o OK mora NA LINHA
   })
 })
@@ -126,7 +131,9 @@ describe('⭐⭐ prova 4 — R174 ④⑤ o OK na linha e a ESTEIRA', () => {
 })
 
 describe('⭐ prova 5 — o rastro continua em tudo (a categoria pelo gesto CATEGORIA, a porta única da v1)', () => {
-  it('o combobox do cartão esquerdo grava pelo corpoDoGesto CATEGORIA (resolver = rastro)', () => {
-    expect(LINHA).toContain("onExecutar({ tipo: 'GESTO', corpo: corpoDoGesto(apoio.empresaId, l.id, 'CATEGORIA', {}, { categoryId: c.id }), rotulo: `categoria ${c.name}` }, l, categoriaAnteriorDa(l))")
+  it('a categoria da DESPESA DIRETA grava pelo corpoDoGesto CATEGORIA (resolver = rastro)', () => {
+    // ⭐ R177 ② (lei v4) — o combobox do cartão esquerdo (R173 ①) foi REVOGADO; a categoria chega PELA RESPOSTA:
+    // a despesa direta escolhe no gesto, e ele sai pela porta única de sempre
+    expect(LINHA).toContain("corpo: corpoDoGesto(apoio.empresaId, l.id, (l.sentido === 'ENTRADA' && validas.find((c) => c.id === categoria)?.dreGroup === 'RECEITA_BRUTA') ? 'RECEBIMENTO_VENDA' : 'CATEGORIA', {}, { categoryId: categoria })")
   })
 })

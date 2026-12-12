@@ -109,6 +109,7 @@ import {
   type EditableField,
 } from '@/lib/contas-pagar/use-edit-cell'
 import type { CategoryOption } from '@/components/contas-pagar/cells/CategoryComboboxCell'
+import { CategoryCombobox } from '@/components/transacoes/category-combobox'
 // Sprint 5.0.3.0c (c4) — Aging Dashboard
 import {
   periodFromBucket,
@@ -566,10 +567,12 @@ function ContasAPagarInner() {
       .then((data) => {
         if (data?.categorias) {
           setCategoryOptions(
-            data.categorias.map((c: { id: string; name: string }) => ({
-              id: c.id,
-              name: c.name,
-            })),
+            // ⭐ R176 ④ — o catálogo inteiro (grupo da DRE + cor): o Escolhedor desenha os MESMOS grupos em toda porta
+            data.categorias
+              .filter((c: { isActive?: boolean }) => c.isActive !== false)
+              .map((c: { id: string; name: string; type?: string | null; dreGroup?: string | null; color?: string | null }) => ({
+                id: c.id, name: c.name, type: c.type ?? null, dreGroup: c.dreGroup ?? null, color: c.color ?? null,
+              })),
           )
         }
       })
@@ -1456,7 +1459,7 @@ function ContasAPagarInner() {
               <BannerVarrer total={varrer.total} maior={varrer.linhas.find((l) => l.semCategoria) ?? null} aberto={varrerAberto} onAbrir={() => { setFocoDoVarrer('nome'); setVarrerAberto((v) => !v) }} />
               {varrerAberto && (
                 <PainelVarrer empresaId={empresaId} foco={focoDoVarrer} onFoco={setFocoDoVarrer}
-                  categorias={categoryOptions.map((c) => ({ id: c.id, name: c.name, type: (c as { type?: string }).type }))}
+                  categorias={categoryOptions}
                   onMudou={() => recarregar()} onFechar={() => setVarrerAberto(false)} />
               )}
             </div>
@@ -1515,7 +1518,7 @@ function ContasAPagarInner() {
                 onTotal={guardarTotal}
                 pagasMeta={{ mes, triade }}
                 totaisIniciais={porGrupo}
-                categorias={categoryOptions.map((c) => ({ id: c.id, name: c.name, type: (c as { type?: string }).type }))}
+                categorias={categoryOptions}
                 contas={bankAccounts.map((b) => ({ id: b.id, name: b.name }))}
                 abrirLinha={linhaAberta}
                 onAbrirLinha={setLinhaAberta}
@@ -1543,7 +1546,7 @@ function ContasAPagarInner() {
           {/* ⑦ o mês que se repete + a folha com número (R155) */}
           <RecorrenciaEFolha empresaId={empresaId} onMudou={() => recarregar()} onAbrirFolha={() => setFolhaAberta(!folhaAberta)}
             folha={folhaAberta ? (
-              <FolhaEmLote empresaId={empresaId} categorias={categoryOptions.map((c) => ({ id: c.id, name: c.name, type: (c as { type?: string }).type }))}
+              <FolhaEmLote empresaId={empresaId} categorias={categoryOptions}
                 aberta onAberta={setFolhaAberta} onLancou={() => recarregar()} />
             ) : null} />
 
@@ -1795,12 +1798,16 @@ function ContasAPagarInner() {
           />
           {barraV3 && (
             <div className="fixed bottom-[86px] left-1/2 z-50 flex w-[min(520px,92vw)] -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border bg-background p-3 shadow-lg" data-barra-v3={barraV3}>
-              <select value={escolhaV3} onChange={(e) => setEscolhaV3(e.target.value)} className="h-9 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm" aria-label={barraV3 === 'conta' ? 'conta de saída' : 'categoria'}>
-                <option value="">{barraV3 === 'conta' ? 'saiu de qual conta?' : 'qual categoria?'}</option>
-                {barraV3 === 'conta'
-                  ? bankAccounts.map((b) => <option key={b.id} value={b.id}>{b.name}{b.bankName ? ` · ${b.bankName}` : ''}</option>)
-                  : categoryOptions.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
+              {barraV3 === 'conta' ? (
+                <select value={escolhaV3} onChange={(e) => setEscolhaV3(e.target.value)} className="h-9 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm" aria-label="conta de saída">
+                  <option value="">saiu de qual conta?</option>
+                  {bankAccounts.map((b) => <option key={b.id} value={b.id}>{b.name}{b.bankName ? ` · ${b.bankName}` : ''}</option>)}
+                </select>
+              ) : (
+                // ⭐ R176 ① — categoria em lote: o ESCOLHEDOR (⛔ <select> de categoria)
+                <div className="min-w-0 flex-1"><CategoryCombobox value={escolhaV3 || null} categorias={categoryOptions.filter((c) => !c.type || c.type === 'EXPENSE')} allowClear={false}
+                  gatilho="busca" placeholder="qual categoria?" ariaLabel="categoria" dataTestId="barra-v3-categoria" onChange={(id) => setEscolhaV3(id ?? '')} /></div>
+              )}
               <Button size="sm" disabled={!escolhaV3} onClick={() => void executarBarraV3()} data-testid="barra-v3-confirmar">aplicar em {selectedIds.length}</Button>
               <Button size="sm" variant="ghost" onClick={() => setBarraV3(null)}>×</Button>
             </div>
