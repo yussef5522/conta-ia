@@ -259,3 +259,13 @@ Entra **depois** que o dono validar o cartão PF em prod (importar a fatura + ca
   deixa o nome dele nessas colunas. Próximo passo: medir as colunas `*Nome`/`*PorId` soltas e declarar ANONIMIZA no mapa.
 - **Asaas: token de cartão sem revogação na API** (doc oficial 11/12) — só morre com o customer (DELETE /customers). O 404 de um 2º
   DELETE não é documentado; a porta lê 404 como "já não existia".
+
+## Vendas 2 — o que ficou (12/12/2026)
+- Margem R168: o % conta a venda dos produtos SEM ficha com custo zero (115 produtos nov) → inflado; decidir: excluir a venda deles do % ou estimar.
+- OUTRO nos dias 01–09/11 (XLS sem meio): 165.090,79 no "como entrou" de nov — só o fechamento da Suit dá meio.
+- Print do Suitable × estoque (±309 no sábado 05/12) não atribuído — precisa do relatório do Suitable por dia.
+- Comparativo e Análise de variação ainda somam Despesa cru (irmãos do R169, REGRA 14).
+- `sinal-da-regra.ts`: DESPESAS_OPERACIONAIS / IMPOSTOS ainda com nome de grupo errado.
+- Sweep: `categoryOverrides` do preview de import não passa pela trava.
+- Taxas do contrato: o dono cadastra (sem isso a conferência é no bruto e quase tudo fica âmbar/a menos).
+- Profit: sem extrato de dezembro importado; DRE de nov com despesa 0,00 e 66 itens a classificar.

@@ -7070,3 +7070,38 @@ Caçula) + 19:26 (fita fraca + senha do painel "não valida").
 - REGRA 11: 10 defeitos repostos → 10 vermelhos (o das pills ficou VERDE na 1ª — faltava fixture de membro só-convite; ganhou).
 - Suíte 1154 arquivos · 15.184 verdes · 0 vermelhos (1ª rodada teve 2 vermelhos: o guard ⑥ do teardown — count() global fora da
   raia, curado — e 1 do estoque causado por EU ter rodado uma 2ª suíte em paralelo; rodada sozinha: verde).
+
+## Sprint VENDAS 2 — R166–R170 a venda real manda · conferência ao centavo · sobrou ~ · relatórios que não mentem (11→12/12/2026)
+Lei `docs/vendas-referencia-v2.html` (md5 ef68e97d…, PINOS 15/15, guard `__tests__/vendas/vendas-lei-v2.test.ts`). Commits 122f9dfa (R169) ·
+b10bfa83 (R170 ①②④) · 2848a00f (R166/R167/R168/R170③). Deploy gate 5/5 EXIT=0 build `AQVVhH8dM1yqsL-1qHLsn`. pg_dump pré
+`/var/backups/conta-ia/pre-vendas2-20261211-212828.dump` 19.239.852 B (218). Migration `20261212010000_vendas2_trava_e_taxas` → 219 tabelas.
+- **Dossiê (11/12 20:22):** as "6 duplicatas" (bloco×dia, Caçula PIX) NÃO eram duplicata: dia Stone (sexta) × bloco Sicredi (sex→dom,
+  creditado na segunda), conjuntos de tx DISJUNTOS (0 tx em 2 vendas no banco inteiro). A chave fichada em 08/12 estava incompleta.
+- **R166:** o dia com PDV no estoque é exibido pelo PDV mesmo sem linha PDV gravada (régua de EXIBIÇÃO — nada reprocessado):
+  `partesDoPdv` (porta única gravar/ler), pesos da Suit só nos dias que ELA entregou (`fonteDoMaterializado`; XLS → OUTRO).
+  Prod: nov 522.387,73 (régua velha) → **556.268,27** (PDV 30/30; OUTRO 165.090,79 = dias 01–09/11 do XLS, sem meio) ·
+  dez 194.532,68 → **195.983,59** (PDV 10/10, melhor dia sáb 05/12 30.994,70 sem ~). Σdias = vendido = Σmeios ao centavo (prova).
+  ⚠️ O print do Suitable (195.674,63 · sáb 31.304,62) NÃO se reproduz por 7 réguas testadas (itens/total/produtos/sem entrega/
+  dia 06h × calendário/UTC): o estoque = itens não cancelados de pedidos não abandonados/cancelados, 06h→06h, sem entrega/serviço.
+  Não é entrega (1.044 no sábado) nem complemento (2.817,28). Diferença ±309 em sentidos opostos → suspeita de borda de dia; não atribuída.
+  Ticket/pedidos só dos dias que o PDV fechou: dez 62,02 · 3.160 (o print 64,61 · 3.184 inclui 11/12 parcial + entrega).
+- **R166⑤ trava:** índice único PARCIAL (companyId, origem, dataCompetencia, dataCompetenciaFim, meio, tipo) WHERE origem<>'MANUAL'.
+  O banco de teste agora instala índices parciais das migrations (`instalarIndicesParciaisNoSqlite`) e varre órfãs de `venda_diaria`
+  antes (3.079 empresas de teste de agosto com a duplicata do 26/08 impediam a trava de nascer). Prova Postgres 13/13 com rollback.
+- **R170③ recompute:** `CERCA_DA_VENDA` (EFFECTED, ≠IGNORED, ≠TRANSFER/interna/pendente, sem empréstimo) + par R67 + pedaço C61 fora.
+  Impacto medido ANTES: 0 R$ (os 2 créditos "OPERACAO DE CRED" de 9.221,24 não têm débito par = não são renovação). Recompute do deploy
+  em transação: 370 + 63 linhas, md5 da chave IDÊNTICO antes/depois (`7b1147da…`), 12 registros dos 6 pares presentes.
+- **R167 conferência:** `taxas_do_contrato` (vigência, CHECK 0≤pct<100, rastro audit_log, LGPD DELETE por companyId) + `conferirAoCentavo`:
+  LOTE = linhas do extrato do mesmo meio que se sobrepõem (o dia Stone + o bloco Sicredi = 1 lote). Dinheiro 0 % é fato. Débito×crédito
+  ponderado pelo `lancamento` da Suit; sem separação → bruto com motivo. Prod 09/12: cartão +547,25 âmbar · pix −4.664,18 "extrato sicredi
+  de 10/12 falta" · dinheiro −386,42 "no caixa". Sem taxa cadastrada: nov 54 lotes (0 OK · 9 a menos · 45 âmbar).
+- **R168:** `cmvPorDia` na margem; sobrou ~ nov 372.715,60 (67,0%) · dez 140.962,84 (71,9%). ⚠️ O vendeu inclui os produtos SEM ficha
+  (115 em nov, 1.897 un.) cujo custo não entra → o % está INFLADO pelo custo deles (declarado na tela; pendência).
+- **R169:** Despesa = `computeDreResult` (a função da rota da DRE): nov Caçula **1.568.724,55 → 395.754,55** = DRE ao centavo; a classificar
+  29 itens 42.239,42 (R67 fora). Todos = entradas × saídas. Export usava cópia da régua crua → mesma porta. Profit nov: despesa DRE 0,00
+  (66 itens 82.674,84 a classificar).
+- **R170:** keyword "CREDITO C/GARANTIA → Empréstimos" removido (texto ambíguo não chuta); `sinal-da-regra` RECEITAS_FINANCEIRAS;
+  sweep do CDB nas 3 portas por `conferirVendaEmSweep`; checkout: o Asaas NÃO devolve validade (webhook/GET) → null = "não informada";
+  troca recusa vencido (CARTAO_VENCIDO, antes do Asaas); aviso VENCENDO+VENCIDO; recusa por vencido = DEFINITIVA (para de tentar, avisa).
+- Suíte 1.163 arquivos · 15.251 verdes · 0 vermelhos · TS 0. REGRA 11: R166 5 · cerca/R67/C61/trava 2 cada · lote 1 · taxa 3 · margem 3 ·
+  LGPD 2 (+ R169 4/2 e R170 9 curas nos subagentes). Vitest exclui `.claude/**` (worktree de subagente rodava código velho contra o banco).

@@ -154,6 +154,10 @@ paga pela porta única (`pagarContasEm`, mesma transação); trava = categoria O
 **VENDAS 1 (R142–R146, 08/12)** — lei `docs/vendas-referencia-v1.html`; dona única `VendaDiaria` (PDV por `venda-do-pdv.ts`, leitura `lerDiasDeVenda`,
 meio por `lib/vendas/meio.ts`). Caso e fichados: `sprints-historico.md` (08/12).
 
+**VENDAS 2 (R166–R170, 12/12)** — lei `docs/vendas-referencia-v2.html`. O PDV manda no dia sempre que existir (exibição, nada
+reprocessa; partição só por `partesDoPdv`); trava parcial da chave COMPLETA em `venda_diaria` (MANUAL fora); conferência = `conferirAoCentavo`
+(lote do banco, taxa de `taxas_do_contrato`, nunca inventada); recompute só com `CERCA_DA_VENDA` + R67 + C61; Despesa = `computeDreResult`.
+
 **SUÍTE ESTÁVEL (10/12)** — vermelho = DEFEITO, sempre. ⛔ teste de data usa relógio INJETADO (`vi.setSystemTime`/o `agora` da porta),
 fixo e no PASSADO, nunca o relógio real; runner em `TZ=America/Sao_Paulo`; prova de bomba: `RELOGIO_DA_SUITE=<ISO> npx vitest run`.
 ⛔ TEARDOWN ESCOPADO (guard `__tests__/estabilizar/teardown-escopado.test.ts`): apaga só o que o arquivo criou (ids/prefixo/CNPJ dele),
