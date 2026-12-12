@@ -16,7 +16,9 @@ import { PELE, ACABAMENTO, VIDA, CONCILIADAS, PREVIA } from '@/lib/conciliacao/p
 import { criarFilaSerial, podarSaidas, type FilaSerial } from '@/lib/conciliacao/fila-de-gestos'
 import { CHIPS_DE_DIRECAO, contarDirecoes, naDirecao, type Direcao } from '@/lib/conciliacao/filtro-de-direcao'
 import { VistaDasConciliadas } from './vista-das-conciliadas'
-import { textoDeBusca, fmt, fmtR, turboProximo, tempoRestante, acaoDaTecla, progressoDaCaixa, alvoDaBarra, ordemQueNaoFoge, proximaPendente } from '@/lib/conciliacao/regua-da-mesa'
+import { textoDeBusca, fmt, fmtR, turboProximo, tempoRestante, acaoDaTecla, progressoDaCaixa, alvoDaBarra, ordemQueNaoFoge, proximaPendente,
+  armarFeitas, segurarFeita, soltarFeita, feitasVencidas, proximoVencimento, duracaoDoColapso, desenhoSemAsQueForam, ativaDepoisDoColapso,
+  COLAPSO_DA_FEITA_MS, type RelogioDasFeitas, type MaoNaFeita } from '@/lib/conciliacao/regua-da-mesa'
 import type { CategoriaDoMenu } from '@/lib/conciliacao/categorias-do-gesto'
 import type { ExtrasDaMesa } from '@/lib/conciliacao/mesa-extras'
 import type { FaturaPraQuitar } from '@/lib/credit-card-pj/faturas-pra-quitar'
@@ -55,12 +57,15 @@ async function postar<T = Record<string, unknown>>(url: string, corpo: unknown):
 }
 
 /**
- * ⭐ R174 ⑤ (lei `docs/mesa-emenda-referencia-v2.html`) — os atalhos documentados (o ⓘ da mesa). O J é a esteira;
+ * ⭐ R174 ⑤ (lei `docs/mesa-emenda-referencia-v3.html`) — os atalhos documentados (o ⓘ da mesa). O J é a esteira;
  * ↓ ↑ andam só pelas pendentes.
  */
 export const ATALHOS_DA_MESA: readonly (readonly [string, string])[] = [
   ['↓ ↑', 'navegar (pendentes)'], ['J', 'próxima pendente ↓'], ['⏎', 'OK'], ['1–9', 'trocar resposta'], ['U', 'desfazer'], ['/', 'buscar'], ['L', 'lote'], ['⚡T', 'turbo'],
 ]
+
+/** R175 — a preferência do sistema: menos movimento = a despedida é instantânea */
+const prefereMenosMovimento = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, onVista }: {
   empresaId: string; nomeDoDono: string; abrir?: string | null
@@ -102,11 +107,26 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
   const [separados, setSeparados] = useState<ReadonlySet<string>>(new Set())
   const [feitos, setFeitos] = useState<Feito[]>([])
   /**
-   * ⭐⭐⭐ R174 ② (lei `docs/mesa-emenda-referencia-v2.html`) — A LINHA FEITA FICA NO LUGAR: o retrato dela no
+   * ⭐⭐⭐ R174 ② (lei `docs/mesa-emenda-referencia-v3.html`) — A LINHA FEITA FICA NO LUGAR: o retrato dela no
    * instante do gesto (a recarga já não a traz, ela foi pro arquivo) — pintada verde, com rastro e desfazer ali.
    */
   const [feitasNoLugar, setFeitasNoLugar] = useState<ReadonlyMap<string, LinhaDaCaixaDTO>>(new Map())
-  const marcarFeita = useCallback((ls: LinhaDaCaixaDTO[]) => setFeitasNoLugar((m) => new Map([...m, ...ls.map((l) => [l.id, l] as [string, LinhaDaCaixaDTO])])), [])
+  /**
+   * ⭐⭐⭐ R175 (lei `docs/mesa-emenda-referencia-v3.html`) — A FEITA SAI DE CENA SOZINHA. `relogio` = o prazo de
+   * cada FEITA-COMPLETA (puro, `armarFeitas`…); `saindo` = as que estão colapsando agora; `foram` = as que já se
+   * despediram (somem do DESENHO, mas seguem na ORDEM guardada — o U as devolve no MESMO lugar).
+   * ⚠️ `completa = false` (estado intermediário) NÃO arma o relógio: a linha fica, ainda tem trabalho nela.
+   */
+  const [relogio, setRelogio] = useState<RelogioDasFeitas>(new Map())
+  const [saindo, setSaindo] = useState<ReadonlySet<string>>(new Set())
+  const [foram, setForam] = useState<ReadonlySet<string>>(new Set())
+  const ressuscitar = useRef<string | null>(null)
+  const feitasRef = useRef<ReadonlyMap<string, LinhaDaCaixaDTO>>(new Map())
+  const desenhoRef = useRef<string[]>([])
+  const marcarFeita = useCallback((ls: LinhaDaCaixaDTO[], completa = true) => {
+    setFeitasNoLugar((m) => new Map([...m, ...ls.map((l) => [l.id, l] as [string, LinhaDaCaixaDTO])]))
+    if (completa) setRelogio((m) => armarFeitas(m, ls.map((l) => l.id), Date.now()))
+  }, [])
   /** ⭐ R174 ② — a ordem da tela: só um load novo ou um filtro do DONO reordena (`ordemQueNaoFoge`) */
   const ordemRef = useRef<{ chave: string; ids: string[] } | null>(null)
   /** ⭐ R88 — a retirada que o servidor abriu (PONTE_PJ_PF): o painel do sócio abre NA MESA, igual à tela antiga */
@@ -214,13 +234,16 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
     const ids = ordemQueNaoFoge({ anterior, vivas: fila.map((l) => l.id), feitas: new Set(feitasNoLugar.keys()) })
     ordemRef.current = { chave: chaveDoFiltro, ids }
     const vivas = new Map(fila.map((l) => [l.id, l]))
-    return ids.flatMap((id) => {
+    // ⭐ R175 ① — a que se despediu sai só do DESENHO (a ordem guardada a mantém: nada reordena, o U a devolve no lugar)
+    return desenhoSemAsQueForam(ids, foram).flatMap((id) => {
       const f = feitasNoLugar.get(id)
       if (f) return [{ l: f, feita: true }]
       const v = vivas.get(id)
       return v ? [{ l: v, feita: false }] : []
     })
-  }, [fila, feitasNoLugar, chaveDoFiltro])
+  }, [fila, feitasNoLugar, chaveDoFiltro, foram])
+  feitasRef.current = feitasNoLugar
+  desenhoRef.current = naTela.map((x) => x.l.id)
   // ⭐ R122/R123 — o que o L leva pra PRÉVIA: os prontos (caso PALPITE) + a família (que só entra por aqui, nunca sozinha)
   const prontos = useMemo(() => todas.filter((l) => (l.caso?.tipo === 'PALPITE' || daFamiliaNoLote(l.palpite)) && !parDaLinha.has(l.id)), [todas, parDaLinha])
   const desconhecidos = useMemo(() => new Set(extras?.desconhecidos ?? []), [extras])
@@ -252,6 +275,43 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
     setSaidas((m) => new Map([...m, ...ids.map((id) => [id, t] as [string, number])]))
     if (feita) marcarFeita([feita])
   }, [marcarFeita])
+
+  /**
+   * ⭐⭐⭐ R175 ① — A DESPEDIDA. `irEmbora`: o buraco fecha (a FEITA sai do desenho), a ATIVA continua sendo a
+   * mesma linha (`ativaDepoisDoColapso`) e o contador "conciliadas · N" sobe NESTE instante — nunca antes.
+   * ⚠️ Só vai embora quem AINDA é FEITA (um U no meio do colapso a devolveu).
+   */
+  const irEmbora = useCallback((ids: string[]) => {
+    const saem = new Set(ids.filter((id) => feitasRef.current.has(id)))
+    setSaindo((s) => { const n = new Set(s); for (const id of ids) n.delete(id); return n })
+    if (!saem.size) return
+    const desenho = desenhoRef.current
+    setAtiva((a) => ativaDepoisDoColapso(desenho, a, saem))
+    setForam((f) => new Set([...f, ...saem]))
+    void contarConciliadas()
+  }, [contarConciliadas])
+  /** `despedir`: o relógio delas para e o colapso suave começa (reduced-motion = instantâneo) */
+  const despedir = useCallback((ids: string[]) => {
+    if (!ids.length) return
+    setRelogio((m) => { const n = new Map(m); for (const id of ids) n.delete(id); return n })
+    const ms = duracaoDoColapso(prefereMenosMovimento())
+    if (ms === 0) { irEmbora(ids); return }
+    setSaindo((s) => new Set([...s, ...ids]))
+    setTimeout(() => irEmbora(ids), ms)
+  }, [irEmbora])
+  /** R175 ② — mouse em cima OU foco do teclado SEGURA a feita; saiu, o prazo retoma do que restava */
+  const segurar = useCallback((id: string, mao: MaoNaFeita) => setRelogio((m) => segurarFeita(m, id, mao, Date.now())), [])
+  const largar = useCallback((id: string, mao: MaoNaFeita) => setRelogio((m) => soltarFeita(m, id, mao, Date.now())), [])
+  // ⭐ R175 ① — UM timer pra mesa inteira: o próximo vencimento do relógio (as seguradas não correm)
+  useEffect(() => {
+    const ms = proximoVencimento(relogio, Date.now())
+    if (ms == null) return
+    const t = setTimeout(() => {
+      const v = feitasVencidas(relogio, Date.now())
+      if (v.length) despedir(v); else setRelogio((m) => new Map(m))
+    }, ms + 16)
+    return () => clearTimeout(t)
+  }, [relogio, despedir])
 
   // ── O GESTO ──
   const executarAgora = useCallback(async (e: Execucao, l: LinhaDaCaixaDTO, categoriaAnterior: string | null) => {
@@ -341,13 +401,20 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
       setFeitasNaSessao((n) => Math.max(0, n - 1))
       // ⭐ R128 ④ — a linha desfeita VOLTA: sai do registro de saídas antes da recarga
       setSaidas((m) => { const n = new Map(m); n.delete(f.linhaId); if (f.desfazer?.tipo === 'PAR') for (const id of f.desfazer.groupId.replace(/^tx_/, '').split('_')) n.delete(id); return n })
-      // ⭐ R174 ② — a linha desfeita volta a ser PENDENTE no MESMO lugar (a ordem não mexe)
-      setFeitasNoLugar((m) => { const n = new Map(m); n.delete(f.linhaId); return n })
       await carregar()
+      // ⭐ R174 ② / R175 ④ — SÓ AGORA (a linha já voltou viva da recarga) ela deixa de ser FEITA: volta PENDENTE no
+      // MESMO lugar (mesmo a que já tinha se despedido — a ordem guardada a manteve), ABERTA (a ativa), e o
+      // contador das conciliadas desce. ⚠️ Antes da recarga ela cairia fora da ordem e voltaria no FIM.
+      setRelogio((m) => { const n = new Map(m); n.delete(f.linhaId); return n })
+      setSaindo((s) => { const n = new Set(s); n.delete(f.linhaId); return n })
+      setForam((s) => { const n = new Set(s); n.delete(f.linhaId); return n })
+      setFeitasNoLugar((m) => { const n = new Map(m); n.delete(f.linhaId); return n })
+      ressuscitar.current = f.linhaId
+      void contarConciliadas()
     } catch (err) {
       setErros((x) => ({ ...x, [f.linhaId]: err instanceof Error ? err.message : 'Não consegui desfazer.' }))
     } finally { soltar(f.linhaId) }
-  }, [empresaId, carregar, ocupar, soltar])
+  }, [empresaId, carregar, ocupar, soltar, contarConciliadas])
   const desfazerUltimo = useCallback(() => desfazerFeito(feitos.find((x) => x.desfazer)), [feitos, desfazerFeito])
 
   /** ⭐ 3.5 — cada tipo pela SUA porta: transferência pelo unpair, o resto pela mesa com o `esperado` */
@@ -410,12 +477,14 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
   const linhaAtual = modo === 'turbo' ? fila[turboI] : (naTela[ativa] && !naTela[ativa].feita ? naTela[ativa].l : undefined)
   /** ⭐⭐ R174 ⑤ — a esteira: a próxima PENDENTE abaixo (em ciclo) — o J, o "próxima ↓" da linha FEITA */
   const irParaProxima = useCallback((de: number) => {
+    // ⭐ R175 ③ — pular pra próxima despede as FEITAS na hora: a esteira fica limpa atrás de ti
+    despedir([...relogio.keys()])
     const k = proximaPendente(naTela, de, 1, true)
     if (k < 0) return
     setAtiva(k)
     // ⚠️ é o DONO pedindo pra ir até ela — o único rolar da mesa, e só até ela aparecer ('nearest')
     requestAnimationFrame(() => document.querySelector(`[data-linha-mesa="${naTela[k].l.id}"]`)?.scrollIntoView({ block: 'nearest' }))
-  }, [naTela])
+  }, [naTela, relogio, despedir])
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
       if (vista) return // ⭐ R114 — na vista, o teclado é dela (Esc volta pra mesa)
@@ -457,6 +526,13 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
   }, [vista, modo, fila, naTela, ativa, irParaProxima, linhaAtual, desfazerUltimo, abrirPrevia, previa, parDaLinha, desconhecidos])
 
   useEffect(() => { if (turboI >= fila.length) setTurboI(Math.max(0, fila.length - 1)) }, [fila.length, turboI])
+  // ⭐ R175 ④ — a desfeita pelo U REAPARECE no mesmo lugar, ABERTA (vira a ativa)
+  useEffect(() => {
+    const id = ressuscitar.current
+    if (!id) return
+    const i = naTela.findIndex((x) => x.l.id === id && !x.feita)
+    if (i >= 0) { ressuscitar.current = null; setAtiva(i) }
+  }, [naTela])
   useEffect(() => {
     if (!abrir || !naTela.length) return
     const i = naTela.findIndex((x) => x.l.id === abrir)
@@ -506,7 +582,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
           <div className="ml-auto whitespace-nowrap font-extrabold tabular-nums" style={{ fontSize: VIDA.px.dinheiro }}>R$ {fmt(Math.abs(ponte.linha.valor))}</div></div>
         <SocioNaMesa empresaId={empresaId} linhaId={ponte.linha.id} tipoInicial={ponte.tipo}
           onConfirmado={(rotulo) => { setFeitos((f) => [{ linhaId: ponte.linha.id, rotulo, quem: nomeDoDono, hora: hora(), desfazer: null, aprendeu: null, consequencia: null }, ...f].slice(0, 20)); marcarFeita([ponte.linha]); setPonte(null); void carregar() }}
-          onPular={() => { setFeitos((f) => [{ linhaId: ponte.linha.id, rotulo: 'retirada gravada · ponte pendente em Retiradas', quem: nomeDoDono, hora: hora(), desfazer: null, aprendeu: null, consequencia: ponte.ondeReabrir }, ...f].slice(0, 20)); marcarFeita([ponte.linha]); setPonte(null) }} />
+          onPular={() => { setFeitos((f) => [{ linhaId: ponte.linha.id, rotulo: 'retirada gravada · ponte pendente em Retiradas', quem: nomeDoDono, hora: hora(), desfazer: null, aprendeu: null, consequencia: ponte.ondeReabrir }, ...f].slice(0, 20)); marcarFeita([ponte.linha], false); setPonte(null) }} />
       </div>
     </div>
   )
@@ -518,7 +594,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
   }
 
   /**
-   * ⭐⭐⭐ R174 ②④⑤ (lei `docs/mesa-emenda-referencia-v2.html`) — A LINHA FEITA, NO LUGAR DELA.
+   * ⭐⭐⭐ R174 ②④⑤ (lei `docs/mesa-emenda-referencia-v3.html`) — A LINHA FEITA, NO LUGAR DELA.
    * ⛔ A faixa "FEITA ✓" do TOPO morreu: o dono trabalhava embaixo e a resposta aparecia lá em cima. Tudo o
    * que ela dizia mora AQUI agora — o que foi feito, por quem, rastro ✓, a consequência, o "⚙ aprendi"
    * (parecidas · revisar · agora não), o APRENDER da família, o desfazer DESTA linha e a próxima ↓ (J).
@@ -529,8 +605,17 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
     const fam = f?.familia && !previa ? f.familia : null
     const c = fam ? contagemDaFamilia(todas.map((x) => ({ conta: x.conta, sentido: x.sentido, descricao: x.descricao, pagador: x.contraparte, propriaEmpresa: x.palpite?.alvo.propriaEmpresa === true })), fam) : null
     const doFeito = (mudar: Partial<Feito>) => setFeitos((xs) => xs.map((x) => (x === f ? { ...x, ...mudar } : x)))
+    const sai = saindo.has(l.id)
     return (
-      <div key={l.id} className="grid grid-cols-1 items-stretch gap-[14px] min-[1100px]:grid-cols-[1fr_92px_1fr]" data-linha-mesa={l.id} data-feita-no-lugar
+      // ⭐⭐ R175 — a despedida: altura → 0 (grid 1fr→0fr) + opacity/transform (R158), as de baixo sobem JUNTAS;
+      // o `margin` negativo come o gap da lista no mesmo passo (nada pula no fim). Mouse/foco seguram o prazo.
+      <div key={l.id} data-despedida={l.id} data-saindo={sai ? 'true' : undefined} className="motion-reduce:transition-none"
+        onMouseEnter={() => segurar(l.id, 'mouse')} onMouseLeave={() => largar(l.id, 'mouse')}
+        onFocus={() => segurar(l.id, 'foco')} onBlur={(ev) => { if (!ev.currentTarget.contains(ev.relatedTarget as Node | null)) largar(l.id, 'foco') }}
+        style={{ display: 'grid', gridTemplateRows: sai ? '0fr' : '1fr', opacity: sai ? 0 : 1, transform: sai ? 'scale(.98)' : 'none', marginBottom: sai ? -12 : 0,
+          transition: `grid-template-rows ${COLAPSO_DA_FEITA_MS}ms ease, opacity ${COLAPSO_DA_FEITA_MS}ms ease, transform ${COLAPSO_DA_FEITA_MS}ms ease, margin-bottom ${COLAPSO_DA_FEITA_MS}ms ease` }}>
+      <div style={{ minHeight: 0, overflow: sai ? 'hidden' : undefined }}>
+      <div className="grid grid-cols-1 items-stretch gap-[14px] min-[1100px]:grid-cols-[1fr_92px_1fr]" data-linha-mesa={l.id} data-feita-no-lugar
         onClick={() => setAtiva(i)} style={modo === 'mesa' && i === ativa ? { outline: `2px solid ${PELE.ok}`, outlineOffset: 4, borderRadius: 18 } : undefined}>
         <LadoDoBanco l={l} />
         <div className="hidden min-[1100px]:block" />
@@ -574,6 +659,8 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
             <button type="button" onClick={(e) => { e.stopPropagation(); irParaProxima(i) }} className="ml-auto rounded-[10px] px-3 py-[5px]" style={{ background: PELE.ok, color: ACABAMENTO.okGoTinta }} data-proxima>próxima pendente ↓ · J</button>
           </div>
         </div>
+      </div>
+      </div>
       </div>
     )
   }
@@ -758,7 +845,7 @@ function PainelDeRegras({ empresaId, regras, categorias, onMudou }: { empresaId:
             <code className="text-[11.5px]" style={{ color: PELE.tinta }}>{r.rotulo ?? (r.tipoMatch === 'CONTA_DESCRICAO' ? r.padrao.split('|')[1] ?? r.padrao : r.padrao)}</code>
             <span className="text-[10.5px]" style={{ color: PELE.tinta3 }} data-regra-tipo={r.tipoMatch}>{r.tipoMatch === TIPO_FAMILIA ? `${ETIQUETA_DA_FAMILIA} · pegou ${r.vezes} pelo lote` : `${r.tipoMatch.toLowerCase()} · ${r.vezes}×`}</span>
             <span>→ {editando === r.id ? (
-              // ⭐ R174 ① (lei `docs/mesa-emenda-referencia-v2.html`) — o combobox com busca, nunca o nativo
+              // ⭐ R174 ① (lei `docs/mesa-emenda-referencia-v3.html`) — o combobox com busca, nunca o nativo
               <CategoryCombobox value={r.categoryId ?? null} categorias={categorias.filter((c) => c.isActive !== false)} allowClear={false} dataTestId="combobox-categoria"
                 className="h-6 rounded border-solid" onChange={(id) => { if (id) void trocarCategoria(r.id, id) }} />
             ) : <b style={{ color: ACABAMENTO.branco }}>{r.categoria ?? '(sem categoria)'}</b>}</span>

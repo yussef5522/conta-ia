@@ -53,7 +53,7 @@ export function ChipsDaPilula({ conta, validas, frequentesDoTipo, onEscolher, oc
           <button key={cat.id} type="button" disabled={ocupado} onClick={() => onEscolher(cat.id)} className="rounded-full font-extrabold disabled:opacity-60"
             style={chip(i === 0)} data-chip-categoria={cat.id}>{rotulo}</button>
         ))}
-        {/* ⭐ R174 ① (lei `docs/mesa-emenda-referencia-v2.html`) — "buscar categoria…" é o COMBOBOX com busca (o do criar-conta) */}
+        {/* ⭐ R174 ① (lei `docs/mesa-emenda-referencia-v3.html`) — "buscar categoria…" é o COMBOBOX com busca (o do criar-conta) */}
         <CategoryCombobox value={null} categorias={validas.filter((c) => c.id !== conta.categoriaId)} allowClear={false} disabled={ocupado}
           placeholder={TEXTO_BUSCAR_CATEGORIA} dataTestId="combobox-categoria" className="rounded-full border-solid font-extrabold"
           onChange={(id) => { if (id) onEscolher(id) }} />

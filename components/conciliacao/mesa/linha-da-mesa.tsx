@@ -472,7 +472,7 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
           </button>
         ))}
       </div>
-      {/* ⭐ R174 ① (lei `docs/mesa-emenda-referencia-v2.html`) — a busca é o COMBOBOX do criar-conta (digita e filtra; ↑↓ ↵ esc) */}
+      {/* ⭐ R174 ① (lei `docs/mesa-emenda-referencia-v3.html`) — a busca é o COMBOBOX do criar-conta (digita e filtra; ↑↓ ↵ esc) */}
       <div className="mt-2">
         <CategoryCombobox value={categoria} categorias={validas} suggestedCategoryId={chips[0]?.c.id ?? null} allowClear={false}
           placeholder="buscar categoria…" dataTestId="combobox-categoria" className="h-8 w-full max-w-none justify-between rounded-[10px] border-solid"

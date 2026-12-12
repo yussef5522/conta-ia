@@ -338,7 +338,7 @@ export function reconhecerFornecedor(
 }
 
 /**
- * ⭐⭐ R171 ④ (11/12, `docs/mesa-emenda-referencia-v2.html`) — O PALPITE FALA O SINAL.
+ * ⭐⭐ R171 ④ (11/12, `docs/mesa-emenda-referencia-v3.html`) — O PALPITE FALA O SINAL.
  * ⛔ Antes: `valor com R$ X de diferença` com `Math.abs` — juros e desconto liam igual, e 4 das 6
  * diferenças pequenas de prod eram DESCONTO. Agora a frase diz pra que lado o dinheiro foi e o nome
  * provável: "pagou R$ 0,02 A MAIS · juros/multa?" × "pagou R$ 11,64 A MENOS · desconto?".

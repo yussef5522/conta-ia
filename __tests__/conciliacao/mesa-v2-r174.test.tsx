@@ -1,5 +1,5 @@
 /**
- * ⭐⭐⭐ R174 — A MESA NÃO FOGE DE BAIXO DOS DEDOS (11/12/2026, lei `docs/mesa-emenda-referencia-v2.html`).
+ * ⭐⭐⭐ R174 — A MESA NÃO FOGE DE BAIXO DOS DEDOS (11/12/2026, lei `docs/mesa-emenda-referencia-v3.html`).
  * Provas 2–5 do sprint. ⚠️ A suíte roda em `node` (sem DOM): o comportamento mora em funções PURAS que o
  * componente USA (ordem, esteira, teclado do combobox) e o render é estático; os guards de USO leem a fonte
  * SEM comentário. O salto de scroll de verdade só se mede no navegador — o guard prova que NENHUM gesto rola

@@ -1,6 +1,6 @@
 /**
- * ⭐⭐⭐ A LEI DA EMENDA DA MESA v2 (R171–R174, 11/12/2026) — o guard ABRE `docs/mesa-emenda-referencia-v2.html`.
- * Prova 1 dos sprints: o título exato e os 14 pinos EXECUTAM verdes; as réguas puras da emenda (sinal do palpite,
+ * ⭐⭐⭐ A LEI DA EMENDA DA MESA v3 (R171–R175, 11–12/12/2026) — o guard ABRE `docs/mesa-emenda-referencia-v3.html`.
+ * Prova 1 dos sprints: o título exato e os 15 pinos EXECUTAM verdes; as réguas puras da emenda (sinal do palpite,
  * selo inteiro, porta ao centavo, régua única da soma) rodam; e os órgãos novos estão na tela.
  * (O comportamento de gravação mora nos testes de integração `lib/conciliacao/__tests__/mesa-emenda-*.integration.test.ts`.)
  */
@@ -17,17 +17,17 @@ import { destinoDaDiferenca } from '@/lib/conciliacao/diferenca-financeira'
 const R = (p: string) => join(process.cwd(), p)
 /** o Intl põe NBSP depois do "R$" — a comparação é do texto, não do espaço */
 const sp = (t: string | undefined) => (t ?? '').replace(/\u00a0/g, ' ')
-const LEI = readFileSync(R('docs/mesa-emenda-referencia-v2.html'), 'utf8')
+const LEI = readFileSync(R('docs/mesa-emenda-referencia-v3.html'), 'utf8')
 const LINHA = semComentarios(readFileSync(R('components/conciliacao/mesa/linha-da-mesa.tsx'), 'utf8'))
 const MESA = semComentarios(readFileSync(R('components/conciliacao/mesa/mesa-de-dois-livros.tsx'), 'utf8'))
 
-describe('a emenda v2 é a lei (PASSO 0-A) — v1 (R171–R173) + R174, a v1 mora no git', () => {
-  it('título exato e os 14 pinos executam verdes', () => {
-    expect(LEI).toContain('<title>MESA DE CONCILIAÇÃO (juros e categoria) — emenda v2 APROVADA</title>')
+describe('a emenda v3 é a lei (PASSO 0-A) — v1 (R171–R173) + R174 + R175, a v1 e a v2 moram no git', () => {
+  it('título exato e os 15 pinos executam verdes', () => {
+    expect(LEI).toContain('<title>MESA DE CONCILIAÇÃO (juros e categoria) — emenda v3 APROVADA</title>')
     const scripts = [...LEI.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)]
     const saida: string[] = []
     vm.runInNewContext(scripts[scripts.length - 1][1], { console: { log: (...a: unknown[]) => saida.push(a.join(' ')) } })
-    expect(saida.join('\n')).toContain('PINOS OK — 14/14')
+    expect(saida.join('\n')).toContain('PINOS OK — 15/15')
   })
 })
 

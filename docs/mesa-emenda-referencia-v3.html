@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
-<title>MESA DE CONCILIAÇÃO (juros e categoria) — emenda v2 APROVADA</title>
+<title>MESA DE CONCILIAÇÃO (juros e categoria) — emenda v3 APROVADA</title>
 <!--
 ═══════════════════════════════════════════════════════════════════
 EMENDA DA MESA — A DIFERENÇA TEM PORTA E A CATEGORIA MORA À ESQUERDA
@@ -112,6 +112,33 @@ R174 — A MESA NÃO FOGE DE BAIXO DOS DEDOS.
     "DAS Simples Nacional" DUAS vezes — se for categoria
     duplicada no catálogo, relatar (não curar sem decisão).
 v2 APROVADA pelo dono em 11/12/2026 23:01 ("ok vamos fazer") — R174 vale como lei.
+
+═══ EMENDA v3 — A FEITA SAI DE CENA SOZINHA (R175) ═══
+Pente do dono NO USO (12/12 00:31, print): duas linhas FEITA ✓
+paradas na mesa. "Já fez a conciliação delas — a gente tem outra
+tela só pra isso. O que elas vão ficar fazendo aí?"
+Ele tem razão: a v2 curou o salto (nada reordena), mas deixou a
+FEITA morando na mesa. FEITA não é morada, é despedida.
+R175 — A FEITA SAI DE CENA SOZINHA.
+  ① A linha FEITA fica visível ~5 segundos no LUGAR (tempo de ler
+    o que aconteceu e desfazer à mão se quiser) e então COLAPSA
+    suave: encolhe em altura e some (transform/opacity, R158;
+    prefers-reduced-motion = instantâneo). As de baixo fecham o
+    buraco juntas — nada reordena, nada pula: só o espaço se
+    fecha, devagar, DEPOIS do trabalho concluído.
+  ② Mouse em cima segura: enquanto o ponteiro está na linha FEITA
+    (ou o foco do teclado está nela), ela NÃO colapsa.
+  ③ Pular pra próxima (J) colapsa a feita na hora — a esteira
+    fica limpa atrás de ti.
+  ④ U continua desfazendo a última feita: ela REAPARECE no mesmo
+    lugar, aberta. Pra qualquer outra, a casa é a tela das
+    CONCILIADAS (desfazer por linha mora lá) — e o contador
+    "conciliadas · N" sobe na hora do colapso, mostrando pra onde
+    ela foi.
+  ⑤ Só a FEITA-completa colapsa: linha em estado intermediário
+    (ex.: "categorizada, mas sem vínculo") FICA na mesa, porque
+    ainda tem trabalho nela.
+v3 APROVADA pelo dono em 12/12/2026 00:33 ("vamos fazer") — R175 vale como lei.
 ═══════════════════════════════════════════════════════════════════
 -->
 <style>
@@ -231,9 +258,15 @@ body{background:var(--bg);color:var(--ink);padding:26px;max-width:1500px;margin:
         <span class="btn" style="background:var(--ver);color:#fff;padding:7px 12px">OK · conciliar ↵</span>
       </div>
     </div>
-    <div style="display:flex;gap:8px;margin-top:8px">
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
       <span class="pill p-gry">nada re-ordena e o scroll não pula — reordenar só em novo load/filtro</span>
       <span class="pill p-ind">próxima pendente ↓ · tecla J</span>
+    </div>
+    <div style="border:1px dashed #BFE8D4;border-radius:11px;padding:9px 12px;margin-top:8px;display:flex;gap:9px;align-items:center;font-size:11px;font-weight:800">
+      <span class="pill p-ver">R175 · sai de cena em ~5s</span>
+      <div style="flex:1;height:5px;background:#E6F7F0;border-radius:99px"><div style="width:38%;height:100%;background:var(--ver);border-radius:99px"></div></div>
+      <span style="color:var(--ink3)">mouse em cima segura · J colapsa na hora · U traz de volta</span>
+      <span class="pill p-gry num">conciliadas · 600 → 601</span>
     </div>
   </div>
 </div>
@@ -293,6 +326,16 @@ ok('P13 R174 ②③ a linha vira FEITA no LUGAR (rastro e desfazer nela); a faix
  R174.linhaFeitaNoLugar.includes('ALI') && R174.linhaFeitaNoLugar.includes('morre') && R174.zeroSaltoDeScroll);
 ok('P14 R174 ④⑤ o OK/conciliar mora NA linha e o fluxo em série existe (próxima ↓ · J) — zerar a caixa vira esteira; e o sprint confere a DAS Simples Nacional em dobro no catálogo',
  R174.okMoraNaLinha.includes('linha') && R174.proximaPendente.includes('ABAIXO') && R174.dasSimplesDuplicadaConferir);
+
+const R175={feitaSaiDeCena:'~5s no lugar, depois colapsa suave (altura→0, transform/opacity, R158; reduced-motion instantâneo); as de baixo fecham o buraco — nada reordena',
+ mouseSegura:true,jColapsaNaHora:true,
+ uTrazDeVolta:'a última reaparece no mesmo lugar; as outras moram na tela das CONCILIADAS',
+ contadorSobeNoColapso:'conciliadas · N mostra pra onde foi',
+ soFeitaCompletaColapsa:'estado intermediário (categorizada sem vínculo) FICA — ainda tem trabalho'};
+ok('P15 R175 a FEITA sai de cena sozinha: ~5s e colapso suave R158 (nada reordena, só o buraco fecha) · mouse/foco segura · J colapsa já · U ressuscita a última no lugar · contador das conciliadas sobe · estado intermediário fica',
+ R175.feitaSaiDeCena.includes('5s') && R175.feitaSaiDeCena.includes('R158')
+ && R175.mouseSegura && R175.jColapsaNaHora && R175.uTrazDeVolta.includes('CONCILIADAS')
+ && R175.soFeitaCompletaColapsa.includes('FICA'));
 
 const falhas=P.filter(p=>p.startsWith('✗'));
 P.forEach(p=>console.log(p));

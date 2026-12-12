@@ -85,7 +85,7 @@ export async function GET(request: NextRequest) {
     for (const c of contas) { catDaConta.set(c.id, c.category?.name ?? null); supDaConta.set(c.id, c.supplierId) }
   }
   /**
-   * ⭐⭐ R173 ① (11/12, `docs/mesa-emenda-referencia-v2.html`) — o chip da categoria DA LINHA: as regras
+   * ⭐⭐ R173 ① (11/12, `docs/mesa-emenda-referencia-v3.html`) — o chip da categoria DA LINHA: as regras
    * vivas e os nomes saem UMA vez (nunca uma ida ao banco por linha).
    */
   const [regrasDaEmpresa, nomesDasCategorias, sentinela] = await Promise.all([

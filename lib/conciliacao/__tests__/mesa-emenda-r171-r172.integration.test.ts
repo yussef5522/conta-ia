@@ -1,6 +1,6 @@
 /**
  * ⭐⭐⭐ R171 + R172 — A PORTA DA DIFERENÇA E O SOMA-FECHA HONESTO (11/12/2026).
- * Lei: `docs/mesa-emenda-referencia-v2.html` (emenda v1 APROVADA). Provas 2–5 do sprint, contra o banco de TESTE:
+ * Lei: `docs/mesa-emenda-referencia-v3.html` (emenda v1 APROVADA). Provas 2–5 do sprint, contra o banco de TESTE:
  *  2 · 1:1 ±0,02 concilia em 1 passo e o filho nasce sozinho (juros a mais · desconto a menos), DRE conta conta+filho
  *  3 · 0,03+: cada motivo lança na casa certa; sinal errado continua recusado; OUTRO exige categoria
  *  4 · desfazer apaga o filho, nos dois sinais, 1:1 e N:1

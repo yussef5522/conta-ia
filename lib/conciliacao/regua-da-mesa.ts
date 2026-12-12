@@ -73,7 +73,7 @@ export function seloDoPorque(texto: string, max = 60): string {
 /** ⭐ R78 — o teclado (S pula só no turbo) */
 export const TECLAS: Readonly<Record<string, string>> = {
   Enter: 'ok', s: 'pular', u: 'desfazer', '/': 'buscar', l: 'lote', t: 'turbo',
-  // ⭐ R174 ⑤ (lei `docs/mesa-emenda-referencia-v2.html`) — a esteira: J leva à próxima pendente ABAIXO
+  // ⭐ R174 ⑤ (lei `docs/mesa-emenda-referencia-v3.html`) — a esteira: J leva à próxima pendente ABAIXO
   j: 'proxima',
   ArrowDown: 'navegar', ArrowUp: 'navegar', Escape: 'mesa',
   '1': 'trocar', '2': 'trocar', '3': 'trocar', '4': 'trocar', '5': 'trocar', '6': 'trocar', '7': 'trocar', '8': 'trocar', '9': 'trocar',
@@ -240,7 +240,7 @@ export function opcoesDoDesconhecido(sentido: 'SAIDA' | 'ENTRADA'): string[] {
 export const textoDoDelta = (d: number) => `Δ ${d < 0 ? '−' : '+'}${fmt(Math.abs(d))}`
 
 /**
- * ⭐⭐⭐ R174 ② (11/12, lei `docs/mesa-emenda-referencia-v2.html`) — A LINHA NÃO FOGE DE BAIXO DOS DEDOS.
+ * ⭐⭐⭐ R174 ② (11/12, lei `docs/mesa-emenda-referencia-v3.html`) — A LINHA NÃO FOGE DE BAIXO DOS DEDOS.
  *
  * ⛔ Antes: a linha resolvida SAÍA da lista (`sairDaTela`), a faixa "FEITA" aparecia no TOPO e a recarga em
  * fundo podia reordenar — o dono, embaixo, perdia o lugar a cada categoria ("nenhum sistema gigante faz isso").
@@ -270,3 +270,73 @@ export function proximaPendente(itens: readonly { feita: boolean }[], de: number
   return -1
 }
 
+
+/**
+ * ⭐⭐⭐ R175 (12/12, lei `docs/mesa-emenda-referencia-v3.html`) — A FEITA SAI DE CENA SOZINHA.
+ *
+ * ⛔ Antes (v2): a linha FEITA ficava NO LUGAR pra sempre — "já fez a conciliação delas, a gente tem outra tela só
+ * pra isso. O que elas vão ficar fazendo aí?" (pente do dono, 12/12 00:31). FEITA não é morada, é despedida.
+ * ⭐ Agora: ~5s no lugar (ler o que aconteceu · desfazer à mão), depois COLAPSA suave (altura → 0 + opacity/transform,
+ * R158; reduced-motion = instantâneo). Mouse em cima OU foco do teclado SEGURA (o prazo pausa, saiu → retoma).
+ * J despede na hora. Só a FEITA-COMPLETA arma o relógio — o estado intermediário fica (ainda tem trabalho nele).
+ *
+ * O relógio é PURO (o `agora` vem de fora): cada feita tem o que RESTA do prazo e, quando corre, DESDE quando.
+ */
+export const PRAZO_DA_FEITA_MS = 5_000
+export const COLAPSO_DA_FEITA_MS = 320
+export type MaoNaFeita = 'mouse' | 'foco'
+export type RelogioDaFeita = { restante: number; desde: number | null; maos: readonly MaoNaFeita[] }
+export type RelogioDasFeitas = ReadonlyMap<string, RelogioDaFeita>
+
+/** arma (ou rearma) o prazo das feitas COMPLETAS — corre a partir de `agora` */
+export function armarFeitas(m: RelogioDasFeitas, ids: readonly string[], agora: number, prazo = PRAZO_DA_FEITA_MS): RelogioDasFeitas {
+  const n = new Map(m)
+  for (const id of ids) n.set(id, { restante: prazo, desde: agora, maos: [] })
+  return n
+}
+
+/** mouse/foco ENTROU: o prazo para (guarda o que resta) */
+export function segurarFeita(m: RelogioDasFeitas, id: string, mao: MaoNaFeita, agora: number): RelogioDasFeitas {
+  const r = m.get(id)
+  if (!r || r.maos.includes(mao)) return m
+  const restante = r.desde == null ? r.restante : Math.max(0, r.restante - (agora - r.desde))
+  return new Map(m).set(id, { restante, desde: null, maos: [...r.maos, mao] })
+}
+
+/** mouse/foco SAIU: sem nenhuma mão, o prazo volta a correr do que restava */
+export function soltarFeita(m: RelogioDasFeitas, id: string, mao: MaoNaFeita, agora: number): RelogioDasFeitas {
+  const r = m.get(id)
+  if (!r || !r.maos.includes(mao)) return m
+  const maos = r.maos.filter((x) => x !== mao)
+  return new Map(m).set(id, { restante: r.restante, desde: maos.length ? null : agora, maos })
+}
+
+/** as feitas cujo prazo venceu (as seguradas nunca vencem) */
+export function feitasVencidas(m: RelogioDasFeitas, agora: number): string[] {
+  return [...m].filter(([, r]) => r.desde != null && agora - r.desde >= r.restante).map(([id]) => id)
+}
+
+/** quanto falta pro próximo vencimento (o único setTimeout da mesa); null = nada correndo */
+export function proximoVencimento(m: RelogioDasFeitas, agora: number): number | null {
+  const faltas = [...m.values()].filter((r) => r.desde != null).map((r) => Math.max(0, r.restante - (agora - r.desde!)))
+  return faltas.length ? Math.min(...faltas) : null
+}
+
+/** reduced-motion = a despedida é instantânea (animação que ignora a preferência é acessibilidade quebrada) */
+export const duracaoDoColapso = (reduzirMovimento: boolean) => (reduzirMovimento ? 0 : COLAPSO_DA_FEITA_MS)
+
+/**
+ * ⭐⭐ R175 ① — o que a tela DESENHA depois da despedida: a ordem é a MESMA (`ordemQueNaoFoge`), só sem as que já
+ * foram. ⚠️ A que foi CONTINUA na ordem guardada (por isso o U a devolve no MESMO lugar) — some só do desenho.
+ */
+export const desenhoSemAsQueForam = (ids: readonly string[], foram: ReadonlySet<string>) => ids.filter((id) => !foram.has(id))
+
+/**
+ * ⭐ R175 — a linha ativa segue sendo a MESMA linha quando o buraco fecha: o índice desce o tanto de linhas que
+ * saíram ACIMA dela. (A ativa que saiu cai na que tomou o lugar dela.)
+ */
+export function ativaDepoisDoColapso(ids: readonly string[], ativa: number, saem: ReadonlySet<string>): number {
+  const acima = ids.slice(0, Math.max(0, ativa)).filter((id) => saem.has(id)).length
+  const resto = ids.length - [...saem].filter((id) => ids.includes(id)).length
+  return Math.max(0, Math.min(ativa - acima, resto - 1))
+}

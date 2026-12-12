@@ -12,7 +12,7 @@
  *      · DRE realizado conta as filhas e exclui a linha-pai (`dre/route.ts`): 110 + 25 = 135 ✓
  *      · saldo e fluxo leem só `reconciledWithId: null`: a linha de 135 conta UMA vez ✓
  *    O rastro aponta a conta e a linha (notas + audit). O desfazer da conta apaga o filho junto.
- * ⭐⭐ R171 (11/12, `docs/mesa-emenda-referencia-v2.html`): TODO motivo vira lançamento — desconto
+ * ⭐⭐ R171 (11/12, `docs/mesa-emenda-referencia-v3.html`): TODO motivo vira lançamento — desconto
  *    (filho CREDIT em Descontos Obtidos), tarifa (Tarifas Bancárias), outro (a categoria do dono) — e
  *    a diferença AO CENTAVO (≤ 0,02) nasce sozinha, sem pergunta. O "só rastro" acabou.
  */
@@ -44,7 +44,7 @@ export function porqueDoSinal(motivo: MotivoDaDiferenca, diferenca: number): str
 }
 
 /**
- * ⭐⭐⭐ R171 (11/12/2026, lei `docs/mesa-emenda-referencia-v2.html`) — A CASA DE CADA DIFERENÇA É FIXA.
+ * ⭐⭐⭐ R171 (11/12/2026, lei `docs/mesa-emenda-referencia-v3.html`) — A CASA DE CADA DIFERENÇA É FIXA.
  *
  * ⛔ Antes: `categoriaDeJuros` pegava a PRIMEIRA categoria com /juros|multa/ entre três concorrentes
  * ("Juros e Encargos", "Juros e Multas Bancárias", "Multas Administrativas") — o juro caía onde o regex

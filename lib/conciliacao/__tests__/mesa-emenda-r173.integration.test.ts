@@ -1,5 +1,5 @@
 /**
- * ⭐⭐⭐ R173 — A CATEGORIA MORA NA MESA (11/12/2026, lei `docs/mesa-emenda-referencia-v2.html`).
+ * ⭐⭐⭐ R173 — A CATEGORIA MORA NA MESA (11/12/2026, lei `docs/mesa-emenda-referencia-v3.html`).
  * Provas 7 e 8 do sprint, contra o banco de TESTE e pela ROTA da caixa de verdade:
  *  7 · o DTO traz a categoria DA LINHA (TEM) e, sem ela, a sugestão da REGRA DO FORNECEDOR (SUGERE);
  *      aplicar = o gesto CATEGORIA pela porta única → grava NA LINHA com rastro

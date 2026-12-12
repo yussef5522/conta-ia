@@ -273,7 +273,7 @@ export async function resolverLinha(input: ResolverInput, db: PrismaClient = def
 }
 
 /**
- * ⭐⭐ R173 ② (11/12, `docs/mesa-emenda-referencia-v2.html`) — A TRAVA "NADA SAI DA CAIXA SEM CATEGORIA" TEM DONO.
+ * ⭐⭐ R173 ② (11/12, `docs/mesa-emenda-referencia-v3.html`) — A TRAVA "NADA SAI DA CAIXA SEM CATEGORIA" TEM DONO.
  * ⛔ Ela morava inline no CASAR, e o lote legado do `bulk-confirmar` (`pairs`, o wizard) chamava o
  * reconcile DIRETO — o buraco por onde uma conta sem categoria saía conciliada. Agora os dois perguntam aqui.
  */
@@ -605,7 +605,7 @@ async function executarGesto(input: ResolverInput, db: PrismaClient): Promise<Ge
 
       const grupo = contas.length > 1 ? `caixa-${input.txId}` : null
       /**
-       * ⭐⭐⭐ R172 ① (11/12, `docs/mesa-emenda-referencia-v2.html`) — O SOMA-FECHA HONESTO.
+       * ⭐⭐⭐ R172 ① (11/12, `docs/mesa-emenda-referencia-v3.html`) — O SOMA-FECHA HONESTO.
        * ⛔ Antes o N:1 chamava o reconcile com `allowMultiReconcile`, que PULA a régua do valor — e o
        * endpoint que conferia a soma "mais acima" já não existia: a soma do N:1 não era conferida por
        * ninguém no servidor. Agora ela passa pela MESMA `portaDaDiferenca` do 1:1 (±0,02 fecha e lança

@@ -85,7 +85,7 @@ describe('⛔⛔⛔ NADA sai da caixa sem categoria', () => {
   const r = fonte('lib/conciliacao/resolver-linha.ts')
 
   it('⭐ conta casada SEM categoria faz o confirmar PERGUNTAR', () => {
-    // ⭐ R173 ② (11/12, lei `docs/mesa-emenda-referencia-v2.html`): a trava ganhou DONO (`contasSemCategoria`,
+    // ⭐ R173 ② (11/12, lei `docs/mesa-emenda-referencia-v3.html`): a trava ganhou DONO (`contasSemCategoria`,
     // que o bulk-confirmar também usa) — o guard cobra o DONO (busca categoryId: null) E o USO no CASAR (→ PEDE_CATEGORIA).
     expect(r, 'o dono da trava tem que procurar a conta SEM categoria')
       .toMatch(/export async function contasSemCategoria[\s\S]*?categoryId: null/)
