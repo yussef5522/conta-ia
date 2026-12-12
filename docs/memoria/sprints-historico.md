@@ -7105,3 +7105,22 @@ b10bfa83 (R170 ①②④) · 2848a00f (R166/R167/R168/R170③). Deploy gate 5/5 
   troca recusa vencido (CARTAO_VENCIDO, antes do Asaas); aviso VENCENDO+VENCIDO; recusa por vencido = DEFINITIVA (para de tentar, avisa).
 - Suíte 1.163 arquivos · 15.251 verdes · 0 vermelhos · TS 0. REGRA 11: R166 5 · cerca/R67/C61/trava 2 cada · lote 1 · taxa 3 · margem 3 ·
   LGPD 2 (+ R169 4/2 e R170 9 curas nos subagentes). Vitest exclui `.claude/**` (worktree de subagente rodava código velho contra o banco).
+
+## 11/12/2026 — MESA EMENDA v1 (R171–R173) · lei `docs/mesa-emenda-referencia-v1.html` (PINOS 11/11)
+
+**O caso:** eletrosul, banco 40,02 × conta 40,00 → "Valor divergente… confirme a diferença" SEM porta. Causa medida: régua
+dupla (tela `FECHA_AO_CENTAVO`=0,02 × reconcile 1:1 `AMOUNT_EQ_TOLERANCE`=0,01) + `servidorAceitaADiferenca` morto sem chamador;
+e o N:1 da mesa sem conferência de soma no servidor (`allowMultiReconcile` pulava; o endpoint que conferia não existia mais).
+**Cura:** `portaDaDiferenca` (1:1 e N:1) · ±0,02 lança o filho sozinho · todo motivo vira lançamento em casa FIXA
+(`categoriaDaCasa`) · desconto = filho CREDIT em Descontos Obtidos (a DRE fecha o líquido SEM mudar — provado) · palpite com
+sinal · chip da categoria da linha + sentinela (`categoria-da-linha.ts`) · bulk-confirmar legado pela trava `contasSemCategoria`.
+**Provas:** suíte 15.296/0 · TS 0 · REGRA 11 contra o defeito em todas · deploy 5/5 (`20928497`, BUILD_ID mwF-uGNu-uuSlobFHwE2I,
+pg_dump 19,3 MB / 219 tabelas) · zero escrita (14 filhos dif- / 413,86 antes e depois).
+**Números de prod (leitura, 11/12 22:4x):** conciliadas sem categoria = 494 (379 transferência · 79 parcela · 18 fatura ·
+18 aporte · 0 ignorada) → **linha real = 0**. ⚠️ O "466" do dossiê estava errado (a soma das partes dava 474 já naquela hora).
+**ESTOQUE_NF × DRE (fato, decisão do dono):** 192 filhas · 320.749,32 · 30 fornecedores, sem categoria. A DRE NÃO as ignora:
+passam no `whereDaDre` e caem no balde "Sem categoria" (`calculator.ts:203`), FORA do CMV. Causa: `ponte-contas-pagar.ts:279`
+só dá categoria a equipamento. Nada mudou (DRE sagrada).
+**Ficou:** baixa parcial da última no N:1 (o criador saiu na faxina de 07/12; o servidor recusa ensinando) · entrada (CREDIT)
+±0,02 passa sem filho · regras do fornecedor vivas na Caçula = 0 (o chip "sugere" só aparece quando o dono gravar uma) ·
+a eletrosul é do DONO clicar.
