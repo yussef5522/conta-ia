@@ -77,27 +77,43 @@ export function computeTopCategorias({
     b.count += 1
   }
 
-  const totalAmount = Array.from(buckets.values()).reduce(
-    (s, b) => s + b.amount,
-    0,
-  )
-  const totalCount = Array.from(buckets.values()).reduce(
-    (s, b) => s + b.count,
-    0,
-  )
-
-  // Constrói linhas + ordena DESC por amount
-  const all: TopCategoriaRow[] = []
-  for (const [key, b] of buckets) {
-    all.push({
+  return topDeBaldes(
+    Array.from(buckets, ([key, b]) => ({
       categoryId: key === '__sem_categoria__' ? null : key,
       categoryName: b.name,
       dreGroup: b.dreGroup,
       amount: b.amount,
       count: b.count,
-      percent: totalAmount > 0 ? (b.amount / totalAmount) * 100 : 0,
-    })
-  }
+    })),
+    topN,
+  )
+}
+
+export interface BaldeTop {
+  categoryId: string | null
+  categoryName: string
+  dreGroup: string | null
+  amount: number
+  count: number
+}
+
+/**
+ * ⭐ R169 — o Top N a partir de baldes JÁ somados (a Despesa vem agregada pela DRE). Mesma ordenação,
+ * mesmo "Outras N categorias" e mesmo % que o caminho por transação usa.
+ */
+export function topDeBaldes(baldes: readonly BaldeTop[], topN = 10): TopCategoriasResult {
+  const totalAmount = baldes.reduce((s, b) => s + b.amount, 0)
+  const totalCount = baldes.reduce((s, b) => s + b.count, 0)
+
+  // Constrói linhas + ordena DESC por amount
+  const all: TopCategoriaRow[] = baldes.map((b) => ({
+    categoryId: b.categoryId,
+    categoryName: b.categoryName,
+    dreGroup: b.dreGroup,
+    amount: b.amount,
+    count: b.count,
+    percent: totalAmount > 0 ? (b.amount / totalAmount) * 100 : 0,
+  }))
   all.sort((a, b) => b.amount - a.amount)
 
   const rows = all.slice(0, topN)

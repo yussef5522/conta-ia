@@ -6,6 +6,7 @@ import { formatBRLForCsv } from '@/lib/export/csv/format'
 import { PdfDocument } from '@/lib/export/pdf/PdfDocument'
 import { pdfStyles, PDF_COLORS } from '@/lib/export/pdf/styles'
 import type { TopCategoriasResult } from '@/lib/relatorios/categorias'
+import type { RelatorioDeCategorias } from '@/lib/relatorios/relatorio-de-categorias'
 
 export interface CategoriasExportContext {
   empresaNome: string
@@ -16,7 +17,7 @@ export interface CategoriasExportContext {
   geradoEm: string
 }
 
-const TIPO_LABEL = { DESPESA: 'Despesas', RECEITA: 'Receitas', TODOS: 'Todos' } as const
+const TIPO_LABEL = { DESPESA: 'Despesas', RECEITA: 'Receitas', TODOS: 'Entradas × Saídas' } as const
 const REGIME_LABEL = { competencia: 'Regime de competência', caixa: 'Regime de caixa' } as const
 
 function formatBRLPdf(v: number): string {
@@ -27,26 +28,37 @@ function formatPct(v: number): string {
   return `${v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`
 }
 
+/**
+ * ⭐ R169 — os BLOCOS do relatório. "Todos" vira ENTRADAS × SAÍDAS, cada um com o seu total —
+ * o export nunca soma entrada com saída.
+ */
+export function blocosDoRelatorio(r: RelatorioDeCategorias): Array<{ titulo: string; data: TopCategoriasResult }> {
+  if (r.tipo === 'TODOS') return [{ titulo: 'Entradas', data: r.entradas }, { titulo: 'Saídas', data: r.saidas }]
+  return [{ titulo: r.tipo === 'RECEITA' ? 'Receitas' : 'Despesas', data: r }]
+}
+
 // CSV
-export function renderCategoriasCSV(data: TopCategoriasResult): string {
+export function renderCategoriasCSV(r: RelatorioDeCategorias): string {
   const headers = ['Categoria', 'Grupo DRE', 'Valor', '% do total', 'Transações']
-  const rows: Array<Array<string | number>> = data.rows.map((r) => [
-    r.categoryName,
-    r.dreGroup ?? '',
-    formatBRLForCsv(r.amount),
-    formatPct(r.percent),
-    r.count,
-  ])
-  if (data.outras) {
-    rows.push([data.outras.categoryName, '', formatBRLForCsv(data.outras.amount), formatPct(data.outras.percent), data.outras.count])
-  }
-  rows.push(['TOTAL', '', formatBRLForCsv(data.totalAmount), '100,0%', data.totalCount])
+  const blocos = blocosDoRelatorio(r)
+  const rows: Array<Array<string | number>> = []
+  blocos.forEach(({ titulo, data }, i) => {
+    if (blocos.length > 1) {
+      if (i > 0) rows.push(['', '', '', '', ''])
+      rows.push([titulo.toUpperCase(), '', '', '', ''])
+    }
+    for (const x of data.rows) rows.push([x.categoryName, x.dreGroup ?? '', formatBRLForCsv(x.amount), formatPct(x.percent), x.count])
+    if (data.outras) {
+      rows.push([data.outras.categoryName, '', formatBRLForCsv(data.outras.amount), formatPct(data.outras.percent), data.outras.count])
+    }
+    rows.push([blocos.length > 1 ? `TOTAL ${titulo.toUpperCase()}` : 'TOTAL', '', formatBRLForCsv(data.totalAmount), '100,0%', data.totalCount])
+  })
   return buildCSV(headers, rows)
 }
 
 // PDF
 export function renderCategoriasPDF(
-  data: TopCategoriasResult,
+  r: RelatorioDeCategorias,
   ctx: CategoriasExportContext,
 ) {
   return (
@@ -56,13 +68,23 @@ export function renderCategoriasPDF(
       periodo={`${TIPO_LABEL[ctx.tipo]} · ${ctx.from} → ${ctx.to} · ${REGIME_LABEL[ctx.regime]}`}
       geradoEm={ctx.geradoEm}
     >
+      {blocosDoRelatorio(r).map(({ titulo, data }) => (
+        <BlocoPdf key={titulo} titulo={titulo} data={data} />
+      ))}
+    </PdfDocument>
+  )
+}
+
+function BlocoPdf({ titulo, data }: { titulo: string; data: TopCategoriasResult }) {
+  return (
+    <View>
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
-        <Stat label="Total" value={formatBRLPdf(data.totalAmount)} accent />
+        <Stat label={`Total ${titulo}`} value={formatBRLPdf(data.totalAmount)} accent />
         <Stat label="Categorias" value={String(data.totalCategorias)} />
         <Stat label="Transações" value={String(data.totalCount)} />
       </View>
       <View style={pdfStyles.section}>
-        <Text style={pdfStyles.sectionTitle}>Top {data.rows.length} categorias</Text>
+        <Text style={pdfStyles.sectionTitle}>{titulo} · top {data.rows.length} categorias</Text>
         <View style={pdfStyles.tHead} fixed>
           <View style={{ width: '40%' }}><Text style={pdfStyles.tHeadCell}>Categoria</Text></View>
           <View style={{ width: '25%' }}><Text style={pdfStyles.tHeadCell}>Grupo</Text></View>
@@ -110,7 +132,7 @@ export function renderCategoriasPDF(
           </View>
         </View>
       </View>
-    </PdfDocument>
+    </View>
   )
 }
 

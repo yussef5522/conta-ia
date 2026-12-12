@@ -1,15 +1,10 @@
 // Sprint 5.0.4.0a (a3) — GET Análise por Categoria (Top N).
 
-import { whereDasReceitas, soReceitasDaDre } from '@/lib/relatorios/regua-da-receita'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
-import { prisma } from '@/lib/db'
 import { getAuthContext } from '@/lib/auth/rbac'
 import { handleApiError } from '@/lib/api/handle-error'
-import {
-  computeTopCategorias,
-  type CategoriaInputTx,
-} from '@/lib/relatorios/categorias'
+import { relatorioDeCategorias } from '@/lib/relatorios/relatorio-de-categorias'
 
 const querySchema = z.object({
   from: z.string().date(),
@@ -41,57 +36,15 @@ export async function GET(request: NextRequest, { params }: Params) {
     const start = new Date(`${input.from}T00:00:00.000Z`)
     const end = new Date(`${input.to}T23:59:59.999Z`)
 
-    // ⭐⭐⭐ R146 (08/12): "Receitas" passa pela régua do REALIZADO DA DRE (lib/relatorios/regua-da-receita.ts)
-    const whereReceita = input.tipo === 'RECEITA' ? whereDasReceitas(empresaId, { start, end }, input.regime) : null
-    const txs = await prisma.transaction.findMany({
-      where: whereReceita ?? {
-        OR: [
-          { bankAccount: { companyId: empresaId } },
-          { supplier: { companyId: empresaId } },
-          { employee: { companyId: empresaId } },
-          { customer: { companyId: empresaId } },
-          { category: { companyId: empresaId } },
-        ],
-        status: { in: ['RECONCILED', 'PENDING'] },
-        date: { gte: start, lte: end },
-      },
-      select: {
-        amount: true,
-        type: true,
-        date: true,
-        competenceDate: true,
-        paymentDate: true,
-        categoryId: true,
-        category: {
-          select: { id: true, name: true, dreGroup: true },
-        },
-      },
-      take: 50_000,
-    })
-
-    const inputTxs: CategoriaInputTx[] = txs.map((t) => ({
-      date:
-        input.regime === 'caixa'
-          ? (t.paymentDate ?? t.date)
-          : (t.competenceDate ?? t.date),
-      amount: t.amount,
-      type: t.type,
-      categoryId: t.category?.id ?? null,
-      categoryName: t.category?.name ?? null,
-      dreGroup: t.category?.dreGroup ?? null,
-    }))
-
-    // ⭐ R146: sem categoria → "dar nome ⚠" (não soma em silêncio); fora da DRE → fora
-    const receitas = input.tipo === 'RECEITA' ? soReceitasDaDre(inputTxs) : { txs: inputTxs, darNome: null }
-    const result = computeTopCategorias({
-      txs: receitas.txs,
-      start,
-      end,
+    // ⭐⭐⭐ R146 (08/12) + R169 (11/12): a porta única do relatório — Receita pela régua do R146,
+    // Despesa = o número da DRE por construção, Todos = ENTRADAS × SAÍDAS (nunca uma soma única)
+    const result = await relatorioDeCategorias(empresaId, {
       tipo: input.tipo,
+      periodo: { start, end },
+      regime: input.regime,
       topN: input.topN,
     })
-
-    return NextResponse.json({ ...result, darNome: receitas.darNome })
+    return NextResponse.json(result)
   } catch (error) {
     return handleApiError(error)
   }

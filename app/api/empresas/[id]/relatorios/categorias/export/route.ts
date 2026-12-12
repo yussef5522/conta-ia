@@ -5,8 +5,8 @@ import { z } from 'zod'
 import { prisma } from '@/lib/db'
 import { getAuthContext } from '@/lib/auth/rbac'
 import { handleApiError } from '@/lib/api/handle-error'
-import { computeTopCategorias, type CategoriaInputTx } from '@/lib/relatorios/categorias'
-import { renderCategoriasCSV } from '@/lib/export/render/categorias'
+import { relatorioDeCategorias } from '@/lib/relatorios/relatorio-de-categorias'
+import { blocosDoRelatorio, renderCategoriasCSV } from '@/lib/export/render/categorias'
 import { exportFilename } from '@/lib/export/csv/format'
 import { renderPdfInWorker } from '@/lib/export/pdf-worker-client'
 
@@ -50,47 +50,11 @@ export async function GET(request: NextRequest, { params }: Params) {
     const start = new Date(`${input.from}T00:00:00.000Z`)
     const end = new Date(`${input.to}T23:59:59.999Z`)
 
-    const txs = await prisma.transaction.findMany({
-      where: {
-        OR: [
-          { bankAccount: { companyId: empresaId } },
-          { supplier: { companyId: empresaId } },
-          { employee: { companyId: empresaId } },
-          { customer: { companyId: empresaId } },
-          { category: { companyId: empresaId } },
-        ],
-        status: { in: ['RECONCILED', 'PENDING'] },
-        date: { gte: start, lte: end },
-      },
-      select: {
-        amount: true,
-        type: true,
-        date: true,
-        competenceDate: true,
-        paymentDate: true,
-        categoryId: true,
-        category: { select: { id: true, name: true, dreGroup: true } },
-      },
-      take: 50_000,
-    })
-
-    const inputTxs: CategoriaInputTx[] = txs.map((t) => ({
-      date:
-        input.regime === 'caixa'
-          ? (t.paymentDate ?? t.date)
-          : (t.competenceDate ?? t.date),
-      amount: t.amount,
-      type: t.type,
-      categoryId: t.category?.id ?? null,
-      categoryName: t.category?.name ?? null,
-      dreGroup: t.category?.dreGroup ?? null,
-    }))
-
-    const result = computeTopCategorias({
-      txs: inputTxs,
-      start,
-      end,
+    // ⭐ R169 — a MESMA porta da tela (nunca outra régua no export)
+    const result = await relatorioDeCategorias(empresaId, {
       tipo: input.tipo,
+      periodo: { start, end },
+      regime: input.regime,
       topN: input.topN,
     })
 
@@ -101,7 +65,7 @@ export async function GET(request: NextRequest, { params }: Params) {
         headers: {
           'Content-Type': 'text/csv; charset=utf-8',
           'Content-Disposition': `attachment; filename="${exportFilename('categorias', empresaNome, 'csv')}"`,
-          'X-Row-Count': String(result.rows.length),
+          'X-Row-Count': String(blocosDoRelatorio(result).reduce((s, b) => s + b.data.rows.length, 0)),
         },
       })
     }
@@ -120,7 +84,7 @@ export async function GET(request: NextRequest, { params }: Params) {
       headers: {
         'Content-Type': 'application/pdf',
         'Content-Disposition': `attachment; filename="${exportFilename('categorias', empresaNome, 'pdf')}"`,
-        'X-Row-Count': String(result.rows.length),
+        'X-Row-Count': String(blocosDoRelatorio(result).reduce((s, b) => s + b.data.rows.length, 0)),
       },
     })
   } catch (error) {
