@@ -105,7 +105,8 @@ describe('a sugestão de vínculo — o caso Cancian', () => {
     // Comparar com espaço comum falha por um caractere invisível — a asserção
     // usa o mesmo formatador da fonte, não uma cópia digitada à mão.
     const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
-    expect(s.porQue).toContain(`${brl(2)} de diferença`)
+    // ⭐ R171 ④ (11/12, lei `docs/mesa-emenda-referencia-v1.html`) — o palpite fala o SINAL (era "R$ 2,00 de diferença")
+    expect(s.porQue).toContain(`pagou ${brl(2)} A MAIS · juros/multa?`)
     expect(s.porQue).toContain('2 dias depois do vencimento')
     expect(s.porQue).toContain('CARLOS CANCIAN E CIA LTDA')
     expect(s.diferenca).toBe(2)

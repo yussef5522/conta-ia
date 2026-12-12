@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>MESA DE CONCILIAÇÃO (juros e categoria) — emenda v1 APROVADA</title>
+<!--
+═══════════════════════════════════════════════════════════════════
+EMENDA DA MESA — A DIFERENÇA TEM PORTA E A CATEGORIA MORA À ESQUERDA
+(11/12/2026 · dossiê 22:10, prod read-only · prints do dono 22:05)
+Esta emenda NÃO redesenha a mesa: tudo que existe fica; só se soma.
+
+OS FATOS:
+- 40,02 × 40,00 recusado por RÉGUA DUPLA: a tela fecha até 0,02
+  ("✓ Diferença R$ 0,00", sem motivo, sem diferencaAceita) e o
+  servidor 1:1 recusa |dif| ≥ 0,01 (reconcile.ts:316; a função
+  servidorAceitaADiferenca que aceitaria 0,02 é código MORTO).
+- A porta de motivo já existe pra 0,03–25 (JUROS/MULTA/TARIFA/
+  DESCONTO/OUTRO; até 10% pergunta) — mas JUROS é o único que gera
+  lançamento (R88: filho ADJUSTMENT dif-<conta> em "Juros e Multas
+  Bancárias"/DESPESAS_FINANCEIRAS; 14 filhos em prod = 413,86;
+  desfazer apaga). DESCONTO/TARIFA/OUTRO ficam só no rastro → o
+  DRE NÃO VÊ desconto ("Descontos Obtidos" existe e está ativa).
+- N:1 (soma fecha): o servidor NÃO valida a soma (allowMulti pula
+  reconcile.ts:301; o endpoint que validava não existe mais) e
+  juros declarados no N:1 não geram filho (:383 só roda no 1:1).
+- Palpite perde o SINAL (Math.abs) — não distingue juros de
+  desconto — e corta o texto em 60 chars ("…venci").
+- Lado esquerdo: o cartão não mostra a categoria DA LINHA (o DTO
+  já traz categoryId; só o desfazer usa). 7 linhas abertas: 0/7
+  categorizadas. A mesa NÃO consulta a regra do fornecedor
+  (R157/R159 só roda ao criar conta). bulk-confirmar ESCAPA da
+  trava PEDE_CATEGORIA.
+- Volumetria: 7 OFX abertas (15.925,64) × 111 contas (209.322,10).
+  Diferenças pequenas: 1 par de +0,02 (a eletrosul do dono) · 1 de
+  −11,64 (≤1%) · 4 de até 5% somando 165,49, sendo 3 NEGATIVAS
+  (desconto), não juros.
+- Sentinela: 466 conciliadas sem categoria, MAS 373 transferências
+  + 68 parcelas + 18 faturas + 15 aportes = legítimas por gesto.
+  LINHA REAL DO BANCO SEM CATEGORIA: 0. E há 192 filhas ESTOQUE_NF
+  sem categoria (320.749,32, 27/08–18/11, 30 fornecedores) — ver
+  R173 ⑤: verificar, não mexer.
+
+R171 — A DIFERENÇA PEQUENA TEM PORTA (e a régua é UMA).
+  ① RÉGUA ÚNICA: a tolerância do servidor passa a ser a da tela
+    (FECHA_AO_CENTAVO = 0,02). O código morto morre de vez.
+  ② Até ±0,02: concilia em 1 CLIQUE sem perguntar motivo, e o
+    sistema lança SOZINHO o filho do ajuste (positivo → "Juros e
+    Multas Bancárias"; negativo → "Descontos Obtidos"), com rastro
+    e desfazer. AO CENTAVO: nada se perde, nada se pergunta.
+  ③ De 0,03 ao teto: a porta de motivo continua, mas TODO motivo
+    passa a gerar lançamento (DESCONTO → "Descontos Obtidos" ·
+    TARIFA → tarifa bancária · OUTRO → exige escolher categoria).
+    Fim do motivo-só-rastro: o DRE vê tudo.
+  ④ O PALPITE fala o SINAL: "pagou R$ 0,02 A MAIS · juros/multa?"
+    × "pagou R$ 11,64 A MENOS · desconto?" — e o pedaço que
+    importa nunca é cortado do texto.
+  ⑤ A casa dos juros é FIXA: "Juros e Multas Bancárias"
+    (DESPESAS_FINANCEIRAS) — acabou o regex que pegava a primeira
+    /juros|multa/ entre 3 categorias concorrentes.
+R172 — O SOMA-FECHA HONESTO (N:1 com servidor de verdade).
+  ① A soma do N:1 é validada NO SERVIDOR: soma das contas +
+    diferença aceita, ao centavo e com sinal. A trava só-na-tela
+    morre (tela e servidor com a MESMA lei do rodapé: ±0,02 fecha
+    · falta exige nome · sobra vira baixa parcial da última).
+  ② Juros/desconto no N:1 geram o MESMO filho do 1:1.
+R173 — A CATEGORIA MORA NA MESA (lado esquerdo).
+  ① Todo cartão OFX mostra a categoria DA LINHA: chip verde
+    quando tem; sem ela, chip âmbar "sem categoria" + o palpite da
+    REGRA DO FORNECEDOR (a mesa passa a consultar R157/R159) +
+    combobox inline de 1 clique (padrão VARRER).
+  ② CASAR continua herdando da conta e PEDE_CATEGORIA continua;
+    o buraco do bulk-confirmar FECHA (bulk passa pela mesma trava).
+  ③ N:1 com categorias misturadas: a linha fica com a categoria
+    da MAIOR conta do grupo (hoje valia "a primeira").
+  ④ O SENTINELA na mesa: "conciliadas sem categoria · N" contando
+    SÓ linha real do banco (transferência · parcela · fatura ·
+    aporte · ignorar são legítimas por gesto e ficam fora, com ⓘ).
+    Hoje N = 0 ✓ — e a tela prova a certeza que o dono pediu.
+  ⑤ As 192 ESTOQUE_NF (320.749,32): o sprint VERIFICA se a régua
+    da DRE as conta como despesa. Se a DRE já as ignora (CMV por
+    outra via), são declaradas legítimas fora do sentinela, com ⓘ.
+    Se a DRE as perderia, NADA muda neste sprint (DRE é sagrada):
+    o fato vai pro relatório e a decisão nomeada fica pro dono.
+EMENDA v1 APROVADA pelo dono em 11/12/2026 22:17 ("ok vamos fazer") — pente sem ressalvas: R171 + R172 + R173 valem como lei.
+═══════════════════════════════════════════════════════════════════
+-->
+<style>
+:root{--bg:#10131C;--card:#fff;--ink:#14151A;--ink2:#3F4250;--ink3:#8A8FA3;--line:#E8EAF2;
+--ver:#0E9F6E;--verbg:#E6F7F0;--amb:#B45309;--ambbg:#FDF3E3;--ros:#BE123C;--rosbg:#FDEFF4;
+--ind:#4F46E5;--indbg:#EEF0FF;--roxo:#6C5CE7}
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Inter',-apple-system,system-ui,sans-serif}
+body{background:var(--bg);color:var(--ink);padding:26px;max-width:1500px;margin:0 auto}
+.num{font-variant-numeric:tabular-nums}
+.secl{font-size:12px;letter-spacing:.14em;color:#9BA3BC;font-weight:800;margin:18px 0 10px}
+.card{background:var(--card);border-radius:16px;padding:16px 18px;margin-bottom:14px}
+.pill{border-radius:999px;padding:4px 11px;font-size:11px;font-weight:800;display:inline-flex;gap:5px;align-items:center}
+.p-ver{background:var(--verbg);color:var(--ver)}.p-amb{background:var(--ambbg);color:var(--amb)}
+.p-ros{background:var(--rosbg);color:var(--ros)}.p-ind{background:var(--indbg);color:var(--ind)}
+.p-gry{background:#F3F4F8;color:var(--ink2)}
+.inf{display:inline-flex;width:15px;height:15px;border-radius:99px;border:1.2px solid var(--ink3);color:var(--ink3);font-size:9.5px;align-items:center;justify-content:center;font-weight:800}
+.btn{border-radius:11px;padding:9px 14px;font-size:12px;font-weight:800;display:inline-flex;gap:7px;align-items:center}
+</style></head><body>
+
+<div class="secl">A MESA · O TOPO GANHA O SENTINELA (R173 ④)</div>
+<div style="display:flex;gap:10px;flex-wrap:wrap">
+  <span class="pill num" style="background:#1D2230;color:#B9C1D9;font-size:11.5px;padding:7px 14px">na mesa · 7 linhas · 15.925,64</span>
+  <span class="pill num" style="background:#1D2230;color:#B9C1D9;font-size:11.5px;padding:7px 14px">contas abertas · 111 · 209.322,10</span>
+  <span class="pill num" style="background:var(--verbg);color:var(--ver);font-size:11.5px;padding:7px 14px">conciliadas sem categoria · 0 ✓</span>
+  <span class="pill num" style="background:#1D2230;color:#8A93AE;font-size:11.5px;padding:7px 14px">fora da régua por gesto: transferência · parcela · fatura · aporte <span class="inf" style="border-color:#8A93AE;color:#8A93AE">ⓘ</span></span>
+</div>
+
+<div class="secl">O CARTÃO ESQUERDO GANHA A CATEGORIA DA LINHA (R173 ①)</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+  <div class="card num" style="margin:0">
+    <div style="display:flex;gap:8px;align-items:center;font-size:11px;font-weight:800">
+      <span class="pill" style="background:#16181D;color:#fff">STONE</span><span style="color:var(--ink3)">11/12 · SAÍDA</span>
+      <span style="flex:1"></span>
+      <span class="pill p-amb">sem categoria · regra do fornecedor sugere: MONITORAMENTO E SEGURANÇA · <b>aplicar ✓</b></span>
+    </div>
+    <div style="font-weight:900;font-size:15.5px;margin-top:10px">NC ELETROSUL MONITORAMENTO LTDA - Pagamento</div>
+    <div style="font-size:23px;font-weight:900;color:var(--ros);margin-top:4px">− R$ 40,02</div>
+  </div>
+  <div class="card num" style="margin:0">
+    <div style="display:flex;gap:8px;align-items:center;font-size:11px;font-weight:800">
+      <span class="pill" style="background:#16181D;color:#fff">SICREDI</span><span style="color:var(--ink3)">11/12 · SAÍDA</span>
+      <span style="flex:1"></span>
+      <span class="pill p-ver">FINANCIAMENTOS ✓</span>
+    </div>
+    <div style="font-weight:900;font-size:15.5px;margin-top:10px">PAGAMENTO PIX-PIX_DEB 02206··· L··· S A</div>
+    <div style="font-size:23px;font-weight:900;color:var(--ros);margin-top:4px">− R$ 3.318,06</div>
+  </div>
+</div>
+
+<div class="secl">A PORTA DA DIFERENÇA PEQUENA (R171) — O CASO DO DONO, CURADO</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+  <div class="card num" style="margin:0;border:2px solid var(--roxo)">
+    <div style="font-size:10.5px;letter-spacing:.1em;font-weight:800;color:var(--ink3)">CASAR COM CONTA A PAGAR · A RESPOSTA ATÉ AQUI · 1 CONTA</div>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px;font-weight:800">
+      <span>eletrosul</span><span class="pill p-ind" style="font-size:10px">MONITORAMENTO E SEGURANÇA</span><span style="flex:1"></span><span>40,00</span>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:8px;border-top:1.5px dashed var(--line);padding-top:8px;font-size:12px;font-weight:800">
+      <span class="pill p-amb">pagou R$ 0,02 A MAIS · 2 dias depois do vencimento</span>
+      <span style="flex:1"></span><span style="color:var(--ink3)">40,00 de 40,02</span>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <span class="btn" style="background:var(--ver);color:#fff;flex:1;justify-content:center">✓ é juros/multa · lançar R$ 0,02 e conciliar</span>
+      <span class="btn" style="border:1.5px solid var(--line);color:var(--ink2)">outro motivo ⌄</span>
+    </div>
+    <div style="margin-top:8px;font-size:10.5px;font-weight:800;color:var(--ink3)">nasce o lançamento filho em JUROS E MULTAS BANCÁRIAS · rastro ✓ · desfazer apaga junto <span class="inf">ⓘ</span></div>
+  </div>
+  <div class="card num" style="margin:0">
+    <div style="font-size:10.5px;letter-spacing:.1em;font-weight:800;color:var(--ink3)">O MESMO, NO SINAL OPOSTO (desconto de verdade em prod)</div>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px;font-weight:800">
+      <span>conta do fornecedor</span><span style="flex:1"></span><span>1.175,64</span>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:8px;border-top:1.5px dashed var(--line);padding-top:8px;font-size:12px;font-weight:800">
+      <span class="pill p-ver">pagou R$ 11,64 A MENOS</span>
+      <span style="flex:1"></span><span style="color:var(--ink3)">1.164,00 no banco</span>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <span class="btn" style="background:var(--ver);color:#fff;flex:1;justify-content:center">✓ é desconto · lançar R$ 11,64 e conciliar</span>
+      <span class="btn" style="border:1.5px solid var(--line);color:var(--ink2)">outro motivo ⌄</span>
+    </div>
+    <div style="margin-top:8px;font-size:10.5px;font-weight:800;color:var(--ink3)">nasce em DESCONTOS OBTIDOS — hoje o DRE não vê desconto; passa a ver <span class="inf">ⓘ</span></div>
+  </div>
+</div>
+
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px">
+  <span class="pill p-gry num">até ±0,02: 1 clique, sem pergunta — o filho nasce sozinho (juros ou desconto) · ao centavo, nada se perde</span>
+  <span class="pill p-gry num">soma fecha (N:1): o servidor confere a soma e lança o filho igual ao 1:1</span>
+  <span class="pill p-gry num">já existem 14 filhos de juros em prod · 413,86 — o mecanismo é provado</span>
+</div>
+
+<script>
+const P=[];const ok=(n,c)=>P.push((c?'✓ ':'✗ FALHOU ')+n);
+const cent=v=>Math.round(v*100);
+const DOSSIE={reguaTela:0.02,reguaServidor:0.01,servidorAceitaMorto:true,
+ linhasAbertas:7,somaLinhas:15925.64,contasAbertas:111,somaContas:209322.10,
+ filhosDeJuros:{n:14,soma:413.86},paresPequenos:{de002:1,negativos:[11.64],ate5pc:{n:4,soma:165.49,negativos:3}},
+ semCategoria:{cru:466,linhaRealSemCategoria:0,gestosLegitimos:['transferência','parcela','fatura','aporte','ignorar'],decomposicaoReconferirNoSprint:true},
+ estoqueNF:{n:192,soma:320749.32,fornecedores:30},
+ n1SemValidacaoNoServidor:true,descontoSoRastro:true,palpitePerdeSinal:true,
+ bulkEscapaDaTrava:true,mesaNaoConsultaRegra:true,dtoJaTrazCategoryId:true};
+const R171={reguaUnica:'servidor passa a usar a da tela (0,02); código morto morre',
+ ate002:'1 clique sem pergunta: filho automático (positivo → Juros e Multas Bancárias · negativo → Descontos Obtidos), rastro, desfazer',
+ motivosViramLancamento:['DESCONTO → Descontos Obtidos','TARIFA → tarifa bancária','OUTRO → exige categoria'],
+ palpiteComSinal:'pagou A MAIS · juros? × pagou A MENOS · desconto? — sem cortar o que importa',
+ casaFixaDosJuros:'Juros e Multas Bancárias (DESPESAS_FINANCEIRAS) — fim do regex'};
+const R172={n1ValidaNoServidor:'soma das contas + diferença aceita, ao centavo e com sinal — a lei do rodapé vale nos dois lados',
+ n1GeraFilho:true};
+const R173={cartaoMostraCategoriaDaLinha:true,regraDoFornecedorNaMesa:true,comboboxInline:'padrão VARRER',
+ bulkPassaPelaTrava:true,n1CategoriaDaMaiorConta:true,
+ sentinela:'conciliadas sem categoria · N — só linha real do banco; gestos legítimos fora, com ⓘ',
+ estoqueNFVerificar:'se a régua da DRE já ignora ESTOQUE_NF (CMV por outra via) → legítimas fora do sentinela; senão, FATO no relatório e decisão nomeada do dono — a DRE NÃO muda neste sprint'};
+ok('P1 o caso do dono ao centavo: 40,00 + 0,02 = 40,02; e o desconto real: 1.175,64 − 11,64 = 1.164,00',
+ cent(40.00)+cent(0.02)===cent(40.02) && cent(1175.64)-cent(11.64)===cent(1164.00));
+ok('P2 régua ÚNICA: tela 0,02 vira a lei do servidor; o servidorAceitaADiferenca morto morre; 0,01–0,02 nunca mais fica sem porta',
+ DOSSIE.reguaTela===0.02 && DOSSIE.reguaServidor<DOSSIE.reguaTela && DOSSIE.servidorAceitaMorto && R171.reguaUnica.includes('0,02'));
+ok('P3 até ±0,02 concilia em 1 clique SEM pergunta e o filho nasce SOZINHO com rastro e desfazer — ao centavo, nada se perde',
+ R171.ate002.includes('1 clique') && R171.ate002.includes('Descontos Obtidos'));
+ok('P4 TODO motivo gera lançamento (desconto · tarifa · outro-com-categoria) — o DRE passa a ver desconto (hoje só rastro)',
+ R171.motivosViramLancamento.length===3 && DOSSIE.descontoSoRastro);
+ok('P5 o palpite fala o SINAL (A MAIS juros × A MENOS desconto) — e 4 das 6 diferenças pequenas de prod são desconto, não juros',
+ DOSSIE.palpitePerdeSinal && R171.palpiteComSinal.includes('A MENOS') && DOSSIE.paresPequenos.ate5pc.negativos===3);
+ok('P6 casa fixa dos juros: Juros e Multas Bancárias — fim do regex entre 3 categorias concorrentes; mecanismo provado (14 filhos · 413,86 em prod)',
+ R171.casaFixaDosJuros.includes('DESPESAS_FINANCEIRAS') && DOSSIE.filhosDeJuros.n===14 && cent(DOSSIE.filhosDeJuros.soma)===41386);
+ok('P7 R172 o soma-fecha fica honesto: o servidor valida a soma do N:1 (hoje NÃO valida nada) e o filho nasce no N:1 igual ao 1:1',
+ DOSSIE.n1SemValidacaoNoServidor && R172.n1ValidaNoServidor.includes('sinal') && R172.n1GeraFilho);
+ok('P8 R173 o cartão esquerdo mostra a categoria DA LINHA (o DTO já traz) + regra do fornecedor sugerindo + combobox inline padrão VARRER',
+ R173.cartaoMostraCategoriaDaLinha && DOSSIE.dtoJaTrazCategoryId && DOSSIE.mesaNaoConsultaRegra && R173.comboboxInline.includes('VARRER'));
+ok('P9 o buraco do bulk-confirmar FECHA (passa pela trava PEDE_CATEGORIA) e no N:1 a linha fica com a categoria da MAIOR conta',
+ DOSSIE.bulkEscapaDaTrava && R173.bulkPassaPelaTrava && R173.n1CategoriaDaMaiorConta);
+ok('P10 o sentinela conta SÓ linha real do banco: hoje 0 ✓; as 466 cruas são legítimas por gesto (transferência · parcela · fatura · aporte · ignorar — declaradas fora com ⓘ); a decomposição exata veio truncada na colagem e o SPRINT reconfere por query',
+ DOSSIE.semCategoria.cru===466 && DOSSIE.semCategoria.linhaRealSemCategoria===0
+ && DOSSIE.semCategoria.decomposicaoReconferirNoSprint===true);
+ok('P11 as 192 ESTOQUE_NF (320.749,32 · 30 fornecedores): VERIFICAR a régua da DRE e declarar — a DRE NÃO muda neste sprint; furo vira decisão nomeada do dono',
+ DOSSIE.estoqueNF.n===192 && cent(DOSSIE.estoqueNF.soma)===32074932 && R173.estoqueNFVerificar.includes('NÃO muda'));
+const falhas=P.filter(p=>p.startsWith('✗'));
+P.forEach(p=>console.log(p));
+console.log(falhas.length?('FALHARAM '+falhas.length):('PINOS OK — '+P.length+'/'+P.length));
+</script>
+</body></html>

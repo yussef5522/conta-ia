@@ -32,7 +32,11 @@ import { LinhaDaContaGarantida } from './linha-da-conta-garantida'
 import { gruposDaContaGarantida } from '@/lib/conciliacao/conta-garantida-na-mesa'
 import { posicaoDoSocio } from '@/lib/conciliacao/socio-na-mesa'
 
-interface CaixaDTO { linhas: (LinhaDaCaixaDTO & { soPeloCaso?: boolean })[]; contadores: { saidas: number; entradas: number; arquivo: number; total: number } }
+interface CaixaDTO {
+  linhas: (LinhaDaCaixaDTO & { soPeloCaso?: boolean })[]; contadores: { saidas: number; entradas: number; arquivo: number; total: number }
+  /** ⭐ R173 ④ — conciliadas sem categoria (só linha real do banco) */
+  sentinela?: { n: number; soma: number; fora: readonly string[] }
+}
 interface Feito { linhaId: string; rotulo: string; quem: string; hora: string; desfazer: { tipo: 'GESTO'; txId: string; categoriaAnterior: string | null } | { tipo: 'PAR'; groupId: string } | null; aprendeu?: { regraId: string; rotulo: string; categoria: string } | null; familia?: { txId: string; categoryId: string; categoria: string; prefixo: string; sentido: 'ENTRADA' | 'SAIDA'; conta: string | null; pagador: string } | null; consequencia?: string | null }
 
 const hora = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
@@ -507,6 +511,15 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
         ✓ confirmar {prontos.length} pronto{prontos.length === 1 ? '' : 's'} · L</button>
       <button type="button" onClick={() => onVista?.(true)} className="rounded-[12px] px-4 py-[10px] font-extrabold" style={{ fontSize: CONCILIADAS.px.porta, border: CONCILIADAS.porta.borda, background: CONCILIADAS.porta.fundo, color: CONCILIADAS.porta.tinta }} data-porta-conciliadas>
         ✓ conciliadas{conciliadasN != null ? ` · ${conciliadasN.toLocaleString('pt-BR')}` : ''}</button>
+      {/* ⭐⭐ R173 ④ — O SENTINELA: conciliadas sem categoria, SÓ linha real do banco; os gestos legítimos ficam fora, no ⓘ */}
+      {caixa?.sentinela && (
+        <span className="text-[12px] font-extrabold tabular-nums" data-sentinela={caixa.sentinela.n}
+          style={{ color: caixa.sentinela.n === 0 ? ACABAMENTO.pos : PELE.ros2 }}
+          title={`fora da régua por gesto (resolvem sem categoria): ${caixa.sentinela.fora.join(' · ')}`}>
+          conciliadas sem categoria · {caixa.sentinela.n}{caixa.sentinela.n === 0 ? ' ✓' : ` · ${fmt(caixa.sentinela.soma)}`}
+          <span className="ml-1 font-semibold" style={{ color: PELE.tinta2 }} data-sentinela-info>ⓘ fora da régua por gesto: {caixa.sentinela.fora.join(' · ')}</span>
+        </span>
+      )}
       {lote && <span className="w-full text-[12px]" style={{ color: ACABAMENTO.faixaTinta }} data-resultado-lote>{lote}</span>}
     </div>
   )

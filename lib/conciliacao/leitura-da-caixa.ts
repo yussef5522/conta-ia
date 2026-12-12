@@ -22,6 +22,8 @@ export const SELECT_DA_CAIXA = {
   id: true, type: true, amount: true, date: true, description: true, counterpartyName: true,
   categoryId: true, reconciledWithId: true, isCardPayment: true, businessCreditCardId: true, transferGroupId: true,
   isInternalTransfer: true, pendingTransfer: true, ignoredAt: true, bankAccountId: true,
+  /** ⭐ R173 ① — o fornecedor da linha (a regra dele sugere a categoria no chip) */
+  supplierId: true,
   reconciledFrom: { select: { id: true } },
   loanInstallmentPaid: { select: { id: true } },
   loanInstallmentPayments: { select: { id: true } },

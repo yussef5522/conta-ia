@@ -145,34 +145,7 @@ export function avaliarDiferenca(
 }
 
 /**
- * ⛔⛔ O QUE O SERVIDOR CHECA — e é o MESMO veredicto, com uma trava a mais.
- *
- * A diferença que o cliente manda tem que **bater ao centavo** com a real: é o que separa
- * *"vi e aceito os R$ 54,15 de juros"* de *"ignora a trava"*. É a régua do Cancian (07/09),
- * agora valendo também no caminho N:1.
+ * ⛔ `servidorAceitaADiferenca` MORREU (R171 ①, 11/12/2026): vivia aqui SEM chamador nenhum, enquanto o
+ * reconcile 1:1 recusava a partir de R$ 0,01 com régua própria — a "menção, não uso". O veredicto do
+ * servidor agora é `portaDaDiferenca` (`diferenca-financeira.ts`), chamado pelo 1:1 E pelo N:1.
  */
-export function servidorAceitaADiferenca(entrada: {
-  valorDaLinha: number
-  somaMarcada: number
-  /** o número que a TELA mostrou e o dono confirmou — `undefined` = ele não nomeou nada */
-  diferencaConfirmada?: number
-}): { ok: true; veredicto: VeredictoDaDiferenca } | { ok: false; erro: string } {
-  const diferencaReal = round2(entrada.valorDaLinha - entrada.somaMarcada)
-  const nomeada = entrada.diferencaConfirmada !== undefined
-    && Math.abs(round2(entrada.diferencaConfirmada) - diferencaReal) <= 0.01
-  const v = avaliarDiferenca(entrada.valorDaLinha, diferencaReal, nomeada)
-
-  if (v.degrau === 'FECHA') return { ok: true, veredicto: v }
-  if (v.degrau === 'RECUSA') return { ok: false, erro: v.frase }
-  if (!nomeada) {
-    return {
-      ok: false,
-      // ⚠️ a mensagem diz o que FAZER. "Tolerância máxima: R$ 0,02" mandava o dono procurar
-      // um erro que não existia — a diferença era juros, e ele sabia disso.
-      erro: entrada.diferencaConfirmada === undefined
-        ? `Diferença de ${brl(Math.abs(diferencaReal))} — confirme na tela que é juros/multa pra conciliar`
-        : `A diferença confirmada (${brl(Math.abs(entrada.diferencaConfirmada))}) não bate com a real (${brl(Math.abs(diferencaReal))})`,
-    }
-  }
-  return { ok: true, veredicto: v }
-}

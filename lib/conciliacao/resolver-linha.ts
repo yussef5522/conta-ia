@@ -35,6 +35,7 @@ import { recomputeVendasSeVenda } from '@/lib/vendas/recompute-hook'
 import { conviteDaPonte } from './convite-da-ponte'
 import { acaoValePraSentido, precisaCasarComOSentido, sentidoDaLinha, type AcaoDoBalcao } from './caixa-de-entrada'
 import { reconcileTransactions, ReconciliationError } from './reconcile'
+import { portaDaDiferenca } from './diferenca-financeira'
 import { sweepDaLinha, detectCdbNature, TRAVA_DA_VENDA_EM_SWEEP, CODIGO_DA_VENDA_EM_SWEEP } from '@/lib/cdb/detect'
 import { dadosDaPernaDoBolso } from '@/lib/cdb/bolso'
 import type { MotivoDaDiferenca } from './regua-da-diferenca'
@@ -113,6 +114,8 @@ export interface ResolverInput {
   /** ⭐ 24/09 — o motivo que o dono deu à diferença (vai pro rastro da conta) */
   motivoDaDiferenca?: MotivoDaDiferenca | null
   motivoLivre?: string | null
+  /** ⭐ R171 ③ — OUTRO: a categoria do lançamento da diferença */
+  categoriaDoOutro?: string | null
 }
 
 export interface ResolverResultado {
@@ -267,6 +270,20 @@ export async function resolverLinha(input: ResolverInput, db: PrismaClient = def
     }).catch(() => {})
   }
   return r
+}
+
+/**
+ * ⭐⭐ R173 ② (11/12, `docs/mesa-emenda-referencia-v1.html`) — A TRAVA "NADA SAI DA CAIXA SEM CATEGORIA" TEM DONO.
+ * ⛔ Ela morava inline no CASAR, e o lote legado do `bulk-confirmar` (`pairs`, o wizard) chamava o
+ * reconcile DIRETO — o buraco por onde uma conta sem categoria saía conciliada. Agora os dois perguntam aqui.
+ */
+export async function contasSemCategoria(db: Pick<PrismaClient, 'transaction'>, contaIds: string[]) {
+  if (!contaIds.length) return []
+  return db.transaction.findMany({ where: { id: { in: contaIds }, categoryId: null }, select: { id: true, description: true } })
+}
+export function fraseDoPedeCategoria(c: { description: string | null }): string {
+  return `A conta «${c.description ?? 'sem descrição'}» não tem categoria — `
+    + 'diga qual é pra eu conciliar. Ela fica gravada na conta, e a próxima do mesmo fornecedor já vem com ela.'
 }
 
 /** ⭐ R128 — o que um ramo do gesto PODE dizer: o efeito. Se a linha saiu, quem diz é a estação. */
@@ -572,16 +589,9 @@ async function executarGesto(input: ResolverInput, db: PrismaClient): Promise<Ge
        * ⭐ E a recusa ENSINA, com o `categoryId` do gesto sendo gravado **NA CONTA**: a
        * próxima nota daquele fornecedor já vem classificada (aprende, não repete a pergunta).
        */
-      const semCategoria = await db.transaction.findMany({
-        where: { id: { in: contas }, categoryId: null },
-        select: { id: true, description: true },
-      })
+      const semCategoria = await contasSemCategoria(db, contas)
       if (semCategoria.length && !input.categoryId) {
-        throw new ResolverError(
-          `A conta «${semCategoria[0].description ?? 'sem descrição'}» não tem categoria — ` +
-          'diga qual é pra eu conciliar. Ela fica gravada na conta, e a próxima do mesmo fornecedor já vem com ela.',
-          'PEDE_CATEGORIA',
-        )
+        throw new ResolverError(fraseDoPedeCategoria(semCategoria[0]), 'PEDE_CATEGORIA')
       }
       /**
        * ⚠️ A ORDEM É FORÇADA: o reconcile faz **backfill cooperativo** (a linha do banco
@@ -594,8 +604,35 @@ async function executarGesto(input: ResolverInput, db: PrismaClient): Promise<Ge
       }
 
       const grupo = contas.length > 1 ? `caixa-${input.txId}` : null
+      /**
+       * ⭐⭐⭐ R172 ① (11/12, `docs/mesa-emenda-referencia-v1.html`) — O SOMA-FECHA HONESTO.
+       * ⛔ Antes o N:1 chamava o reconcile com `allowMultiReconcile`, que PULA a régua do valor — e o
+       * endpoint que conferia a soma "mais acima" já não existia: a soma do N:1 não era conferida por
+       * ninguém no servidor. Agora ela passa pela MESMA `portaDaDiferenca` do 1:1 (±0,02 fecha e lança
+       * sozinho · acima só nomeada, com sinal e teto), ANTES de gravar qualquer coisa.
+       * ⭐ R173 ③ — a MAIOR conta vai PRIMEIRO: a linha herda a categoria dela (antes valia "a primeira")
+       * e o filho da diferença (R172 ②) nasce no átomo dela, com a marca dela (o desfazer acha).
+       */
+      let ordem = contas
+      let lancarNoGrupo: { diferenca: number; motivo: MotivoDaDiferenca | null } | null = null
+      if (contas.length > 1) {
+        const valores = await db.transaction.findMany({ where: { id: { in: contas } }, select: { id: true, amount: true } })
+        if (valores.length !== contas.length) throw new ResolverError('Alguma das contas marcadas não existe mais — recarregue a mesa.')
+        const soma = Math.round(valores.reduce((a, v) => a + v.amount, 0) * 100) / 100
+        const v = portaDaDiferenca({
+          valorDaLinha: tx.amount, somaMarcada: soma, sentido: tx.type === 'DEBIT' ? 'SAIDA' : 'ENTRADA',
+          diferencaAceita: input.diferencaAceita, motivo: input.motivoDaDiferenca, categoriaDoOutro: input.categoriaDoOutro,
+        })
+        if (!v.ok) {
+          // ⛔ NADA GRAVA PELA METADE — a categoria aprendida volta (a mesma compensação do catch abaixo)
+          if (aprendidas.length && input.categoryId) await db.transaction.updateMany({ where: { id: { in: aprendidas } }, data: { categoryId: null } }).catch(() => {})
+          throw new ResolverError(`A soma não fecha — linha R$ ${tx.amount.toFixed(2)} × ${contas.length} contas R$ ${soma.toFixed(2)}: ${v.erro}`, 'RECONCILE_RECUSOU')
+        }
+        lancarNoGrupo = v.lancar ? { diferenca: v.lancar.diferenca, motivo: v.lancar.motivo } : null
+        ordem = [...valores].sort((a, b) => b.amount - a.amount || a.id.localeCompare(b.id)).map((x) => x.id)
+      }
       try {
-        for (const contaId of contas) {
+        for (const contaId of ordem) {
           await reconcileTransactions({
             ofxTransactionId: input.txId, candidateId: contaId,
             allowMultiReconcile: contas.length > 1, reconcileGroupId: grupo,
@@ -603,6 +640,8 @@ async function executarGesto(input: ResolverInput, db: PrismaClient): Promise<Ge
             distanciaAceita: input.distanciaAceita,
             motivoDaDiferenca: input.motivoDaDiferenca,
             motivoLivre: input.motivoLivre,
+            categoriaDoOutro: input.categoriaDoOutro ?? null,
+            ...(contas.length > 1 && contaId === ordem[0] ? { lancarNoGrupo } : {}),
             // ⭐ R115 — a conta que ganhou nome NESTE gesto estava sem categoria; o rastro guarda isso
             ...(aprendidas.includes(contaId) ? { categoriaAntesDoGesto: null } : {}),
           }, ctxDoReconcile(input))

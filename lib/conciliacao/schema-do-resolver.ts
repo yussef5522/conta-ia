@@ -39,6 +39,8 @@ export const schemaDoResolver = z.object({
    */
   motivoDaDiferenca: z.enum(['JUROS', 'MULTA', 'TARIFA', 'DESCONTO', 'OUTRO']).optional(),
   motivoLivre: z.string().trim().max(80).optional(),
+  /** ⭐ R171 ③ — OUTRO vira lançamento: a categoria que o dono escolheu pra diferença */
+  categoriaDoOutro: z.string().min(1).optional(),
   /**
    * ⭐ 25/09 — os dias de atraso/adiantamento que o dono CONFIRMOU no card (a LAMANA).
    *

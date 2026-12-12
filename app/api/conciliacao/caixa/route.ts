@@ -5,6 +5,8 @@
 // verificável se ele estiver **na tela**. Número que fecha por fora é promessa.
 
 import { NextRequest, NextResponse } from 'next/server'
+import { categoriaDaLinha, contarSentinela } from '@/lib/conciliacao/categoria-da-linha'
+import { regrasVivas } from '@/lib/contas-pagar/regra-do-fornecedor'
 import { prisma } from '@/lib/db'
 import { getAuthContext } from '@/lib/auth/rbac'
 import { avisoDaLinhaNaCaixa } from '@/lib/conciliacao/categoria-nao-quita'
@@ -74,12 +76,29 @@ export async function GET(request: NextRequest) {
     return typeof a.contaId === 'string' ? [a.contaId] : []
   })
   const catDaConta = new Map<string, string | null>()
+  const supDaConta = new Map<string, string | null>()
   if (alvosDeCasar.length) {
     const contas = await prisma.transaction.findMany({
       where: { id: { in: alvosDeCasar } },
-      select: { id: true, category: { select: { name: true } } },
+      select: { id: true, supplierId: true, category: { select: { name: true } } },
     })
-    for (const c of contas) catDaConta.set(c.id, c.category?.name ?? null)
+    for (const c of contas) { catDaConta.set(c.id, c.category?.name ?? null); supDaConta.set(c.id, c.supplierId) }
+  }
+  /**
+   * ⭐⭐ R173 ① (11/12, `docs/mesa-emenda-referencia-v1.html`) — o chip da categoria DA LINHA: as regras
+   * vivas e os nomes saem UMA vez (nunca uma ida ao banco por linha).
+   */
+  const [regrasDaEmpresa, nomesDasCategorias, sentinela] = await Promise.all([
+    regrasVivas(prisma, empresaId),
+    prisma.category.findMany({ where: { companyId: empresaId }, select: { id: true, name: true } }),
+    contarSentinela(prisma, empresaId),
+  ])
+  const regraPorFornecedor = new Map(regrasDaEmpresa.filter((r) => r.categoryId).map((r) => [r.supplierId, r.categoryId as string]))
+  const nomeDaCategoria = new Map(nomesDasCategorias.map((c) => [c.id, c.name]))
+  const supplierDoAlvo = (p: { alvo?: Record<string, unknown> } | null | undefined) => {
+    const a = p?.alvo ?? {}
+    const id = Array.isArray(a.contaIds) ? (a.contaIds as string[])[0] : typeof a.contaId === 'string' ? a.contaId : null
+    return id ? supDaConta.get(id) ?? null : null
   }
   /** ⚠️ a 1ª conta do palpite basta: o seletor fala do gesto, não de cada nota do lote */
   const categoriaDoAlvo = (p: { alvo?: Record<string, unknown> } | null | undefined) => {
@@ -210,6 +229,11 @@ export async function GET(request: NextRequest) {
       descricao: r.description ?? '', contraparte: r.counterpartyName,
       /** ⭐ 29/11 — a categoria de AGORA: o "U" da mesa devolve a linha a ela */
       categoryId: r.categoryId,
+      /** ⭐ R173 ① — o chip: TEM (verde) · SUGERE pela regra do fornecedor (âmbar + aplicar) · SEM */
+      categoriaDaLinha: categoriaDaLinha({
+        categoryId: r.categoryId, supplierDaLinha: (r as { supplierId?: string | null }).supplierId ?? null,
+        supplierDoPalpite: supplierDoAlvo(palpites.get(r.id)), regras: regraPorFornecedor, nomeDaCategoria,
+      }),
       conta: nomeConta.get(r.bankAccountId ?? '') ?? null,
       sentido: sentidoDaLinha(r.type),
       estacao: estacaoDaLinha(l),
@@ -284,6 +308,8 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({
     contadores,
+    /** ⭐ R173 ④ — conciliadas sem categoria: SÓ linha real do banco (os gestos legítimos fora, no ⓘ) */
+    sentinela,
     /** ⭐ o anel do mês sai dos MESMOS contadores — nunca de uma consulta própria */
     progresso: progressoDoMes(contadores),
     /** a tela DIZ de quando ela conta: fila que mostra menos precisa dizer por quê */

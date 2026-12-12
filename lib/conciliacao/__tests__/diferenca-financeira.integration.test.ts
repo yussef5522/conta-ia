@@ -69,8 +69,9 @@ describe('⭐ R88 — a régua pura', () => {
     expect(sinalConfere('MULTA', -1)).toBe(false)
     expect(sinalConfere('DESCONTO', -25)).toBe(true)
     expect(sinalConfere('DESCONTO', 25)).toBe(false)
-    expect(destinoDaDiferenca('JUROS', 25)).toEqual({ lancamento: 'DESPESA_FINANCEIRA', valor: 25, dre: true })
-    expect(destinoDaDiferenca('DESCONTO', -25).dre).toBe(false)
+    expect(destinoDaDiferenca('JUROS', 25)).toMatchObject({ lancamento: 'DESPESA_FINANCEIRA', valor: 25, dre: true, tipo: 'DEBIT', casa: 'JUROS_MULTAS_BANCARIAS' })
+    // ⭐ R171 ③ (lei `docs/mesa-emenda-referencia-v1.html`) — o desconto deixou de ser só rastro: vira receita financeira
+    expect(destinoDaDiferenca('DESCONTO', -25)).toMatchObject({ lancamento: 'RECEITA_FINANCEIRA', dre: true, tipo: 'CREDIT', casa: 'DESCONTOS_OBTIDOS' })
   })
 })
 
@@ -121,12 +122,16 @@ describe('⭐⭐ R88 — o 110 × 135 do dono, de ponta a ponta', () => {
     await expect(casar(l, c, { diferenca: { valor: 25, motivo: 'DESCONTO' }, distanciaAceita: 10 })).rejects.toThrow(/A MENOS/)
   })
 
-  it('desconto pagando a menos grava SEM lançamento (ajuste declarado, só rastro)', async () => {
+  it('⭐ R171 ③ — desconto pagando a menos vira RECEITA FINANCEIRA (filho CREDIT em Descontos Obtidos); o DRE fecha com o banco', async () => {
+    // ⛔ antes (R88) o desconto era "ajuste declarado, só rastro" — o DRE via 135 de despesa e o banco 110.
     const c = await m.conta(135), l = await m.linha(110)
     await casar(l, c, { diferenca: { valor: -25, motivo: 'DESCONTO' }, distanciaAceita: 10 })
-    expect(await prisma.transaction.count({ where: { origin: 'ADJUSTMENT', bankAccountId: m.banco } })).toBe(0)
+    const f = await prisma.transaction.findMany({ where: { reconciledWithId: l, origin: 'ADJUSTMENT' }, select: { amount: true, type: true, category: { select: { name: true, dreGroup: true } } } })
+    expect(f).toEqual([{ amount: 25, type: 'CREDIT', category: { name: 'Descontos Obtidos', dreGroup: 'RECEITAS_FINANCEIRAS' } }])
     const n = (await prisma.transaction.findUnique({ where: { id: c }, select: { notes: true } }))?.notes ?? ''
     expect(n).toContain('desconto')
+    expect(Math.round(Math.abs((await dre()).totals.lucroLiquido ?? 0) * 100) / 100).toBe(110)
+    expect(await saidaNoSaldo()).toBe(110)
   })
 })
 

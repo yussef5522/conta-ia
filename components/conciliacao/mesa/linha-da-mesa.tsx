@@ -10,14 +10,15 @@
  */
 import { useMemo, useState, type ReactNode } from 'react'
 import { PELE, ACABAMENTO, VIDA, GRAMATICA, CASAMENTO, PONTES, CDB, seloDoBanco, brilhoDoBanco } from '@/lib/conciliacao/pele-da-mesa'
-import { fmt, fmtR, somaFecha, buscarAbertas, porqueZero, opcoesDaCategoria, PESO_DA_CONFIANCA, tipoDoOk, ACAO_TRANSFERENCIA, ETIQUETAS, modoDaResposta, opcoesDoSemPalpite, opcoesDoDesconhecido, textoDoDelta, type ModoDaResposta } from '@/lib/conciliacao/regua-da-mesa'
+import { fmt, fmtR, somaFecha, seloDoPorque, buscarAbertas, porqueZero, opcoesDaCategoria, PESO_DA_CONFIANCA, tipoDoOk, ACAO_TRANSFERENCIA, ETIQUETAS, modoDaResposta, opcoesDoSemPalpite, opcoesDoDesconhecido, textoDoDelta, type ModoDaResposta } from '@/lib/conciliacao/regua-da-mesa'
 import type { QuasePalpite } from '@/lib/conciliacao/quase-palpite'
 import { corpoDoGesto, type EscolhasDoGesto } from '@/lib/conciliacao/prontos'
 import { MOTIVOS_DA_DIFERENCA, type MotivoDaDiferenca } from '@/lib/conciliacao/regua-da-diferenca'
 import { quadroDaDiferenca, type Quadro } from '@/lib/conciliacao/quadro-da-diferenca'
 import { podeDisparar } from '@/lib/conciliacao/categoria-antes-do-gesto'
 import { motivoPalpitado, faltaNoCasamento, categoriasDoCasamento, corpoDoCasamento } from '@/lib/conciliacao/casamento'
-import { sinalConfere, destinoDaDiferenca } from '@/lib/conciliacao/diferenca-financeira'
+import { sinalConfere, destinoDaDiferenca, nomeDaCasa, type DestinoDaDiferenca } from '@/lib/conciliacao/diferenca-financeira'
+import type { CategoriaDaLinha } from '@/lib/conciliacao/categoria-da-linha'
 import { secoesDaMesa, secaoDeTransferencias, type CategoriaDoMenu } from '@/lib/conciliacao/categorias-do-gesto'
 import { SELO_NAO_AFETA_DRE, SELO_NUNCA_E_VENDA, SECAO_DE_TRANSFERENCIAS } from '@/lib/cdb/detect'
 import { fetchComTimeout } from '@/lib/http/fetch-com-timeout'
@@ -42,6 +43,8 @@ export interface LinhaDaCaixaDTO {
   contraparte?: string | null
   sentido: 'SAIDA' | 'ENTRADA'; estacao: string; palpite: PalpiteDaLinha | null; categoriaDaConta: string | null
   caso: { tipo: string } | null; avisoCategoriaSemVinculo?: string | null; categoryId?: string | null
+  /** ⭐ R173 ① — o chip da categoria DA LINHA (TEM · SUGERE pela regra do fornecedor · SEM) */
+  categoriaDaLinha?: CategoriaDaLinha
 }
 export interface ApoioDaMesa {
   empresaId: string
@@ -79,6 +82,17 @@ const ALTERNATIVAS: Record<'SAIDA' | 'ENTRADA', { k: Alternativa; rotulo: string
 export const alternativasDoSentido = (s: 'SAIDA' | 'ENTRADA') => ALTERNATIVAS[s]
 
 /** ⭐ v11 R127 — o valor que o dono digitou ("12.345,67" · "12345.67") → número, ou null */
+/**
+ * ⭐ R171 ③ — o destino do selo. ⚠️ "→ despesa financeira ✓ rastro" é TEXTO DA LEI v5 (o caso DIVINE) e fica
+ * palavra por palavra (R95: a emenda só soma); a CASA onde nasce vai num pedaço próprio (`casaDoDestino`).
+ */
+function rotuloDoDestino(d: DestinoDaDiferenca): string {
+  if (d.lancamento === 'DESPESA_FINANCEIRA') return 'despesa financeira'
+  if (d.lancamento === 'RECEITA_FINANCEIRA') return 'receita financeira'
+  return d.lancamento === 'CATEGORIA_DO_DONO' ? 'lançamento na categoria escolhida' : 'ajuste declarado'
+}
+const casaDoDestino = (d: DestinoDaDiferenca) => (d.casa ? `em ${nomeDaCasa(d.casa)}` : null)
+
 export function valorDigitado(t: string): number | null {
   const x = t.trim().replace(/\s|R\$/g, '')
   if (!x) return null
@@ -229,6 +243,8 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
   const [marcadas, setMarcadas] = useState<string[]>([])
   const [motivo, setMotivo] = useState<MotivoDaDiferenca | null>(null)
   const [livre, setLivre] = useState('')
+  /** ⭐ R171 ③ — OUTRO vira lançamento: a categoria do filho da diferença */
+  const [categoriaDoOutro, setCategoriaDoOutro] = useState<string | null>(null)
   const [atrasoOk, setAtrasoOk] = useState(false)
   const [alvoEscolhido, setAlvoEscolhido] = useState<string>('')
   const [pagaOk, setPagaOk] = useState(false)
@@ -312,8 +328,8 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
   const qp: Quadro | null = useMemo(() => {
     const d = p?.alvoDetalhe
     if (!d || typeof d.valor !== 'number') return null
-    return quadroDaDiferenca({ caminho: 'palpite', valorDaLinha: valor, valorDaConta: d.valor, dataDaLinha: l.data, vencimentoDaConta: d.vencimento ?? null, motivo, livre, atrasoOk })
-  }, [p?.alvoDetalhe, valor, l.data, motivo, livre, atrasoOk])
+    return quadroDaDiferenca({ caminho: 'palpite', valorDaLinha: valor, valorDaConta: d.valor, dataDaLinha: l.data, vencimentoDaConta: d.vencimento ?? null, motivo, livre, categoriaDoOutro, atrasoOk })
+  }, [p?.alvoDetalhe, valor, l.data, motivo, livre, categoriaDoOutro, atrasoOk])
   // ⚠️ RECUSA (acima do teto) segue como no botão velho: o OK vai e o servidor diz porquê
   const quadroRespondido = !qp || qp.respondido || (qp.vd.degrau === 'RECUSA' && !qp.perguntaAtraso)
 
@@ -324,15 +340,20 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
 
   const escolhas = (extra: Partial<EscolhasDoGesto> = {}): EscolhasDoGesto => ({
     categoryId: categoria,
-    diferenca: qp?.escolhas.diferenca ? { ...qp.escolhas.diferenca, livre } : null,
+    diferenca: qp?.escolhas.diferenca ? { ...qp.escolhas.diferenca, livre, categoriaDoOutro } : null,
     distanciaAceita: qp?.escolhas.distanciaAceita ?? null,
     ...extra,
   })
 
   // ── ⭐ R88 — a busca manual com UMA conta marcada ganha o MESMO quadro ──
   const contaUnica = marcadas.length === 1 ? apoio.abertas.find((a) => a.id === marcadas[0]) : undefined
-  const qm: Quadro | null = alt === 'CASAR' && contaUnica
-    ? quadroDaDiferenca({ caminho: 'busca-manual', valorDaLinha: valor, valorDaConta: contaUnica.valor, dataDaLinha: l.data, vencimentoDaConta: contaUnica.vencimento, motivo, livre, atrasoOk })
+  /**
+   * ⭐⭐ R172 ① — no N:1 o quadro mede a SOMA (a mesma lei do servidor: ±0,02 fecha · falta exige nome);
+   * o vencimento só vale com UMA conta (o atraso de N contas não é uma pergunta só).
+   */
+  const somaDasMarcadas = Math.round(marcadas.reduce((a, id) => a + (apoio.abertas.find((x) => x.id === id)?.valor ?? 0), 0) * 100) / 100
+  const qm: Quadro | null = alt === 'CASAR' && marcadas.length > 0
+    ? quadroDaDiferenca({ caminho: 'busca-manual', valorDaLinha: valor, valorDaConta: contaUnica ? contaUnica.valor : somaDasMarcadas, dataDaLinha: l.data, vencimentoDaConta: contaUnica ? contaUnica.vencimento : null, motivo, livre, categoriaDoOutro, atrasoOk })
     : null
   const emCasamento = alt === 'CASAR' && !!casamento && contaUnica?.id === casamento
 
@@ -396,7 +417,7 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
         // ⭐ uma conta: o quadro decide (diferença declarada + atraso declarado) — nunca mais zera
         // ⭐⭐ R119 · 2.1 — a trava ÚNICA: uma conta → o quadro decide; N → a soma fecha; e TODAS as marcadas com nome
         if (!buscaPodeGravar({ marcadas, valorDe: (id) => apoio.abertas.find((a) => a.id === id)?.valor ?? 0, valorDaLinha: valor, quadro: qm, nomeDe })) return null
-        if (qm) return g(acao, { contaIds: marcadas }, `casada com 1 conta`, { diferenca: qm.escolhas.diferenca ? { ...qm.escolhas.diferenca, livre } : null, distanciaAceita: qm.escolhas.distanciaAceita })
+        if (qm) return g(acao, { contaIds: marcadas }, `casada com ${marcadas.length} conta${marcadas.length > 1 ? 's' : ''}`, { diferenca: qm.escolhas.diferenca ? { ...qm.escolhas.diferenca, livre, categoriaDoOutro } : null, distanciaAceita: qm.escolhas.distanciaAceita })
         return g(acao, { contaIds: marcadas }, `casada com ${marcadas.length} conta${marcadas.length > 1 ? 's' : ''}`)
       }
       case 'CATEGORIA': {
@@ -484,7 +505,7 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
   const seletorDeCategoria = seletor(freq.frequentes.map((c, i) => ({ c, sufixo: i === 0 ? ' · frequente' : '' })))
 
   /** ⭐ R88 — o quadro (palpite e busca manual desenham ESTE) */
-  const quadroUI = (q: Quadro, cara: 'linha' | 'casamento' = 'linha') => (q.perguntaDiferenca || q.perguntaAtraso || q.vd.degrau === 'RECUSA') ? (
+  const quadroUI = (q: Quadro, cara: 'linha' | 'casamento' = 'linha') => (q.perguntaDiferenca || q.perguntaAtraso || q.vd.degrau === 'RECUSA' || (q.aoCentavo && l.sentido === 'SAIDA')) ? (
     <div className={cara === 'casamento' ? 'mt-[9px] rounded-[12px] border px-[13px] py-[10px] text-[11.5px]' : 'mt-2 text-[11.5px]'}
       style={cara === 'casamento' ? { background: VIDA.porta.fundo, borderColor: PELE.papelb, boxShadow: VIDA.porta.sombra, color: ACABAMENTO.evAmb.cor } : { color: ACABAMENTO.evAmb.cor }} data-quadro-diferenca={q.caminho} data-cara={cara}>
       {/* ⭐ R112 — no casamento: a pergunta no título, o palpite marcado, o sinal que não confere riscado, o destino na cara */}
@@ -510,11 +531,25 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
             style={{ background: motivo === m.chave ? PELE.ok : PELE.banco, color: motivo === m.chave ? ACABAMENTO.okGoTinta : PELE.ink2 }}>{m.rotulo}</button>
         ))}</div>
       )}
+      {/* ⭐⭐ R171 ② — AO CENTAVO: sem pergunta; o botão diz o que nasce (o OK grava; o servidor lança o filho sozinho) */}
+      {q.aoCentavo && l.sentido === 'SAIDA' && (
+        <div className="mt-1" data-porta-ao-centavo>
+          <div className="font-extrabold" style={{ color: ACABAMENTO.pos }}>{q.aoCentavo.frase}</div>
+          <div className="text-[10.5px]" style={{ color: PELE.ink2 }}>{`nasce o lançamento filho em ${q.aoCentavo.destino.casa ? nomeDaCasa(q.aoCentavo.destino.casa).toUpperCase() : ''} · rastro ✓ · desfazer apaga junto`}</div>
+        </div>
+      )}
       {q.perguntaDiferenca && motivo === 'OUTRO' && <input value={livre} onChange={(e) => setLivre(e.target.value)} className="mt-1 h-7 w-full rounded-[8px] px-2" style={{ background: PELE.banco, color: PELE.ink }} placeholder="o que é a diferença?" />}
+      {/* ⭐ R171 ③ — OUTRO vira lançamento: a categoria é obrigatória (o DRE vê tudo) */}
+      {q.perguntaDiferenca && motivo === 'OUTRO' && l.sentido === 'SAIDA' && (
+        <select value={categoriaDoOutro ?? ''} onChange={(e) => setCategoriaDoOutro(e.target.value || null)} className="mt-1 h-7 w-full rounded-[8px] px-2" style={{ background: PELE.banco, color: PELE.ink }} data-categoria-do-outro>
+          <option value="">em qual categoria lança a diferença?</option>
+          {apoio.categorias.filter((c) => c.dreGroup).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      )}
       {q.porqueDoSinal && <div className="mt-1 font-bold" style={{ color: PELE.ros2 }} data-sinal-recusa>{q.porqueDoSinal}</div>}
-      {cara === 'linha' && q.destino?.dre && <div className="mt-1" data-destino-financeiro><Selo t={`${fmt(q.destino.valor)} → despesa financeira`} tom="amb" /></div>}
+      {cara === 'linha' && q.destino?.dre && <div className="mt-1" data-destino-financeiro><Selo t={`${fmt(q.destino.valor)} → ${rotuloDoDestino(q.destino)}${casaDoDestino(q.destino) ? ` · ${casaDoDestino(q.destino)}` : ''}`} tom="amb" /></div>}
       {cara === 'casamento' && q.destino && q.sinalOk && (
-        <div className="mt-[7px] font-extrabold tabular-nums" style={{ fontSize: CASAMENTO.px.destino, color: CASAMENTO.destino }} data-destino-financeiro>{fmt(q.destino.valor)} → {q.destino.dre ? 'despesa financeira' : 'ajuste declarado'} ✓ rastro</div>
+        <div className="mt-[7px] font-extrabold tabular-nums" style={{ fontSize: CASAMENTO.px.destino, color: CASAMENTO.destino }} data-destino-financeiro>{fmt(q.destino.valor)} → {rotuloDoDestino(q.destino)} ✓ rastro{casaDoDestino(q.destino) && <span className="ml-2 text-[11px] font-bold" data-casa-do-destino>{casaDoDestino(q.destino)}</span>}</div>
       )}
       {q.perguntaAtraso && q.vdata && (
         <label className="mt-2 flex items-center gap-2 font-bold"><input type="checkbox" checked={atrasoOk} onChange={(e) => setAtrasoOk(e.target.checked)} data-atraso /> {q.vdata.frase}</label>
@@ -531,7 +566,7 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
     const q = perguntaAntesDeQuitar(valor, f)
     const excesso = q.tipo === 'DIRETO' ? 0 : q.excesso
     const sf = f ? somaDaFatura(valor, f.falta) : null
-    const fin = excesso > 0 && destinoDaDiferenca(motivoFatura, excesso).dre
+    const fin = excesso > 0 && destinoDaDiferenca(motivoFatura, excesso).lancamento === 'DESPESA_FINANCEIRA'
     return (
       <div data-quadro-fatura>
         {sf && (sf.aMais > 0 || sf.aMenos > 0) && (
@@ -754,7 +789,7 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
           <div className="mt-2 flex flex-wrap gap-[5px]">
             <Selo t={p.diferenca.startsWith('✓') ? 'valor exato ✓' : p.diferenca} tom={p.diferenca.startsWith('✓') ? undefined : 'amb'} />
             <Selo t={`${p.familia.replace(/^[^A-Za-zÀ-ú]+/, '').toLowerCase()} · ${conf}%`} tom={p.confianca === 'ALTA' ? undefined : 'amb'} />
-            {p.alvoDetalhe?.descricao && p.detalhe && <Selo t={p.detalhe.slice(0, 60)} tom="rox" />}
+            {p.alvoDetalhe?.descricao && p.detalhe && <Selo t={seloDoPorque(p.detalhe)} tom="rox" />}
             {/* ⭐⭐ R119 — a pílula da conta do palpite (o quadro R88 abre logo abaixo dela) */}
             {casar && <PilulaDaCategoria conta={{ id: contaDoPalpite?.id ?? l.id, categoria: categoriaDoPalpite, categoriaId: contaDoPalpite?.categoriaId ?? null, catsDoCredor: contaDoPalpite?.catsDoCredor }}
               aberta={!!contaDoPalpite && pilulaAberta === contaDoPalpite.id}
@@ -983,6 +1018,34 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
       style={ativa ? { outline: `2px solid ${PELE.rox}`, outlineOffset: 4, borderRadius: 18 } : undefined}>
       {/* O BANCO DIZ — o cartão flutua e CENTRA o conteúdo quando sobra altura */}
       <LadoDoBanco l={l} palco={palco}>
+        {/* ⭐⭐ R173 ① — a categoria DA LINHA mora no cartão: verde quando tem; âmbar com a regra do fornecedor + 1 clique */}
+        {l.categoriaDaLinha && (
+          <div className="mt-[7px] flex flex-wrap items-center gap-[6px] text-[11px] font-extrabold" data-categoria-da-linha={l.categoriaDaLinha.estado} onClick={(e) => e.stopPropagation()}>
+            {l.categoriaDaLinha.estado === 'TEM' && (
+              <span className="rounded-full px-[9px] py-[2px]" style={{ background: ACABAMENTO.ev.bg, color: ACABAMENTO.ev.cor }} data-chip-categoria>{l.categoriaDaLinha.nome.toUpperCase()} ✓</span>
+            )}
+            {l.categoriaDaLinha.estado !== 'TEM' && (
+              <span className="rounded-full px-[9px] py-[2px]" style={{ background: ACABAMENTO.evAmb.bg, color: ACABAMENTO.evAmb.cor }} data-chip-categoria>sem categoria</span>
+            )}
+            {l.categoriaDaLinha.estado === 'SUGERE' && (() => {
+              const s = l.categoriaDaLinha
+              return (
+                <button type="button" disabled={!!ocupado} data-aplicar-regra={s.categoryId}
+                  onClick={() => onExecutar({ tipo: 'GESTO', corpo: corpoDoGesto(apoio.empresaId, l.id, 'CATEGORIA', {}, { categoryId: s.categoryId }), rotulo: `categoria ${s.nome} (regra do fornecedor)` }, l, categoriaAnteriorDa(l))}
+                  className="rounded-full px-[9px] py-[2px] disabled:opacity-50" style={{ background: PELE.banco, color: PELE.ink }}>
+                  regra do fornecedor sugere: {s.nome.toUpperCase()} · aplicar ✓
+                </button>
+              )
+            })()}
+            {l.categoriaDaLinha.estado !== 'TEM' && (
+              <select value="" disabled={!!ocupado} data-combobox-categoria-da-linha className="h-6 max-w-[200px] rounded-[8px] px-1 text-[11px] font-bold" style={{ background: PELE.banco, color: PELE.ink }}
+                onChange={(e) => { const id = e.target.value; const c = validas.find((x) => x.id === id); if (c) onExecutar({ tipo: 'GESTO', corpo: corpoDoGesto(apoio.empresaId, l.id, 'CATEGORIA', {}, { categoryId: c.id }), rotulo: `categoria ${c.name}` }, l, categoriaAnteriorDa(l)) }}>
+                <option value="">escolher…</option>
+                {validas.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            )}
+          </div>
+        )}
         {espelho && (
           <EspelhoDaResposta e={espelho} contas={apoio.abertas.filter((a) => marcadas.includes(a.id))} pilulaAberta={pilulaDaLista}
             validas={validas} frequentesDoTipo={apoio.frequentes[tipoCat]} ocupado={nomeOcupado} erros={nomeErros}

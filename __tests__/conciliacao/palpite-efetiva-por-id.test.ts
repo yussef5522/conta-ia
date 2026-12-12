@@ -85,8 +85,12 @@ describe('⛔⛔⛔ NADA sai da caixa sem categoria', () => {
   const r = fonte('lib/conciliacao/resolver-linha.ts')
 
   it('⭐ conta casada SEM categoria faz o confirmar PERGUNTAR', () => {
+    // ⭐ R173 ② (11/12, lei `docs/mesa-emenda-referencia-v1.html`): a trava ganhou DONO (`contasSemCategoria`,
+    // que o bulk-confirmar também usa) — o guard cobra o DONO (busca categoryId: null) E o USO no CASAR (→ PEDE_CATEGORIA).
+    expect(r, 'o dono da trava tem que procurar a conta SEM categoria')
+      .toMatch(/export async function contasSemCategoria[\s\S]*?categoryId: null/)
     expect(r, 'a linha sairia da caixa sem categoria e a despesa não entraria em DRE nenhum')
-      .toMatch(/categoryId: null[\s\S]{0,400}PEDE_CATEGORIA/)
+      .toMatch(/const semCategoria = await contasSemCategoria\(db, contas\)\n\s*if \(semCategoria\.length && !input\.categoryId\) \{\n\s*throw new ResolverError\(fraseDoPedeCategoria\(semCategoria\[0\]\), 'PEDE_CATEGORIA'\)/)
   })
 
   it('⭐⭐ e a resposta grava NA CONTA — aprende, não repete a pergunta', () => {

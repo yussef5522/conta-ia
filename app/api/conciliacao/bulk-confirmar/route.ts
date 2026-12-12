@@ -12,6 +12,7 @@ import {
   ReconciliationError,
 } from '@/lib/conciliacao/reconcile'
 import { confirmarProntos } from '@/lib/conciliacao/prontos'
+import { contasSemCategoria, fraseDoPedeCategoria } from '@/lib/conciliacao/resolver-linha'
 
 const bulkSchema = z.object({
   pairs: z
@@ -66,6 +67,13 @@ export async function POST(request: NextRequest) {
     const errors: Array<{ pair: { ofxTransactionId: string; candidateId: string }; error: string }> = []
 
     for (const pair of data.pairs) {
+      // ⭐⭐ R173 ② — o lote legado passa pela MESMA trava do CASAR da mesa (antes escapava dela)
+      const sem = await contasSemCategoria(prisma, [pair.candidateId])
+      if (sem.length) {
+        failed++
+        errors.push({ pair, error: `PEDE_CATEGORIA: ${fraseDoPedeCategoria(sem[0])}` })
+        continue
+      }
       try {
         await reconcileTransactions(pair, ctx)
         reconciled++

@@ -7,6 +7,7 @@
 import { parDeLei as parDeLeiDoDinheiro, type LinhaDoPar } from '@/lib/transfers/pareador-de-lei'
 import { numeroDeNota } from '@/lib/contas-pagar/busca'
 import { ETIQUETA_DO_CDB } from '@/lib/cdb/detect'
+import { FECHA_AO_CENTAVO } from './regua-da-diferenca'
 
 export const fmt = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 export const r2 = (n: number) => Math.round(n * 100) / 100
@@ -45,10 +46,28 @@ export function tempoRestante(faltam: number, porMin: number): number {
   return Math.ceil(faltam / porMin)
 }
 
-/** ⭐ R82 — find & match: a soma das contas marcadas fecha o valor da linha? */
+/**
+ * ⭐ R82 — find & match: a soma das contas marcadas fecha o valor da linha?
+ * ⭐ R171 ① / R172 ① (11/12) — a régua é UMA: `FECHA_AO_CENTAVO` (0,02), a mesma do quadro e do
+ * servidor (`portaDaDiferenca`). ⛔ Antes era 0,01 aqui — a terceira régua da mesma pergunta.
+ */
 export function somaFecha(parcelas: readonly number[], alvo: number) {
   const soma = r2(parcelas.reduce((a, b) => a + b, 0))
-  return { soma, fecha: Math.abs(soma - alvo) <= 0.01, falta: r2(alvo - soma) }
+  return { soma, fecha: Math.abs(r2(soma - alvo)) <= FECHA_AO_CENTAVO, falta: r2(alvo - soma) }
+}
+
+/**
+ * ⭐ R171 ④ — o selo do porquê corta por PEDAÇO inteiro (" · "), nunca no meio: o primeiro pedaço — o
+ * sinal da diferença — sai sempre inteiro. ⛔ Antes `slice(0, 60)` comia o fim ("…depois do venci").
+ */
+export function seloDoPorque(texto: string, max = 60): string {
+  const partes = texto.split(' · ')
+  let out = partes[0]
+  for (const p of partes.slice(1)) {
+    if ((out + ' · ' + p).length > max) break
+    out += ' · ' + p
+  }
+  return out
 }
 
 /** ⭐ R78 — o teclado (S pula só no turbo) */

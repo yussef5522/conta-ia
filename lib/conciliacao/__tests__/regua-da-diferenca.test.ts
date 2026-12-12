@@ -13,9 +13,18 @@
 
 import { describe, it, expect } from 'vitest'
 import {
-  avaliarDiferenca, servidorAceitaADiferenca, tetoDoGestoManual,
+  avaliarDiferenca, tetoDoGestoManual,
   FECHA_AO_CENTAVO, TETO_QUE_O_SISTEMA_OFERECE,
 } from '../regua-da-diferenca'
+// ⭐ R171 ① (lei `docs/mesa-emenda-referencia-v1.html`): o `servidorAceitaADiferenca` morto MORREU;
+// o veredicto do servidor é `portaDaDiferenca` — chamado de verdade pelo reconcile 1:1 e pelo N:1.
+import { portaDaDiferenca } from '../diferenca-financeira'
+
+/** a porta, como o servidor a chama numa SAÍDA (juros = a mais) */
+const servidor = (e: { valorDaLinha: number; somaMarcada: number; diferencaConfirmada?: number }) => portaDaDiferenca({
+  valorDaLinha: e.valorDaLinha, somaMarcada: e.somaMarcada, sentido: 'SAIDA',
+  diferencaAceita: e.diferencaConfirmada, motivo: e.diferencaConfirmada !== undefined ? 'JUROS' : undefined,
+})
 
 /** o caso real, com os números dele */
 const OESA = { linha: 1695.27, nota: 1641.12 }
@@ -58,14 +67,14 @@ describe('⭐⭐ os três degraus, num dono só', () => {
 })
 
 describe('⛔⛔ o SERVIDOR aceita exatamente o que a tela oferece', () => {
-  const daOesa = (diferencaConfirmada?: number) => servidorAceitaADiferenca({
+  const daOesa = (diferencaConfirmada?: number) => servidor({
     valorDaLinha: OESA.linha, somaMarcada: OESA.nota, diferencaConfirmada,
   })
 
   it('⛔⛔ SEM o dono nomear, recusa — e a mensagem diz O QUE FAZER', () => {
     const r = daOesa()
     expect(r.ok).toBe(false)
-    expect((r as { erro: string }).erro).toContain('confirme na tela')
+    expect((r as { erro: string }).erro).toContain('confirme a diferença')
     // ⚠️ "Tolerância máxima: R$ 0,02" mandava procurar um erro que não existia
     expect((r as { erro: string }).erro).not.toContain('Tolerância')
   })
@@ -73,7 +82,8 @@ describe('⛔⛔ o SERVIDOR aceita exatamente o que a tela oferece', () => {
   it('⭐⭐ COM os 54,15 nomeados, ACEITA — é o caso da OESA fechando', () => {
     const r = daOesa(difDaOesa)
     expect(r.ok).toBe(true)
-    expect((r as { veredicto: { degrau: string } }).veredicto.degrau).toBe('PERGUNTA')
+    // ⭐ R171 ③ — e os juros nomeados viram lançamento (não só aceite)
+    expect((r as { lancar: { destino: { lancamento: string } } }).lancar.destino.lancamento).toBe('DESPESA_FINANCEIRA')
   })
 
   it('⛔ mas um número QUE NÃO BATE é recusado — não é force disfarçado', () => {
@@ -83,11 +93,11 @@ describe('⛔⛔ o SERVIDOR aceita exatamente o que a tela oferece', () => {
   })
 
   it('⭐ a soma que fecha ao centavo passa sem nome nenhum', () => {
-    expect(servidorAceitaADiferenca({ valorDaLinha: 1000, somaMarcada: 999.99 }).ok).toBe(true)
+    expect(servidor({ valorDaLinha: 1000, somaMarcada: 999.99 }).ok).toBe(true)
   })
 
   it('⛔⛔ e acima de 10% o servidor recusa MESMO nomeado', () => {
-    const r = servidorAceitaADiferenca({ valorDaLinha: 1100, somaMarcada: 600, diferencaConfirmada: 500 })
+    const r = servidor({ valorDaLinha: 1100, somaMarcada: 600, diferencaConfirmada: 500 })
     expect(r.ok).toBe(false)
     expect((r as { erro: string }).erro).toContain('teto de segurança')
   })
@@ -97,8 +107,8 @@ describe('⛔⛔ o SERVIDOR aceita exatamente o que a tela oferece', () => {
     for (let d = 0; d <= linha * 0.2; d += 3.77) {
       const dif = Math.round(d * 100) / 100
       const tela = avaliarDiferenca(linha, dif, true)          // o dono nomeou
-      const servidor = servidorAceitaADiferenca({ valorDaLinha: linha, somaMarcada: linha - dif, diferencaConfirmada: dif })
-      expect(servidor.ok, `diferença ${dif}: tela=${tela.podeFechar} servidor=${servidor.ok}`).toBe(tela.podeFechar)
+      const srv = servidor({ valorDaLinha: linha, somaMarcada: linha - dif, diferencaConfirmada: dif })
+      expect(srv.ok, `diferença ${dif}: tela=${tela.podeFechar} servidor=${srv.ok}`).toBe(tela.podeFechar)
     }
   })
 
@@ -110,7 +120,7 @@ describe('⛔⛔ o SERVIDOR aceita exatamente o que a tela oferece', () => {
     ] as [string, number, number][]) {
       const v = avaliarDiferenca(linha, dif)
       expect(v.degrau, `${nome} caiu em ${v.degrau}`).toBe('PERGUNTA')
-      expect(servidorAceitaADiferenca({ valorDaLinha: linha, somaMarcada: linha - dif, diferencaConfirmada: dif }).ok).toBe(true)
+      expect(servidor({ valorDaLinha: linha, somaMarcada: linha - dif, diferencaConfirmada: dif }).ok).toBe(true)
     }
   })
 })

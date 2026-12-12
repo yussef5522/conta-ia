@@ -337,6 +337,20 @@ export function reconhecerFornecedor(
   return reconhecerFornecedorComIrmaos(descricao, fornecedores)?.fornecedor ?? null
 }
 
+/**
+ * ⭐⭐ R171 ④ (11/12, `docs/mesa-emenda-referencia-v1.html`) — O PALPITE FALA O SINAL.
+ * ⛔ Antes: `valor com R$ X de diferença` com `Math.abs` — juros e desconto liam igual, e 4 das 6
+ * diferenças pequenas de prod eram DESCONTO. Agora a frase diz pra que lado o dinheiro foi e o nome
+ * provável: "pagou R$ 0,02 A MAIS · juros/multa?" × "pagou R$ 11,64 A MENOS · desconto?".
+ */
+export function fraseDoSinal(extrato: Pick<LadoDoPar, 'valor' | 'tipo'>, conta: Pick<LadoDoPar, 'valor'>): string {
+  const dif = Math.round((extrato.valor - conta.valor) * 100) / 100
+  const verbo = extrato.tipo === 'CREDIT' ? 'recebeu' : 'pagou'
+  if (dif === 0) return 'valor exato'
+  const nome = extrato.tipo === 'CREDIT' ? (dif > 0 ? 'juros recebidos?' : 'desconto concedido?') : (dif > 0 ? 'juros/multa?' : 'desconto?')
+  return `${verbo} ${brl(Math.abs(dif))} A ${dif > 0 ? 'MAIS' : 'MENOS'} · ${nome}`
+}
+
 /** a frase do "porquê", montada dos MESMOS dados que geraram o score */
 export function frasePorQue(
   extrato: LadoDoPar,
@@ -346,8 +360,7 @@ export function frasePorQue(
 ): string {
   const partes: string[] = []
   if (motivos.includes('VALOR_EXATO')) partes.push('valor exato')
-  else if (motivos.includes('VALOR_PROXIMO_1PCT')) partes.push(`valor com ${brl(Math.abs(extrato.valor - conta.valor))} de diferença`)
-  else if (motivos.includes('VALOR_PROXIMO_5PCT')) partes.push(`valor com ${brl(Math.abs(extrato.valor - conta.valor))} de diferença`)
+  else if (motivos.includes('VALOR_PROXIMO_1PCT') || motivos.includes('VALOR_PROXIMO_5PCT')) partes.push(fraseDoSinal(extrato, conta))
 
   const dias = Math.round((extrato.data.getTime() - conta.data.getTime()) / 86400000)
   if (dias === 0) partes.push('pago no dia do vencimento')

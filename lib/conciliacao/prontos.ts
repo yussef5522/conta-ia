@@ -85,7 +85,7 @@ export interface EscolhasDoGesto {
   /** a categoria que o dono escolheu no seletor (R85) */
   categoryId?: string | null
   /** o aceite da diferença nomeada */
-  diferenca?: { valor: number; motivo: MotivoDaDiferenca; livre?: string } | null
+  diferenca?: { valor: number; motivo: MotivoDaDiferenca; livre?: string; categoriaDoOutro?: string | null } | null
   /** os dias de distância que o dono confirmou */
   distanciaAceita?: number | null
 }
@@ -100,7 +100,7 @@ export function corpoDoGesto(
 ): Record<string, unknown> {
   let alvo: Record<string, unknown> = e.categoryId ? { ...alvoBruto, categoryId: e.categoryId } : { ...alvoBruto }
   if (e.diferenca) {
-    alvo = { ...alvo, diferencaAceita: e.diferenca.valor, motivoDaDiferenca: e.diferenca.motivo, ...(e.diferenca.motivo === 'OUTRO' ? { motivoLivre: e.diferenca.livre } : {}) }
+    alvo = { ...alvo, diferencaAceita: e.diferenca.valor, motivoDaDiferenca: e.diferenca.motivo, ...(e.diferenca.motivo === 'OUTRO' ? { motivoLivre: e.diferenca.livre, ...(e.diferenca.categoriaDoOutro ? { categoriaDoOutro: e.diferenca.categoriaDoOutro } : {}) } : {}) }
   }
   if (e.distanciaAceita != null) alvo = { ...alvo, distanciaAceita: e.distanciaAceita }
   const ids = idsDoAlvo(alvo)

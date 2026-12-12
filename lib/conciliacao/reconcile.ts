@@ -34,7 +34,7 @@
 //   - Mesma empresa (multi-tenant)
 //   - ORPHAN: candidato.origin IN (IMPORT_EXCEL, MANUAL) — nunca OFX-vs-OFX
 
-import { sinalConfere, porqueDoSinal, lancarDiferencaFinanceira, apagarDiferencaFinanceira } from './diferenca-financeira'
+import { portaDaDiferenca, lancarDiferencaFinanceira, apagarDiferencaFinanceira } from './diferenca-financeira'
 import { processadoraDaLinha, chaveDoPadrao } from './processadora-de-boleto'
 import { textoDoMotivo, type MotivoDaDiferenca } from './regua-da-diferenca'
 import { avaliarDistanciaDeDatas, JANELA_ESTENDIDA_DIAS } from './regua-da-data'
@@ -102,6 +102,13 @@ export interface ReconcileInput {
    * chega nova — quem deu o nome informa o que havia antes. Ausente = a da conta neste momento.
    */
   categoriaAntesDoGesto?: string | null
+  /** ⭐ R171 ③ — OUTRO: a categoria que o dono escolheu pro lançamento da diferença */
+  categoriaDoOutro?: string | null
+  /**
+   * ⭐ R172 ② — no N:1, o resolver já passou a SOMA pela `portaDaDiferenca` e manda o filho na
+   * chamada da conta-dona (a MAIOR), pra ele nascer no MESMO átomo do casar dela.
+   */
+  lancarNoGrupo?: { diferenca: number; motivo: MotivoDaDiferenca | null } | null
 }
 
 /**
@@ -147,8 +154,8 @@ export function notasSemOAnexo(notes: string | null, anexo: string): { notes: st
  * ⚠️ **`MAX_DAYS_APART = 5` e `daysBetween` MORRERAM AQUI em 25/09** — os dois viraram
  * `PASSA_DIRETO_DIAS` e `diasEntre` em `regua-da-data.ts`, onde a TELA também os lê.
  * ⛔ Deixá-los como constante órfã seria a segunda régua esperando alguém religar.
+ * ⚠️ E `AMOUNT_EQ_TOLERANCE = 0.01` MORREU em 11/12 (R171 ①) pelo mesmo motivo: a régua é `portaDaDiferenca`.
  */
-const AMOUNT_EQ_TOLERANCE = 0.01
 
 function resolveCandidateDate(candidate: {
   paymentDate: Date | null
@@ -298,27 +305,25 @@ export async function reconcileTransactions(
   // Sprint A-effected Fase B.3: pula validação de valor exato no N:1 (cada
   // candidate individual NÃO bate com OFX; a soma das N bate, validada
   // upstream no endpoint /find-and-match/reconcile).
+  /** ⭐ R171/R172 — o filho que a porta mandou lançar (1:1 pela régua; N:1 pelo resolver, na conta-dona) */
+  let lancarDaPorta: { diferenca: number; motivo: MotivoDaDiferenca | null } | null = input.lancarNoGrupo ?? null
   if (!input.force && !input.allowMultiReconcile) {
-    const diferencaReal = Math.round((ofx.amount - candidate.amount) * 100) / 100
-    // ⭐ a diferença só passa se o dono tiver CONFIRMADO ESTE número. Bater ao
-    // centavo é o que separa "vi e aceito os R$ 2,00 de juros" de "ignora a trava".
-    const diferencaConfirmada =
-      input.diferencaAceita !== undefined &&
-      Math.abs(input.diferencaAceita - diferencaReal) < AMOUNT_EQ_TOLERANCE
     /**
-     * ⭐⭐ R88 (30/11) — O SINAL CONFERE COM O MOTIVO: juros/multa = pagou A MAIS; desconto = A MENOS.
-     * ⛔ Antes aceitava "juros" pagando a menos (o dossiê do 110 × 135) — o rastro mentia o sentido.
+     * ⭐⭐⭐ R171 ① (11/12, `docs/mesa-emenda-referencia-v1.html`) — A RÉGUA É UMA: a da TELA.
+     * ⛔ Antes: `AMOUNT_EQ_TOLERANCE = 0.01` aqui, `FECHA_AO_CENTAVO = 0.02` na tela — a eletrosul
+     * (40,02 × 40,00) aparecia "✓ fecha" e o servidor recusava sem porta. Agora a porta é UMA
+     * (`portaDaDiferenca`): ±0,02 passa e lança sozinho; acima, só nomeada, com sinal e teto.
      */
-    if (diferencaConfirmada && Math.abs(diferencaReal) >= AMOUNT_EQ_TOLERANCE && input.motivoDaDiferenca
-      && !sinalConfere(input.motivoDaDiferenca, diferencaReal)) {
-      throw new ReconciliationError(porqueDoSinal(input.motivoDaDiferenca, diferencaReal))
-    }
-    if (Math.abs(diferencaReal) >= AMOUNT_EQ_TOLERANCE && !diferencaConfirmada) {
+    const veredicto = portaDaDiferenca({
+      valorDaLinha: ofx.amount, somaMarcada: candidate.amount, sentido: ofx.type === 'DEBIT' ? 'SAIDA' : 'ENTRADA',
+      diferencaAceita: input.diferencaAceita, motivo: input.motivoDaDiferenca, categoriaDoOutro: input.categoriaDoOutro,
+    })
+    if (!veredicto.ok) {
       throw new ReconciliationError(
-        `Valor divergente — OFX R$ ${ofx.amount.toFixed(2)} vs candidato R$ ${candidate.amount.toFixed(2)}`
-        + ` (diferença de R$ ${diferencaReal.toFixed(2)}; confirme a diferença pra conciliar)`,
+        `Valor divergente — OFX R$ ${ofx.amount.toFixed(2)} vs candidato R$ ${candidate.amount.toFixed(2)}: ${veredicto.erro}`,
       )
     }
+    lancarDaPorta = veredicto.lancar
     /**
      * ⭐⭐⭐ 25/09 — **A DISTÂNCIA VIRA PERGUNTA, NÃO MURO.**
      *
@@ -380,13 +385,12 @@ export async function reconcileTransactions(
      * ⛔ Antes a diferença virava só texto nas notas e o DRE perdia os juros. Só 1:1 (o N:1 do
      * Find & Match tem os ajustes próprios — `adjustments` — e nunca passa por aqui).
      */
-    if (!input.force && !input.allowMultiReconcile && ofx.type === 'DEBIT' && input.diferencaAceita !== undefined
-      && input.motivoDaDiferenca && Math.abs(input.diferencaAceita) >= AMOUNT_EQ_TOLERANCE) {
+    if (lancarDaPorta && ofx.type === 'DEBIT') {
       await lancarDiferencaFinanceira(trx, {
         companyId: ofxCompanyId,
         linha: { id: ofx.id, bankAccountId: ofx.bankAccountId, date: ofx.date, amount: ofx.amount },
         donoId: candidate.id, descricaoDoDono: candidate.description, supplierId: candidate.supplierId,
-        valor: input.diferencaAceita, motivo: input.motivoDaDiferenca,
+        valor: lancarDaPorta.diferenca, motivo: lancarDaPorta.motivo, categoriaDoOutro: input.categoriaDoOutro ?? null,
         autor: { id: ctx.user?.id, name: ctx.user?.name, email: ctx.user?.email },
       })
     }
