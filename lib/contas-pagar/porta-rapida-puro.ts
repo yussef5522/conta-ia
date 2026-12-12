@@ -21,3 +21,15 @@ export function somarMeses(d: Date, meses: number): Date {
   return new Date(Date.UTC(y, m, Math.min(dia, ultimo)))
 }
 
+
+/**
+ * ⭐ R182 (12/12) — CONTA JÁ PAGA NÃO PEDE VENCIMENTO. A decisão tem UM dono (tela e servidor chamam esta):
+ *   · com "já paguei" → vencimento digitado é respeitado; vazio vira a data em que foi PAGA (grava preenchido, nunca nulo);
+ *   · sem "já paguei" → o vencimento é o digitado e nada se supõe (vazio = falta, como sempre).
+ * A régua geral: a validação só exige o campo que o modo atual USA.
+ */
+export function vencimentoDoModo<T>(vencimento: T | '' | null | undefined, pagaEm: T | '' | null | undefined, jaPaguei: boolean): T | null {
+  if (vencimento) return vencimento
+  if (jaPaguei && pagaEm) return pagaEm
+  return null
+}

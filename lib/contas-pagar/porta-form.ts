@@ -6,6 +6,8 @@
  *      `montarCorpo`         — o corpo do POST /api/contas-a-pagar (um dono só).
  */
 
+import { vencimentoDoModo } from './porta-rapida-puro'
+
 export const PRAZOS = [0, 7, 14, 21, 28, 30] as const
 export type Prazo = (typeof PRAZOS)[number] | 'outra'
 
@@ -79,7 +81,8 @@ export function faltasLocais(e: EstadoDaPorta, o: { regraPreencheCategoria?: boo
   if (!e.empresaId) f.push('empresa')
   if (!e.descricao.trim()) f.push('descrição')
   if (!(Number(lerValor(e.valor)) > 0)) f.push('valor')
-  if (!e.vencimento) f.push('vencimento')
+  // ⭐ R182 — com "já paguei" o vencimento não é exigido (vazio vira a PAGA EM em `montarCorpo`)
+  if (!e.jaPaguei && !vencimentoDoModo(e.vencimento, e.pagaEm, e.jaPaguei)) f.push('vencimento')
   // ⭐⭐ R177 (lei `docs/mesa-emenda-referencia-v4.html`) — a categoria NASCE NA ORIGEM: a escolhida, ou a da REGRA do
   // fornecedor (o servidor preenche com rastro). ⛔ "categoria OU fornecedor" (R161 ④) morreu: fornecedor sem regra não basta.
   const temCategoria = e.modo === 'rateio' ? e.linhas.every((l) => !!l.categoryId) : (!!e.categoryId || !!o.regraPreencheCategoria)
@@ -107,7 +110,7 @@ export function montarCorpo(e: EstadoDaPorta) {
     companyId: e.empresaId,
     description: e.descricao.trim(),
     amount,
-    dueDate: e.vencimento,
+    dueDate: vencimentoDoModo(e.vencimento, e.pagaEm, e.jaPaguei) ?? '',
     supplierId: e.supplierId || null,
     categoryId: e.modo === 'rateio' ? null : e.categoryId || null,
     meioPlanejado: e.meio,

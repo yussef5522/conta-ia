@@ -1,6 +1,7 @@
 // Sprint 4.0.1.a — Validações de Contas a Pagar/Receber + Customer.
 
 import { MEIOS } from '@/lib/contas-pagar/meio'
+import { vencimentoDoModo } from '@/lib/contas-pagar/porta-rapida-puro'
 import { z } from 'zod'
 
 // Customer (cliente) — espelha fornecedor schema.
@@ -34,7 +35,8 @@ export const contaAPagarCreateSchema = z.object({
   companyId: z.string().cuid('companyId inválido'),
   description: z.string().min(1, 'Descrição obrigatória').max(255),
   amount: z.coerce.number().positive('Valor deve ser positivo'),
-  dueDate: z.coerce.date(),
+  // ⭐ R182 — vazio/nulo chega como AUSENTE (⛔ `z.coerce.date(null)` viraria 01/01/1970); quem decide é o `.transform` abaixo
+  dueDate: z.preprocess((v) => (v === '' || v === null ? undefined : v), z.coerce.date().optional()),
   bankAccountId: z.string().cuid().optional().nullable(),
   categoryId: z.string().cuid().optional().nullable(),
   supplierId: z.string().cuid().optional().nullable(),
@@ -59,6 +61,16 @@ export const contaAPagarCreateSchema = z.object({
     z.object({ tipo: z.literal('parcelada'), n: z.coerce.number().int().min(2).max(48) }),
     z.object({ tipo: z.literal('repete') }),
   ]).optional(),
+}).transform((d, ctx) => {
+  // ⭐ R182 — conta JÁ PAGA não pede vencimento: vazio vira a data em que foi paga (o "já paguei" novo OU o legado
+  // `paymentDate` + `bankAccountId` no topo, que a rota trata como o mesmo gesto). Sem "já paguei": obrigatório como sempre.
+  const pagaEm = d.jaPaguei?.paymentDate ?? (d.paymentDate && d.bankAccountId ? d.paymentDate : null)
+  const dueDate = vencimentoDoModo(d.dueDate, pagaEm, !!pagaEm)
+  if (!dueDate) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['dueDate'], message: 'Vencimento obrigatório' })
+    return z.NEVER
+  }
+  return { ...d, dueDate }
 })
 
 export type ContaAPagarCreateInput = z.infer<typeof contaAPagarCreateSchema>
