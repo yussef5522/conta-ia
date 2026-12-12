@@ -7142,3 +7142,14 @@ filha de "Impostos sobre Vendas", 2 tx · 2.908,72, última 30/09) e `cmq1dyh5m0
 1 tx · 173,35, 08/06); a DRE divide o DAS em 2 linhas. "Frete" também está duplicada. Decisão do dono.
 **Ficou:** `select` não-de-categoria na mesa (3 do painel do sócio, 1 do filtro de banco das conciliadas); o recategorizar
 das conciliadas segue com a busca própria; "revisar as N" abre a prévia no topo (fora do lugar da linha).
+
+## 12/12/2026 — MESA v3 · R175 A FEITA SAI DE CENA SOZINHA (commit d9fb3542)
+- Pente do dono 00:31 (print): duas FEITA ✓ paradas na mesa — "a gente tem outra tela só pra isso". Lei v3 aprovada 00:33 (`docs/mesa-emenda-referencia-v3.html`, PINOS 15/15).
+- Relógio PURO em `regua-da-mesa.ts` (prazo 5s, colapso 320ms, reduced-motion 0); mesa com UM timer; mouse/foco segura; J despede já.
+- A que foi sai só do DESENHO (`foram`) — a ordem guardada a mantém: U devolve no MESMO índice, aberta. Achado no caminho: o U da R174
+  apagava a FEITA ANTES da recarga → por um render ela saía da ordem e voltava no FIM; agora só depois de `await carregar()`.
+- Contador "conciliadas · N" relê no colapso. Intermediária (ponte pulada; "gravou ✓ — mas a linha fica") não arma o relógio.
+- Provas: suíte 15.326 verdes / 0 vermelhos (1.168 arquivos) · TS 0 (3072) · REGRA 11: 4 defeitos (vence nunca 4×, não arma 1×, reordena 1×,
+  despedida apaga da ordem 1×) todos vermelhos, restaurados por md5 · deploy 5/5 EXIT=0 BUILD_ID t-2r70upGk58scQcL_98h · foto de prod idêntica
+  antes/depois (tx 10390 · dif 15 · cats 269 · última alteração 03:29 UTC = uso do dono, anterior ao sprint).
+- Ficou: "suave, sem pulo" só se vê no navegador (o dono); a FEITA da ponte pulada fica até o reload (intermediária por decisão de leitura da lei).
