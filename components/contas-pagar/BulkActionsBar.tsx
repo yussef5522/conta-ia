@@ -73,6 +73,9 @@ const TOM = {
   },
 } as const
 
+/** ⭐ R189 ③ — `.lbtn` da lei: fundo E tinta explícitos (nunca herdados da barra) */
+const LBTN = { background: BARRA_DA_SELECAO.lbtn, color: BARRA_DA_SELECAO.lbtnTinta } as const
+
 export function BulkActionsBar({
   selectedCount,
   regua,
@@ -170,11 +173,14 @@ export function BulkActionsBar({
           <Check className="h-3.5 w-3.5 sm:mr-1.5" />
           <span className="hidden sm:inline">{leiV3 ? 'marcar pagas — entra no DRE' : 'Marcar como pagas'}</span>
         </Button>
+        {/* ⭐ R189 ③ — ⛔ era `variant="outline"`: fundo `bg-background` (claro) + a tinta CLARA herdada da barra escura = texto
+            invisível. Agora a `.lbtn` da lei, com fundo E tinta explícitos; desabilitado esmaece até 75% (o `opacity-50` do
+            shadcn derrubava o contraste pra 3,8 — medido) e segue legível. */}
         {leiV3 && (
           <>
-            <Button size="sm" variant="outline" onClick={leiV3.onDeclararConta} className="min-h-9" data-testid="bulk-declarar-conta">declarar conta de saída</Button>
-            <Button size="sm" variant="outline" onClick={leiV3.onMudarCategoria} className="min-h-9" data-testid="bulk-mudar-categoria">mudar categoria</Button>
-            <Button size="sm" variant="outline" onClick={leiV3.onExportar} className="min-h-9" data-testid="bulk-exportar">exportar</Button>
+            <Button size="sm" variant="ghost" onClick={leiV3.onDeclararConta} className="min-h-9 rounded-full border-0 font-extrabold hover:opacity-90 disabled:opacity-75" style={LBTN} data-testid="bulk-declarar-conta">declarar conta de saída</Button>
+            <Button size="sm" variant="ghost" onClick={leiV3.onMudarCategoria} className="min-h-9 rounded-full border-0 font-extrabold hover:opacity-90 disabled:opacity-75" style={LBTN} data-testid="bulk-mudar-categoria">mudar categoria</Button>
+            <Button size="sm" variant="ghost" onClick={leiV3.onExportar} className="min-h-9 rounded-full border-0 font-extrabold hover:opacity-90 disabled:opacity-75" style={LBTN} data-testid="bulk-exportar">exportar</Button>
           </>
         )}
 

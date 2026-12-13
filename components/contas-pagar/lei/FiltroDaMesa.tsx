@@ -85,8 +85,16 @@ export function FiltroDaMesa(p: FiltroDaMesaProps) {
       {/* busca (nome, valor, vencimento, nº da nota — R93) */}
       <label className="flex min-w-[220px] flex-1 items-center gap-2 rounded-[12px] px-[13px] py-[9px] md:max-w-[340px]" style={{ background: LINHA.mesa }}>
         <span className="text-[13px]" style={{ color: PELE_CONTAS.ink3 }}>⌕</span>
+        {/* ⭐ R189 ④ — Esc limpa; o ✕ limpa e devolve o foco ao campo (nunca rola, nunca recarrega) */}
         <input type="search" value={p.q} onChange={(e) => p.onQ(e.target.value)} placeholder="nome, valor, vencimento, nº da nota"
-          className="w-full border-0 bg-transparent text-[13px] outline-none" style={{ color: PELE_CONTAS.ink }} aria-label="Busca textual" data-testid="filter-q" />
+          onKeyDown={(e) => { if (e.key === 'Escape' && p.q) { e.preventDefault(); p.onQ('') } }}
+          className="w-full border-0 bg-transparent text-[13px] outline-none [&::-webkit-search-cancel-button]:hidden" style={{ color: PELE_CONTAS.ink }} aria-label="Busca textual" data-testid="filter-q" />
+        {p.q && (
+          <button type="button" aria-label="limpar busca" data-testid="filter-q-limpar" className="text-[13px] leading-none"
+            style={{ color: PELE_CONTAS.ink3 }}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => { p.onQ(''); (e.currentTarget.parentElement?.querySelector('input') as HTMLInputElement | null)?.focus({ preventScroll: true }) }}>✕</button>
+        )}
       </label>
 
       {/* período: DATA ESPECÍFICA de → até + atalhos */}

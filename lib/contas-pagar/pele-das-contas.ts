@@ -42,6 +42,8 @@ export const BARRA_DA_SELECAO = {
   fundo: 'linear-gradient(120deg,#0B1220,#1B2341 70%,#0B1220)', sombra: '0 10px 30px rgba(10,15,30,.35)',
   saldo: '#AEB6CC', negativo: '#FCA5B4', positivo: '#6EE7B7',
   go: 'linear-gradient(135deg,#34D399,#0E9F6E)', goTinta: '#04281C', goSombra: '0 4px 14px rgba(16,185,129,.45)',
+  // ⭐ R189 ③ — os botões secundários da barra = `.lbtn` da lei (`docs/contas-referencia.html` l.333): vidro claro, tinta BRANCA
+  lbtn: 'rgba(255,255,255,.14)', lbtnTinta: '#fff',
 } as const
 
 /** as peças novas (de outras telas · recorrência · folha · histórico) — valores da lei */

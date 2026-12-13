@@ -12,7 +12,7 @@
 
 import { useEffect, useState, useCallback, useMemo, useRef, Suspense } from 'react'
 import Link from 'next/link'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import {
   Plus,
   Clock,
@@ -124,6 +124,7 @@ import {
 import { NewViewModal } from '@/components/contas-pagar/NewViewModal'
 import { RenameViewDialog } from '@/components/contas-pagar/RenameViewDialog'
 import { useSavedView } from '@/lib/contas-pagar/use-saved-view'
+import { podarSelecao, temSelecao } from '@/lib/contas-pagar/selecao-na-vista'
 import {
   isValidSavedViewId,
   getSavedView,
@@ -209,7 +210,6 @@ export default function ContasAPagarPage() {
 }
 
 function ContasAPagarInner() {
-  const router = useRouter()
   const searchParams = useSearchParams()
 
   const [empresas, setEmpresas] = useState<Empresa[]>([])
@@ -275,6 +275,7 @@ function ContasAPagarInner() {
       // Reseta state derivado da empresa (paginação + seleção)
       setSelection({})
       setPage(1)
+      setJaCarregou(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams])
@@ -282,7 +283,8 @@ function ContasAPagarInner() {
   // Busca textual debounce
   const [qDebounced, setQDebounced] = useState(filters.q)
   useEffect(() => {
-    const id = setTimeout(() => setQDebounced(filters.q), 300)
+    // ⭐ R189 ② — a lista filtra ~250 ms depois da ÚLTIMA tecla (nunca a cada letra)
+    const id = setTimeout(() => setQDebounced(filters.q), 250)
     return () => clearTimeout(id)
   }, [filters.q])
 
@@ -325,7 +327,16 @@ function ContasAPagarInner() {
   })
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
+  /**
+   * ⭐⭐ R189 ② (13/12) — o ESQUELETO é só da PRIMEIRA carga. ⛔ Antes, todo refetch (cada busca, cada chip)
+   * trocava a tela INTEIRA — cartões, barra com o campo da busca, lista — pelo esqueleto: o campo desmontava
+   * (perdia o foco), a página encolhia e a rolagem voltava pro topo. Depois da 1ª carga a tela FICA e só a lista
+   * mostra um "lendo" leve.
+   */
+  const [jaCarregou, setJaCarregou] = useState(false)
   const [selection, setSelection] = useState<Record<string, boolean>>({})
+  /** ⭐ R189 ③ — a seleção está sendo PODADA pela vista nova (a barra de lote some até a poda fechar: nunca age no invisível) */
+  const [podando, setPodando] = useState(false)
   /**
    * ⭐⭐⭐ O VALOR DE CADA ID QUE JÁ PASSOU PELA TELA — é isto que faz o total da barra ser
    * **o agregado do servidor por construção**, em vez da soma da página.
@@ -794,6 +805,7 @@ function ContasAPagarInner() {
       setSaldoCaixa(data!.saldoCaixa ?? null)
     } finally {
       setLoading(false)
+      setJaCarregou(true)
     }
     // ⚠️ `toast` fora das deps de propósito (é a referência do provider e o fetch não deve
     // re-disparar por causa dela) — a mesma forma de antes desta fatia.
@@ -899,23 +911,31 @@ function ContasAPagarInner() {
    * ⚠️ Os valores entram no `valorPorId` no MESMO gesto — é o que mantém o total verdadeiro
    * pros ids que a tela nunca carregou.
    */
+  /**
+   * ⭐ lei v5 — a VISTA = a UNIÃO dos grupos que a lista mostra, cada um pedido pela MESMA porta da lista
+   * (`paramsDoGrupo`). Um dono só: o "marcar todas do filtro" e a poda da seleção (R189 ③) leem DAQUI —
+   * senão um gesto marcaria (ou manteria) um conjunto que a tela não mostra. `null` = a leitura falhou.
+   */
+  const lerIdsDaVista = useCallback(async (): Promise<{ partes: SelecaoDoFiltro[] } | { erro: string }> => {
+    const partes: SelecaoDoFiltro[] = []
+    for (const g of gruposDaAba(aba)) {
+      const r = await fetchJson<SelecaoDoFiltro>(`/api/contas-a-pagar/ids?${paramsDoGrupo(paramsDosGrupos(), g, filters.status, aba === 'PAGA' ? filters.escopo : undefined)}`)
+      if (!r.ok || !r.data) return { erro: r.message ?? 'Tenta de novo.' }
+      partes.push(r.data)
+    }
+    return { partes }
+  }, [paramsDosGrupos, aba, filters.status, filters.escopo])
+
   const marcarTodasDoFiltro = useCallback(async () => {
     if (!empresaId) return
     setSelecionandoTodas(true)
     try {
-      /**
-       * ⭐ lei v5 — "todas do filtro" = a UNIÃO dos grupos que a lista mostra, cada um pedido pela
-       * MESMA porta da lista (`paramsDoGrupo`) — senão o gesto marcaria um conjunto que a tela não mostra.
-       */
-      const partes: SelecaoDoFiltro[] = []
-      for (const g of gruposDaAba(aba)) {
-        const r = await fetchJson<SelecaoDoFiltro>(`/api/contas-a-pagar/ids?${paramsDoGrupo(paramsDosGrupos(), g, filters.status, aba === 'PAGA' ? filters.escopo : undefined)}`)
-        if (!r.ok || !r.data) {
-          toast({ variant: 'destructive', title: 'Não consegui marcar todas do filtro', description: r.message ?? 'Tenta de novo.' })
-          return
-        }
-        partes.push(r.data)
+      const lido = await lerIdsDaVista()
+      if ('erro' in lido) {
+        toast({ variant: 'destructive', title: 'Não consegui marcar todas do filtro', description: lido.erro })
+        return
       }
+      const partes = lido.partes
       const data: SelecaoDoFiltro = {
         pares: partes.flatMap((x) => x.pares),
         totalNoFiltro: partes.reduce((a, x) => a + x.totalNoFiltro, 0),
@@ -936,7 +956,28 @@ function ContasAPagarInner() {
       setSelecionandoTodas(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [empresaId, paramsDosGrupos, aba, filters.status, filters.escopo])
+  }, [empresaId, lerIdsDaVista])
+
+  /**
+   * ⭐⭐ R189 ③ — A SELEÇÃO NÃO SE ESCONDE. Mudou a vista (busca assentada, chip, data, meio, status, aba) com algo
+   * marcado → a seleção vira seleção ∩ vista (`podarSelecao`). Enquanto a poda lê, a barra de lote SOME (nunca
+   * age sobre o que saiu). ⛔ Leitura falhou → a seleção ZERA: na dúvida, nada invisível fica marcado.
+   * ⚠️ Lê a seleção por ref (não entra nas deps): marcar uma linha não é mudar de vista.
+   */
+  const selecaoAgora = useRef(selection)
+  selecaoAgora.current = selection
+  const podaDaVez = useRef(0)
+  useEffect(() => {
+    const vez = ++podaDaVez.current // toda vista nova invalida a poda anterior (mesmo a que não vai podar)
+    if (!empresaId || !temSelecao(selecaoAgora.current)) { setPodando(false); return }
+    setPodando(true)
+    void lerIdsDaVista().then((lido) => {
+      if (vez !== podaDaVez.current) return // uma vista mais nova já está podando
+      if ('erro' in lido) setSelection({})
+      else setSelection((prev) => podarSelecao(prev, new Set(lido.partes.flatMap((x) => x.pares.map((par) => par.id)))))
+      setPodando(false)
+    })
+  }, [empresaId, lerIdsDaVista])
 
   /**
    * ⭐ O estado do checkbox do cabeçalho — quem sabe é a PÁGINA, que tem a seleção.
@@ -977,15 +1018,21 @@ function ContasAPagarInner() {
     if (!empresaId) return
     const sp = new URLSearchParams()
     sp.set('empresaId', empresaId)
-    if (filters.q) sp.set('q', filters.q)
+    if (qDebounced) sp.set('q', qDebounced)
     if (filters.dataDe) sp.set('dataDe', filters.dataDe)
     if (filters.dataAte) sp.set('dataAte', filters.dataAte)
     if (filters.status !== 'PENDING') sp.set('status', filters.status)
     if (filters.faixa) sp.set('faixa', filters.faixa)
     if (filters.vencidasOnly) sp.set('vencidasOnly', 'true')
     if (activeViewId) sp.set('view', activeViewId)
-    router.replace(`?${sp}`, { scroll: false })
-  }, [empresaId, filters, router, activeViewId])
+    /**
+     * ⭐⭐ R189 ③ — a URL guarda a busca (link e "voltar" funcionam), mas por `history.replaceState`: o Next
+     * sincroniza o `useSearchParams` SEM navegar. ⛔ Era `router.replace` a CADA tecla (a dep era `filters`, não a
+     * busca assentada): uma navegação suave + uma ida ao servidor (RSC) por letra.
+     */
+    const alvo = `?${sp}`
+    if (window.location.search !== alvo) window.history.replaceState(null, '', alvo)
+  }, [empresaId, qDebounced, filters.dataDe, filters.dataAte, filters.status, filters.faixa, filters.vencidasOnly, activeViewId])
 
   // Hydrata view inicial da URL (uma vez, no mount com empresaId)
   useEffect(() => {
@@ -1374,9 +1421,10 @@ function ContasAPagarInner() {
         </div>
       </header>
 
-      {loading && empresaId && <PayableSkeleton />}
+      {/* ⭐ R189 ② — esqueleto SÓ na 1ª carga; depois a tela fica de pé e só a lista diz "lendo" */}
+      {loading && !jaCarregou && empresaId && <PayableSkeleton />}
 
-      {empresaId && !loading && (
+      {empresaId && jaCarregou && (
         // ⭐ R158① — a cascata: as seções entram UMA vez no load (classe `cap-cascata`, CSS de montagem)
         <div className="cap-cascata relative flex flex-col gap-3">
           {/* ① os 4 cartões — o cartão É o filtro; VENCIDAS zerada é vitória (R152②) */}
@@ -1469,7 +1517,8 @@ function ContasAPagarInner() {
           {empresaZerada ? (
             <PayableEmptyState kind="zerada" empresaId={empresaId} />
           ) : (
-            <div id="lista-da-lei" className="rounded-[18px] px-3 pb-4 pt-[14px] md:px-[18px] md:pt-4" style={{ background: 'var(--cap-card)', boxShadow: 'var(--cap-sh)' }}>
+            <div id="lista-da-lei" className="rounded-[18px] px-3 pb-4 pt-[14px] md:px-[18px] md:pt-4" aria-busy={loading || podando} data-lendo={loading || podando ? '' : undefined}
+              style={{ background: 'var(--cap-card)', boxShadow: 'var(--cap-sh)', opacity: loading || podando ? 0.72 : 1, transition: 'opacity 150ms ease' }}>
               <FiltroDaMesa
                 aba={aba}
                 contagens={contagemDasAbas(medidasDoTempo, { contagem: kpis.countPagas, total: kpis.totalPagas })}
@@ -1778,7 +1827,7 @@ function ContasAPagarInner() {
        * ⛔ **FUNÇÃO INTOCADA:** total gigante, régua do caixa e os 3 gestos (marcar pagas ·
        * excluir · limpar) são os MESMOS — mudou o LUGAR, nunca o que ela faz.
        */}
-      {selectedCount > 0 && (
+      {selectedCount > 0 && !podando && (
         <>
           <div className="h-[110px]" aria-hidden />
           <BulkActionsBar
