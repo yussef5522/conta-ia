@@ -7167,3 +7167,22 @@ das conciliadas segue com a busca própria; "revisar as N" abre a prévia no top
   de a prova pura entrar no arquivo do Escolhedor) · deploy 5/5 BUILD_ID nJFIFAQ3YRY6_9b7qHZJ7 · foto de prod idêntica.
 - Ficou: selects nativos de categoria FORA dos fluxos da lei (cartões ×3, importar fatura, despesas PF ×2, lançamento rápido PF,
   fila do fluxo de caixa) · import Excel de linha JÁ PAGA (EFFECTED) segue podendo nascer sem categoria (R177 é conta a pagar).
+
+## 13–14/12/2026 — RECEBIMENTOS v3 · R178–R188 A PORTA DA MERCADORIA (commits b26a8036 → 00760b91)
+- Lei `docs/recebimentos-referencia-v3.html` (PINOS 24/24). Deploy 5/5 BUILD_ID T1Qh9rKHkdRHZ5_SY5lL9, EXIT=0, commit 00760b91.
+  Banco 219 → 223 tabelas (stock_nfe_arquivamento · stock_embalagem · stock_nota_corrigida · stock_nfe_classificacao), todas no mapa LGPD.
+  pg_dump antes 19.625.765 B / depois 19.631.412 B (/var/backups/conta-ia/*-r178-*).
+- PASSO 0-B (medido): fila 23 notas R$ 53.189,78 (3 devoluções tpNF=0 R$ 7.548,49: Oderich par PROVADO c/ compra já recebida e PAGA ·
+  SPAL par PROVADO c/ a 04/12 · Frigorífico par PROVÁVEL). Prazo SEFAZ = 90 dias da autorização (Ajuste SINIEF 14/26 cl. 15ª-C,
+  NT 2020.001 v1.60) — 7 recusadas já VENCIDAS (valem como confirmadas, §6º). CSV pro contador: ~/Downloads/prazos-sefaz-cacula.csv.
+- Migração AUTORIZADA das 34 escondidas (28 não é minha + 6 recusadas, R$ 86.192,73), pinada pelas 34 CHAVES: ARQUIVADA, eventos
+  SEFAZ 1171 → 1171 (zero). Foto: AGUARDANDO 57 → 23 · ARQUIVADA 0 → 34.
+- Crontab: +1 linha (*/5, flock -n, só manifesta). 1ª rodada: 9 Confirmações antigas que falharam por REDE → 7 registradas (135),
+  2 rejeitadas 596 (após o prazo, já tacitamente confirmadas). Backups /root/backups/r178/crontab-{ANTES,DEPOIS}-*.txt.
+- 656: em 119/344 respostas (30d; 401 na história, desde 20/08) a SEFAZ devolveu ultNSU À FRENTE do nosso → sinal de OUTRO consumidor
+  do CNPJ (não curado no código; o 656 agora grava o maxNSU pra decidir com 24h de dado). Download DESCARTA eventos → cancelamento
+  nunca chega (Cia da Fruta 14,99 na fila e 516,00 recebida+paga constam "cancelada ou denegada" na SEFAZ).
+- Raio-x dos 44 fatores (A 4 · B 16 · C 1 · D 23): ~/Downloads/raio-x-fatores-cacula.{md,csv}.
+- Cicatrizes do sprint: guard da contagem de tabelas do mapa LGPD ficou VERMELHO no 1º commit (afirmei "guards verdes" sem a rodada
+  pegar o arquivo — corrigido no 2º); 1º desenho da compensação do "corrigir esta nota" (custo médio) dava R$ 105/KG — certo é o custo
+  da própria contagem; `bolder` de 600 vira 900; L7 × lei da tela no .btn.off (vale a L7, pro pente).
