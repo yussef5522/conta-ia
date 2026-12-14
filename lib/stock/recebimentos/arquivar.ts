@@ -1,0 +1,139 @@
+// ⭐⭐⭐ R178 ② + R187 ② — A PORTA ÚNICA DO ARQUIVO (lei docs/recebimentos-referencia-v3.html)
+//
+// Arquivar = `stock_nfe.status = 'ARQUIVADA'` + o fato datado em `stock_nfe_arquivamento`.
+// Desarquivar = o MESMO registro ganha `desfeitaEm` e a nota volta pro `statusAnterior`.
+// Toda tela/rota/script que tira nota da fila passa por aqui (recusa, par, migração das 34).
+//
+// ⛔ NENHUM evento SEFAZ nasce aqui. A manifestação é decisão separada (R178 ③).
+// ⛔ VALOR IGUAL NÃO É PROVA: arquivar par PROVÁVEL exige `confirmoQueEPar: true` (o clique
+//    humano na pergunta). Par cuja compra original já foi RECEBIDA não arquiva — propõe estorno.
+// ⛔ A troca de status é CONDICIONAL (`updateMany where status = X`): dois cliques simultâneos
+//    não arquivam duas vezes, e uma nota confirmada no meio do caminho não é arquivada.
+import type { PrismaClient, Prisma } from '@prisma/client'
+import { prisma as defaultPrisma } from '@/lib/db'
+import { acharPar, chavesReferenciadas, gestoDoPar, type NotaParaNatureza } from './natureza'
+import { StatusDaNotaError } from './guarda-status'
+import { cancelarManifestacaoAgendada } from '../sefaz/manifestacao'
+
+type Tx = Prisma.TransactionClient
+
+export const MOTIVOS_DE_ARQUIVO = ['NAO_E_MINHA', 'RECUSADA_NA_ENTREGA', 'NAO_CHEGOU', 'PAR_DEVOLUCAO'] as const
+export type MotivoDeArquivo = (typeof MOTIVOS_DE_ARQUIVO)[number]
+
+export const NA_FILA = 'AGUARDANDO_MERCADORIA'
+export const ARQUIVADA = 'ARQUIVADA'
+
+/**
+ * Arquiva UMA nota DENTRO de uma transação já aberta (a recusa e o par chamam daqui).
+ * Só nota NA FILA arquiva — qualquer outro status é 409 e nada muda.
+ */
+export async function arquivarNaTransacao(tx: Tx, input: {
+  companyId: string
+  nfeId: string
+  motivo: MotivoDeArquivo
+  userId?: string | null
+  recusaId?: string | null
+  par?: { nfeId: string; prova: 'PROVADO' | 'PROVAVEL' } | null
+  origem?: 'GESTO' | 'MIGRACAO_R178'
+}): Promise<{ arquivamentoId: string; chave: string }> {
+  if (!MOTIVOS_DE_ARQUIVO.includes(input.motivo)) throw new StatusDaNotaError('Motivo de arquivo inválido.', 422)
+  const nfe = await tx.stockNfe.findFirst({ where: { id: input.nfeId, companyId: input.companyId }, select: { id: true, chave: true, status: true } })
+  if (!nfe) throw new StatusDaNotaError('Nota não encontrada nesta empresa.', 404)
+  const troca = await tx.stockNfe.updateMany({ where: { id: nfe.id, companyId: input.companyId, status: NA_FILA }, data: { status: ARQUIVADA } })
+  if (troca.count !== 1) throw new StatusDaNotaError(`Esta nota não está na fila (está ${rotuloDoStatus(nfe.status)}) — nada foi arquivado.`, 409)
+  const row = await tx.stockNfeArquivamento.create({
+    data: {
+      companyId: input.companyId, nfeId: nfe.id, chave: nfe.chave, motivo: input.motivo, statusAnterior: NA_FILA,
+      parNfeId: input.par?.nfeId ?? null, parProva: input.par?.prova ?? null,
+      recusaId: input.recusaId ?? null, origem: input.origem ?? 'GESTO',
+      arquivadaPorId: input.userId ?? null, ativa: nfe.id,
+    },
+    select: { id: true },
+  })
+  return { arquivamentoId: row.id, chave: nfe.chave }
+}
+
+async function notaParaNatureza(db: PrismaClient | Tx, companyId: string, nfeId: string): Promise<NotaParaNatureza | null> {
+  const n = await db.stockNfe.findFirst({
+    where: { id: nfeId, companyId },
+    select: { id: true, chave: true, emitCnpj: true, vNF: true, tpNF: true, status: true, docXml: true, dataEmissao: true },
+  })
+  if (!n) return null
+  const itens = await db.stockNfeItem.findMany({ where: { companyId, nfeId }, select: { cfop: true } })
+  return {
+    id: n.id, chave: n.chave, emitCnpj: n.emitCnpj, vNF: n.vNF, tpNF: n.tpNF, status: n.status, dataEmissao: n.dataEmissao,
+    cfops: itens.map((i) => i.cfop).filter((c): c is string => !!c), refs: chavesReferenciadas(n.docXml),
+  }
+}
+
+/**
+ * R187 ② — ARQUIVAR O PAR (venda × devolução, as duas na fila), num gesto só.
+ * O servidor RECALCULA o par (nunca confia no que a tela mandou): as duas notas têm que se
+ * achar uma à outra pelos detectores. PROVÁVEL sem `confirmoQueEPar` = 422 (a pergunta é a porta).
+ */
+export async function arquivarPar(input: {
+  companyId: string
+  nfeId: string
+  parNfeId: string
+  confirmoQueEPar?: boolean
+  userId?: string | null
+}, db: PrismaClient = defaultPrisma): Promise<{ arquivadas: string[]; prova: 'PROVADO' | 'PROVAVEL' }> {
+  const [a, b] = await Promise.all([notaParaNatureza(db, input.companyId, input.nfeId), notaParaNatureza(db, input.companyId, input.parNfeId)])
+  if (!a || !b) throw new StatusDaNotaError('Nota não encontrada nesta empresa.', 404)
+  const par = acharPar(a, [a, b])
+  if (!par || par.outraId !== b.id) throw new StatusDaNotaError('Estas duas notas não formam um par de venda e devolução.', 422)
+  const gesto = gestoDoPar(par)
+  if (gesto === 'PROPOR_ESTORNO') throw new StatusDaNotaError('A compra original já foi recebida — arquivar não serve: o caminho é estornar, e quem decide é o dono.', 409)
+  if (a.status !== NA_FILA || b.status !== NA_FILA) throw new StatusDaNotaError('As duas notas do par precisam estar na fila — nada foi arquivado.', 409)
+  if (par.prova === 'PROVAVEL' && input.confirmoQueEPar !== true) {
+    throw new StatusDaNotaError('Mesmo valor e mesmo fornecedor não provam que é par — confirme que esta devolução anula aquela venda.', 422)
+  }
+  await db.$transaction(async (tx) => {
+    await arquivarNaTransacao(tx, { companyId: input.companyId, nfeId: a.id, motivo: 'PAR_DEVOLUCAO', userId: input.userId, par: { nfeId: b.id, prova: par.prova } })
+    await arquivarNaTransacao(tx, { companyId: input.companyId, nfeId: b.id, motivo: 'PAR_DEVOLUCAO', userId: input.userId, par: { nfeId: a.id, prova: par.prova } })
+  })
+  return { arquivadas: [a.id, b.id], prova: par.prova }
+}
+
+/**
+ * DESARQUIVAR em 1 clique. Volta a nota pro `statusAnterior`; se foi um par, volta as DUAS;
+ * se nasceu de uma recusa, reabre a recusa junto (o rastro fica nos dois registros).
+ */
+export async function desarquivarNota(input: { companyId: string; nfeId: string; userId?: string | null; motivo?: string | null }, db: PrismaClient = defaultPrisma): Promise<{ voltaram: string[] }> {
+  return db.$transaction(async (tx) => desarquivarNaTransacao(tx, input))
+}
+
+export async function desarquivarNaTransacao(tx: Tx, input: { companyId: string; nfeId: string; userId?: string | null; motivo?: string | null }): Promise<{ voltaram: string[] }> {
+  const arq = await tx.stockNfeArquivamento.findFirst({ where: { companyId: input.companyId, ativa: input.nfeId } })
+  if (!arq) throw new StatusDaNotaError('Esta nota não está arquivada.', 409)
+  const alvos = [arq]
+  if (arq.parNfeId) {
+    const outro = await tx.stockNfeArquivamento.findFirst({ where: { companyId: input.companyId, ativa: arq.parNfeId, parNfeId: arq.nfeId } })
+    if (outro) alvos.push(outro)
+  }
+  const agora = new Date()
+  for (const r of alvos) {
+    const volta = await tx.stockNfe.updateMany({ where: { id: r.nfeId, companyId: input.companyId, status: ARQUIVADA }, data: { status: r.statusAnterior } })
+    if (volta.count !== 1) throw new StatusDaNotaError('A nota mudou de estado enquanto isso — nada foi desfeito.', 409)
+    await tx.stockNfeArquivamento.update({ where: { id: r.id }, data: { desfeitaEm: agora, desfeitaPorId: input.userId ?? null, ativa: null } })
+    // ⭐ R178 ③ — o que ainda não saiu pra SEFAZ morre junto (desfazer = um caminho só)
+    await cancelarManifestacaoAgendada(tx, { companyId: input.companyId, chave: r.chave })
+    if (r.recusaId) {
+      await tx.stockNfeRecusa.updateMany({
+        where: { id: r.recusaId, reabertaEm: null },
+        data: { reabertaEm: agora, reabertaPorId: input.userId ?? null, reaberturaMotivo: input.motivo?.trim() || null },
+      })
+    }
+  }
+  return { voltaram: alvos.map((r) => r.nfeId) }
+}
+
+export function rotuloDoStatus(status: string): string {
+  switch (status) {
+    case NA_FILA: return 'na fila'
+    case 'CONFIRMADA': return 'recebida'
+    case ARQUIVADA: return 'arquivada'
+    case 'HISTORICA': return 'anterior à data de corte'
+    default: return status.toLowerCase()
+  }
+}

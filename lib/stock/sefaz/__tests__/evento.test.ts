@@ -59,3 +59,44 @@ describe('evento SEFAZ — Ciência 210210', () => {
     expect(env).toContain('<evento')
   })
 })
+
+/**
+ * ⭐ R178 ③ — TESTE DE CONTRATO dos 4 eventos de manifestação (lei docs/recebimentos-referencia-v3.html,
+ * emenda A3: a v2 trazia 210220/210240 trocados). Fonte oficial: NT 2020.001 (leiaute do evento de
+ * manifestação: `descEvento` literal sem acento; `xJust` 15–255 obrigatório só na Operação não
+ * Realizada) · prazo do conclusivo = 90 dias da autorização (Ajuste SINIEF 14/26, cl. 15ª-C).
+ */
+describe('R178 ③ — contrato dos eventos de manifestação (doc oficial)', () => {
+  const now = new Date('2026-12-10T15:00:00Z')
+  const desc = (xml: string) => xml.match(/<descEvento>([^<]*)<\/descEvento>/)![1]
+
+  it('os 4 códigos e o descEvento LITERAL de cada um', () => {
+    expect(TP_EVENTO).toEqual({ CIENCIA: '210210', CONFIRMACAO: '210200', DESCONHECIMENTO: '210220', OP_NAO_REALIZADA: '210240' })
+    expect(desc(buildEvento({ chave: CHAVE, cnpj: CNPJ, tpEvento: '210200', now }).xml)).toBe('Confirmacao da Operacao')
+    expect(desc(buildEvento({ chave: CHAVE, cnpj: CNPJ, tpEvento: '210210', now }).xml)).toBe('Ciencia da Operacao')
+    expect(desc(buildEvento({ chave: CHAVE, cnpj: CNPJ, tpEvento: '210220', now }).xml)).toBe('Desconhecimento da Operacao')
+    expect(desc(buildEvento({ chave: CHAVE, cnpj: CNPJ, tpEvento: '210240', justificativa: 'Mercadoria nao foi entregue ao destinatario', now }).xml)).toBe('Operacao nao Realizada')
+  })
+
+  it('210220 Desconhecimento NÃO leva xJust; o Id é ID+210220+chave+01', () => {
+    const { xml, id } = buildEvento({ chave: CHAVE, cnpj: CNPJ, tpEvento: TP_EVENTO.DESCONHECIMENTO, justificativa: 'ignorada aqui', now })
+    expect(id).toBe(`ID210220${CHAVE}01`)
+    expect(xml).not.toContain('<xJust>')
+    expect(xml).toContain('<tpEvento>210220</tpEvento>')
+  })
+
+  it('210240 Operação não Realizada EXIGE xJust de 15 a 255 caracteres (falha antes de assinar) e escapa o texto', () => {
+    expect(() => buildEvento({ chave: CHAVE, cnpj: CNPJ, tpEvento: TP_EVENTO.OP_NAO_REALIZADA, now })).toThrow(/15 a 255/)
+    expect(() => buildEvento({ chave: CHAVE, cnpj: CNPJ, tpEvento: TP_EVENTO.OP_NAO_REALIZADA, justificativa: 'curta demais', now })).toThrow(/15 a 255/)
+    expect(() => buildEvento({ chave: CHAVE, cnpj: CNPJ, tpEvento: TP_EVENTO.OP_NAO_REALIZADA, justificativa: 'x'.repeat(256), now })).toThrow(/15 a 255/)
+    const { xml } = buildEvento({ chave: CHAVE, cnpj: CNPJ, tpEvento: TP_EVENTO.OP_NAO_REALIZADA, justificativa: 'Recusada: veio <errada> & avariada', now })
+    expect(xml).toContain('<xJust>Recusada: veio &lt;errada&gt; &amp; avariada</xJust>')
+  })
+
+  it('o evento conclusivo assina e auto-valida como a Ciência', () => {
+    const { xml } = buildEvento({ chave: CHAVE, cnpj: CNPJ, tpEvento: TP_EVENTO.DESCONHECIMENTO, now })
+    const assinado = assinarEvento(xml, pem.key, pem.cert)
+    expect(assinado).toContain('<SignatureValue>')
+    expect(assinado).toContain(`URI="#ID210220${CHAVE}01"`)
+  })
+})

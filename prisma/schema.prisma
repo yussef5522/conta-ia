@@ -4139,6 +4139,45 @@ model StockNfeCortesia {
   @@map("stock_nfe_cortesia")
 }
 
+/// ⭐⭐⭐ R178 ② — ARQUIVAR DE VERDADE (13/12/2026 · lei docs/recebimentos-referencia-v3.html)
+///
+/// A nota recusada deixava de FINGIR `AGUARDANDO_MERCADORIA` só por um filtro (`idsRecusados`).
+/// Agora arquivar é STATUS próprio em `stock_nfe.status = 'ARQUIVADA'` + este FATO DATADO com
+/// autor (mesmo padrão de `StockNfeCortesia`/`StockNfeAdiada`): por que saiu, de onde saiu
+/// (`statusAnterior`), e o par quando é venda × devolução.
+///
+/// ⭐ REVERSÍVEL em 1 clique: desfazer grava `desfeitaEm` e devolve o `statusAnterior`. O
+/// `ativa` = nfeId enquanto vale, NULL depois de desfeita → `@unique` garante UM arquivamento
+/// ativo por nota (o histórico de idas e voltas fica).
+/// ⛔ NENHUM evento SEFAZ nasce daqui. Manifestação é outra porta (R178 ③), só em ação NOVA.
+model StockNfeArquivamento {
+  id             String    @id @default(cuid())
+  companyId      String
+  nfeId          String
+  chave          String
+  /// NAO_E_MINHA | RECUSADA_NA_ENTREGA | NAO_CHEGOU | PAR_DEVOLUCAO
+  motivo         String
+  /// o status de onde a nota saiu (o desfazer volta pra ele)
+  statusAnterior String
+  /// PAR_DEVOLUCAO: a outra nota do par (arquivada junto, no mesmo gesto)
+  parNfeId       String?
+  /// PROVADO (refNFe) | PROVAVEL (gente confirmou que é par)
+  parProva       String?
+  /// a recusa que originou (motivos de recusa) — o desfazer reabre ela junto
+  recusaId       String?
+  /// GESTO (alguém clicou) | MIGRACAO_R178 (as 34 escondidas, autorizado pelo dono em 13/12)
+  origem         String    @default("GESTO")
+  arquivadaEm    DateTime  @default(now())
+  arquivadaPorId String?
+  desfeitaEm     DateTime?
+  desfeitaPorId  String?
+  ativa          String?   @unique
+
+  @@index([companyId])
+  @@index([companyId, nfeId])
+  @@map("stock_nfe_arquivamento")
+}
+
 // ESTOQUE FASE 2 item 2.0 (21/08) — PRODUÇÃO (cadastros que a produção vai usar): setor,
 // colaborador e FICHA TÉCNICA versionada. SEM ordem de produção ainda (2.1). Isolado,
 // CREATE-only, companyId VALOR sem @relation.

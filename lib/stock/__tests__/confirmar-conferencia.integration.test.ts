@@ -130,7 +130,13 @@ describe('confirmarConferencia', () => {
     const item1 = (await prisma.stockNfeItem.findFirst({ where: { companyId, cProd: 'C2' } }))!
     const payload = { companyId, nfeId, userId: 'u', fornecedor: { cnpj: FORN, nome: 'X' }, itens: [{ nfeItemId: item1.id, cProd: 'C2', xProd: 'REFRI', uCom: 'UN', qtdNota: 24, vUnCom: 12, qtdRecebida: 24, mapeado: { itemId: itemExistenteId, nome: 'Refri', unidadeControle: 'UN' as const, fatorConversao: 1, novo: false } }] }
     await confirmarConferencia(payload)
-    await expect(confirmarConferencia(payload)).rejects.toThrow(/já foi conferida/)
+    const foto = async () => [await prisma.stockMovement.count({ where: { companyId } }), await prisma.stockReceiptConference.count({ where: { companyId } }),
+      await prisma.stockPayableSuggestion.count({ where: { companyId } }), (await prisma.stockNfe.findUniqueOrThrow({ where: { id: nfeId } })).status]
+    const antes = await foto()
+    // ⭐ R178 ④ (lei docs/recebimentos-referencia-v3.html) — a 2ª confirmação bate na GUARDA DE STATUS:
+    // 409, "já foi recebida", e NADA muda (movimentos, conferência, sugestões e status idênticos)
+    await expect(confirmarConferencia(payload)).rejects.toMatchObject({ http: 409, message: expect.stringMatching(/já foi recebida/) })
+    expect(await foto()).toEqual(antes)
   })
 
   it('ISOLAMENTO: confirmar não muda nenhum módulo fechado', async () => {

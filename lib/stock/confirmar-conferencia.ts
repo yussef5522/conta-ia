@@ -8,6 +8,7 @@
 // Depois (fora da transação): recomputa saldo + envia Confirmação 210200 à SEFAZ.
 // Isolado: só escreve stock_*. Idempotente: nota já confirmada não duplica.
 
+import { exigirNotaNaFila, StatusDaNotaError } from './recebimentos/guarda-status'
 import { reguaDoNome } from '@/lib/nomes/regua-do-nome'
 import { itemComMesmoNome, registrarApelido } from './itens/porta-do-nome'
 import type { PrismaClient } from '@prisma/client'
@@ -146,6 +147,8 @@ export async function confirmarConferencia(input: ConfirmInput): Promise<Confirm
 
   const nfe = await prisma.stockNfe.findFirst({ where: { id: nfeId, companyId }, select: { id: true, chave: true, status: true, temXmlCompleto: true, vNF: true, dataEmissao: true } })
   if (!nfe) throw new Error('Nota não encontrada.')
+  // ⭐⭐ R178 ④ — a guarda de status: nota CONFIRMADA/ARQUIVADA/recusada → 409 e NADA muda
+  await exigirNotaNaFila(prisma, companyId, nfeId)
 
   // ⛔⛔ A PORTA QUE FECHA A FÁBRICA DAS 21 (13/09) — nota sem duplicata no XML NÃO confirma
   // em silêncio: ou o dono digita o(s) vencimento(s), ou marca "sem data — definir depois".
@@ -537,7 +540,10 @@ export async function confirmarConferencia(input: ConfirmInput): Promise<Confirm
     }
 
     // (e) tira da fila
-    await tx.stockNfe.update({ where: { id: nfeId }, data: { status: 'CONFIRMADA' } })
+    // ⛔ R178 ④ — troca CONDICIONAL: se outra aba confirmou/arquivou no meio, count 0 → 409 e a
+    // transação inteira volta (nenhum movimento, conta ou conferência fica de meia-gravação)
+    const saiuDaFila = await tx.stockNfe.updateMany({ where: { id: nfeId, companyId, status: 'AGUARDANDO_MERCADORIA' }, data: { status: 'CONFIRMADA' } })
+    if (saiuDaFila.count !== 1) throw new StatusDaNotaError('Esta nota saiu da fila enquanto você conferia — nada foi gravado.', 409)
 
     // ⚠️ `movimentos` conta o que de fato virou movimento — `input.itens.length` passaria a
     // mentir na nota mista (diria 4 movimentos numa nota com 3 itens + 1 máquina).

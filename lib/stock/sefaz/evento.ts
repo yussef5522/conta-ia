@@ -4,17 +4,32 @@
 
 import { SignedXml } from 'xml-crypto'
 
+/**
+ * ⭐ R178 ③ (13/12/2026) — os 4 eventos de manifestação do destinatário, pela doc OFICIAL
+ * (NT 2020.001 — leiaute do evento; prazo do conclusivo = 90 dias da autorização pelo Ajuste
+ * SINIEF 14/26, cl. 15ª-C). ⛔ A lei v2 trazia 210220/210240 TROCADOS — o certo é:
+ *   210200 Confirmação · 210210 Ciência · 210220 Desconhecimento · 210240 Operação não Realizada
+ * O `descEvento` é o literal do schema (sem acento). `xJust` (15–255) é OBRIGATÓRIO só no 210240.
+ */
 export const TP_EVENTO = {
   CIENCIA: '210210',
   CONFIRMACAO: '210200',
+  DESCONHECIMENTO: '210220',
   OP_NAO_REALIZADA: '210240',
 } as const
 export type TpEvento = (typeof TP_EVENTO)[keyof typeof TP_EVENTO]
 
-const DESC: Record<TpEvento, string> = {
+export const DESC_EVENTO: Record<TpEvento, string> = {
   '210210': 'Ciencia da Operacao',
   '210200': 'Confirmacao da Operacao',
+  '210220': 'Desconhecimento da Operacao',
   '210240': 'Operacao nao Realizada',
+}
+const DESC = DESC_EVENTO
+
+/** Escapa o texto livre que entra no XML (a justificativa). */
+function escXml(t: string): string {
+  return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
 const SIG = {
@@ -48,9 +63,13 @@ export function buildEvento(input: EventoInput): { xml: string; id: string } {
   const id = `ID${input.tpEvento}${input.chave}${String(nSeq).padStart(2, '0')}`
   const tpAmb = input.tpAmb ?? '1'
   const cnpj = input.cnpj.replace(/\D/g, '')
-  const detExtra = input.tpEvento === TP_EVENTO.OP_NAO_REALIZADA && input.justificativa
-    ? `<xJust>${input.justificativa}</xJust>`
-    : ''
+  let detExtra = ''
+  if (input.tpEvento === TP_EVENTO.OP_NAO_REALIZADA) {
+    // ⛔ sem xJust a SEFAZ rejeita o 210240 — falha AQUI, antes de assinar e gastar tentativa
+    const j = (input.justificativa ?? '').trim()
+    if (j.length < 15 || j.length > 255) throw new Error('Operação não Realizada (210240) exige justificativa de 15 a 255 caracteres.')
+    detExtra = `<xJust>${escXml(j)}</xJust>`
+  }
   const xml =
     `<evento xmlns="http://www.portalfiscal.inf.br/nfe" versao="1.00">` +
     `<infEvento Id="${id}">` +

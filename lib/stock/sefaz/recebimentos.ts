@@ -3,6 +3,8 @@
 // Só LÊ.
 
 import { idsRecusados } from '../recusa-nota'
+import { naturezaDasNotas, type NaturezaDaLinha } from '../recebimentos/natureza-da-fila'
+import { autorizacaoDoXml, diaBr, situacaoDoPrazo, EVENTOS_CONCLUSIVOS, type SituacaoDoPrazo } from '../recebimentos/prazo-sefaz'
 import type { PrismaClient, Prisma } from '@prisma/client'
 import { janelaDoMes } from '@/lib/periodo/mes-corrente'
 import { prisma as defaultPrisma } from '@/lib/db'
@@ -23,6 +25,25 @@ export interface RecebimentoCard {
   esperandoDias: number | null
   adiada: boolean // "deixar pra depois" — silencia o badge (fica na fila, cinza)
   motivoAdiada: string | null
+  /** ⭐ R178 ① + R187 — o que a nota declara ser (trilho, selos, par e o gesto possível) */
+  natureza: NaturezaDaLinha
+  /** ⭐ R183 — o prazo SEFAZ (90 dias da autorização); o chip só acende com ≤ 30 dias */
+  prazo: SituacaoDoPrazo
+}
+
+/** ⭐ R178 ② — nota ARQUIVADA (fora da fila, reversível em 1 clique) */
+export interface ArquivadaCard {
+  nfeId: string
+  chave: string
+  emitNome: string | null
+  vNF: number | null
+  dataEmissao: string | null
+  motivo: string
+  origem: string
+  arquivadaEm: string
+  parNfeId: string | null
+  parProva: string | null
+  prazo: SituacaoDoPrazo
 }
 
 export interface RecebidaCard {
@@ -40,6 +61,7 @@ export interface RecebimentosData {
   dataCorte: string | null
   ultimoDownload: string | null
   fila: RecebimentoCard[]
+  arquivadas: ArquivadaCard[]
   recebidas: RecebidaCard[]
   historicasCount: number
   historicasPeriodo: { de: string | null; ate: string | null }
@@ -100,6 +122,27 @@ export async function listRecebimentos(
     }),
   ])
 
+  const naturezas = await naturezaDasNotas(db, companyId, filaNotas.map((n) => n.id))
+  const arqRows = await db.stockNfeArquivamento.findMany({ where: { companyId, ativa: { not: null } }, orderBy: { arquivadaEm: 'desc' } })
+  // ⭐ R183 — prazo derivado do XML (dhRecbto) + se já existe manifestação CONCLUSIVA registrada
+  const comPrazo = [...filaNotas.map((n) => n.id), ...arqRows.map((a) => a.nfeId)]
+  const xmls = await db.stockNfe.findMany({ where: { companyId, id: { in: comPrazo } }, select: { id: true, chave: true, docXml: true } })
+  const conclusivas = new Set((await db.stockSefazEvent.findMany({
+    where: { companyId, status: 'ENVIADO', tpEvento: { in: [...EVENTOS_CONCLUSIVOS] }, chave: { in: xmls.map((x) => x.chave) } }, select: { chave: true },
+  })).map((e) => e.chave))
+  const hoje = diaBr(agora)
+  const prazoDe = new Map(xmls.map((x) => [x.id, situacaoDoPrazo(autorizacaoDoXml(x.docXml), hoje, conclusivas.has(x.chave))]))
+  const semPrazo: SituacaoDoPrazo = { estado: 'DESCONHECIDO' }
+  const arqNotas = new Map((await db.stockNfe.findMany({
+    where: { companyId, id: { in: arqRows.map((a) => a.nfeId) } }, select: { id: true, emitNome: true, vNF: true, dataEmissao: true },
+  })).map((n) => [n.id, n]))
+  const arquivadas: ArquivadaCard[] = arqRows.map((a) => ({
+    nfeId: a.nfeId, chave: a.chave, emitNome: arqNotas.get(a.nfeId)?.emitNome ?? null, vNF: arqNotas.get(a.nfeId)?.vNF ?? null,
+    dataEmissao: arqNotas.get(a.nfeId)?.dataEmissao?.toISOString() ?? null, motivo: a.motivo, origem: a.origem,
+    arquivadaEm: a.arquivadaEm.toISOString(), parNfeId: a.parNfeId, parProva: a.parProva,
+    prazo: prazoDe.get(a.nfeId) ?? semPrazo,
+  }))
+
   const itensPorNfe = new Map(itemCounts.map((g) => [g.nfeId, g._count._all]))
   const adiadaPorNfe = new Map(adiadas.map((a) => [a.nfeId, a.motivo]))
   const confPorNfe = new Map(conferencias.map((c) => [c.nfeId, c]))
@@ -116,6 +159,8 @@ export async function listRecebimentos(
     esperandoDias: n.dataEmissao ? Math.floor((agora.getTime() - n.dataEmissao.getTime()) / 86_400_000) : null,
     adiada: adiadaPorNfe.has(n.id),
     motivoAdiada: adiadaPorNfe.get(n.id) ?? null,
+    natureza: naturezas.get(n.id) ?? { trilho: 'COMPRA', selos: [], par: null, gesto: null },
+    prazo: prazoDe.get(n.id) ?? semPrazo,
   }))
 
   const recebidas: RecebidaCard[] = recebidasNotas
@@ -140,6 +185,7 @@ export async function listRecebimentos(
     dataCorte: state?.dataCorte?.toISOString().slice(0, 10) ?? null,
     ultimoDownload: ultimoLog?.criadoEm?.toISOString() ?? null,
     fila,
+    arquivadas,
     recebidas,
     historicasCount: histAgg._count._all,
     historicasPeriodo: {

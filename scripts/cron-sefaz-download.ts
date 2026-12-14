@@ -8,6 +8,8 @@
 import { PrismaClient } from '@prisma/client'
 import { runSefazDownload } from '../lib/stock/sefaz/download'
 import { garantirCienciaPendentes } from '../lib/stock/sefaz/garantir-ciencia'
+import { processarManifestacoes } from '../lib/stock/sefaz/manifestacao'
+import { enviarEvento } from '../lib/stock/sefaz/ciencia'
 
 const prisma = new PrismaClient()
 
@@ -31,6 +33,11 @@ async function main() {
         console.log(`[sefaz ${stamp}] ${companyId}: ciência — ${c.candidatas} resumo-only · ${c.enviadas} enviada(s) · ${c.jaManifestadas} já ok · ${c.desistidas} desistida(s) · ${c.erros.length} erro(s)`)
         for (const e of c.erros) console.error(`[sefaz ${stamp}]   ciência FALHOU ${e.emitNome ?? e.chave}: ${e.cStat ?? ''} ${e.motivo}`)
         // a Ciência é deferida: o XML completo vem na PRÓXIMA rodada do download.
+      }
+      // ⭐ R178 ③ — manifestações das recusas NOVAS cuja carência já passou (fila com teto)
+      const m = await processarManifestacoes({ agora: new Date(), companyId, db: prisma, enviar: (x) => enviarEvento({ ...x, db: prisma }) })
+      if (m.enviadas + m.rejeitadas + m.reagendadas + m.esgotadas + m.canceladas > 0) {
+        console.log(`[sefaz ${stamp}] ${companyId}: manifestação — ${m.enviadas} enviada(s) · ${m.rejeitadas} rejeitada(s) · ${m.reagendadas} reagendada(s) · ${m.esgotadas} no teto · ${m.canceladas} cancelada(s)`)
       }
     } catch (e) {
       console.error(`[sefaz ${stamp}] ${companyId}: ERRO ${(e as Error).message}`)

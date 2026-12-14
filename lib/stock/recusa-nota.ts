@@ -4,7 +4,12 @@
 // perderia o rastro de um documento que continua valendo lá fora. É estado próprio,
 // reversível, com quem/quando/por quê.
 //
-// ⭐⭐ O ESTADO É DERIVADO, NUNCA GRAVADO NO `status` DA NOTA — a lição do
+// ⭐⭐⭐ R178 ② (13/12/2026) — A RECUSA AGORA ARQUIVA DE VERDADE: a nota sai pra
+// `status = 'ARQUIVADA'` pela porta única (`lib/stock/recebimentos/arquivar.ts`), na MESMA
+// transação da recusa. "Recusar deixa de fingir AGUARDANDO_MERCADORIA" (lei v3). O parágrafo
+// abaixo era a regra até 12/12; o `idsRecusados` fica como CINTO pros leitores antigos.
+//
+// (até 12/12) O ESTADO É DERIVADO, NUNCA GRAVADO NO `status` DA NOTA — a lição do
 // `ehReceitaDeProducao`: se cada tela filtrasse por um `status` novo, a próxima tela
 // esqueceria (e foi assim que a ficha arquivada continuou aparecendo em 01/09). Aqui existe
 // UMA função (`idsRecusados`) e todos os leitores da fila herdam a exclusão dela.
@@ -19,6 +24,9 @@
 import type { PrismaClient, Prisma } from '@prisma/client'
 import { prisma as defaultPrisma } from '@/lib/db'
 import { TP_EVENTO } from './sefaz/evento'
+import { exigirNotaNaFila } from './recebimentos/guarda-status'
+import { arquivarNaTransacao, desarquivarNota } from './recebimentos/arquivar'
+import { agendarManifestacao, MANIFESTACAO_DO_MOTIVO } from './sefaz/manifestacao'
 
 type Db = PrismaClient | Prisma.TransactionClient
 
@@ -34,15 +42,15 @@ export const ROTULO_MOTIVO: Record<MotivoRecusa, string> = {
 }
 
 /**
- * ⚠️ ANOTAÇÃO, NÃO AÇÃO: qual manifestação a SEFAZ pediria pra cada motivo.
- *
- * `210220` (Desconhecimento) **não está implementado** no projeto — só o `210240` tem
- * builder hoje. O mapa existe pra a conversa com o contador começar do lugar certo.
+ * Qual manifestação cada motivo pede (doc oficial — ver `TP_EVENTO`).
+ * ⭐ R178 ③ (13/12): a recusa NOVA agenda esse evento com carência e "desfazer"
+ * (`lib/stock/sefaz/manifestacao.ts`). As recusas antigas NUNCA mandam nada sozinhas:
+ * retroativo é decisão nominal do dono.
  */
 export const TP_EVENTO_POR_MOTIVO: Record<MotivoRecusa, string> = {
   NAO_CHEGOU: TP_EVENTO.OP_NAO_REALIZADA,          // 210240
   RECUSADA_NA_ENTREGA: TP_EVENTO.OP_NAO_REALIZADA, // 210240
-  NAO_E_MINHA: '210220',                           // Desconhecimento — ainda sem builder
+  NAO_E_MINHA: TP_EVENTO.DESCONHECIMENTO,          // 210220
 }
 
 /**
@@ -107,6 +115,8 @@ export interface EntradaRecusa {
   motivo: MotivoRecusa
   observacao?: string | null
   userId?: string
+  /** relógio injetável (teste); a carência da manifestação conta daqui */
+  agora?: Date
 }
 
 /**
@@ -115,13 +125,13 @@ export interface EntradaRecusa {
  * ⚠️ Estorna junto o que a nota gerou — **nada de meia-recusa**: sugestão de conta a pagar
  * ainda não enviada é apagada, e movimento de estoque vira ESTORNO (movimento é imutável).
  */
-export async function recusarNota(input: EntradaRecusa, db: PrismaClient = defaultPrisma): Promise<{ recusaId: string; estornou: number; sugestoesRemovidas: number }> {
+export async function recusarNota(input: EntradaRecusa, db: PrismaClient = defaultPrisma): Promise<{ recusaId: string; estornou: number; sugestoesRemovidas: number; manifestacao: { tpEvento: string; saiEm: string } | null }> {
   if (!MOTIVOS_RECUSA.includes(input.motivo)) throw new RecusaError('Motivo inválido.')
+  // ⭐⭐ R178 ④ — só nota NA FILA se recusa. Recebida/arquivada/já recusada → 409, nada muda.
+  // (Nota recebida se conserta pelo "corrigir esta nota" — R179 ④ —, nunca por recusa.)
+  await exigirNotaNaFila(db, input.companyId, input.nfeId)
   const prev = await previewDaRecusa(input.companyId, input.nfeId, db)
   if (prev.bloqueio) throw new RecusaError(prev.bloqueio)
-
-  const jaRecusada = await db.stockNfeRecusa.findFirst({ where: { companyId: input.companyId, nfeId: input.nfeId, reabertaEm: null }, select: { id: true } })
-  if (jaRecusada) return { recusaId: jaRecusada.id, estornou: 0, sugestoesRemovidas: 0 }
 
   return db.$transaction(async (tx) => {
     // ⚠️ sugestão AINDA NÃO ENVIADA é do estoque: some junto. (Enviada foi bloqueada acima.)
@@ -143,7 +153,14 @@ export async function recusarNota(input: EntradaRecusa, db: PrismaClient = defau
         tpEventoSugerido: TP_EVENTO_POR_MOTIVO[input.motivo], criadoPorId: input.userId ?? null,
       },
     })
-    return { recusaId: r.id, estornou, sugestoesRemovidas: del.count }
+    // ⭐ R178 ② — sai da fila DE VERDADE, na mesma transação (troca condicional: 409 se mudou)
+    await arquivarNaTransacao(tx, { companyId: input.companyId, nfeId: input.nfeId, motivo: input.motivo, userId: input.userId ?? null, recusaId: r.id })
+    // ⭐ R178 ③ — a recusa NOVA agenda a manifestação certa, com carência (o "desfazer" cancela)
+    const ag = await agendarManifestacao(tx, { companyId: input.companyId, chave: prev.chave, motivo: input.motivo, agora: input.agora ?? new Date() })
+    return {
+      recusaId: r.id, estornou, sugestoesRemovidas: del.count,
+      manifestacao: ag ? { tpEvento: MANIFESTACAO_DO_MOTIVO[input.motivo].tpEvento, saiEm: ag.saiEm.toISOString() } : null,
+    }
   })
 }
 
@@ -151,6 +168,12 @@ export async function recusarNota(input: EntradaRecusa, db: PrismaClient = defau
 export async function reabrirNota(
   companyId: string, nfeId: string, motivo?: string | null, userId?: string, db: PrismaClient = defaultPrisma,
 ): Promise<{ reaberta: boolean }> {
+  // ⭐ R178 ② — nota arquivada pela recusa volta pela porta única (desarquiva + reabre a recusa junto)
+  const arq = await db.stockNfeArquivamento.findFirst({ where: { companyId, ativa: nfeId }, select: { id: true } })
+  if (arq) {
+    await desarquivarNota({ companyId, nfeId, userId: userId ?? null, motivo: motivo ?? null }, db)
+    return { reaberta: true }
+  }
   const r = await db.stockNfeRecusa.findFirst({ where: { companyId, nfeId, reabertaEm: null }, select: { id: true } })
   if (!r) throw new RecusaError('Esta nota não está recusada.')
   await db.stockNfeRecusa.update({

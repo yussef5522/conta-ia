@@ -24,6 +24,9 @@ export async function setDataCorte(companyId: string, corte: Date, db: Db): Prom
   let historicas = 0
   let novas = 0
   for (const n of notas) {
+    // ⛔ R178 ② (13/12) — o corte só decide entre HISTÓRICA e FILA. Nota RECEBIDA ou ARQUIVADA
+    // é decisão de gente: mudar a data de corte nunca a devolve pra fila (antes devolvia).
+    if (n.status !== 'HISTORICA' && n.status !== 'AGUARDANDO_MERCADORIA') continue
     const novo = statusForNfe(n.dataEmissao, corte)
     if (novo === 'HISTORICA') historicas++
     else novas++

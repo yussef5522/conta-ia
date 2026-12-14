@@ -41,7 +41,7 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  for (const t of ['stockNfeRecusa', 'stockPayableLink', 'stockPayableSuggestion', 'stockMovement',
+  for (const t of ['stockNfeArquivamento', 'stockSefazEvent', 'stockNfeRecusa', 'stockPayableLink', 'stockPayableSuggestion', 'stockMovement',
     'stockSaldoCache', 'stockItem', 'stockNfeEmit', 'stockNfeItem', 'stockNfe'] as const) {
     // @ts-expect-error dinâmico
     await prisma[t].deleteMany({ where: { companyId } })
@@ -87,20 +87,30 @@ describe('⭐⭐ recusar tira da fila e não mexe em nada', () => {
     expect(await prisma.stockNfe.count({ where: { id: nfeId } })).toBe(1)
   })
 
-  it('⚠️ o tpEvento fica ANOTADO, e nada é enviado à SEFAZ', async () => {
-    await recusarNota({ companyId, nfeId, motivo: 'NAO_E_MINHA', userId }, prisma)
+  // ⭐ R178 ③ (lei docs/recebimentos-referencia-v3.html, 13/12): a recusa NOVA agenda a manifestação
+  // certa (210220 Desconhecimento pra "não é minha"), COM CARÊNCIA — nada sai pra SEFAZ na hora.
+  // (Até 12/12 a recusa só anotava; a lei v3 manda ligar no fluxo novo, com teste.)
+  it('⚠️ o tpEvento fica ANOTADO e a manifestação é só AGENDADA — nada é enviado na hora', async () => {
+    const agora = new Date('2026-12-10T15:00:00Z')
+    const r = await recusarNota({ companyId, nfeId, motivo: 'NAO_E_MINHA', userId, agora }, prisma)
     const lista = await listarRecusadas(companyId, prisma)
-    expect(lista[0].tpEventoSugerido).toBe('210220') // Desconhecimento — ainda sem builder
+    expect(lista[0].tpEventoSugerido).toBe('210220') // Desconhecimento da Operação
     expect(TP_EVENTO_POR_MOTIVO.NAO_CHEGOU).toBe('210240')
-    // ⛔ recusar NÃO manifesta: prazo legal e efeito fiscal são decisão do dono + contador
-    expect(await prisma.stockSefazEvent.count({ where: { companyId } })).toBe(0)
+    expect(r.manifestacao).toEqual({ tpEvento: '210220', saiEm: '2026-12-10T15:10:00.000Z' })
+    const ev = await prisma.stockSefazEvent.findMany({ where: { companyId } })
+    expect(ev).toHaveLength(1)
+    expect(ev[0]).toMatchObject({ tpEvento: '210220', status: 'PENDENTE', tentativas: 0 })
+    expect(await prisma.stockSefazEvent.count({ where: { companyId, status: 'ENVIADO' } })).toBe(0)
   })
 
-  it('⛔ recusar duas vezes não cria a segunda (idempotente)', async () => {
-    const a = await recusarNota({ companyId, nfeId, motivo: 'NAO_CHEGOU', userId }, prisma)
-    const b = await recusarNota({ companyId, nfeId, motivo: 'NAO_CHEGOU', userId }, prisma)
-    expect(b.recusaId).toBe(a.recusaId)
+  // ⭐ R178 ④ — recusar 2× não cria a segunda: a 2ª bate na GUARDA (409, nota já arquivada) e nada muda
+  it('⛔ recusar duas vezes não cria a segunda (a 2ª é 409 e nada muda)', async () => {
+    await recusarNota({ companyId, nfeId, motivo: 'NAO_CHEGOU', userId }, prisma)
+    const ev = await prisma.stockSefazEvent.count({ where: { companyId } })
+    await expect(recusarNota({ companyId, nfeId, motivo: 'NAO_CHEGOU', userId }, prisma)).rejects.toMatchObject({ http: 409 })
     expect(await prisma.stockNfeRecusa.count({ where: { companyId, nfeId } })).toBe(1)
+    expect(await prisma.stockNfeArquivamento.count({ where: { companyId, nfeId } })).toBe(1)
+    expect(await prisma.stockSefazEvent.count({ where: { companyId } })).toBe(ev)
   })
 })
 
@@ -201,7 +211,11 @@ describe('⛔⛔ a TRAVA NA FONTE da lista de boletos (04/09)', () => {
     })
     const { listarPendentes } = await import('../ponte-contas-pagar')
     expect(await listarPendentes(companyId, prisma)).toHaveLength(1)
-    await recusarNota({ companyId, nfeId, motivo: 'NAO_E_MINHA', userId }, prisma)
+    // ⭐ R178 ④ (13/12): nota RECEBIDA não se recusa mais (409, nada muda — o conserto é "corrigir
+    // esta nota"). A trava da lista continua valendo pro LEGADO: recusa gravada antes da lei v3.
+    await expect(recusarNota({ companyId, nfeId, motivo: 'NAO_E_MINHA', userId }, prisma)).rejects.toMatchObject({ http: 409 })
+    expect(await listarPendentes(companyId, prisma)).toHaveLength(1)
+    await prisma.stockNfeRecusa.create({ data: { companyId, nfeId, chave, motivo: 'NAO_E_MINHA', criadoPorId: userId } })
     expect(await listarPendentes(companyId, prisma)).toHaveLength(0)
   })
 })

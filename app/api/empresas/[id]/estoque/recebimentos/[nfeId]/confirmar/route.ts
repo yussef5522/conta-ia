@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/db'
+import { respostaDoStatus } from '@/lib/stock/recebimentos/guarda-status'
 import { guardStock } from '@/lib/stock/require-stock'
 import { confirmarConferencia } from '@/lib/stock/confirmar-conferencia'
 import { getAuthContext } from '@/lib/auth/rbac'
@@ -145,6 +146,9 @@ export async function POST(request: NextRequest, { params }: Params) {
     }
     return NextResponse.json({ ok: true, resultado: r, ponte, ponteErro })
   } catch (e) {
+    // ⭐ R178 ④ — nota fora da fila = 409 (nada mudou); o resto segue 422 como sempre
+    const st = respostaDoStatus(e)
+    if (st) return NextResponse.json(st.body, { status: st.status })
     return NextResponse.json({ erro: (e as Error).message }, { status: 422 })
   }
 }

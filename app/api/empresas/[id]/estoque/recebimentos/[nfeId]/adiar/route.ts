@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/db'
+import { exigirNotaNaFila, respostaDoStatus } from '@/lib/stock/recebimentos/guarda-status'
 import { guardStock } from '@/lib/stock/require-stock'
 
 interface Params { params: Promise<{ id: string; nfeId: string }> }
@@ -19,9 +20,13 @@ export async function POST(request: NextRequest, { params }: Params) {
   const parsed = bodySchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ erro: 'Payload inválido' }, { status: 400 })
 
-  const nfe = await prisma.stockNfe.findFirst({ where: { id: nfeId, companyId }, select: { id: true, chave: true, status: true } })
-  if (!nfe) return NextResponse.json({ erro: 'Nota não encontrada' }, { status: 404 })
-  if (nfe.status !== 'AGUARDANDO_MERCADORIA') return NextResponse.json({ erro: 'Só dá pra adiar nota que está na fila.' }, { status: 400 })
+  // ⭐ R178 ④ — a guarda única: fora da fila (recebida/arquivada/recusada) = 409, nada muda
+  let nfe: { id: string; chave: string }
+  try { nfe = await exigirNotaNaFila(prisma, companyId, nfeId) } catch (e) {
+    const st = respostaDoStatus(e)
+    if (st) return NextResponse.json(st.body, { status: st.status })
+    throw e
+  }
 
   if (parsed.data.adiar) {
     await prisma.stockNfeAdiada.upsert({

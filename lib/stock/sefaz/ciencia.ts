@@ -22,7 +22,11 @@ export interface EnviarEventoResult {
 
 /** Envia UM evento pra uma nota. Registra em stock_sefaz_event (ENVIADO/ERRO). */
 export async function enviarEvento(
-  input: { companyId: string; chave: string; tpEvento: TpEvento; justificativa?: string; db?: Db; now?: Date },
+  input: {
+    companyId: string; chave: string; tpEvento: TpEvento; justificativa?: string; db?: Db; now?: Date
+    /** ⭐ R178 ③ — a linha AGENDADA (stock_sefaz_event PENDENTE) que esta tentativa consome; sem ela nasce uma nova */
+    registroId?: string
+  },
 ): Promise<EnviarEventoResult> {
   const db = input.db ?? defaultPrisma
   const now = input.now ?? new Date()
@@ -44,9 +48,11 @@ export async function enviarEvento(
   const assinado = assinarEvento(xml, pem.key, pem.cert)
   const envEvento = buildEnvEvento([assinado])
 
-  const registro = await db.stockSefazEvent.create({
-    data: { companyId: input.companyId, chave: input.chave, tpEvento: input.tpEvento, nSeqEvento, status: 'PENDENTE', tentativas: 1 },
-  })
+  const registro = input.registroId
+    ? await db.stockSefazEvent.update({ where: { id: input.registroId }, data: { nSeqEvento, tentativas: { increment: 1 } } })
+    : await db.stockSefazEvent.create({
+      data: { companyId: input.companyId, chave: input.chave, tpEvento: input.tpEvento, nSeqEvento, status: 'PENDENTE', tentativas: 1 },
+    })
 
   try {
     const r = await enviarEnvEvento({ envEvento, key: pem.key, cert: clientCert, homolog: process.env.SEFAZ_HOMOLOG === 'true' })

@@ -243,7 +243,9 @@ describe('nota de cortesia/bonificação', () => {
       itens: itensDoGesto(), cortesia: true,
     }
     await confirmarConferencia(payload)
-    await expect(confirmarConferencia(payload)).rejects.toThrow(/já foi conferida/)
+    // ⭐ R178 ④ (lei docs/recebimentos-referencia-v3.html) — a 2ª confirmação bate na GUARDA DE STATUS:
+    // 409, "já foi recebida", e nada muda (a marca não duplica — conferido logo abaixo)
+    await expect(confirmarConferencia(payload)).rejects.toMatchObject({ http: 409, message: expect.stringMatching(/já foi recebida/) })
     expect(await prisma.stockNfeCortesia.count({ where: { companyId, nfeId } })).toBe(1)
   })
 })

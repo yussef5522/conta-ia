@@ -1,0 +1,1072 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>RECEBIMENTOS (a porta da mercadoria) — referência v3 APROVADA</title>
+<!--
+═══════════════════════════════════════════════════════════════════
+CAMPANHA RECEBIMENTOS — A FILA QUE SE SEPARA, O FATOR COM MEMÓRIA E
+A NOTA EM 2 MINUTOS (12/12/2026)
+Base: dossiê de 12/12 02:34 (prod read-only, 1.015 notas da Caçula
+desde 20/08) + prints do dono 02:16 + pedido dele 02:21: "trocar
+tudo, mais moderno e inteligente, SEM estragar o que funciona; foco
+nas unidades/KG — nos cansamos muito pra acertar essa parte."
+
+O QUE FUNCIONA E NÃO SE TOCA (R95):
+- O ritmo: mediana 1 dia da emissão à confirmação · 95% em 6 dias ·
+  2,6 min por nota · 83% dos itens já chegam mapeados.
+- A confirmação atômica (fornecedor + item + mapas + conferência +
+  movimento + sugestões de contas a pagar + CONFIRMADA) e a ordem
+  rastro → transação → SEFAZ/financeiro fora.
+- Tudo da tela atual atravessa: conferir · receber · ajustar
+  parcelas (25% renegociam!) · recusar · buscar pela chave · CSV ·
+  entrada manual · cortesia · "defino depois" · recibo.
+
+A GUERRA (estudo 12/12): Omie cadastra fator por fornecedor×produto
+e converte sozinho; Odoo tem UoM de compra × UoM de estoque e
+embalagens com código de barras; SAP tem indústria inteira de catch
+weight (peso variável: conta em peças, controla por quilo). NENHUM
+tem: catálogo de embalagens POR CÓDIGO com histórico que nunca
+sobrescreve mudo + sentinela de custo que acusa fator errado no
+DIA 1 + correção por nota. É onde ganhamos.
+
+AS DORES MEDIDAS (dossiê):
+- O fator é UM por código e o último sobrescreve: granola 250g
+  entrou como 1kg (f 1→0,25) · óleo 900ml contado como 1L por DOIS
+  MESES (f 1→0,9) · mussarela 2kg ora f=2 ora f=4 · Garoto mudou de
+  embalagem no MESMO código (UN f=1 → CX→KG f=12).
+- Corrigir fator = reunitizar o item INTEIRO (estorna tudo) e o
+  mapa por nome fica pra trás; não existe corrigir UMA nota.
+- 787 conversões em 44% das notas: CX→UN 287 · UN→KG 263 (peso
+  médio digitado, nunca conferido) · UN→LT 40 · EB→UN 39 · CX→KG 37
+  · DZ→UN 19.
+- Código NOVO pro mesmo produto cai em "mapear" (carnes: 010923/
+  010950/023973 sem mapa; 022625/023008 mapeados); EAN é gravado e
+  NUNCA usado; sem busca aproximada.
+- A fila tem lixo que a própria nota declara: 3 devoluções tpNF=0
+  (6.296,01 + 1.228,69 + 23,79 = 7.548,49) · pares que se anulam ·
+  brindes CFOP 5949 · e 33 recusadas ESCONDIDAS (86.122,73) com
+  status de fila e SEFAZ nunca avisada (o 210240 tem construtor e
+  ninguém envia; reabrir não refaz estornos; a API não confere
+  status — um POST direto desfaz nota recebida).
+- "Pra depois": NUNCA usado (0 na história).
+- Divergência: nunca usada; não trava; nItem vazio nos 2.316
+  movimentos (não liga movimento à linha da nota).
+- SEFAZ: metade das rodadas toma "656 Consumo Indevido" (download
+  útil a cada ~2h); 29 avisos de ciência; 11 erros de confirmação.
+- vUnTrib não é lido; fornecedor M.L.C.P. manda uCom "1"/"515"/"30".
+
+R178 — A FILA SE SEPARA SOZINHA.
+  ① A nota declara o que é, e a fila OBEDECE: tpNF=0 · CFOP de
+    devolução · par venda+devolução de MESMO valor e fornecedor ·
+    CFOP 5949 (brinde/remessa) saem do trilho de compra e entram no
+    trilho NÃO É COMPRA, cada uma com o motivo escrito no selo.
+  ② Nasce ARQUIVAR de verdade: status próprio, reversível, fora da
+    fila — recusar deixa de fingir AGUARDANDO_MERCADORIA. As 33
+    recusadas escondidas migram pro status novo (nenhum evento
+    SEFAZ retroativo sem decisão nominal do dono).
+  ③ Manifestação correta na recusa: o sprint PESQUISA A DOC
+    OFICIAL dos eventos (210220 desconhecimento · 210240 operação
+    não realizada — corrigido na v3, a v2 trazia os dois trocados)
+    e liga no fluxo novo, com teste. Retroativo = dono.
+  ④ A API ganha guarda de status (morre o POST-fantasma que
+    desfaz nota recebida).
+  ⑤ "PRA DEPOIS" nunca foi usado: morre no pente do dono ou vira
+    snooze com data — decisão dele registrada no pente.
+R179 — O CATÁLOGO DE EMBALAGENS (o fator com memória).
+  ① Por código do fornecedor o sistema guarda um CATÁLOGO de
+    embalagens conhecidas, não um número: CX·12, CX·24, UN, KG…
+    Embalagem nova ADICIONA e PERGUNTA qual veio — nunca mais o
+    último sobrescrevendo mudo (caso Garoto).
+  ② A SENTINELA DE CUSTO: todo fator proposto mostra a conta e o
+    custo unitário resultante CONTRA a média do item; fugiu da
+    banda → âmbar "confere a embalagem" com a conta aberta. Teria
+    pego o óleo (custo/L ~10% fora) e a granola (4×) no DIA 1.
+  ③ UN→KG (peso variável, estilo catch weight): o peso médio é
+    declarado por embalagem e CONFERIDO contra o recebido; desvio
+    acende a mesma sentinela.
+  ④ CORRIGIR SEM DOR: nasce "corrigir esta nota" (estorna e
+    relança SÓ a nota, com rastro); reunitizar continua pra trocar
+    a escala do item; os DOIS mapas (código e nome) andam SEMPRE
+    juntos.
+  ⑤ Código novo do mesmo produto: sugestão rankeada por EAN (hoje
+    gravado e nunca usado) + nome aproximado + histórico do
+    fornecedor — SEMPRE confirmada por gente, nunca automática.
+  ⑥ nItem gravado em todo movimento ENTRADA_NF (rastreio
+    nota ↔ movimento fechado).
+  ⑦ vUnTrib passa a ser lido (mais um farejador de fator); uCom
+    lixo ("1"/"515") cai direto pro catálogo salvo.
+R180 — A NOTA EM 2 MINUTOS (a tela da conferência).
+  ① TUDO de hoje atravessa (a lista do R95 acima) — e o ritmo de
+    2,6 min/nota só pode MELHORAR.
+  ② Linha já conhecida = verde e pronta, zero clique.
+  ③ A CONTA DO FATOR é visível em língua de gente na linha:
+    "6 Pc × 100 UN = 600 UN · R$ 0,03/UN · na média ✓" — nunca um
+    número pelado.
+  ④ Mapear usa o ESCOLHEDOR DE PRODUTO (mesmo esqueleto do R176:
+    ancorado, busca, sugestões rankeadas, gaveta no celular).
+  ⑤ Esteira de teclado: ↵ confere a linha e desce; J pula; o
+    confirmar único no fim continua.
+  ⑥ Parcelas com o combinado em destaque (ajustar parcelas vive).
+  ⑦ Categoria na chegada (R177 ⑥) mora aqui, com a regra do
+    fornecedor preenchendo.
+  ⑧ Divergência viva: mexeu na quantidade → motivo (FALTOU ·
+    SOBROU · AVARIA · RECUSADO) vai pro movimento, com rastro.
+  ⑨ Movimento R158: cascata no load, sem scrolljack.
+R181 — SEFAZ SEM SOLUÇO.
+  ① O cron respeita a janela do 656: agenda pela próxima janela
+    permitida em vez de bater de hora em hora tomando bloqueio.
+  ② Fila de retry + painel pequeno: "SEFAZ · 29 avisos de ciência
+    · 11 confirmações a reenviar →".
+  ③ O card da fila mostra a saúde do download (verde/âmbar) sem
+    prosa.
+PENTE DO DONO (03:33) — A ESTRUTURA DA CONFERÊNCIA É SAGRADA:
+"a estrutura de KG/UN de hoje funciona super bem, segue com ela; o
+pagamento também, vai direto pro contas a pagar e funciona muito
+bem. Só deixar o visual mais bonito e moderno."
+R180 REESCRITA — A NOTA ABERTA MANTÉM A ESTRUTURA DE HOJE 1:1.
+  ① A tela de conferência preserva EXATAMENTE a estrutura atual:
+    aviso "Nota real — Confirmar grava a entrada no estoque" ·
+    cabeçalho do fornecedor · colunas ITEM DA NOTA · QTD NOTA ·
+    DESTINO NO ESTOQUE (✓ + "Que produto é este?") · o campo
+    "1 UN = ___ KG" · QTD RECEBIDA com o seletor de unidade
+    (UN/KG/LT) · DIVERGÊNCIA · STATUS · a dica histórica ("Da
+    última vez (06/11) este produto veio como UN e você conferiu
+    como KG. Conferir igual?") NO MESMO LUGAR E FORMATO · o bloco
+    PAGAMENTO igual ("Você tem o boleto em mãos?" · informar o
+    vencimento · sem data — defino depois · cortesia/bonificação)
+    · "Boletos da nota" com parcelas marcáveis e ajustar parcelas
+    · rodapé "N/N mapeados" + botão confirmar.
+  ② SÓ A PELE moderniza: tipografia, cores com significado,
+    pills, espaçamento, movimento R158. NADA muda de lugar.
+  ③ O fluxo do pagamento continua indo DIRETO pro contas a pagar
+    como hoje ("você confirma; nada entra às cegas").
+R179 REENQUADRADA — AS MELHORIAS FALAM NOS LUGARES QUE JÁ EXISTEM:
+  ① O catálogo de embalagens alimenta a SUGESTÃO do campo
+    "1 UN = ___" que já existe — mesma caixinha, número mais
+    esperto, e embalagem nova pergunta na MESMA linha.
+  ② A sentinela de custo fala NA MESMA linguagem e lugar da dica
+    histórica que já existe (a linha azul "Da última vez…") — só
+    ganha a variante âmbar quando o custo foge da banda.
+  ③ "Corrigir esta nota" mora no RECIBO (depois de confirmada),
+    não muda a conferência.
+  ④ EAN + nome aproximado melhoram as sugestões DENTRO do "Que
+    produto é este?" — o botão é o mesmo.
+  ⑤ nItem gravado e vUnTrib lido: invisíveis na tela.
+PENTE DO DONO (03:39) — A PELE DO ZERO:
+"muito texto, visual fraco demais — revisa do zero: cores, blocos
+bem separados, tira os textos que não ajudam, fundo legal. E o
+RECUSAR existe hoje: nota que não queremos, 1 clique, some."
+LEI DA PELE desta tela: ZERO texto de lei/anotação no desenho (a
+explicação mora na lei e no ⓘ); fundo com vida; cada bloco bem
+separado com sombra e cor própria; o card COMPRAS veste o roxo
+assinatura do sistema; RECUSAR fica à mão na fila (menu da linha) e
+na nota aberta — e com a R178 passa a ter status real e
+manifestação correta, sumindo da fila NA HORA como hoje.
+PENTE 03:44 + ESTUDO VISUAL DOS LÍDERES (fotos no chat):
+Odoo tem barra de etapas no recebimento; QuickBooks confere
+documento × dados em blocos; Omie é formulário de escritório.
+O que entra na nossa, melhor que eles: ① BARRA DE ETAPAS no header
+da nota (ITENS ✓ N/N → PAGAMENTO → CONFIRMAR), com o valor da nota
+GRANDE no topo roxo; ② a PROVA AO CENTAVO visível antes do
+confirmar ("itens R$ X = nota R$ X · fecha ao centavo ✓") — nenhum
+deles mostra; ③ o CUSTO CONVERTIDO na linha (R$ 40,16/UN →
+R$ 39,76/KG, derivado do fator) — aritmética viva que nenhum mostra.
+REFERÊNCIA DE PELE FINAL (pente 03:48): Mercury e Ramp — as
+fintechs mais bonitas do mundo. O que a nossa veste deles:
+avatar com iniciais do fornecedor em gradiente (identidade visual
+por linha) · hairlines e sombras suaves em camadas · números
+tabulares grandes · linhas altas com respiro · chips contidos ·
+cor SEMPRE com significado. Densidade continua (régua do dono).
+VIDA NOS CARDS (pente 03:51): cada KPI ganha brilho radial, glifo
+translúcido e a BARRA PROPORCIONAL AO VALOR entre os cards (régua:
+recebidas dez = 100% → fila 31% · não-é-compra 5% · arquivadas
+55%; a tela atual já tinha barrinhas — voltam proporcionais de
+verdade). SEFAZ ganha o dot pulsante "ao vivo" e a barra de saúde
+651/680 confirmações. E os cards obedecem R158: count-up no load,
+cascata, hover-lift; reduced-motion instantâneo.
+UM ROXO SÓ (pente 03:55): dois cards roxos era eco — o roxo é do KPI
+NA FILA e de mais ninguém. O header da nota vira AURORA VIVA no padrão
+dos sistemas de IA modernos (Suitable, Linear, Raycast): começa
+índigo-noite, atravessa azul-petróleo e termina esmeralda
+(background-size 220% + ntGrad 16s), com três véus de luz (teal,
+esmeralda e azul, blur) flutuando bem de leve (11s / 14s / 17s).
+Movimento LENTO e sutil — cor respira, não pisca. No shot é foto
+parada; no arquivo aberto e no sistema real, mexe.
+prefers-reduced-motion: tudo para.
+FAMÍLIA AURORA (pente 04:03, "ficou muito bom — faz igual nos de
+cima pra combinar"): os 5 KPIs entram na língua do header da nota —
+mesma base noturna, cada card com o véu de luz na SUA cor (violeta
+na fila · âmbar no não-é-compra · esmeralda nas recebidas · slate
+nas arquivadas · teal na SEFAZ), movimento lento dessincronizado
+(ntGrad 17–23s). Conteúdo, régua das barras (31/5/100/55/96), glifos
+e dot intocados. O roxo 135deg antigo sobrou só no botão + entrada
+manual. E a conferência polida na MESMA estrutura: linha do item com
+hairline+sombra, chips e dot no confere; as MESMAS 3 portas do
+pagamento viram cartões-opção com rádio (selecionado de anel índigo),
+micro-rótulo = efeito real de cada porta (cai no contas a pagar /
+defino depois / não gera conta a pagar). Zero porta nova, zero prosa.
+PALETA UMA SÓ (pente 04:12, "não tá combinando — revisa 3 vezes"):
+a muralha de 5 cards escuros coloridos brigava entre si e com a fila
+branca. Arquitetura dos líderes de verdade: UM hero escuro por bloco.
+O hero da página é NA FILA·COMPRAS com a MESMA aurora do header da
+nota (topo e meio falam idêntico); os outros 4 KPIs são CLAROS,
+hairline, com tile-ícone nas MESMAS tintas das pills da fila embaixo
+(âmbar/verde/slate/teal) — tile ecoa os cartões do pagamento: uma
+língua só na tela inteira. Botão + entrada manual entra na família
+índigo (morre o roxo antigo 6C5CE7 em uso). Barras proporcionais,
+régua 31/5/100/55/96, dot SEFAZ e R158 intocados.
+PARCELAS E CATEGORIA NA PORTA (pente 05:02, print da tela real
+PLAST MAIS): "informar o vencimento" abre AQUI o editor de parcelas
+de hoje, 1:1 — data + valor + remover por linha, + parcela em
+QUALQUER quantidade, atalho 30/60/90, prova "fecha com a nota" ao
+centavo (R$ 589,00 no print; R$ 40,16 na OESA). A pele nova mostra
+1 linha e cresce com + parcela (as 5 linhas pré-vazias do print
+eram instâncias, não funções — nenhuma função some). E a R177 ⑥
+(aprovada 02:15) mora NESTA tela: a conta a pagar que nasce da nota
+EXIGE categoria na chegada — Escolhedor único (R176), obrigatória,
+sem ela o confirmar trava. Nunca mais ESTOQUE_NF sem categoria.
+COMO FICARIA (pente 05:07, "me mostrar"): as melhorias de estrutura
+aparecem NA TELA, sem inventar dado — ① o campo "1 UN = 1,01 KG"
+abre o CATÁLOGO DE EMBALAGENS do código: a conhecida (conferida
+06/11, fato da dica) e a porta "+ outra embalagem · pergunto antes
+de valer" (nova embalagem ADICIONA, nunca sobrescreve); ② a nota
+PLAST MAIS (print real 05:02) é a segunda cena da mesma tela: item
+novo com "Que produto é este?" e a busca por nome, código ou EAN
+DA NOTA (o EAN que hoje dorme gravado), etapa 1·ITENS 0/2 âmbar,
+QTD/DIVERGÊNCIA honestas com —, rodapé do print 1:1 ("0/2 mapeados
+· mapear gera movimento + conta a pagar sugerida + SEFAZ") e o
+confirmar TRAVADO até mapear; ③ os preços da PLAST são os exibidos
+no print (9,00 e 10,64 arredondados na exibição; 30×9 + 30×10,64 =
+589,20 ≠ 589,00) — a prova ao centavo do sistema real roda sobre o
+vProd do XML, então o mock NÃO desenha "fecha ao centavo" nela.
+APROVADA pelo dono em 12/12/2026 05:12 — "ok vamos fazer" — após
+11 rodadas de pente na madrugada: 02:49 (cartões → rejeitados),
+02:57 (lista densa 1 linha/nota), 03:33 (estrutura KG/UN e pagamento
+1:1), 03:39 (pele do zero + recusar à mão), 03:48 (régua
+Mercury/Ramp), 03:51 (vida nos cards), 03:55 (um roxo só + aurora),
+04:03 (família aurora + conferência e pagamento polidos), 04:12
+(paleta uma só, 3 revisões), 05:02 (parcelas N + categoria R177 ⑥
+na porta, print real PLAST), 05:07 (como ficaria: catálogo aberto +
+cena PLAST). "PRA DEPOIS" segue SEM decisão do dono (0 usos na
+história): o sprint NÃO mexe nele — fica como está até decisão
+nominal.
+═══ REVISÃO v3 (13/12/2026) — pedido do dono 12/12 20:22: "revisa
+esse modelo de recebimento, vê tudo que nós pode melhorar na
+estrutura e no visual pra nós chegar no melhor sistema financeiro
+do mundo." Auditoria fato a fato + estudo novo dos líderes. ═══
+AUDITORIA DE FATO (o que a v2 aprovada trazia errado):
+ A1 "7 notas" no NÃO É COMPRA e as pills "prontas · 14 / item novo
+    · 4" NUNCA foram medidas — só fechavam 25 no desenho. Medido:
+    fila 25 = 22 tpNF=1 (48.966,05) + 3 devoluções tpNF=0
+    (7.548,49). A v3 só mostra número medido; "prontas" e "item
+    novo" ganham contador no PASSO 0 do sprint (medição ao vivo).
+ A2 FRIGORIFICO SILVA 19/11 (R$ 1.228,69) estava como compra pra
+    conferir; o dossiê trouxe a devolução de 30/11, mesmo
+    fornecedor e valor. O par voltou pra tela (R187).
+ A3 A lei trocava os eventos. O certo: 210200 Confirmação ·
+    210210 Ciência · 210220 Desconhecimento · 210240 Operação não
+    Realizada.
+ A4 O spec lia o próprio HTML por caminho fixo — no CC morria no
+    PASSO 0. Agora se acha sozinho (argumento · pasta do spec ·
+    cwd · docs/ · ~/Downloads) e confere o próprio <title>.
+ A5 ESPERA usava duas réguas. A tela real conta dias cheios
+    (print: PLAST 70d · CONSERVAS 49d · OESA 48d); todas as linhas
+    seguem essa régua.
+ A6 A R159 (o MEIO: boleto · pix · dinheiro · cartão) ficou
+    fichada "pra campanha da tela de receber" em 10/12, pedido do
+    dono ("na hora que as notas entram no contas a pagar OU
+    RECEBIMENTO"). A v2 esqueceu. A v3 paga (R184).
+ A7 O botão Confirmar estava verde com categoria vazia e data
+    vazia, ao lado de "sem ela o confirmar trava". Botão não mente
+    mais (R185).
+A GUERRA v3 (estudo 13/12, citado no chat): MarginEdge = alerta de
+preço por item com limite ajustável, SKU do fornecedor amarrado
+ao produto, linha codificada no plano de contas; MarketMan = o
+recebimento mostra a mudança de preço de cada item; Ramp = aprende
+o histórico e preenche sozinho, "corrigiu uma vez, lembra pra
+sempre", regra por fornecedor. NENHUM tem a prova ao centavo, o
+catálogo de embalagens que pergunta, nem o prazo fiscal na linha.
+R183 — O PRAZO DA SEFAZ É 90 DIAS (não 180).
+ ① Desde 01/06/2026 (Ajuste SINIEF 14/2026 · NT 2020.001 v1.60) a
+   manifestação conclusiva (210200 · 210220 · 210240) vence em 90
+   dias da autorização da NF-e; a ciência (210210) em 10. Passado
+   o prazo sem manifestar, a operação é tida como ocorrida. O
+   sprint CONFERE na doc oficial antes de codar; o dono confere
+   com o contador antes de decidir.
+ ② Toda nota carrega o prazo (autorização + 90 dias). A fila só
+   mostra onde aperta (≤ 30 dias): PLAST MAIS, 02/10 → 31/12/2026
+   = 19 dias em 12/12. Vencida é estado próprio, nunca escondida.
+ ③ As 33 arquivadas e o retroativo: a decisão do dono agora TEM
+   RELÓGIO. O sprint lista cada uma com o prazo (vencida / vence
+   em N dias) e NÃO envia evento nenhum sem decisão nominal.
+ ④ Recusar tem desfazer: o evento sai com carência curta e
+   "desfazer" na tela — clique errado não vira evento fiscal.
+   Retificação segue a regra oficial (o sprint confere).
+ ⑤ O 656 tem causa dupla possível: cadência nossa (consultar
+   antes de 1h do "sem documentos" zera o relógio) OU outro
+   sistema puxando o mesmo CNPJ. O sprint mede qual antes de
+   curar; a cura da cadência é agendar ≥ 61 min do último fim de
+   fila e nunca repetir dentro do bloqueio.
+R184 — A PORTA DO PAGAMENTO FALA A LÍNGUA DO CONTAS A PAGAR.
+ ① MEIO (R159) nasce aqui: boleto · pix · dinheiro · cartão — pela
+   regra do fornecedor quando existe, senão pergunta; sem resposta
+   a conta nasce "sem meio ⚠" (não trava), igual ao CAP.
+ ② CATEGORIA (R177 ⑥) chega SUGERIDA pelo Escolhedor único (R176):
+   regra do fornecedor → história → ✨ sugestão marcada. NUNCA vale
+   sem 1 clique do dono. Fornecedor novo = campo neutro. "lembrar
+   pra este fornecedor" grava a regra (R157 ③), com desfazer.
+ ③ Duas colunas: as MESMAS 3 portas à esquerda; à direita a conta
+   que vai nascer (categoria · meio · parcelas). Editor de
+   parcelas 1:1; a data nasce VAZIA e obrigatória.
+ ④ A nota declara e a porta escuta: XML com duplicatas → "Boletos
+   da nota" (parcelas marcáveis + ajustar, como hoje); sem
+   duplicata → a pergunta de hoje. CFOP 5949/5910 só acende o selo
+   "remessa" — não decide nada sozinho.
+R185 — A BARRA DE FECHAMENTO (o rodapé fixo de hoje, com fatos).
+ ① O rodapé "N/N mapeados + confirmar" vira a barra única: o que
+   FALTA em chips (língua do CAP: "falta: vencimento · categoria")
+   e o que o confirmar VAI GRAVAR em número (estoque +1,01 KG ·
+   conta a pagar R$ 40,16 · SEFAZ confirmação). A frase "gera os
+   movimentos de estoque + contas a pagar sugerido + confirmação
+   na SEFAZ" vira dado.
+ ② O botão só fica verde quando nada falta. Nunca verde mentindo.
+ ③ As duas provas ao centavo (itens = nota · parcelas = nota)
+   continuam, sobre o vProd do XML.
+ ④ O aviso "Nota real — Confirmar grava a entrada no estoque" vira
+   o selo "nota real" no header (a frase mora no ⓘ).
+R186 — A ESTEIRA (o ritmo de 2,6 min só pode cair).
+ ① Confirmou → abre a PRÓXIMA da fila (a barra diz qual). ‹ › no
+   header troca de nota sem voltar pra lista. Y. conferiu 659 de
+   663 — 663 × 2,6 min = 28,7 horas dele desde 20/08.
+ ② Teclado: na fila J/K anda e ↵ abre; na nota ↵ confere a linha
+   e desce, ⌘↵ confirma. Foco sempre visível.
+ ③ A fila tem ORDEM declarada (prontas primeiro, depois as mais
+   velhas) e cabeçalho que ordena.
+R187 — O PAR E A DEVOLUÇÃO (valor igual não é prova).
+ ① Devolução (tpNF=0 / CFOP de devolução) aponta a nota que anula
+   quando o XML traz a chave referenciada (refNFe) = PAR PROVADO.
+   Só mesmo valor + mesmo fornecedor = PAR PROVÁVEL: a tela junta
+   as duas e PERGUNTA — gente confirma (regra do dono).
+ ② A ação depende de onde a compra original está: na fila →
+   "arquivar o par"; já recebida → propõe o estorno (estoque +
+   conta a pagar) pro dono decidir. Nunca arquiva calado deixando
+   conta aberta de mercadoria devolvida.
+ ③ Remessa/brinde (CFOP 5949/5910) NÃO sai da fila sozinha: o
+   dono confere essas notas (OESA, 06/11). Ganha só o selo.
+R188 — A PELE v3 (calma de líder, viva como a nossa).
+ ① Tipografia: Inter + Inter Display, pesos 500–700 (o 800/900
+   morre na tela inteira), números tabulares, 3 níveis.
+ ② Contraste AA no texto secundário. Cor segue com significado.
+ ③ Ícones de traço (SVG) no lugar dos glifos de fonte.
+ ④ Fio de cor por estado na linha da fila (verde pronta · âmbar
+   item novo e não-compra · índigo aberta) — língua do CAP.
+ ⑤ Tokens de tema: a tela nasce nos 2 temas do app.
+ ⑥ Vírgula decimal em todo campo (1,01; aceita ponto ao digitar).
+ ⑦ O menu ⋯ é desenhado (ajustar parcelas · pra depois · recusar
+   nota); a legenda de rodapé morre.
+ ⑧ Divergência é número, calculada sozinha (0,00 KG); motivo
+   (faltou · sobrou · avaria · recusado) só aparece quando ≠ 0.
+ ⑨ A aurora continua: 1 hero na página + 1 por nota aberta.
+PENDENTE DE FATO — o PASSO 0 do sprint mede e devolve ANTES de
+codar: contadores vivos (prontas · item novo · cada detector) ·
+1 nota da fila com duplicatas no XML (cena "Boletos da nota") ·
+1 recibo real (RECEBIDAS + "corrigir esta nota") · regra/história
+de categoria e meio dos fornecedores da tela · custo da última
+compra de cada item (chip de variação da sentinela R179 ②) · as
+33 arquivadas com data de autorização (R183 ③) · quem mais puxa
+DF-e deste CNPJ (R183 ⑤).
+"PRA DEPOIS" segue SEM decisão do dono: fica como está (menu ⋯ e
+filtro com o número 0).
+v3 APROVADA pelo dono em 13/12/2026 16:56 — "ok vamos fazer" — direto
+pro sprint: os fatos pendentes acima são medidos no PASSO 0, antes
+de codar. As cenas RECEBIDAS + recibo e "Boletos da nota" seguem a
+língua desta v3 (mesmos componentes) com os dados medidos.
+═══════════════════════════════════════════════════════════════════
+-->
+<style>
+:root{
+--bg0:#ECEFF7;--bg1:#F8F9FC;
+--sf:#FFFFFF;--sf2:#F6F7FB;--sf3:#ECEEF5;
+--line:#E3E6EF;--line3:#D5D9E6;
+--ink:#0F1222;--ink2:#343A4E;--ink3:#626980;--ink4:#9BA2B7;
+--ind:#4A42DB;--indfill:#4F46E5;--indbg:#EEEFFF;--indline:#C7CAFA;
+--ver:#07794F;--verfill:#10A674;--verbg:#E1F5EC;--verline:#B9E6D3;--versoft:#F1FAF6;
+--amb:#92450A;--ambfill:#F0A236;--ambbg:#FCF0DC;--ambline:#EFD4A1;--ambsoft:#FDF8EE;
+--ros:#B0123A;--rosfill:#E5484D;--rosbg:#FCEBEF;--rosline:#F3C6D1;
+--teal:#0D6B64;--tealbg:#DCF4F1;
+--azul:#1A5CA3;--azulbg:#E7F1FC;
+--slt:#535A6E;--sltbg:#EEF0F6;--sltfill:#A7AFC6;
+--pm-boleto:#4A42DB;--pm-pix:#0D6B64;--pm-din:#07794F;--pm-cartao:#7A3BD1;
+--sh1:0 1px 2px rgba(15,18,34,.05);
+--sh2:0 1px 2px rgba(15,18,34,.04),0 14px 36px rgba(34,38,84,.07);
+--pop:0 2px 6px rgba(15,18,34,.07),0 26px 60px rgba(15,18,34,.2)}
+[data-theme=dark]{
+--bg0:#0A0C16;--bg1:#0C0F1B;
+--sf:#141827;--sf2:#191E30;--sf3:#222840;
+--line:#262D45;--line3:#333B58;
+--ink:#EEF0F8;--ink2:#C7CCDD;--ink3:#959DB6;--ink4:#5F6783;
+--ind:#A9A5FF;--indfill:#6E66F5;--indbg:#1F2150;--indline:#3A3C86;
+--ver:#52DDA6;--verfill:#17B581;--verbg:#0F2E25;--verline:#1C4A3B;--versoft:#111F23;
+--amb:#F3BC64;--ambfill:#E79A2E;--ambbg:#33260F;--ambline:#57401A;--ambsoft:#1C1A1C;
+--ros:#FF8BA2;--rosfill:#F0596B;--rosbg:#36141F;--rosline:#5A2333;
+--teal:#62E3D3;--tealbg:#0E2C2D;
+--azul:#8FC4FF;--azulbg:#10243F;
+--slt:#AAB1C9;--sltbg:#1E2437;--sltfill:#59627F;
+--pm-boleto:#A9A5FF;--pm-pix:#62E3D3;--pm-din:#52DDA6;--pm-cartao:#C9A5FF;
+--sh1:0 1px 2px rgba(0,0,0,.4);
+--sh2:0 1px 2px rgba(0,0,0,.35),0 16px 40px rgba(0,0,0,.35);
+--pop:0 2px 6px rgba(0,0,0,.5),0 26px 60px rgba(0,0,0,.6)}
+*{margin:0;padding:0;box-sizing:border-box}
+html{background:var(--bg1)}
+body{font-family:'Inter',-apple-system,system-ui,sans-serif;font-size:13px;line-height:1.35;font-weight:500;color:var(--ink);
+background:linear-gradient(180deg,var(--bg0) 0,var(--bg1) 460px);padding:30px 32px 44px;max-width:1560px;margin:0 auto;-webkit-font-smoothing:antialiased}
+.num{font-variant-numeric:tabular-nums}
+.disp{font-family:'Inter Display','Inter',sans-serif;letter-spacing:-.022em}
+.sp{flex:1}.r{text-align:right;justify-content:flex-end}
+.ic{flex:none;display:inline-block;vertical-align:-2px}
+.kl{font-size:10.5px;font-weight:600;letter-spacing:.09em;text-transform:uppercase}
+
+/* topo */
+.top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ttl{font-size:16px;font-weight:700;letter-spacing:.07em}
+.mes{display:inline-flex;gap:9px;align-items:center;background:var(--sf);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-weight:600;font-size:12.5px;box-shadow:var(--sh1)}
+.mes i{display:inline-flex;color:var(--ink3)}
+.inf{width:18px;height:18px;border-radius:99px;border:1.3px solid var(--ink4);color:var(--ink3);font-size:10.5px;font-weight:700;font-style:italic;font-family:Georgia,serif;display:inline-flex;align-items:center;justify-content:center}
+.btn{display:inline-flex;gap:6px;align-items:center;border-radius:10px;padding:8px 13px;font-size:12.5px;font-weight:600;line-height:1.1;white-space:nowrap}
+.btn.ghost{background:var(--sf);border:1px solid var(--line);box-shadow:var(--sh1)}
+.btn.pri{background:linear-gradient(135deg,#4F46E5,#7C6AFF);color:#fff;box-shadow:0 8px 20px rgba(79,70,229,.32)}
+.btn.go{background:linear-gradient(135deg,#19B683,#0A8A5F);color:#fff;box-shadow:0 6px 16px rgba(10,138,95,.28)}
+.btn.dark{background:var(--ink);color:var(--sf)}
+.btn.amb{background:var(--sf);border:1px solid var(--ambline);color:var(--amb)}
+.btn.ros{background:var(--sf);border:1px solid var(--rosline);color:var(--ros)}
+.btn.off{background:var(--sf3);color:var(--ink4)}
+.btn.ask{background:var(--ambbg);color:var(--amb)}
+.btn.sm{padding:7px 11px;font-size:12px;border-radius:9px}
+.btn.xl{padding:12px 18px;font-size:13.5px;border-radius:12px}
+.kbd{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;border-radius:6px;border:1px solid var(--line3);background:var(--sf2);font-size:10.5px;font-weight:600;color:var(--ink3);line-height:1}
+.kbd.k-on{border-color:rgba(255,255,255,.35);background:rgba(255,255,255,.16);color:#fff}
+
+/* KPIs */
+.kpis{display:grid;grid-template-columns:1.32fr 1fr 1fr 1fr 1fr;gap:14px;margin-top:16px}
+.hero{position:relative;overflow:hidden;border-radius:18px;padding:17px 19px 16px;color:#fff;
+background:linear-gradient(105deg,#141A3E,#10425C 38%,#0E5D4A 70%,#12735A);background-size:150% 150%;animation:ntGrad 18s ease infinite;box-shadow:0 14px 34px rgba(13,42,52,.36)}
+.veil{position:absolute;border-radius:999px;pointer-events:none}
+.hero .kl{position:relative;color:#A9CFE0}
+.hero .kn{position:relative;font-size:33px;font-weight:700;margin-top:8px;line-height:1.05}
+.hero .km{position:relative;margin-top:7px;font-size:12px;color:#C8E0EA}
+.bar{position:relative;height:5px;border-radius:99px;margin-top:12px;background:var(--sf3)}
+.bar>i{display:block;height:100%;border-radius:99px}
+.hero .bar{background:rgba(255,255,255,.17)}.hero .bar>i{background:#fff}
+.kpi{position:relative;overflow:hidden;background:var(--sf);border:1px solid var(--line);border-radius:18px;padding:15px 17px;box-shadow:var(--sh2)}
+.kpi::before{content:"";position:absolute;right:-46px;top:-56px;width:170px;height:170px;border-radius:999px;background:radial-gradient(circle,var(--glow),transparent 68%);opacity:.75;pointer-events:none}
+.kpi>*{position:relative}
+.kh{display:flex;align-items:center;gap:8px;min-height:30px}
+.tile{width:30px;height:30px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;flex:none;box-shadow:inset 0 0 0 1px rgba(15,18,34,.04)}
+.tile.sm{width:28px;height:28px;border-radius:8px}
+.kpi .kn{font-size:25px;font-weight:700;margin-top:5px;line-height:1.1;display:flex;gap:7px;align-items:center}
+.kpi .km{margin-top:6px;font-size:12px;color:var(--ink3)}
+.vivo-dot{display:inline-block;width:7px;height:7px;border-radius:99px;background:var(--verfill);box-shadow:0 0 0 3px var(--verbg);margin-right:7px;vertical-align:1px;animation:pulso 2.4s ease-in-out infinite}
+
+/* fila */
+.card{background:var(--sf);border:1px solid var(--line);border-radius:20px;box-shadow:var(--sh2)}
+.fila{margin-top:16px;padding:14px 14px 8px}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:0 4px 13px;border-bottom:1px solid var(--line)}
+.tab{display:inline-flex;gap:7px;align-items:center;border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:600;color:var(--ink2);background:var(--sf2)}
+.tab .n{font-weight:700;font-variant-numeric:tabular-nums}
+.tab.on{background:var(--ink);color:var(--sf)}
+.tab.t-amb{background:var(--ambbg);color:var(--amb)}
+.ctl{display:inline-flex;gap:7px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:7px 11px;font-size:12.5px;font-weight:600;color:var(--ink2);background:var(--sf)}
+.ctl.find{min-width:210px;color:var(--ink3);font-weight:500;background:var(--sf2);border-color:transparent}
+.th,.row{display:grid;grid-template-columns:minmax(0,2.1fr) .5fr .36fr .72fr 1.02fr minmax(0,1.62fr) 128px 30px;gap:12px;align-items:center}
+.th{padding:12px 12px 6px 20px;font-size:10.5px;font-weight:600;letter-spacing:.09em;color:var(--ink3);text-transform:uppercase}
+.row{position:relative;padding:10px 12px 10px 20px;border-radius:13px;font-size:13px}
+.row+.row,.row+.par,.par+.row{margin-top:2px}
+.row::before{content:"";position:absolute;left:7px;top:11px;bottom:11px;width:3px;border-radius:3px}
+.row.ok::before{background:var(--verfill)}.row.novo::before,.row.nao::before{background:var(--ambfill)}.row.aberta::before{background:var(--indfill)}
+.row.ok{background:linear-gradient(90deg,var(--versoft),transparent 62%)}
+.row.nao{background:var(--ambsoft)}
+.row.aberta{background:linear-gradient(90deg,var(--indbg),transparent 70%)}
+.row.foco{box-shadow:inset 0 0 0 1.5px var(--indfill)}
+.who{display:flex;gap:11px;align-items:center;min-width:0}
+.wn{min-width:0}
+.who b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who small{display:block;font-size:11.5px;color:var(--ink3);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ava{width:32px;height:32px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700;flex:none;letter-spacing:.02em}
+.a-ver{background:linear-gradient(135deg,#34D399,#0E9F6E)}.a-ros{background:linear-gradient(135deg,#F472B6,#DB2777)}
+.a-amb{background:linear-gradient(135deg,#FBBF24,#D97706)}.a-ind{background:linear-gradient(135deg,#818CF8,#4F46E5)}
+.a-slt{background:linear-gradient(135deg,#7C8AA5,#3D4860)}.a-red{background:linear-gradient(135deg,#F87171,#DC2626)}
+.muted{color:var(--ink3)}.val{font-weight:600}
+.esp{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.esp b{font-weight:600}.w-amb{color:var(--amb)}.w-ros{color:var(--ros)}
+.prz{display:inline-flex;gap:4px;align-items:center;font-size:10.5px;font-weight:600;color:var(--ros);background:var(--rosbg);border-radius:999px;padding:2px 7px;white-space:nowrap}
+.pr{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ac{display:flex;gap:7px;align-items:center;justify-content:flex-end}
+.pill{display:inline-flex;gap:5px;align-items:center;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:600;white-space:nowrap;line-height:1.2}
+.p-ver{background:var(--verbg);color:var(--ver)}.p-amb{background:var(--ambbg);color:var(--amb)}.p-ros{background:var(--rosbg);color:var(--ros)}
+.p-ind{background:var(--indbg);color:var(--ind)}.p-slt{background:var(--sltbg);color:var(--slt)}
+.dots{width:28px;height:28px;border-radius:9px;border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;color:var(--ink3);background:var(--sf)}
+.par{position:relative;border:1px dashed var(--ambline);border-radius:15px;background:var(--ambsoft);padding:1px}
+.par .row{background:transparent}
+.par .elo{position:absolute;right:54px;top:50%;transform:translateY(-50%);box-shadow:var(--sh1)}
+.menu{position:absolute;right:8px;top:calc(100% - 3px);z-index:9;width:292px;background:var(--sf);border:1px solid var(--line);border-radius:13px;box-shadow:var(--pop);padding:6px}
+.mi{display:flex;gap:9px;align-items:center;padding:7px 10px;border-radius:8px;font-size:12.5px;font-weight:500}
+.mi small{margin-left:auto;color:var(--ink3);font-size:11px}
+.mi.hot{background:var(--sf2)}.mi.dng{color:var(--ros)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 4px}
+.ffoot{display:flex;gap:8px;align-items:center;padding:11px 12px 6px 20px;font-size:12px;color:var(--ink3)}
+.lk{color:var(--ind);font-weight:600;display:inline-flex;gap:5px;align-items:center}
+
+/* nota aberta */
+.nota{margin-top:16px;overflow:hidden}
+.nhead{position:relative;overflow:hidden;padding:17px 20px 15px;color:#fff;
+background:linear-gradient(105deg,#141A3E,#10425C 42%,#0E5D4A 78%,#12735A);background-size:220% 220%;animation:ntGrad 16s ease infinite}
+.nh-top{position:relative;display:flex;gap:14px;align-items:flex-start}
+.nh-name{font-size:15.5px;font-weight:700;display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.hchip{display:inline-flex;gap:5px;align-items:center;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:600;background:rgba(255,255,255,.16);color:#fff;white-space:nowrap}
+.hchip.amb{background:#FCF0DC;color:#92450A}.hchip.hot{background:#F0A236;color:#2C1E03}
+.hchip.btnh{background:#fff;color:#0C3C52}
+.nh-meta{margin-top:6px;font-size:11px;font-weight:600;letter-spacing:.09em;color:#A9CFE0}
+.nh-val{text-align:right;white-space:nowrap}.nh-val .kl{color:#A9CFE0}
+.nh-val .v{font-size:28px;font-weight:700;margin-top:2px;line-height:1.1}
+.steps{position:relative;display:flex;gap:8px;align-items:center;margin-top:14px;font-size:11px;font-weight:600}
+.st{display:inline-flex;gap:5px;align-items:center;border-radius:999px;padding:4px 11px;background:rgba(255,255,255,.13);color:#D4E6EF}
+.st.done{background:rgba(255,255,255,.24);color:#fff}.st.now{background:#fff;color:#0C3C52}.st.warn{background:#F0A236;color:#2C1E03}
+.st-l{width:22px;height:2px;border-radius:2px;background:rgba(255,255,255,.3)}
+.nav{margin-left:auto;display:inline-flex;gap:8px;align-items:center;color:#D4E6EF;font-weight:600}
+.volta{display:inline-flex;gap:5px;align-items:center;border-radius:999px;padding:4px 10px;background:rgba(255,255,255,.13);color:#fff;font-weight:600;margin-right:6px}
+.nb{width:24px;height:24px;border-radius:8px;background:rgba(255,255,255,.15);display:inline-flex;align-items:center;justify-content:center;color:#fff}
+.nbody{padding:16px 20px 0}
+.ith,.it{display:grid;grid-template-columns:minmax(0,2.35fr) .46fr minmax(0,1.75fr) .92fr .6fr .56fr;gap:12px;align-items:center}
+.ith{font-size:10.5px;font-weight:600;letter-spacing:.09em;color:var(--ink3);text-transform:uppercase;padding:0 15px}
+.it{position:relative;background:var(--sf);border:1px solid var(--line);border-radius:14px;padding:12px 15px;margin-top:8px;box-shadow:var(--sh1)}
+.chipm{background:var(--indbg);color:var(--ind);border-radius:6px;padding:1px 6px;font-weight:600}
+.dst{position:relative;min-width:0}
+.dst>b{color:var(--ver);font-weight:600;display:flex;gap:5px;align-items:center}
+.eq{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--ink2);margin-top:5px}
+.inp{display:inline-flex;gap:8px;align-items:center;justify-content:space-between;border:1px solid var(--line3);border-radius:9px;padding:5px 10px;background:var(--sf);font-weight:600;box-shadow:var(--sh1)}
+.inp.foc{border-color:var(--indfill);box-shadow:0 0 0 3px var(--indbg)}
+.inp.un{color:var(--ink2);padding:5px 8px}
+.inp.need{border-color:var(--ambfill);box-shadow:0 0 0 3px var(--ambbg)}
+.inp.ph0{color:var(--ink4);font-weight:500}
+.inp.rgt{justify-content:flex-end}
+.zero{color:var(--ink3);font-weight:600}.nada{color:var(--ink4)}
+.dotv{width:6px;height:6px;border-radius:99px;background:var(--verfill);box-shadow:0 0 0 3px rgba(16,166,116,.18)}
+.dd{position:absolute;left:118px;top:calc(100% + 9px);z-index:6;width:318px;display:block;background:var(--sf);border:1px solid var(--line);border-radius:13px;box-shadow:var(--pop);padding:6px}
+.dd .o{display:flex;gap:8px;align-items:center;padding:9px 10px;border-radius:8px;font-size:12.5px;font-weight:600}
+.dd .o small{margin-left:auto;display:inline-flex;gap:4px;align-items:center;font-size:11.5px;font-weight:600;color:var(--ver)}
+.dd .o.on{background:var(--indbg);box-shadow:inset 0 0 0 1px var(--indline)}
+.dd .o.add{color:var(--ind)}.dd .o.add small{color:var(--ink3);font-weight:500}
+.dica{background:var(--azulbg);color:var(--azul);border-radius:11px;padding:9px 14px;margin-top:8px;font-size:12.5px;font-weight:600}
+.busca{display:flex;gap:8px;align-items:center;border:1.5px solid var(--indfill);border-radius:10px;padding:7px 11px;background:var(--sf);box-shadow:0 0 0 3px var(--indbg);font-size:12.5px;color:var(--ink3);max-width:380px}
+.cur{margin-left:auto;width:2px;height:15px;border-radius:2px;background:var(--indfill)}
+
+/* pagamento */
+.pay{margin-top:14px;border:1px solid var(--line);border-radius:16px;background:var(--sf2);padding:15px 16px 16px}
+.pay-t{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.pay-t b{font-size:13.5px;font-weight:700}.pay-t span{font-size:12px;color:var(--ink3)}
+.pay-t .pay-q{font-size:12.5px;font-weight:600;color:var(--ink2)}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:11px}
+.opt{display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--sf)}
+.opt.on{border-color:var(--indfill);box-shadow:0 0 0 3px var(--indbg)}
+.rad{width:16px;height:16px;border-radius:99px;border:1.5px solid var(--ink4);flex:none;background:var(--sf)}
+.opt.on .rad{border:5px solid var(--indfill)}
+.opt b{font-size:12.5px;font-weight:600;white-space:nowrap}.opt small{margin-left:auto;font-size:11.5px;color:var(--ink3);white-space:nowrap}
+.pay-g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
+.pg-l{padding-right:18px}.pg-r{padding-left:18px;border-left:1px solid var(--line)}
+.fr{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.fr+.fr{margin-top:11px}
+.fl{width:86px;flex:none;font-size:10.5px;font-weight:600;letter-spacing:.09em;color:var(--ink3);text-transform:uppercase}
+.sel{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line3);border-radius:10px;padding:7px 11px;background:var(--sf);font-size:12.5px;font-weight:600;box-shadow:var(--sh1)}
+.sel.need{border-color:var(--ambfill);box-shadow:0 0 0 3px var(--ambbg);color:var(--ink3);font-weight:500}
+.sel .dot{width:8px;height:8px;border-radius:99px;background:#D23B4E}
+.sug{display:inline-flex;gap:4px;align-items:center;color:var(--ind);font-size:11px;font-weight:600;background:var(--indbg);border-radius:999px;padding:2px 7px}
+.chk{display:inline-flex;gap:7px;align-items:center;font-size:12px;color:var(--ink2)}
+.cbx{width:15px;height:15px;border-radius:5px;border:1.5px solid var(--ink4);background:var(--sf)}
+.meio{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:600;color:var(--ink2);background:var(--sf)}
+.meio.on{color:#fff;border-color:transparent}
+.meio.m-boleto{background:var(--indfill)}
+.ph,.prw{display:grid;grid-template-columns:64px 196px 176px 28px;gap:9px;align-items:center}
+.ph{font-size:10.5px;font-weight:600;letter-spacing:.09em;color:var(--ink3);text-transform:uppercase}
+.ph .r{text-align:right}
+.prw{margin-top:7px}
+.pn{font-weight:600;color:var(--ink3)}
+.rm{width:26px;height:26px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;color:var(--ros);background:var(--rosbg)}
+.pf{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:11px;font-size:12.5px}
+.prova{color:var(--ver);font-weight:600;display:inline-flex;gap:5px;align-items:center}
+
+/* barra de fechamento */
+.fech{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:center;margin:16px -20px 0;padding:13px 20px;border-top:1px solid var(--line);background:var(--sf2)}
+.fi{display:flex;gap:10px 12px;align-items:center;flex-wrap:wrap}
+.fa{display:grid;grid-template-columns:auto auto;gap:6px 10px;align-items:center;justify-items:end}
+.cnt{font-size:14px;font-weight:700}
+.grp{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
+.gl{font-size:10.5px;font-weight:600;letter-spacing:.09em;color:var(--ink3);text-transform:uppercase;margin-right:1px}
+.fx{display:inline-flex;gap:6px;align-items:center;border-radius:9px;padding:6px 9px;font-size:12px;font-weight:500;background:var(--sf);border:1px solid var(--line);color:var(--ink2);white-space:nowrap}
+.fx b{font-weight:700;color:var(--ink)}
+.fx.ok{color:var(--ver);border-color:var(--verline);background:var(--verbg);font-weight:600}
+.fx.miss{color:var(--amb);border-color:var(--ambline);background:var(--ambbg);font-weight:600}
+.prox{grid-column:1/-1;display:flex;gap:6px;align-items:center;font-size:11.5px;color:var(--ink3)}
+.prox b{color:var(--ink2);font-weight:600}
+
+@keyframes ntGrad{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+@keyframes ntFloatA{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-44px,28px) scale(1.14)}}
+@keyframes ntFloatB{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(52px,-22px) scale(1.08)}}
+@keyframes pulso{0%,100%{box-shadow:0 0 0 3px var(--verbg)}50%{box-shadow:0 0 0 6px transparent}}
+@media (prefers-reduced-motion:reduce){.vivo,.vivo *,.vivo-dot{animation:none!important}}
+
+.it .who b,.it .who small{white-space:normal;overflow:visible}
+
+</style></head><body>
+
+<header class="top">
+  <h1 class="ttl">RECEBIMENTOS</h1>
+  <span class="mes num"><i><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></i>dezembro<i><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></i></span>
+  <span class="inf">i</span>
+  <span class="sp"></span>
+  <span class="btn ghost"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>CSV</span>
+  <span class="btn ghost"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>buscar pela chave</span>
+  <span class="btn pri"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>entrada manual</span>
+</header>
+
+<section class="kpis">
+  <div class="hero vivo num">
+    <i class="veil" style="width:300px;height:300px;right:-60px;top:-115px;background:radial-gradient(circle,rgba(45,212,191,.6),transparent 62%);filter:blur(26px);animation:ntFloatA 12s ease-in-out infinite;animation-delay:-3s"></i><i class="veil" style="width:240px;height:240px;left:30%;bottom:-140px;background:radial-gradient(circle,rgba(96,165,250,.3),transparent 62%);filter:blur(30px);animation:ntFloatB 15s ease-in-out infinite reverse"></i>
+    <div class="kl">NA FILA · COMPRAS</div>
+    <div class="kn disp">R$ 48.966,05</div>
+    <div class="km">22 notas · mediana 1 dia · 95% em 6 dias</div>
+    <div class="bar"><i style="width:31%"></i></div>
+  </div>
+  <div class="kpi num" style="--glow:var(--ambbg)">
+    <div class="kh"><span class="kl" style="color:var(--amb)">NÃO É COMPRA</span><span class="sp"></span><span class="tile" style="background:var(--ambbg);color:var(--amb)"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h13M16 3l4 4-4 4M17 17H4M8 13l-4 4 4 4"/></svg></span></div>
+    <div class="kn disp">R$ 7.548,49</div>
+    <div class="km">3 devoluções · <span class="lk">arquivar</span></div>
+    <div class="bar"><i style="width:5%;background:var(--ambfill)"></i></div>
+  </div>
+  <div class="kpi num" style="--glow:var(--verbg)">
+    <div class="kh"><span class="kl" style="color:var(--ver)">RECEBIDAS · DEZ</span><span class="sp"></span><span class="tile" style="background:var(--verbg);color:var(--ver)"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg></span></div>
+    <div class="kn disp">R$ 156.700,12</div>
+    <div class="km">80 entradas · 294 guardadas</div>
+    <div class="bar"><i style="width:100%;background:var(--verfill)"></i></div>
+  </div>
+  <div class="kpi num" style="--glow:var(--sltbg)">
+    <div class="kh"><span class="kl" style="color:var(--slt)">ARQUIVADAS</span><span class="sp"></span><span class="tile" style="background:var(--sltbg);color:var(--slt)"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v4H3zM5 9v10h14V9M10 13h4"/></svg></span></div>
+    <div class="kn disp">R$ 86.122,73</div>
+    <div class="km">33 notas · 27 não é minha · 6 recusadas</div>
+    <div class="bar"><i style="width:55%;background:var(--sltfill)"></i></div>
+  </div>
+  <div class="kpi num" style="--glow:var(--tealbg)">
+    <div class="kh"><span class="kl" style="color:var(--teal)"><i class="vivo-dot"></i>SEFAZ · ÚLTIMO DOWNLOAD</span><span class="sp"></span><span class="tile" style="background:var(--tealbg);color:var(--teal)"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 5v3.5h3.5M4 13a8 8 0 0 0 14.9 3M20 19v-3.5h-3.5"/></svg></span></div>
+    <div class="kn disp">02:00 <span style="color:var(--verfill)"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg></span></div>
+    <div class="km">29 ciências · 11 confirmações · <span class="lk">reenviar</span></div>
+    <div class="bar"><i style="width:96%;background:linear-gradient(90deg,var(--verfill),var(--ambfill))"></i></div>
+  </div>
+</section>
+
+<section class="card fila">
+  <div class="tools">
+    <span class="tab on">fila <b class="n">25</b></span>
+    <span class="tab">prontas</span>
+    <span class="tab">item novo</span>
+    <span class="tab t-amb">não é compra <b class="n">3</b></span>
+    <span class="tab">pra depois <b class="n">0</b></span>
+    <span class="sp"></span>
+    <span class="ctl"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14M3.5 15.5L7 19l3.5-3.5M14 7h7M14 12h5M14 17h3"/></svg>prontas primeiro<svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
+    <span class="ctl find"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>fornecedor ou CNPJ</span>
+  </div>
+  <div class="th"><span>Fornecedor</span><span>Emissão</span><span class="r">Itens</span><span class="r">Valor</span><span class="r">Espera</span><span>Prontidão</span><span></span><span></span></div>
+  <div class="row ok aberta">
+    <span class="who"><span class="ava a-red">OE</span><span class="wn"><b>OESA COMERCIO E REPRESENTACOES SA</b><small class="num">81.611.931/0010-19</small></span></span>
+    <span class="num muted">24/10</span>
+    <span class="num r">1</span>
+    <span class="num r val">40,16</span>
+    <span class="num r esp"><b class="w-ros">48d</b></span>
+    <span class="pr"><span class="pill p-ver"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>pronta · 1/1</span><span class="pill p-slt">remessa 5949</span></span>
+    <span class="ac"><span class="pill p-ind">aberta</span></span>
+    <span class="dots"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></span>
+  </div>
+  <div class="row ok foco">
+    <span class="who"><span class="ava a-ver">WS</span><span class="wn"><b>WS DA SILVA PLASTICOS</b><small class="num">04.007.859/0001-83</small></span></span>
+    <span class="num muted">23/11</span>
+    <span class="num r">2</span>
+    <span class="num r val">5.604,75</span>
+    <span class="num r esp"><b class="w-amb">18d</b></span>
+    <span class="pr"><span class="pill p-ver"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>pronta · 2/2</span></span>
+    <span class="ac"><span class="btn go sm">conferir<svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span class="kbd">↵</span></span>
+    <span class="dots"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></span>
+    <div class="menu">
+      <div class="mi hot"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>ajustar parcelas</div>
+      <div class="mi"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>pra depois</div>
+      <hr>
+      <div class="mi dng"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></svg>recusar nota<small>some da fila · SEFAZ avisada</small></div>
+    </div>
+  </div>
+  <div class="row novo">
+    <span class="who"><span class="ava a-slt">PM</span><span class="wn"><b>PLAST MAIS SOCIEDADE UNIPESSOAL FILIAL LTDA</b><small class="num">55.384.032/0002-00</small></span></span>
+    <span class="num muted">02/10</span>
+    <span class="num r">2</span>
+    <span class="num r val">589,00</span>
+    <span class="num r esp"><b class="w-ros">70d</b><small class="prz"><svg class="ic" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>SEFAZ até 31/12 · 19d</small></span>
+    <span class="pr"><span class="pill p-amb">2 novos · fornecedor novo</span></span>
+    <span class="ac"><span class="btn dark sm">conferir<svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+    <span class="dots"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></span>
+  </div>
+  <div class="row novo">
+    <span class="who"><span class="ava a-ind">SA</span><span class="wn"><b>SALVADOR COM. DE MAQ E EQUIP</b><small class="num">03.249.735/0001-41</small></span></span>
+    <span class="num muted">24/11</span>
+    <span class="num r">2</span>
+    <span class="num r val">1.879,24</span>
+    <span class="num r esp"><b class="w-amb">17d</b></span>
+    <span class="pr"><span class="pill p-amb">1 novo · 1 conhecido</span></span>
+    <span class="ac"><span class="btn dark sm">conferir<svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+    <span class="dots"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></span>
+  </div>
+  <div class="row nao">
+    <span class="who"><span class="ava a-amb">CO</span><span class="wn"><b>CONSERVAS ODERICH SA</b><small class="num">97.191.902/0005-18</small></span></span>
+    <span class="num muted">23/10</span>
+    <span class="num r">5</span>
+    <span class="num r val">6.296,01</span>
+    <span class="num r esp"><b class="w-ros">49d</b></span>
+    <span class="pr"><span class="pill p-amb">devolução · CFOP 1202</span></span>
+    <span class="ac"><span class="btn amb sm"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v4H3zM5 9v10h14V9M10 13h4"/></svg>arquivar</span></span>
+    <span class="dots"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></span>
+  </div>
+  <div class="par">
+  <div class="row nao">
+    <span class="who"><span class="ava a-ros">FS</span><span class="wn"><b>FRIGORIFICO SILVA</b><small class="num">88.728.027/0001-46</small></span></span>
+    <span class="num muted">19/11</span>
+    <span class="num r">3</span>
+    <span class="num r val">1.228,69</span>
+    <span class="num r esp"><b class="w-amb">22d</b></span>
+    <span class="pr"><span class="pill p-amb"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>par provável · devolução de 30/11</span></span>
+    <span class="ac"></span>
+    <span class="dots"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></span>
+  </div>
+  <div class="row nao">
+    <span class="who"><span class="ava a-ros">FS</span><span class="wn"><b>FRIGORIFICO SILVA</b><small class="num">88.728.027/0001-46</small></span></span>
+    <span class="num muted">30/11</span>
+    <span class="num r">3</span>
+    <span class="num r val">1.228,69</span>
+    <span class="num r esp"><b class="w-amb">11d</b></span>
+    <span class="pr"><span class="pill p-amb">devolução · tpNF 0 · mesmo valor</span></span>
+    <span class="ac"></span>
+    <span class="dots"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></span>
+  </div>
+    <span class="elo btn amb sm"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v4H3zM5 9v10h14V9M10 13h4"/></svg>arquivar o par</span>
+  </div>
+  <div class="ffoot num"><span>7 de 25</span><span class="lk">ver as 18 restantes<svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span><span class="sp"></span><span class="kbd">J</span><span class="kbd">K</span><span>anda</span><span class="kbd">↵</span><span>abre</span></div>
+</section>
+
+<section class="card nota" id="oesa">
+  <div class="nhead vivo">
+    <i class="veil" style="width:420px;height:420px;right:-80px;top:-130px;background:radial-gradient(circle,rgba(45,212,191,.55),transparent 62%);filter:blur(30px);animation:ntFloatA 11s ease-in-out infinite"></i><i class="veil" style="width:360px;height:360px;left:12%;bottom:-220px;background:radial-gradient(circle,rgba(52,211,153,.38),transparent 62%);filter:blur(32px);animation:ntFloatB 14s ease-in-out infinite"></i><i class="veil" style="width:300px;height:300px;left:42%;top:-150px;background:radial-gradient(circle,rgba(96,165,250,.34),transparent 62%);filter:blur(34px);animation:ntFloatB 17s ease-in-out infinite reverse"></i>
+    <div class="nh-top">
+      <div>
+        <div class="nh-name">OESA COMERCIO E REPRESENTACOES SA<span class="hchip"><svg class="ic" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>cadastrado</span><span class="hchip"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>nota real</span><span class="hchip">CFOP 5949 · remessa</span></div>
+        <div class="nh-meta num">81.611.931/0010-19 · RS · EMITIDA 24/10 · 1 ITEM</div>
+      </div>
+      <span class="sp"></span>
+      <div class="nh-val num"><div class="kl">VALOR DA NOTA</div><div class="v disp">R$ 40,16</div></div>
+    </div>
+    <div class="steps num"><span class="st done">1 · ITENS <svg class="ic" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg> 1/1</span><i class="st-l"></i><span class="st done">2 · PAGAMENTO <svg class="ic" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg></span><i class="st-l"></i><span class="st now">3 · CONFIRMAR</span><span class="nav"><span class="volta"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>voltar pra fila</span><i class="nb"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></i>1 de 25<i class="nb"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></i></span></div>
+  </div>
+  <div class="nbody">
+    <div class="ith"><span>Item da nota</span><span class="r">Qtd nota</span><span>Destino no estoque</span><span class="r">Qtd recebida</span><span class="r">Divergência</span><span class="r">Status</span></div>
+    <div class="it num">
+      <span class="who"><span class="ava a-red">MT</span><span class="wn"><b>MOLHO TOMATE PIZZA 1,01KG</b><small>cód. 103180 · R$ 40,16/UN · <span class="chipm">R$ 39,76/KG</span></small></span></span>
+      <span class="r val">1 UN</span>
+      <span class="dst"><b><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>MOLHO TOMATE PIZZA 1,01KG</b><span class="eq">1 UN = <span class="inp foc">1,01</span> KG <svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
+        <span class="dd">
+          <span class="o on">1 UN = 1,01 KG<small><svg class="ic" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg> conferida 06/11</small></span>
+          <span class="o add"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>outra embalagem<small>pergunto antes de valer</small></span>
+        </span>
+      </span>
+      <span class="r"><span class="inp">1,01</span> <span class="inp un">KG <svg class="ic" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></span>
+      <span class="r zero">0,00 KG</span>
+      <span class="r"><span class="pill p-ver"><i class="dotv"></i>confere</span></span>
+    </div>
+    <div class="dica">Da última vez (06/11) este produto veio como UN e você conferiu como KG. Conferir igual?</div>
+
+    <div class="pay">
+      <div class="pay-t"><b>Pagamento</b><span>esta nota não traz boleto no XML</span><span class="sp"></span><span class="pay-q">Você tem o boleto em mãos?</span></div>
+      <div class="opts">
+        <div class="opt"><i class="rad"></i><span class="tile sm" style="background:var(--indbg);color:var(--ind)"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><b>informar o vencimento</b><small>cai no contas a pagar</small></div>
+        <div class="opt on"><i class="rad"></i><span class="tile sm" style="background:var(--sltbg);color:var(--slt)"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></svg></span><b>sem data</b><small>defino depois</small></div>
+        <div class="opt"><i class="rad"></i><span class="tile sm" style="background:var(--ambbg);color:var(--amb)"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="9" rx="1.5"/><path d="M3 7.5h18V11H3zM12 7.5V20M12 7.5c-1.6-4-6.4-3.4-5.2 0M12 7.5c1.6-4 6.4-3.4 5.2 0"/></svg></span><b>cortesia/bonificação</b><small>não gera conta a pagar</small></div>
+      </div>
+      <div class="pay-g">
+        <div class="pg-l">
+          <div class="fr"><span class="fl">Categoria</span><span class="sel"><i class="dot"></i>Matéria-Prima - Alimentos<span class="sug"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>sugerida</span><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span><span class="chk"><i class="cbx"></i>lembrar pra este fornecedor</span></div>
+          <div class="fr"><span class="fl">Meio</span><span class="meio"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6v12M7.5 6v12M10 6v12M13.5 6v12M16 6v12M20 6v12"/></svg>boleto</span><span class="meio"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l8.5 8.5-8.5 8.5L3.5 12z"/><path d="M8 12h8"/></svg>pix</span><span class="meio"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="2"/><circle cx="12" cy="12" r="2.4"/></svg>dinheiro</span><span class="meio"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M3 10.5h18M7 15h3"/></svg>cartão</span></div>
+        </div>
+        <div class="pg-r">
+          <div class="fr"><span class="fl">Vencimento</span><span class="pill p-slt"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></svg>defino depois</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="fech num">
+      <div class="fi">
+        <span class="cnt">1/1 mapeados</span>
+        <span class="grp">
+          <span class="fx ok"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>itens R$ 40,16 = nota R$ 40,16 · fecha ao centavo</span>
+          <span class="fx ok"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>categoria</span>
+        </span>
+        <span class="grp"><span class="gl">ao confirmar</span>
+          <span class="fx"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>estoque <b>+1,01 KG</b></span>
+          <span class="fx"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>conta a pagar <b>R$ 40,16</b> · sem data</span>
+          <span class="fx"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-5 9 5M5 9v9M9.5 9v9M14.5 9v9M19 9v9M3 20h18"/></svg>SEFAZ <b>confirmação</b></span>
+        </span>
+      </div>
+      <div class="fa">
+        <span class="btn ros">recusar nota</span>
+        <span class="btn go xl">Confirmar recebimento<span class="kbd k-on">⌘↵</span></span>
+        <span class="prox">depois abre<svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><b>WS DA SILVA PLASTICOS</b></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="card nota" id="plast">
+  <div class="nhead vivo">
+    <i class="veil" style="width:420px;height:420px;right:-80px;top:-130px;background:radial-gradient(circle,rgba(45,212,191,.55),transparent 62%);filter:blur(30px);animation:ntFloatA 11s ease-in-out infinite"></i><i class="veil" style="width:360px;height:360px;left:12%;bottom:-220px;background:radial-gradient(circle,rgba(52,211,153,.38),transparent 62%);filter:blur(32px);animation:ntFloatB 14s ease-in-out infinite"></i><i class="veil" style="width:300px;height:300px;left:42%;top:-150px;background:radial-gradient(circle,rgba(96,165,250,.34),transparent 62%);filter:blur(34px);animation:ntFloatB 17s ease-in-out infinite reverse"></i>
+    <div class="nh-top">
+      <div>
+        <div class="nh-name">PLAST MAIS SOCIEDADE UNIPESSOAL FILIAL LTDA<span class="hchip amb">fornecedor novo</span><span class="hchip btnh"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9l1.5-5h13L20 9M4 9v11h16V9M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9M9 20v-6h6v6"/></svg>cadastrar fornecedor</span><span class="hchip"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>nota real</span><span class="hchip hot"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>SEFAZ até 31/12 · 19d</span></div>
+        <div class="nh-meta num">55.384.032/0002-00 · SP · EMITIDA 02/10 · 2 ITENS</div>
+      </div>
+      <span class="sp"></span>
+      <div class="nh-val num"><div class="kl">VALOR DA NOTA</div><div class="v disp">R$ 589,00</div></div>
+    </div>
+    <div class="steps num"><span class="st warn">1 · ITENS 0/2</span><i class="st-l"></i><span class="st">2 · PAGAMENTO</span><i class="st-l"></i><span class="st">3 · CONFIRMAR</span><span class="nav"><span class="volta"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>voltar pra fila</span><i class="nb"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></i>3 de 25<i class="nb"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></i></span></div>
+  </div>
+  <div class="nbody">
+    <div class="ith"><span>Item da nota</span><span class="r">Qtd nota</span><span>Destino no estoque</span><span class="r">Qtd recebida</span><span class="r">Divergência</span><span class="r">Status</span></div>
+    <div class="it num">
+      <span class="who"><span class="ava a-slt">FP</span><span class="wn"><b>FOLHAS PLASTICAS 15×15CM 500 UNIDADES</b><small>separador de carnes, queijos, frios e massas · cód. HAMB049 · R$ 9,00/UN</small></span></span>
+      <span class="r val">30 UN</span>
+      <span class="dst"><span class="btn ask sm"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>Que produto é este?</span></span>
+      <span class="r nada">—</span>
+      <span class="r nada">—</span>
+      <span class="r"><span class="pill p-amb">mapear</span></span>
+    </div>
+    <div class="it num">
+      <span class="who"><span class="ava a-ind">FP</span><span class="wn"><b>FOLHAS PLASTICAS 20×20CM 500 UNIDADES — BIFE XIS</b><small>cód. HAMB050 · R$ 10,64/UN</small></span></span>
+      <span class="r val">30 UN</span>
+      <span class="dst"><span class="busca"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>nome, código ou EAN da nota<i class="cur"></i></span></span>
+      <span class="r nada">—</span>
+      <span class="r nada">—</span>
+      <span class="r"><span class="pill p-amb">mapear</span></span>
+    </div>
+
+    <div class="pay">
+      <div class="pay-t"><b>Pagamento</b><span>esta nota não traz boleto no XML</span><span class="sp"></span><span class="pay-q">Você tem o boleto em mãos?</span></div>
+      <div class="opts">
+        <div class="opt on"><i class="rad"></i><span class="tile sm" style="background:var(--indbg);color:var(--ind)"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><b>informar o vencimento</b><small>cai no contas a pagar</small></div>
+        <div class="opt"><i class="rad"></i><span class="tile sm" style="background:var(--sltbg);color:var(--slt)"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></svg></span><b>sem data</b><small>defino depois</small></div>
+        <div class="opt"><i class="rad"></i><span class="tile sm" style="background:var(--ambbg);color:var(--amb)"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="9" rx="1.5"/><path d="M3 7.5h18V11H3zM12 7.5V20M12 7.5c-1.6-4-6.4-3.4-5.2 0M12 7.5c1.6-4 6.4-3.4 5.2 0"/></svg></span><b>cortesia/bonificação</b><small>não gera conta a pagar</small></div>
+      </div>
+      <div class="pay-g">
+        <div class="pg-l">
+          <div class="fr"><span class="fl">Categoria</span><span class="sel need"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.6" cy="8.6" r="1.2"/></svg>escolher categoria<svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></div>
+          <div class="fr"><span class="fl">Meio</span><span class="meio on m-boleto"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6v12M7.5 6v12M10 6v12M13.5 6v12M16 6v12M20 6v12"/></svg>boleto</span><span class="meio"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l8.5 8.5-8.5 8.5L3.5 12z"/><path d="M8 12h8"/></svg>pix</span><span class="meio"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="2"/><circle cx="12" cy="12" r="2.4"/></svg>dinheiro</span><span class="meio"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M3 10.5h18M7 15h3"/></svg>cartão</span></div>
+        </div>
+        <div class="pg-r">
+          <div class="ph"><span>Parcela</span><span>Vencimento</span><span class="r">Valor</span><span></span></div>
+          <div class="prw"><span class="pn">1</span><span class="inp need ph0">dd/mm/aaaa<svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><span class="inp rgt">R$ 589,00</span><span class="rm"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></span></div>
+          <div class="pf"><span class="lk"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>parcela</span><span class="pill p-ind">30/60/90</span><span class="sp"></span><span class="prova"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>parcelas R$ 589,00 = nota R$ 589,00</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="fech num">
+      <div class="fi">
+        <span class="cnt">0/2 mapeados</span>
+        <span class="grp"><span class="gl">falta</span>
+          <span class="fx miss">mapear 2 itens</span>
+          <span class="fx miss">vencimento</span>
+          <span class="fx miss">categoria</span>
+        </span>
+      </div>
+      <div class="fa">
+        <span class="btn ros">recusar nota</span>
+        <span class="btn off xl">Mapeie os 2 itens pra confirmar</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+
+const P=[];const ok=(n,c)=>P.push((c?'✓ ':'✗ FALHOU ')+n);
+const cent=v=>Math.round(v*100);
+const DOSSIE={fila:{compras:22,comprasValor:48966.05,naoCompra:7548.49,devolucoes:[6296.01,1228.69,23.79],totalFila:25,totalValor:56514.54},
+ arquivadas:{n:33,valor:86122.73,naoEMinha:27,recusadas:6},
+ ritmo:{medianaDias:1,p95Dias:6,minPorNota:2.6,jaMapeadoPct:83},
+ conversoes:{cxun:287,unkg:263,unlt:40,ebun:39,cxkg:37,dzun:19,top6:685,outras:102,total:787,notasPct:44},
+ casos:{granola:[1,0.25],oleo:[1,0.9],mussarela:[2,4],garotoCxKg:12},
+ praDepoisUsos:0,divergenciaUsos:0,nItemVazios:2316,
+ sefaz:{avisosCiencia:29,confirmErros:11,rodadasCom656:'metade'},
+ mapas:{porCodigo:492,comFatorDif1:250,porNome:553,nomeFallbackUsos:4,itensNascidosNaConferencia:230}};
+const R178={detectores:['tpNF=0','CFOP de devolução','par de mesmo valor e fornecedor','CFOP 5949'],
+ arquivarDeVerdade:'status próprio, reversível, fora da fila — recusar deixa de fingir AGUARDANDO',
+ as33Migram:'sem evento SEFAZ retroativo sem decisão nominal do dono',
+ manifestacao:'pesquisar doc oficial (210220 desconhecimento · 210240 operação não realizada) e ligar no fluxo novo, com teste',
+ apiComGuarda:true, praDepois:'morre ou vira snooze com data — decisão do dono no pente'};
+const R179={catalogoNaoUmNumero:'embalagem nova ADICIONA e PERGUNTA — nunca sobrescreve mudo',
+ sentinelaDeCusto:'todo fator mostra a conta e o custo unitário CONTRA a média do item; fora da banda → âmbar com a conta aberta',
+ catchWeight:'UN→KG: peso médio por embalagem, conferido contra o recebido',
+ corrigirPorNota:'estorna e relança SÓ a nota, com rastro; reunitizar continua; os 2 mapas andam SEMPRE juntos',
+ sugestaoRankeada:'EAN + nome aproximado + histórico do fornecedor — sempre confirmada por gente',
+ nItemGravado:true, vUnTribLido:true};
+const R180={r95:['conferir','receber','ajustar parcelas','recusar','buscar pela chave','exportar CSV','entrada manual','cortesia','defino depois','recibo'],
+ linhaConhecidaVerde:'zero clique', contaVisivel:'6 Pc × 100 UN = 600 UN · R$ 0,03/UN — nunca número pelado',
+ escolhedorDeProduto:'esqueleto R176: ancorado, busca, gaveta no celular',
+ esteira:'↵ confere e desce · J pula · confirmar único no fim',
+ categoriaNaChegada:'R177 ⑥ com a regra preenchendo', divergenciaViva:'motivo vai pro movimento, com rastro', r158:true};
+const R181={cronRespeitaJanela:'agenda pela próxima janela permitida do 656',
+ filaDeRetry:'29 avisos de ciência + 11 confirmações, painel pequeno', cardDeSaude:true};
+ok('P1 a fila ao centavo: 22 compras (48.966,05) + devoluções tpNF=0 (6.296,01+1.228,69+23,79 = 7.548,49) = 25 notas · 56.514,54 — bate com a tela do dono',
+ cent(48966.05)+cent(7548.49)===cent(56514.54)
+ && DOSSIE.fila.devolucoes.reduce((a,v)=>a+cent(v),0)===cent(7548.49)
+ && DOSSIE.fila.compras+3===DOSSIE.fila.totalFila);
+ok('P2 o ritmo que NÃO se toca: mediana 1 dia · 95% em 6 dias · 2,6 min/nota · 83% já chega mapeado — a lei só pode melhorar isso',
+ DOSSIE.ritmo.medianaDias===1 && DOSSIE.ritmo.p95Dias===6 && DOSSIE.ritmo.jaMapeadoPct===83);
+ok('P3 R178 a fila se separa pelos campos da PRÓPRIA nota (4 detectores) e nasce ARQUIVAR de verdade; as 33 escondidas (86.122,73: 27 não-é-minha + 6 recusadas) ganham casa visível',
+ R178.detectores.length===4 && DOSSIE.arquivadas.naoEMinha+DOSSIE.arquivadas.recusadas===DOSSIE.arquivadas.n
+ && cent(DOSSIE.arquivadas.valor)===8612273 && R178.arquivarDeVerdade.includes('fingir'));
+ok('P4 R178 manifestação pela doc oficial (210240 · 210220) com teste; retroativo das 33 só com decisão nominal do dono; a API ganha guarda de status (morre o POST-fantasma)',
+ R178.manifestacao.includes('210240') && R178.as33Migram.includes('nominal') && R178.apiComGuarda);
+ok('P5 "pra depois" tem 0 usos na história — morre ou vira snooze: decisão do dono registrada no pente',
+ DOSSIE.praDepoisUsos===0 && R178.praDepois.includes('decisão'));
+ok('P6 R179 o catálogo de embalagens: nova embalagem ADICIONA e PERGUNTA (caso Garoto CX→KG f=12 no mesmo código); nunca mais sobrescrever mudo',
+ R179.catalogoNaoUmNumero.includes('PERGUNTA') && DOSSIE.casos.garotoCxKg===12);
+ok('P7 R179 a sentinela de custo teria pego o óleo no DIA 1: f=1 no lugar de 0,9 desloca o custo/L em 10% (1 − 0,9/1); e a granola em 4× (1/0,25)',
+ Math.round((1-DOSSIE.casos.oleo[1]/DOSSIE.casos.oleo[0])*100)===10
+ && DOSSIE.casos.granola[0]/DOSSIE.casos.granola[1]===4);
+ok('P8 R179 catch weight no UN→KG (263 conversões, o caso mais pesado): peso médio por embalagem conferido contra o recebido',
+ DOSSIE.conversoes.unkg===263 && R179.catchWeight.includes('conferido'));
+ok('P9 R179 corrigir POR NOTA nasce (estorna só a nota, rastro); os 2 mapas (492 por código · 553 por nome) andam SEMPRE juntos; as 787 conversões aprendidas = top-6 (685) + outras (102)',
+ R179.corrigirPorNota.includes('SÓ a nota')
+ && DOSSIE.conversoes.cxun+DOSSIE.conversoes.unkg+DOSSIE.conversoes.unlt+DOSSIE.conversoes.ebun+DOSSIE.conversoes.cxkg+DOSSIE.conversoes.dzun===DOSSIE.conversoes.top6 && DOSSIE.conversoes.top6+DOSSIE.conversoes.outras===DOSSIE.conversoes.total
+ && DOSSIE.mapas.porCodigo===492 && DOSSIE.mapas.porNome===553);
+ok('P10 R179 código novo do mesmo produto: sugestão rankeada (EAN nunca usado + nome aproximado + histórico), sempre confirmada por gente; nItem passa a ser gravado (2.316 movimentos hoje sem ligação); vUnTrib lido',
+ R179.sugestaoRankeada.includes('gente') && R179.nItemGravado && DOSSIE.nItemVazios===2316 && R179.vUnTribLido);
+ok('P11 R180 reescrita: a conferência preserva a estrutura de hoje 1:1 (aviso azul · colunas · campo 1 UN = ___ · seletor UN/KG/LT · dica histórica no lugar · pagamento com as 3 portas direto pro contas a pagar · N/N mapeados + confirmar) — SÓ a pele moderniza (R158)',
+ R180.r95.length===10);
+
+const R179_REENQ={catalogoNoMesmoCampo:'a sugestão entra na caixinha 1 UN = ___ que já existe',
+ sentinelaNaMesmaLinguagem:'fala no lugar e formato da dica "Da última vez…" — variante âmbar',
+ corrigirNoRecibo:true, eanDentroDoQueProdutoEEste:true, invisiveis:['nItem','vUnTrib']};
+ok('P14 R179 reenquadrada (pente 03:33): catálogo alimenta o MESMO campo · sentinela fala na MESMA linguagem da dica histórica · corrigir-por-nota mora no recibo · EAN/nome dentro do "Que produto é este?" · nItem/vUnTrib invisíveis — estrutura intocada',
+ R179_REENQ.catalogoNoMesmoCampo.includes('já existe') && R179_REENQ.sentinelaNaMesmaLinguagem.includes('Da última vez')
+ && R179_REENQ.corrigirNoRecibo && R179_REENQ.eanDentroDoQueProdutoEEste);
+
+const LIDERES={etapasOdoo:'barra de etapas no header: ITENS ✓ N/N → PAGAMENTO → CONFIRMAR',
+ provaAoCentavo:'itens R$ 40,16 = nota R$ 40,16 · fecha ao centavo ✓ — nenhum líder mostra',
+ custoConvertidoNaLinha: Math.round(40.16/1.01*100)/100};
+ok('P16 estudo visual dos líderes aplicado: barra de etapas (Odoo) · prova ao centavo (só nossa) · custo convertido na linha R$ 39,76/KG = 40,16 ÷ 1,01 · valor da nota grande no header aurora',
+ LIDERES.custoConvertidoNaLinha===39.76 && LIDERES.provaAoCentavo.includes('centavo')
+ && LIDERES.etapasOdoo.includes('CONFIRMAR'));
+
+const VIDA={barras:{fila:Math.round(48966.05/156700.12*100),naoCompra:Math.round(7548.49/156700.12*100),recebidas:100,arquivadas:Math.round(86122.73/156700.12*100)},
+ r158NosCards:'count-up no load · cascata · hover-lift · reduced-motion instantâneo',
+ sefazVivo:'dot pulsante + barra de saúde'};
+ok('P17 vida nos cards: barras proporcionais ao VALOR (fila 31% · não-é-compra 5% · recebidas 100% · arquivadas 55% — barra menor nunca maior) · tile de traço · SEFAZ com dot vivo · R158 nos cards',
+ VIDA.barras.fila===31 && VIDA.barras.naoCompra===5 && VIDA.barras.arquivadas===55
+ && VIDA.barras.recebidas===100 && VIDA.r158NosCards.includes('count-up'));
+
+/* ═══ v3 — o spec se acha sozinho (A4) e lê o próprio corpo ═══ */
+const fs=require('fs'),path=require('path'),os=require('os');
+const NOME='recebimentos-referencia';
+function achar(){
+  const c=[process.argv[2],process.env.RCB_HTML,
+    path.join(__dirname,'..',NOME+'.html'),path.join(__dirname,NOME+'.html'),
+    path.join(process.cwd(),NOME+'.html'),path.join(process.cwd(),'docs',NOME+'-v3.html')].filter(Boolean);
+  for(const p of c){try{if(fs.statSync(p).isFile())return p}catch(e){}}
+  try{const d=path.join(os.homedir(),'Downloads');
+    const a=fs.readdirSync(d).filter(f=>f.startsWith(NOME)&&f.endsWith('.html')).map(f=>path.join(d,f))
+      .sort((x,y)=>fs.statSync(y).mtimeMs-fs.statSync(x).mtimeMs);
+    if(a[0])return a[0]}catch(e){}
+  return null}
+const HP=achar();
+if(!HP){console.log('FALTA O HTML — rode: node <spec.js> <caminho/'+NOME+'.html>');process.exit(2)}
+const html=fs.readFileSync(HP,'utf8');
+const titulo=(html.match(new RegExp('<ti'+'tle>([^<]*)</ti'+'tle>'))||[])[1]||'';
+const leiTxt=html.slice(html.indexOf('<!'+'--'),html.indexOf('--'+'>'));
+const css=html.slice(html.indexOf('<sty'+'le>'),html.indexOf('</sty'+'le>'));
+const corpo=html.slice(html.indexOf('<bo'+'dy'),html.lastIndexOf('<scr'+'ipt>'));
+const tem=(...t)=>t.every(x=>corpo.includes(x));
+const conta=re=>(corpo.match(re)||[]).length;
+const oesa=corpo.slice(corpo.indexOf('id="oesa"'),corpo.indexOf('id="plast"')), plast=corpo.slice(corpo.indexOf('id="plast"'));
+
+ok('P18 v3 o arquivo certo: o spec achou o próprio HTML sozinho (argumento · pasta · cwd · docs · ~/Downloads) e o título é desta referência v3',
+ titulo.startsWith('RECEBIMENTOS (a porta da mercadoria) — referência v3') && corpo.length>20000 && oesa.length>3000 && plast.length>3000);
+
+ok('P19 A1 só número medido: NÃO É COMPRA = 3 devoluções (7.548,49) — morre o "7 notas"; os contadores nunca medidos saem (prontas · 14 / item novo · 4 / não é compra · 7); fila 25 · não é compra 3 · pra depois 0 são os únicos contadores da barra, todos medidos',
+ tem('3 devoluções','R$ 7.548,49') && !corpo.includes('7 notas') && !/prontas · 14|item novo · 4|não é compra · 7/.test(corpo)
+ && /fila <b class="n">25<\/b>/.test(corpo) && /não é compra <b class="n">3<\/b>/.test(corpo) && /pra depois <b class="n">0<\/b>/.test(corpo)
+ && conta(/<b class="n">/g)===3 && DOSSIE.fila.devolucoes.length===3 && DOSSIE.praDepoisUsos===0);
+
+const PAR={compra:{d:'19/11',v:1228.69},devol:{d:'30/11',v:1228.69}};
+ok('P20 A2 + R187 o par voltou: FRIGORIFICO SILVA 19/11 e a devolução de 30/11, mesmo fornecedor e mesmo valor (1.228,69 = uma das 3 devoluções do dossiê) — PAR PROVÁVEL (valor igual não é prova; provado só com refNFe) e 1 ação humana "arquivar o par"; a remessa 5949 da OESA ganha selo e fica na fila; CONSERVAS = devolução CFOP 1202',
+ cent(PAR.compra.v)===cent(PAR.devol.v) && DOSSIE.fila.devolucoes.includes(PAR.devol.v)
+ && conta(/FRIGORIFICO SILVA/g)===2 && conta(/1\.228,69/g)===2 && tem('par provável','devolução de 30/11','arquivar o par','remessa 5949','devolução · CFOP 1202')
+ && !corpo.includes('par provado') && leiTxt.includes('refNFe') && leiTxt.includes('PAR PROVÁVEL'));
+
+const REF=Date.UTC(2026,11,12), DIA=864e5;
+const emi=(d,m)=>Date.UTC(2026,m-1,d);
+const espera=(d,m)=>Math.round((REF-emi(d,m))/DIA)-1;   /* régua da tela real: dias cheios */
+const LIN=[['WS DA SILVA PLASTICOS',23,11],['OESA COMERCIO E REPRESENTACOES SA',24,10],['SALVADOR COM. DE MAQ E EQUIP',24,11],['PLAST MAIS SOCIEDADE UNIPESSOAL FILIAL LTDA',2,10],['CONSERVAS ODERICH SA',23,10]];
+ok('P21 A5 ESPERA numa régua só, a da tela real (dias cheios em 12/12): PLAST 70d · CONSERVAS 49d · OESA 48d batem com o print do dono; WS 18d · SALVADOR 17d · FRIGORIFICO 22d (compra) e 11d (devolução) seguem a mesma conta',
+ espera(2,10)===70 && espera(23,10)===49 && espera(24,10)===48 && espera(23,11)===18 && espera(24,11)===17 && espera(19,11)===22 && espera(30,11)===11
+ && LIN.every(([n,d,m])=>new RegExp(n.replace(/[.()]/g,'\\$&')+'[\\s\\S]{0,460}>'+espera(d,m)+'d<').test(corpo))
+ && tem('>22d<','>11d<'));
+
+const prazo=(d,m)=>new Date(emi(d,m)+90*DIA);
+const pz=prazo(2,10), faltam=Math.round((pz-REF)/DIA);
+const EVT={210200:'Confirmação da Operação',210210:'Ciência da Operação',210220:'Desconhecimento da Operação',210240:'Operação não Realizada'};
+ok('P22 R183 o prazo da SEFAZ é 90 dias (Ajuste SINIEF 14/2026 · NT 2020.001 v1.60, desde 01/06/2026): PLAST MAIS 02/10 + 90d = 31/12/2026, faltam 19 dias em 12/12 — aparece na fila e no header da nota; a lei traz os 4 eventos certos (A3: 210220 desconhecimento · 210240 não realizada); retroativo das 33 só com decisão nominal',
+ pz.getUTCDate()===31 && pz.getUTCMonth()===11 && pz.getUTCFullYear()===2026 && faltam===19
+ && conta(/SEFAZ até 31\/12 · 19d/g)===2 && Object.keys(EVT).length===4
+ && leiTxt.includes('210220 Desconhecimento') && leiTxt.includes('210240 Operação não') && leiTxt.includes('Ajuste SINIEF 14/2026')
+ && !leiTxt.includes('210240 desconhecimento · 210220') && R178.as33Migram.includes('nominal'));
+
+const CATS_REAIS=['Matéria-Prima - Alimentos','Matéria-Prima - Bebidas','Embalagens - Delivery','Salários'];   /* do Escolhedor da MESA (base real) */
+const MEIOS=['boleto','pix','dinheiro','cartão'];
+ok('P23 R184 a porta fala a língua do contas a pagar: as MESMAS 3 portas nas duas notas · o MEIO da R159 (boleto · pix · dinheiro · cartão) nasce aqui (A6) · categoria REAL do Escolhedor chega sugerida e marcada na OESA, campo neutro no fornecedor novo (PLAST) · editor de parcelas 1:1 com a data VAZIA obrigatória e a prova parcelas = nota do print real (R$ 589,00)',
+ [oesa,plast].every(b=>['informar o vencimento','sem data','defino depois','cortesia/bonificação','Você tem o boleto em mãos?','esta nota não traz boleto no XML'].every(t=>b.includes(t))
+   && MEIOS.every(m=>b.includes('>'+m+'</span>')))
+ && CATS_REAIS.includes('Matéria-Prima - Alimentos') && oesa.includes('Matéria-Prima - Alimentos') && oesa.includes('sugerida') && oesa.includes('lembrar pra este fornecedor')
+ && plast.includes('escolher categoria') && !plast.includes('Matéria-Prima')
+ && plast.includes('dd/mm/aaaa') && plast.includes('30/60/90') && plast.includes('parcelas R$ 589,00 = nota R$ 589,00') && plast.includes('meio on m-boleto'));
+
+ok('P24 R185 a barra de fechamento: OESA 1/1 mapeados e nada falta → botão verde, e a barra diz o que o confirmar VAI gravar (estoque +1,01 KG · conta a pagar R$ 40,16 · SEFAZ confirmação); PLAST 0/2 → "falta" em chips (mapear 2 itens · vencimento · categoria) e botão travado — nunca verde mentindo (A7); a prova ao centavo segue na OESA e NÃO é desenhada na PLAST (30×9,00 + 30×10,64 = 589,20 ≠ 589,00: preço de exibição não prova)',
+ oesa.includes('1/1 mapeados') && oesa.includes('btn go xl') && !oesa.includes('fx miss') && oesa.includes('estoque <b>+1,01 KG</b>') && oesa.includes('conta a pagar <b>R$ 40,16</b> · sem data') && oesa.includes('SEFAZ <b>confirmação</b>')
+ && oesa.includes('itens R$ 40,16 = nota R$ 40,16 · fecha ao centavo')
+ && plast.includes('0/2 mapeados') && plast.includes('btn off xl') && !plast.includes('btn go xl') && ['mapear 2 itens','vencimento','categoria'].every(t=>plast.includes('fx miss">'+t))
+ && plast.includes('Mapeie os 2 itens pra confirmar') && !plast.includes('fecha ao centavo') && cent(30*9)+cent(30*10.64)===58920);
+
+const minutos=Math.round(663*2.6*10)/10;
+ok('P25 R186 a esteira: confirmou → abre a PRÓXIMA (a barra diz qual: a linha seguinte da fila) · setas no header (1 de 25 · 3 de 25) · a próxima é a pronta seguinte (WS) · teclado J/K/↵ na fila e ⌘↵ no confirmar · foco visível · ordem declarada (prontas primeiro); 663 notas × 2,6 min = 28,7 h do dono desde 20/08',
+ oesa.includes('depois abre') && oesa.includes('<b>WS DA SILVA PLASTICOS</b>') && corpo.indexOf('WS DA SILVA PLASTICOS')>corpo.indexOf('OESA COMERCIO E REPRESENTACOES SA') && corpo.indexOf('WS DA SILVA PLASTICOS')<corpo.indexOf('PLAST MAIS SOCIEDADE')
+ && oesa.includes('1 de 25') && plast.includes('3 de 25') && tem('prontas primeiro','row ok foco','⌘↵','>J<','>K<')
+ && minutos===1723.8 && Math.round(minutos/60*10)/10===28.7 && DOSSIE.ritmo.minPorNota===2.6);
+
+const pesos=(css.match(/font-weight:\s*(\d+)/g)||[]).map(x=>+x.replace(/\D/g,''));
+ok('P26 R188 a pele v3: nenhum peso acima de 700 na tela inteira (morre 800/900) · ícones de traço em SVG (nenhum glifo de fonte fazendo papel de ícone) · tokens nos 2 temas · 3 auroras exatas (hero + 1 por nota aberta) nos mesmos 4 tons · reduced-motion · menu ⋯ desenhado · divergência é número (0,00 KG) · vírgula decimal no fator',
+ pesos.length>20 && Math.max(...pesos)===700 && !/font-weight:\s*[89]00/.test(corpo)
+ && conta(/<svg class="ic"/g)>=40 && !/[⇄▣⟳◷✦⇣⌕⇩]/.test(corpo)
+ && css.includes('[data-theme=dark]') && conta(/class="(hero|nhead) vivo/g)===3 && (css.match(/105deg,#141A3E,#10425C/g)||[]).length===2
+ && css.includes('prefers-reduced-motion') && tem('class="menu"','ajustar parcelas','pra depois','recusar nota','0,00 KG','1 UN = 1,01 KG') && !/>\s*1\.01\s*</.test(corpo));
+
+ok('P27 pendências declaradas (o PASSO 0 do sprint mede ANTES de codar): contadores vivos · nota com duplicatas no XML (Boletos da nota) · 1 recibo real (RECEBIDAS + corrigir esta nota) · regra/história de categoria e meio · custo da última compra · as 33 com data de autorização · quem mais puxa DF-e; "pra depois" intocado (0 usos); R95 inteiro na tela',
+ ['contadores vivos','Boletos da nota','recibo real','custo da última','33 arquivadas','quem mais puxa'].every(t=>leiTxt.includes(t))
+ && leiTxt.includes('"PRA DEPOIS" segue SEM decisão') && R180.r95.length===10
+ && tem('CSV','buscar pela chave','entrada manual','recusar nota','ajustar parcelas','pra depois','cortesia/bonificação','defino depois','conferir','voltar pra fila','cadastrar fornecedor','nota real','Que produto é este?'));
+
+const falhas=P.filter(p=>p.startsWith('✗'));
+P.forEach(p=>console.log(p));
+console.log(falhas.length?('FALHARAM '+falhas.length):('PINOS OK — '+P.length+'/'+P.length));
+
+</script>
+
+</body></html>

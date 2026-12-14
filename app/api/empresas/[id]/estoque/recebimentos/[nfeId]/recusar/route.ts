@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/db'
+import { respostaDoStatus } from '@/lib/stock/recebimentos/guarda-status'
 import { guardStock } from '@/lib/stock/require-stock'
 import { recusarNota, reabrirNota, previewDaRecusa, MOTIVOS_RECUSA, RecusaError } from '@/lib/stock/recusa-nota'
 
@@ -46,6 +47,9 @@ export async function POST(request: NextRequest, { params }: Params) {
       companyId, nfeId, motivo: parsed.data.motivo, observacao: parsed.data.observacao, userId: a.user!.sub,
     }, prisma))
   } catch (e) {
+    // ⭐ R178 ④ — nota fora da fila (recebida/arquivada/já recusada) = 409, nada mudou
+    const st = respostaDoStatus(e)
+    if (st) return NextResponse.json(st.body, { status: st.status })
     // ⛔ bloqueio da conta já enviada ao financeiro vem por aqui, com a saída na mensagem
     if (e instanceof RecusaError) return NextResponse.json({ erro: e.message }, { status: 422 })
     throw e
