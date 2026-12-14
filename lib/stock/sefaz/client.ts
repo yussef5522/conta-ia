@@ -5,6 +5,7 @@
 // consulta NÃO precisa de assinatura XML (isso é só pros eventos/Ciência, item 3).
 // Node `https` nativo — sem lib de SOAP, sem mandar o cert pra terceiro.
 
+import { exigirProducaoParaSefaz } from './ambiente'
 import https from 'node:https'
 import { loadServerCa } from './server-ca'
 
@@ -36,6 +37,9 @@ export function postSefazSoap(input: {
   cert: string // cert do CLIENTE (folha + intermediários concatenados)
   timeoutMs?: number
 }): Promise<SefazHttpResult> {
+  // ⛔ R181 ① — a ÚNICA porta de rede da SEFAZ: fora do host de produção, nada sai (nem distribuição,
+  // nem evento, nem consulta por chave). Dev/staging nunca consultam com o certificado real.
+  exigirProducaoParaSefaz()
   const { url, action, envelope, key, cert } = input
   const timeoutMs = input.timeoutMs ?? 30_000
   const u = new URL(url)

@@ -99,11 +99,11 @@ export async function arquivarPar(input: {
  * DESARQUIVAR em 1 clique. Volta a nota pro `statusAnterior`; se foi um par, volta as DUAS;
  * se nasceu de uma recusa, reabre a recusa junto (o rastro fica nos dois registros).
  */
-export async function desarquivarNota(input: { companyId: string; nfeId: string; userId?: string | null; motivo?: string | null }, db: PrismaClient = defaultPrisma): Promise<{ voltaram: string[] }> {
+export async function desarquivarNota(input: { companyId: string; nfeId: string; userId?: string | null; motivo?: string | null }, db: PrismaClient = defaultPrisma): Promise<{ voltaram: string[]; continuamNaSefaz: Array<{ nfeId: string; tpEvento: string }> }> {
   return db.$transaction(async (tx) => desarquivarNaTransacao(tx, input))
 }
 
-export async function desarquivarNaTransacao(tx: Tx, input: { companyId: string; nfeId: string; userId?: string | null; motivo?: string | null }): Promise<{ voltaram: string[] }> {
+export async function desarquivarNaTransacao(tx: Tx, input: { companyId: string; nfeId: string; userId?: string | null; motivo?: string | null }): Promise<{ voltaram: string[]; continuamNaSefaz: Array<{ nfeId: string; tpEvento: string }> }> {
   const arq = await tx.stockNfeArquivamento.findFirst({ where: { companyId: input.companyId, ativa: input.nfeId } })
   if (!arq) throw new StatusDaNotaError('Esta nota não está arquivada.', 409)
   const alvos = [arq]
@@ -125,7 +125,14 @@ export async function desarquivarNaTransacao(tx: Tx, input: { companyId: string;
       })
     }
   }
-  return { voltaram: alvos.map((r) => r.nfeId) }
+  // ⭐ o que JÁ saiu pra SEFAZ não volta com o desarquivar: a tela diz que o evento continua lá (trocar é outra
+  // manifestação, dentro do limite oficial — 2 por tipo, 90 dias)
+  const enviados = await tx.stockSefazEvent.findMany({
+    where: { companyId: input.companyId, chave: { in: alvos.map((r) => r.chave) }, status: 'ENVIADO', tpEvento: { in: ['210220', '210240'] } },
+    select: { chave: true, tpEvento: true },
+  })
+  const nfeDaChave = new Map(alvos.map((r) => [r.chave, r.nfeId]))
+  return { voltaram: alvos.map((r) => r.nfeId), continuamNaSefaz: enviados.map((e) => ({ nfeId: nfeDaChave.get(e.chave)!, tpEvento: e.tpEvento })) }
 }
 
 export function rotuloDoStatus(status: string): string {

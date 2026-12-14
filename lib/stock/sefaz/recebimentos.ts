@@ -5,6 +5,7 @@
 import { idsRecusados } from '../recusa-nota'
 import { naturezaDasNotas, type NaturezaDaLinha } from '../recebimentos/natureza-da-fila'
 import { autorizacaoDoXml, diaBr, situacaoDoPrazo, EVENTOS_CONCLUSIVOS, type SituacaoDoPrazo } from '../recebimentos/prazo-sefaz'
+import { manifestacoesPorChave, saudeDaSefaz, type EstadoDaManifestacao, type SaudeDaSefaz } from './saude'
 import type { PrismaClient, Prisma } from '@prisma/client'
 import { janelaDoMes } from '@/lib/periodo/mes-corrente'
 import { prisma as defaultPrisma } from '@/lib/db'
@@ -44,6 +45,8 @@ export interface ArquivadaCard {
   parNfeId: string | null
   parProva: string | null
   prazo: SituacaoDoPrazo
+  /** ⭐ R178 ③ — a manifestação desta nota, na hora REAL (agendada · enviada · rejeitada) — null = nenhuma */
+  manifestacao: EstadoDaManifestacao | null
 }
 
 export interface RecebidaCard {
@@ -62,6 +65,8 @@ export interface RecebimentosData {
   ultimoDownload: string | null
   fila: RecebimentoCard[]
   arquivadas: ArquivadaCard[]
+  /** ⭐ R181 ③ — o card de saúde da SEFAZ */
+  saudeSefaz: SaudeDaSefaz
   recebidas: RecebidaCard[]
   historicasCount: number
   historicasPeriodo: { de: string | null; ate: string | null }
@@ -133,6 +138,7 @@ export async function listRecebimentos(
   const hoje = diaBr(agora)
   const prazoDe = new Map(xmls.map((x) => [x.id, situacaoDoPrazo(autorizacaoDoXml(x.docXml), hoje, conclusivas.has(x.chave))]))
   const semPrazo: SituacaoDoPrazo = { estado: 'DESCONHECIDO' }
+  const manifs = await manifestacoesPorChave(db, companyId, arqRows.map((a) => a.chave))
   const arqNotas = new Map((await db.stockNfe.findMany({
     where: { companyId, id: { in: arqRows.map((a) => a.nfeId) } }, select: { id: true, emitNome: true, vNF: true, dataEmissao: true },
   })).map((n) => [n.id, n]))
@@ -141,6 +147,7 @@ export async function listRecebimentos(
     dataEmissao: arqNotas.get(a.nfeId)?.dataEmissao?.toISOString() ?? null, motivo: a.motivo, origem: a.origem,
     arquivadaEm: a.arquivadaEm.toISOString(), parNfeId: a.parNfeId, parProva: a.parProva,
     prazo: prazoDe.get(a.nfeId) ?? semPrazo,
+    manifestacao: manifs.get(a.chave) ?? null,
   }))
 
   const itensPorNfe = new Map(itemCounts.map((g) => [g.nfeId, g._count._all]))
@@ -186,6 +193,7 @@ export async function listRecebimentos(
     ultimoDownload: ultimoLog?.criadoEm?.toISOString() ?? null,
     fila,
     arquivadas,
+    saudeSefaz: await saudeDaSefaz(db, companyId, agora),
     recebidas,
     historicasCount: histAgg._count._all,
     historicasPeriodo: {

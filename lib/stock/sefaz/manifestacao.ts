@@ -16,6 +16,7 @@
 import type { PrismaClient, Prisma } from '@prisma/client'
 import { prisma as defaultPrisma } from '@/lib/db'
 import { TP_EVENTO, type TpEvento } from './evento'
+import { autorizacaoDoXml, diaBr, situacaoDoPrazo, type SituacaoDoPrazo } from '../recebimentos/prazo-sefaz'
 
 type Db = PrismaClient | Prisma.TransactionClient
 
@@ -39,14 +40,35 @@ const MOTIVO_DO_EVENTO: Record<string, MotivoQueManifesta[]> = {
 }
 const CONCLUSIVOS = [TP_EVENTO.DESCONHECIMENTO, TP_EVENTO.OP_NAO_REALIZADA]
 
-/** Agenda (dentro da transação da recusa). Idempotente: já existe agendado/enviado pra chave+evento → não duplica. */
-export async function agendarManifestacao(db: Db, input: { companyId: string; chave: string; motivo: MotivoQueManifesta; agora: Date }): Promise<{ eventoId: string; saiEm: Date } | null> {
+/**
+ * ⭐ O LIMITE OFICIAL DA TROCA (NT 2020.001 v1.50 + Ajuste SINIEF 14/26): cada manifestação CONCLUSIVA
+ * pode ser registrada até 2× por NF-e, dentro de 90 dias da autorização — e vale a ÚLTIMA. Passou disso,
+ * a SEFAZ rejeita (594 sequência / 596 prazo): o sistema não manda pra apanhar, diz o porquê.
+ */
+export const MAXIMO_POR_TIPO = 2
+export type BloqueioDaManifestacao = 'LIMITE' | 'PRAZO' | null
+export function bloqueioDaManifestacao(e: { enviadosDoTipo: number; prazo: SituacaoDoPrazo }): BloqueioDaManifestacao {
+  if (e.enviadosDoTipo >= MAXIMO_POR_TIPO) return 'LIMITE'
+  if (e.prazo.estado === 'VENCIDA') return 'PRAZO'
+  return null
+}
+
+async function prazoDaChave(db: Db, companyId: string, chave: string, agora: Date): Promise<SituacaoDoPrazo> {
+  const n = await db.stockNfe.findFirst({ where: { companyId, chave }, select: { docXml: true } })
+  return situacaoDoPrazo(autorizacaoDoXml(n?.docXml), diaBr(agora), false)
+}
+
+/** Agenda (dentro da transação da recusa). Idempotente: já existe agendado pra chave+evento → não duplica. */
+export async function agendarManifestacao(db: Db, input: { companyId: string; chave: string; motivo: MotivoQueManifesta; agora: Date }): Promise<{ eventoId: string; saiEm: Date } | { bloqueio: Exclude<BloqueioDaManifestacao, null> } | null> {
   const m = MANIFESTACAO_DO_MOTIVO[input.motivo]
   const ja = await db.stockSefazEvent.findFirst({
-    where: { companyId: input.companyId, chave: input.chave, tpEvento: m.tpEvento, status: { in: ['PENDENTE', 'ENVIADO'] } },
-    select: { id: true, proximoRetry: true },
+    where: { companyId: input.companyId, chave: input.chave, tpEvento: m.tpEvento, status: { in: ['PENDENTE', 'ENVIANDO'] } },
+    select: { id: true },
   })
   if (ja) return null
+  const enviadosDoTipo = await db.stockSefazEvent.count({ where: { companyId: input.companyId, chave: input.chave, tpEvento: m.tpEvento, status: 'ENVIADO' } })
+  const bloqueio = bloqueioDaManifestacao({ enviadosDoTipo, prazo: await prazoDaChave(db, input.companyId, input.chave, input.agora) })
+  if (bloqueio) return { bloqueio }
   const saiEm = new Date(input.agora.getTime() + CARENCIA_MS)
   const ev = await db.stockSefazEvent.create({
     data: { companyId: input.companyId, chave: input.chave, tpEvento: m.tpEvento, status: 'PENDENTE', tentativas: 0, proximoRetry: saiEm },
@@ -73,11 +95,39 @@ export type Enviador = (input: { companyId: string; chave: string; tpEvento: TpE
 export async function processarManifestacoes(input: { agora: Date; enviar: Enviador; companyId?: string; db?: PrismaClient }): Promise<{ enviadas: number; rejeitadas: number; reagendadas: number; esgotadas: number; canceladas: number }> {
   const db = input.db ?? defaultPrisma
   const out = { enviadas: 0, rejeitadas: 0, reagendadas: 0, esgotadas: 0, canceladas: 0 }
+  const escopo = input.companyId ? { companyId: input.companyId } : {}
+  // ENVIANDO preso (o processo morreu no meio) volta pra fila depois de 15 min
+  await db.stockSefazEvent.updateMany({ where: { ...escopo, status: 'ENVIANDO', atualizadoEm: { lt: new Date(input.agora.getTime() - 15 * 60_000) } }, data: { status: 'PENDENTE' } })
   const fila = await db.stockSefazEvent.findMany({
-    where: { status: 'PENDENTE', tpEvento: { in: CONCLUSIVOS }, proximoRetry: { lte: input.agora }, ...(input.companyId ? { companyId: input.companyId } : {}) },
+    where: {
+      ...escopo, proximoRetry: { lte: input.agora },
+      OR: [
+        { status: 'PENDENTE', tpEvento: { in: CONCLUSIVOS } },
+        // ⭐ 8.3 — a Confirmação (210200) que falhou por REDE (sem cStat) volta, até o teto; rejeição da SEFAZ (com cStat) não
+        { status: 'ERRO', tpEvento: TP_EVENTO.CONFIRMACAO, cStat: null, tentativas: { lt: TETO_TENTATIVAS } },
+      ],
+    },
     orderBy: { proximoRetry: 'asc' },
   })
-  for (const ev of fila) {
+  for (const ev0 of fila) {
+    // ⛔ TRAVA POR EVENTO: só quem troca o status (condicional) envia — a linha de 5 min e qualquer outro
+    // processo nunca mandam o MESMO evento duas vezes
+    const pegou = await db.stockSefazEvent.updateMany({ where: { id: ev0.id, status: ev0.status, proximoRetry: { lte: input.agora } }, data: { status: 'ENVIANDO' } })
+    if (pegou.count !== 1) continue
+    const ev = ev0
+    if (ev.tpEvento === TP_EVENTO.CONFIRMACAO) {
+      const nota = await db.stockNfe.findFirst({ where: { companyId: ev.companyId, chave: ev.chave }, select: { status: true } })
+      if (nota?.status !== 'CONFIRMADA') {
+        await db.stockSefazEvent.update({ where: { id: ev.id }, data: { status: 'CANCELADO', xMotivo: 'a nota não está mais recebida', proximoRetry: null } })
+        out.canceladas++
+        continue
+      }
+      try {
+        const r = await input.enviar({ companyId: ev.companyId, chave: ev.chave, tpEvento: TP_EVENTO.CONFIRMACAO, registroId: ev.id, now: input.agora })
+        if (r.ok) out.enviadas++; else out.rejeitadas++
+      } catch (e) { await reagendarOuEsgotar(db, ev.id, ev.tentativas, input.agora, e, out) }
+      continue
+    }
     const nfe = await db.stockNfe.findFirst({ where: { companyId: ev.companyId, chave: ev.chave }, select: { id: true, status: true } })
     const arq = nfe ? await db.stockNfeArquivamento.findFirst({ where: { companyId: ev.companyId, ativa: nfe.id }, select: { motivo: true } }) : null
     const motivosOk = MOTIVO_DO_EVENTO[ev.tpEvento] ?? []
@@ -92,16 +142,23 @@ export async function processarManifestacoes(input: { agora: Date; enviar: Envia
       if (r.ok) out.enviadas++
       else out.rejeitadas++ // o enviador já gravou ERRO + cStat: rejeição é final
     } catch (e) {
-      const atual = await db.stockSefazEvent.findUnique({ where: { id: ev.id }, select: { tentativas: true } })
-      const t = atual?.tentativas ?? ev.tentativas + 1
-      if (t >= TETO_TENTATIVAS) {
-        await db.stockSefazEvent.update({ where: { id: ev.id }, data: { status: 'ERRO', xMotivo: `teto de ${TETO_TENTATIVAS} tentativas: ${(e as Error).message}`.slice(0, 250), proximoRetry: null } })
-        out.esgotadas++
-      } else {
-        await db.stockSefazEvent.update({ where: { id: ev.id }, data: { status: 'PENDENTE', xMotivo: (e as Error).message.slice(0, 250), proximoRetry: new Date(input.agora.getTime() + ESPERA_MS[Math.min(t, ESPERA_MS.length - 1)]) } })
-        out.reagendadas++
-      }
+      await reagendarOuEsgotar(db, ev.id, ev.tentativas, input.agora, e, out)
     }
   }
   return out
+}
+
+/** Erro de REDE: volta pra fila com espera crescente; no teto vira ERRO com o motivo (e para). */
+async function reagendarOuEsgotar(db: PrismaClient, id: string, tentativasAntes: number, agora: Date, e: unknown, out: { reagendadas: number; esgotadas: number }) {
+  const atual = await db.stockSefazEvent.findUnique({ where: { id }, select: { tentativas: true, tpEvento: true } })
+  const t = atual?.tentativas ?? tentativasAntes + 1
+  const motivo = (e as Error)?.message ?? 'erro'
+  if (t >= TETO_TENTATIVAS) {
+    await db.stockSefazEvent.update({ where: { id }, data: { status: 'ERRO', cStat: null, xMotivo: `teto de ${TETO_TENTATIVAS} tentativas: ${motivo}`.slice(0, 250), proximoRetry: null, tentativas: TETO_TENTATIVAS } })
+    out.esgotadas++
+  } else {
+    const volta = atual?.tpEvento === TP_EVENTO.CONFIRMACAO ? 'ERRO' : 'PENDENTE'
+    await db.stockSefazEvent.update({ where: { id }, data: { status: volta, cStat: null, xMotivo: motivo.slice(0, 250), proximoRetry: new Date(agora.getTime() + ESPERA_MS[Math.min(t, ESPERA_MS.length - 1)]) } })
+    out.reagendadas++
+  }
 }

@@ -58,8 +58,10 @@ describe('downloadSefaz — LOOP', () => {
     let chamada = 0
     const pager: SefazPager = async () => {
       chamada++
-      if (chamada === 1) return { cStat: '138', xMotivo: 'ok', ultNSU: '000000000000002', maxNSU: '000000000000004', docs: [doc('43260800000000000000000000000000000000000010', '2026-08-19T09:00:00-03:00')] }
-      return { cStat: '138', xMotivo: 'ok', ultNSU: '000000000000004', maxNSU: '000000000000004', docs: [doc('43260800000000000000000000000000000000000011', '2026-08-19T09:00:00-03:00')] }
+      // ⭐ R181 ③ (lei recebimentos v3): fixture com NSU REAL e contínuo (a SEFAZ entrega ultNSU+1, +2…; medido 546/547
+      // páginas em prod) — o anterior dizia ultNSU 2 com um documento de NSU "010", que o guard da lacuna agora recusa
+      if (chamada === 1) return { cStat: '138', xMotivo: 'ok', ultNSU: '000000000000001', maxNSU: '000000000000002', docs: [doc('43260800000000000000000000000000000000000010', '2026-08-19T09:00:00-03:00', 'resumo', { nsu: '000000000000001' })] }
+      return { cStat: '138', xMotivo: 'ok', ultNSU: '000000000000002', maxNSU: '000000000000002', docs: [doc('43260800000000000000000000000000000000000011', '2026-08-19T09:00:00-03:00', 'resumo', { nsu: '000000000000002' })] }
     }
     const r = await downloadSefaz({ companyId, pager, now: new Date() })
     expect(r.paginas).toBe(2)

@@ -125,7 +125,7 @@ export interface EntradaRecusa {
  * ⚠️ Estorna junto o que a nota gerou — **nada de meia-recusa**: sugestão de conta a pagar
  * ainda não enviada é apagada, e movimento de estoque vira ESTORNO (movimento é imutável).
  */
-export async function recusarNota(input: EntradaRecusa, db: PrismaClient = defaultPrisma): Promise<{ recusaId: string; estornou: number; sugestoesRemovidas: number; manifestacao: { tpEvento: string; saiEm: string } | null }> {
+export async function recusarNota(input: EntradaRecusa, db: PrismaClient = defaultPrisma): Promise<{ recusaId: string; estornou: number; sugestoesRemovidas: number; manifestacao: { tpEvento: string; saiEm: string } | null; manifestacaoBloqueada: 'LIMITE' | 'PRAZO' | null }> {
   if (!MOTIVOS_RECUSA.includes(input.motivo)) throw new RecusaError('Motivo inválido.')
   // ⭐⭐ R178 ④ — só nota NA FILA se recusa. Recebida/arquivada/já recusada → 409, nada muda.
   // (Nota recebida se conserta pelo "corrigir esta nota" — R179 ④ —, nunca por recusa.)
@@ -159,7 +159,9 @@ export async function recusarNota(input: EntradaRecusa, db: PrismaClient = defau
     const ag = await agendarManifestacao(tx, { companyId: input.companyId, chave: prev.chave, motivo: input.motivo, agora: input.agora ?? new Date() })
     return {
       recusaId: r.id, estornou, sugestoesRemovidas: del.count,
-      manifestacao: ag ? { tpEvento: MANIFESTACAO_DO_MOTIVO[input.motivo].tpEvento, saiEm: ag.saiEm.toISOString() } : null,
+      manifestacao: ag && 'saiEm' in ag ? { tpEvento: MANIFESTACAO_DO_MOTIVO[input.motivo].tpEvento, saiEm: ag.saiEm.toISOString() } : null,
+      // ⭐ o limite oficial (2 por tipo, 90 dias) disse não: a recusa vale, a SEFAZ não é chamada — e a tela diz por quê
+      manifestacaoBloqueada: ag && 'bloqueio' in ag ? ag.bloqueio : null,
     }
   })
 }

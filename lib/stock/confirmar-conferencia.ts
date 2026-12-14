@@ -11,6 +11,8 @@
 import { exigirNotaNaFila, StatusDaNotaError } from './recebimentos/guarda-status'
 import { perguntasDeEmbalagemPendentes, PerguntaDeEmbalagemError, registrarConferenciaNoCatalogo } from './recebimentos/catalogo-db'
 import { CategoriaObrigatoriaError } from '@/lib/contas-pagar/categoria-na-origem'
+import { bloqueioDaManifestacao } from './sefaz/manifestacao'
+import { autorizacaoDoXml, diaBr, situacaoDoPrazo } from './recebimentos/prazo-sefaz'
 import { reguaDoNome } from '@/lib/nomes/regua-do-nome'
 import { itemComMesmoNome, registrarApelido } from './itens/porta-do-nome'
 import type { PrismaClient } from '@prisma/client'
@@ -619,11 +621,21 @@ export async function confirmarConferencia(input: ConfirmInput): Promise<Confirm
   // fora da transação: saldo + Confirmação SEFAZ (falha não desfaz o recebimento físico)
   await recomputeSaldoCache(prisma, companyId)
   let sefaz: ConfirmResult['sefaz'] = null
-  try {
-    const r = await enviarEvento({ companyId, chave: nfe.chave, tpEvento: TP_EVENTO.CONFIRMACAO })
-    sefaz = { ok: r.ok, cStat: r.cStat, xMotivo: r.xMotivo, nProt: r.nProt }
-  } catch (e) {
-    sefaz = { ok: false, cStat: 'ERRO', xMotivo: (e as Error).message }
+  // ⭐ R178 ③ — o limite OFICIAL da troca (2 por tipo, 90 dias): receber uma nota que já tinha outra
+  // manifestação conclusiva É uma troca — vale a última, mas só dentro do limite. Fora dele, não chama a SEFAZ.
+  const bloqueio = bloqueioDaManifestacao({
+    enviadosDoTipo: await prisma.stockSefazEvent.count({ where: { companyId, chave: nfe.chave, tpEvento: TP_EVENTO.CONFIRMACAO, status: 'ENVIADO' } }),
+    prazo: situacaoDoPrazo(autorizacaoDoXml((await prisma.stockNfe.findUnique({ where: { id: nfeId }, select: { docXml: true } }))?.docXml), diaBr(new Date()), false),
+  })
+  if (bloqueio) {
+    sefaz = { ok: false, cStat: 'BLOQUEADO', xMotivo: bloqueio === 'LIMITE' ? 'Limite oficial: esta nota já tem 2 Confirmações registradas.' : 'Prazo oficial de 90 dias da autorização vencido — a SEFAZ já considera a operação confirmada.' }
+  } else {
+    try {
+      const r = await enviarEvento({ companyId, chave: nfe.chave, tpEvento: TP_EVENTO.CONFIRMACAO })
+      sefaz = { ok: r.ok, cStat: r.cStat, xMotivo: r.xMotivo, nProt: r.nProt }
+    } catch (e) {
+      sefaz = { ok: false, cStat: 'ERRO', xMotivo: (e as Error).message }
+    }
   }
 
   return { ...conf, itensCadastrados, divergente, sefaz, equipamentos: paraEquipamento.length }

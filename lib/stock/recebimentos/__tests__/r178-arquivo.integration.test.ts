@@ -66,7 +66,7 @@ describe('R187 ② — o par: arquivar é clique humano, valor igual nunca é pr
     expect(depois.arquivadas.map((a) => a.motivo)).toEqual(['PAR_DEVOLUCAO', 'PAR_DEVOLUCAO'])
     expect(await prisma.stockSefazEvent.count({ where: { companyId } })).toBe(0)
 
-    expect(await desarquivarNota({ companyId, nfeId: venda.id }, prisma)).toEqual({ voltaram: [venda.id, dev.id] })
+    expect(await desarquivarNota({ companyId, nfeId: venda.id }, prisma)).toEqual({ voltaram: [venda.id, dev.id], continuamNaSefaz: [] })
     expect((await listRecebimentos(companyId, prisma)).fila).toHaveLength(2)
     expect(await prisma.stockNfeArquivamento.count({ where: { companyId, ativa: { not: null } } })).toBe(0)
   })

@@ -2,6 +2,7 @@
 // stock_nfe (status por DATA DE CORTE), loga cada chamada, respeita o bloqueio 1h.
 // O LOOP é testável por injeção do `pager` (a chamada real fica no client.ts).
 
+import { cursorSemLacuna, proximaConsultaPermitida } from './ambiente'
 import type { PrismaClient, Prisma } from '@prisma/client'
 import { prisma as defaultPrisma } from '@/lib/db'
 import { decryptSecret, decryptSecretToString } from '../crypto'
@@ -13,7 +14,6 @@ import { persistSefazDoc } from './persist-doc'
 
 type Db = PrismaClient | Prisma.TransactionClient
 
-const BLOCK_MS = 60 * 60 * 1000 // "consumo indevido" = 1h
 const MAX_PAGINAS = 50 // trava de segurança (≈2500 docs/rodada)
 const CSTAT_DOCS = '138'
 const CSTAT_VAZIO = '137'
@@ -75,25 +75,39 @@ export async function downloadSefaz(input: {
     })
 
     if (resp.cStat === CSTAT_CONSUMO_INDEVIDO) {
-      bloqueadoAte = new Date(now.getTime() + BLOCK_MS).toISOString()
+      // ⭐ R181 ② — 61 min, nunca o limite exato (o soluço de 1 s); ⭐ 8.2 — o maxNSU da resposta vai pro
+      // log junto do ultNSU, pra decidir com 24 h de dado se o número "à frente" é o cursor de outro sistema
+      const ate = proximaConsultaPermitida(resp, now)!
+      bloqueadoAte = ate.toISOString()
       blocked = true
-      await db.stockSefazState.update({ where: { companyId: input.companyId }, data: { blockedUntil: new Date(now.getTime() + BLOCK_MS), lastRunAt: now } })
+      await db.stockSefazLog.updateMany({ where: { companyId: input.companyId, nsuInicial: ultNSU, cStat: CSTAT_CONSUMO_INDEVIDO, criadoEm: { gte: now } }, data: { xMotivo: `${resp.xMotivo} · maxNSU=${resp.maxNSU}`.slice(0, 250) } })
+      await db.stockSefazState.update({ where: { companyId: input.companyId }, data: { blockedUntil: ate, lastRunAt: now } })
       break
     }
 
     // persiste os docs desta página (helper ÚNICO — mesma porta da busca por chave)
+    const tratados: string[] = []
     for (const doc of resp.docs) {
       acc.totalDocs++
-      if (doc.tipo === 'evento') { acc.eventos++; continue }
+      if (doc.tipo === 'evento') { acc.eventos++; tratados.push(doc.nsu); continue }
+      if (doc.tipo === 'desconhecido') continue // ⛔ não tratado: o cursor NÃO passa por cima (R181 ③)
       const res = await persistSefazDoc(db, input.companyId, doc, corte)
+      if (res.nfeId) tratados.push(doc.nsu)
       if (res.status === 'HISTORICA') acc.historicas++
       else if (res.status === 'AGUARDANDO_MERCADORIA') acc.novas++
     }
 
-    // avança
-    ultNSU = resp.ultNSU
+    // avança — ⭐ R181 ③: só até o último NSU contínuo TRATADO (lacuna = para ali e avisa)
+    const cur = resp.cStat === CSTAT_DOCS ? cursorSemLacuna(ultNSU, tratados, resp.ultNSU) : { ate: resp.ultNSU, lacuna: false }
+    ultNSU = cur.ate
     maxNSU = resp.maxNSU
-    await db.stockSefazState.update({ where: { companyId: input.companyId }, data: { ultNSU, maxNSU, lastRunAt: now } })
+    const espera = cur.lacuna ? null : proximaConsultaPermitida({ ...resp, ultNSU }, now)
+    await db.stockSefazState.update({ where: { companyId: input.companyId }, data: { ultNSU, maxNSU, lastRunAt: now, ...(espera ? { blockedUntil: espera } : {}) } })
+    if (cur.lacuna) {
+      await db.stockSefazLog.create({ data: { companyId: input.companyId, nsuInicial: ultNSU, nsuFinal: resp.ultNSU, nDocs: 0, cStat: 'LACUNA', xMotivo: `cursor parado em ${ultNSU}: documento não tratado antes de ${resp.ultNSU}`, tempoMs: 0 } })
+      lastCStat = 'LACUNA'
+      break
+    }
 
     // condições de parada
     if (resp.cStat === CSTAT_VAZIO) break
