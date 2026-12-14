@@ -2,10 +2,11 @@
 
 // Sprint 4.0.1.b — Clientes (Customer) CRUD.
 
-import { useEffect, useState, useCallback, Suspense } from 'react'
+import { useEffect, useState, useCallback, useRef, Suspense } from 'react'
 import Link from 'next/link'
-import { useRouter, useSearchParams } from 'next/navigation'
-import { Plus, Users, Search } from 'lucide-react'
+import { useSearchParams } from 'next/navigation'
+import { Plus, Users, Search, X } from 'lucide-react'
+import { ESPERA_DA_BUSCA_MS, gravarNaUrl, escLimpaBusca, seguraFoco, limparEFocar, useListaQueNaoEncolhe } from '@/lib/ui/busca-que-nao-pula'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -39,7 +40,6 @@ export default function ClientesPage() {
 }
 
 function ClientesInner() {
-  const router = useRouter()
   const { toast } = useToast()
   const searchParams = useSearchParams()
 
@@ -58,8 +58,13 @@ function ClientesInner() {
 
   const [customers, setCustomers] = useState<Customer[]>([])
   const [loading, setLoading] = useState(true)
-  const [busca, setBusca] = useState('')
-  const [buscaDebounced, setBuscaDebounced] = useState('')
+  // ⭐ R189 ① — "Carregando…" é SÓ da primeira carga (por empresa); depois a lista fica de pé e esmaece enquanto lê
+  const [jaCarregou, setJaCarregou] = useState(false)
+  const listaRef = useRef<HTMLDivElement | null>(null)
+  const pisoDaLista = useListaQueNaoEncolhe(listaRef, `${empresaId}:${jaCarregou}`)
+  // ⭐ R189 ③ — a busca mora na URL (?q=): o link e o "voltar" a trazem de volta
+  const [busca, setBusca] = useState(searchParams.get('q') ?? '')
+  const [buscaDebounced, setBuscaDebounced] = useState((searchParams.get('q') ?? '').trim())
   const [soAtivas, setSoAtivas] = useState(true)
 
   useEffect(() => {
@@ -76,7 +81,7 @@ function ClientesInner() {
   }, [empresaId])
 
   useEffect(() => {
-    const t = setTimeout(() => setBuscaDebounced(busca.trim()), 300)
+    const t = setTimeout(() => setBuscaDebounced(busca.trim()), ESPERA_DA_BUSCA_MS)
     return () => clearTimeout(t)
   }, [busca])
 
@@ -100,17 +105,23 @@ function ClientesInner() {
       }
     } finally {
       setLoading(false)
+      setJaCarregou(true)
     }
   }, [empresaId, buscaDebounced, soAtivas])
 
   useEffect(() => { fetchCustomers() }, [fetchCustomers])
+  // trocou a EMPRESA → é outra primeira carga (nunca a lista da empresa anterior esmaecida)
+  useEffect(() => { setJaCarregou(false) }, [empresaId])
 
+  // ⭐ R189 ③ — a URL guarda empresa + busca assentada por `history.replaceState` (sem navegar, sem rolar).
+  // ⛔ Era `router.replace` e a busca nem entrava na URL.
   useEffect(() => {
     if (!empresaId) return
     const sp = new URLSearchParams()
     sp.set('empresaId', empresaId)
-    router.replace(`?${sp}`, { scroll: false })
-  }, [empresaId, router])
+    if (buscaDebounced) sp.set('q', buscaDebounced)
+    gravarNaUrl(sp)
+  }, [empresaId, buscaDebounced])
 
   async function toggleAtivo(c: Customer) {
     try {
@@ -191,11 +202,25 @@ function ClientesInner() {
                   <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
                   <Input
                     type="text"
-                    className="h-8 pl-8 text-sm"
+                    className="h-8 pl-8 pr-7 text-sm"
                     placeholder="Buscar por razão social"
                     value={busca}
                     onChange={(e) => setBusca(e.target.value)}
+                    onKeyDown={(e) => escLimpaBusca(e, busca, () => setBusca(''))}
+                    data-testid="busca-clientes"
                   />
+                  {busca && (
+                    <button
+                      type="button"
+                      onMouseDown={seguraFoco}
+                      onClick={(e) => limparEFocar(e, () => setBusca(''))}
+                      aria-label="Limpar busca"
+                      data-testid="busca-clientes-limpar"
+                      className="absolute right-2 top-2 text-muted-foreground hover:text-foreground"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
                 <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
                   <Input
@@ -210,7 +235,10 @@ function ClientesInner() {
             </CardContent>
           </Card>
 
-          {loading ? (
+          {/* ⭐ R189 ① — ⛔ trocar a lista por "Carregando…" a cada busca encolhia a página e a rolagem pulava */}
+          <div id="lista-clientes" ref={listaRef} aria-busy={loading} data-lendo={loading ? '' : undefined}
+            style={{ opacity: loading && jaCarregou ? 0.72 : 1, transition: 'opacity .15s', minHeight: pisoDaLista }}>
+          {loading && !jaCarregou ? (
             <p className="text-sm text-muted-foreground">Carregando…</p>
           ) : customers.length === 0 ? (
             <Card>
@@ -259,6 +287,7 @@ function ClientesInner() {
               ))}
             </div>
           )}
+          </div>
         </>
       )}
     </div>

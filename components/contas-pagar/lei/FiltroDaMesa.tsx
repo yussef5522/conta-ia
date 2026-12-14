@@ -8,6 +8,7 @@
  * ⛔ As abas soltas do topo MORRERAM (viraram este segmentado); o "+ Nova" delas também (a função
  * vive no "+ Nova conta"). O "A vencer 7d" vive como o atalho "7d" — a MESMA porta da visão antiga.
  */
+import { escLimpaBusca, seguraFoco, limparEFocar } from '@/lib/ui/busca-que-nao-pula'
 import { FILTROS_DE_MEIO, ROTULO_DO_MEIO, type FiltroDeMeio } from '@/lib/contas-pagar/meio'
 import { useState } from 'react'
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover'
@@ -87,13 +88,13 @@ export function FiltroDaMesa(p: FiltroDaMesaProps) {
         <span className="text-[13px]" style={{ color: PELE_CONTAS.ink3 }}>⌕</span>
         {/* ⭐ R189 ④ — Esc limpa; o ✕ limpa e devolve o foco ao campo (nunca rola, nunca recarrega) */}
         <input type="search" value={p.q} onChange={(e) => p.onQ(e.target.value)} placeholder="nome, valor, vencimento, nº da nota"
-          onKeyDown={(e) => { if (e.key === 'Escape' && p.q) { e.preventDefault(); p.onQ('') } }}
+          onKeyDown={(e) => escLimpaBusca(e, p.q, () => p.onQ(''))}
           className="w-full border-0 bg-transparent text-[13px] outline-none [&::-webkit-search-cancel-button]:hidden" style={{ color: PELE_CONTAS.ink }} aria-label="Busca textual" data-testid="filter-q" />
         {p.q && (
           <button type="button" aria-label="limpar busca" data-testid="filter-q-limpar" className="text-[13px] leading-none"
             style={{ color: PELE_CONTAS.ink3 }}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={(e) => { p.onQ(''); (e.currentTarget.parentElement?.querySelector('input') as HTMLInputElement | null)?.focus({ preventScroll: true }) }}>✕</button>
+            onMouseDown={seguraFoco}
+            onClick={(e) => limparEFocar(e, () => p.onQ(''))}>✕</button>
         )}
       </label>
 

@@ -10,6 +10,7 @@
 //   5.0.3.0c — Command palette (Cmd+K) + edit inline + density toggle + aging
 //   5.0.3.0d — Polish: E2E + mobile + a11y
 
+import { ESPERA_DA_BUSCA_MS, gravarNaUrl } from '@/lib/ui/busca-que-nao-pula'
 import { useEffect, useState, useCallback, useMemo, useRef, Suspense } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -284,7 +285,7 @@ function ContasAPagarInner() {
   const [qDebounced, setQDebounced] = useState(filters.q)
   useEffect(() => {
     // ⭐ R189 ② — a lista filtra ~250 ms depois da ÚLTIMA tecla (nunca a cada letra)
-    const id = setTimeout(() => setQDebounced(filters.q), 250)
+    const id = setTimeout(() => setQDebounced(filters.q), ESPERA_DA_BUSCA_MS)
     return () => clearTimeout(id)
   }, [filters.q])
 
@@ -1030,8 +1031,7 @@ function ContasAPagarInner() {
      * sincroniza o `useSearchParams` SEM navegar. ⛔ Era `router.replace` a CADA tecla (a dep era `filters`, não a
      * busca assentada): uma navegação suave + uma ida ao servidor (RSC) por letra.
      */
-    const alvo = `?${sp}`
-    if (window.location.search !== alvo) window.history.replaceState(null, '', alvo)
+    gravarNaUrl(sp)
   }, [empresaId, qDebounced, filters.dataDe, filters.dataAte, filters.status, filters.faixa, filters.vencidasOnly, activeViewId])
 
   // Hydrata view inicial da URL (uma vez, no mount com empresaId)

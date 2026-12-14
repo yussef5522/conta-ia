@@ -25,3 +25,18 @@ export function podarSelecao(sel: Selecao, naVista: ReadonlySet<string>): Seleca
 
 /** há algo marcado? (a poda só roda quando há o que podar — sem seleção, a busca não custa requisição extra) */
 export const temSelecao = (sel: Selecao): boolean => Object.values(sel).some(Boolean)
+
+/**
+ * R189 estendida (/transacoes) — a mesma poda para a seleção guardada em `Set`. "Na vista" = as linhas da PÁGINA
+ * que a lista mostra (lá não há "marcar todas do filtro"): mudou busca, filtro OU página → sai o que não se vê.
+ * Nada saiu → devolve o MESMO Set.
+ */
+export function podarConjunto(sel: ReadonlySet<string>, naVista: ReadonlySet<string>): Set<string> {
+  let saiu = false
+  const fica = new Set<string>()
+  for (const id of sel) {
+    if (naVista.has(id)) fica.add(id)
+    else saiu = true
+  }
+  return saiu ? fica : (sel as Set<string>)
+}

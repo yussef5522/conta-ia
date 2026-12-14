@@ -28,6 +28,8 @@ import { useToast } from '@/components/ui/use-toast'
 import { fetchJson } from '@/lib/http/fetch-json'
 import { formatBRL } from '@/lib/format/money'
 import { parseTransacoesURLFilters, buildTransacoesURLParams } from '@/lib/transacoes/url-filters'
+import { ESPERA_DA_BUSCA_MS, gravarNaUrl, escLimpaBusca, seguraFoco, limparEFocar, useListaQueNaoEncolhe } from '@/lib/ui/busca-que-nao-pula'
+import { podarConjunto } from '@/lib/contas-pagar/selecao-na-vista'
 import { AiSourceBadge } from '@/components/transacoes/ai-source-badge'
 import { InlineCategorySelect } from '@/components/transacoes/inline-category-select'
 import { OrphanWithdrawalCard } from '@/components/withdrawals/OrphanWithdrawalCard'
@@ -145,6 +147,10 @@ function TransacoesPageInner() {
   const [contas, setContas] = useState<ContaInfo[]>([])
   const [paginacao, setPaginacao] = useState<Paginacao>({ total: 0, page: 1, limit: 50, totalPages: 1 })
   const [loading, setLoading] = useState(true)
+  // ⭐ R189 ① — o esqueleto é SÓ da primeira carga; depois a tela fica de pé e só a lista esmaece enquanto lê
+  const [jaCarregou, setJaCarregou] = useState(false)
+  const listaRef = useRef<HTMLDivElement | null>(null)
+  const pisoDaLista = useListaQueNaoEncolhe(listaRef, `${empresaIdParam}:${jaCarregou}`)
   const [contasReady, setContasReady] = useState(false)
 
   const now = new Date()
@@ -218,9 +224,9 @@ function TransacoesPageInner() {
       .catch(() => {})
   }, [empresaIdParam, contas])
 
-  // Sprint 3.0.2 — debounce 300ms na busca
+  // ⭐ R189 ② — a lista filtra ESPERA_DA_BUSCA_MS depois da ÚLTIMA tecla
   useEffect(() => {
-    const t = setTimeout(() => setQDebounced(q.trim()), 300)
+    const t = setTimeout(() => setQDebounced(q.trim()), ESPERA_DA_BUSCA_MS)
     return () => clearTimeout(t)
   }, [q])
 
@@ -259,20 +265,26 @@ function TransacoesPageInner() {
         const data = await res.json()
         setTransacoes(data.transacoes)
         setPaginacao(data.paginacao)
+        // ⭐ R189 ⑤ — ação em massa nunca atinge linha invisível: mudou busca, filtro ou página → sai da seleção o
+        // que não está na lista mostrada
+        const naVista = new Set<string>((data.transacoes as Transacao[]).map((t) => t.id))
+        setSelectedIds((prev) => podarConjunto(prev, naVista))
         // Sprint Transfer Display+Sync (20/06/2026)
         setTransferPartners(data.transferPartners ?? {})
       }
     } finally {
       setLoading(false)
+      setJaCarregou(true)
     }
   }, [contaFiltro, empresaIdParam, page, inicio, fim, tipo, status, categoryId, qDebounced, importId, valorMinDebounced, valorMaxDebounced])
 
   useEffect(() => { fetchTransacoes() }, [fetchTransacoes])
+  // trocou a EMPRESA → é outra primeira carga (o esqueleto volta; nunca a lista da empresa anterior esmaecida)
+  useEffect(() => { setJaCarregou(false) }, [empresaIdParam])
 
-  // Sprint 3.0.4 C4 — URL persistente: state → URL (sincronia, sem reload).
-  // Usa router.replace pra não criar entrada no histórico do navegador a cada
-  // toque de tecla. Valores DEBOUNCED (q, valorMin, valorMax) garantem que
-  // só commitamos na URL após o user "parar de digitar".
+  // Sprint 3.0.4 C4 — URL persistente: state → URL (valores DEBOUNCED: só depois de parar de digitar).
+  // ⭐ R189 ③ — por `history.replaceState` (gravarNaUrl): sem navegar, sem rolar. ⛔ Era `router.replace`: uma
+  // navegação suave + uma ida ao servidor (RSC) a cada pausa e a cada filtro.
   useEffect(() => {
     const p = buildTransacoesURLParams({
       tipo,
@@ -289,11 +301,10 @@ function TransacoesPageInner() {
       importId: importId ?? undefined,
       conferencia: urlFilters.conferencia,
     })
-    const qs = p.toString()
-    router.replace(qs ? `?${qs}` : '?', { scroll: false })
+    gravarNaUrl(p)
   }, [
     tipo, status, contaFiltro, categoryId, qDebounced, valorMinDebounced, valorMaxDebounced,
-    inicio, fim, page, empresaIdParam, importId, urlFilters.conferencia, router,
+    inicio, fim, page, empresaIdParam, importId, urlFilters.conferencia,
   ])
 
   const entradas = transacoes.filter((t) => t.type === 'CREDIT').reduce((s, t) => s + t.amount, 0)
@@ -513,8 +524,12 @@ function TransacoesPageInner() {
     setCursorIndex((prev) => Math.min(prev, Math.max(0, transacoes.length - 1)))
   }, [transacoes.length])
 
-  // Scroll suave da row em foco
+  // Scroll suave da row em foco — ⭐ R189 ②: só quando o TECLADO moveu o cursor (j/k). A lista que encolhe com a
+  // busca reajusta o cursor e, antes, isso rolava a página enquanto se digitava.
+  const cursorPeloTeclado = useRef(false)
   useEffect(() => {
+    if (!cursorPeloTeclado.current) return
+    cursorPeloTeclado.current = false
     const el = rowRefs.current[cursorIndex]
     if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }, [cursorIndex])
@@ -570,9 +585,9 @@ function TransacoesPageInner() {
       // Navegação
       {
         key: 'j',
-        run: () => setCursorIndex((i) => Math.min(i + 1, transacoes.length - 1)),
+        run: () => { cursorPeloTeclado.current = true; setCursorIndex((i) => Math.min(i + 1, transacoes.length - 1)) },
       },
-      { key: 'k', run: () => setCursorIndex((i) => Math.max(0, i - 1)) },
+      { key: 'k', run: () => { cursorPeloTeclado.current = true; setCursorIndex((i) => Math.max(0, i - 1)) } },
       { key: '/', run: () => searchRef.current?.focus() },
       // Seleção
       {
@@ -612,7 +627,8 @@ function TransacoesPageInner() {
   return (
     <div className="space-y-6">
       {/* Sprint 3.0.3 B2 — Bulk toolbar fixa quando há seleção */}
-      {selectedCount > 0 && (
+      {/* ⭐ R189 ⑤ — enquanto a lista relê (busca/filtro/página mudou), a seleção ainda não foi podada: a barra some */}
+      {selectedCount > 0 && !loading && (
         <div className="sticky top-0 z-20 rounded-lg border border-primary/40 bg-primary/5 backdrop-blur px-4 py-3 flex items-center gap-3 shadow-sm">
           <Checkbox
             checked={true}
@@ -899,11 +915,15 @@ function TransacoesPageInner() {
                   placeholder="Ex: NETFLIX, ATACADAO... (atalho: /)"
                   value={q}
                   onChange={(e) => { setQ(e.target.value); setPage(1) }}
+                  onKeyDown={(e) => escLimpaBusca(e, q, () => { setQ(''); setPage(1) })}
+                  data-testid="busca-transacoes"
                 />
                 {q && (
                   <button
                     type="button"
-                    onClick={() => { setQ(''); setQDebounced(''); setPage(1) }}
+                    onMouseDown={seguraFoco}
+                    onClick={(e) => limparEFocar(e, () => { setQ(''); setPage(1) })}
+                    data-testid="busca-transacoes-limpar"
                     aria-label="Limpar busca"
                     className="absolute right-2 top-2 text-muted-foreground hover:text-foreground"
                   >
@@ -952,7 +972,11 @@ function TransacoesPageInner() {
       </Card>
 
       {/* Lista */}
-      {loading ? (
+      {/* ⭐ R189 ① — o esqueleto é SÓ da primeira carga. Depois a lista fica de pé e esmaece enquanto lê (⛔ trocá-la
+          pelas 4 barras encolhia a página e a rolagem pulava a cada busca, filtro e página) */}
+      <div id="lista-transacoes" ref={listaRef} aria-busy={loading} data-lendo={loading ? '' : undefined}
+        style={{ opacity: loading && jaCarregou ? 0.72 : 1, transition: 'opacity .15s', minHeight: pisoDaLista }}>
+      {loading && !jaCarregou ? (
         <div className="space-y-2">
           {[1, 2, 3, 4].map((i) => <div key={i} className="h-16 rounded-lg border bg-muted animate-pulse" />)}
         </div>
@@ -1192,6 +1216,7 @@ function TransacoesPageInner() {
           )})}
         </div>
       )}
+      </div>
 
       {/* Paginação */}
       {paginacao.totalPages > 1 && (

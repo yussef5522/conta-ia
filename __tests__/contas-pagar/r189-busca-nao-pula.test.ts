@@ -16,14 +16,13 @@
  * o contador da barra e o CORPO que o "Excluir" manda.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { createRequire } from 'node:module'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium, type Browser, type Page, type Request } from 'playwright'
 import { podarSelecao, temSelecao } from '@/lib/contas-pagar/selecao-na-vista'
+import { empacotarPagina, compilarCssDoApp } from '../_harness/pagina-no-chromium'
 
-const ROOT = process.cwd()
 const BASE = 'http://mesa.test'
 const EMP = 'emp-r189'
 
@@ -44,45 +43,9 @@ let bundle = ''
 let css = ''
 let browser: Browser
 
-async function empacotar(): Promise<string> {
-  const { build } = createRequire(join(ROOT, 'package.json'))('esbuild') as typeof import('esbuild')
-  const out = join(dir, 'pagina.js')
-  await build({
-    stdin: {
-      contents: `import React from 'react';import {createRoot} from 'react-dom/client';import Page from './app/(dashboard)/contas-a-pagar/page';createRoot(document.getElementById('r')).render(React.createElement(Page));`,
-      resolveDir: ROOT, loader: 'tsx',
-    },
-    bundle: true, outfile: out, format: 'iife', jsx: 'automatic', loader: { '.css': 'empty' }, logLevel: 'error',
-    define: { 'process.env.NODE_ENV': '"production"' },
-    plugins: [{
-      name: 'dubles-do-next',
-      setup(b) {
-        b.onResolve({ filter: /^next\/(navigation|link|dynamic|image)$/ }, (a) => ({ path: a.path, namespace: 'duble' }))
-        b.onLoad({ filter: /.*/, namespace: 'duble' }, (a) => ({
-          loader: 'tsx', resolveDir: ROOT,
-          contents: ({
-            // o dublê do roteador CONTA toda navegação (push/replace/refresh) — o R189 exige zero por tecla
-            'next/navigation': `export const useSearchParams=()=>new URLSearchParams(window.location.search);export const usePathname=()=>window.location.pathname;export const useParams=()=>({});export const useRouter=()=>({push:(u)=>window.__nav.push(['push',u]),replace:(u)=>window.__nav.push(['replace',u]),refresh:()=>window.__nav.push(['refresh']),back(){},forward(){},prefetch(){}});export const redirect=()=>{};export const notFound=()=>{};`,
-            'next/link': `import React from 'react';export default React.forwardRef(function L({href,children,prefetch,scroll,replace,...p},r){return React.createElement('a',{href:typeof href==='string'?href:'#',ref:r,...p},children)})`,
-            'next/dynamic': `import React from 'react';export default function d(f){const C=React.lazy(()=>f().then(m=>({default:m.default??m})));return (p)=>React.createElement(React.Suspense,{fallback:null},React.createElement(C,p))}`,
-            'next/image': `import React from 'react';export default (p)=>React.createElement('img',p)`,
-          } as Record<string, string>)[a.path],
-        }))
-        b.onResolve({ filter: /^@\// }, (a) => b.resolve('./' + a.path.slice(2), { resolveDir: ROOT, kind: a.kind }))
-      },
-    }],
-  })
-  return readFileSync(out, 'utf8')
-}
-
-async function compilarCss(): Promise<string> {
-  const req = createRequire(join(ROOT, 'package.json'))
-  const postcss = req('postcss') as typeof import('postcss').default
-  const tailwind = req('tailwindcss') as (c: { config: string }) => import('postcss').AcceptedPlugin
-  const de = join(ROOT, 'app/globals.css')
-  const r = await postcss([tailwind({ config: join(ROOT, 'tailwind.config.ts') })]).process(readFileSync(de, 'utf8'), { from: de })
-  return r.css
-}
+/** o harness é o compartilhado (`__tests__/_harness/pagina-no-chromium.ts`) */
+const empacotar = () => empacotarPagina(dir, 'contas-a-pagar')
+const compilarCss = compilarCssDoApp
 
 interface Sessao { page: Page; api: URL[]; bulk: unknown[]; erros: string[] }
 

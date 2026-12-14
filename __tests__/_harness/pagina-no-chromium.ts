@@ -1,0 +1,56 @@
+/**
+ * ⭐ R189 — o harness das provas de tela "a busca não pula": a PÁGINA REAL (e tudo que ela importa) empacotada por
+ * esbuild pra rodar num Chromium de verdade. Só o `next/*` vira dublê — o roteador CONTA toda navegação em
+ * `window.__nav` — e o CSS é o REAL do app (Tailwind + `app/globals.css`).
+ * Usado por `__tests__/contas-pagar/r189-busca-nao-pula.test.ts` e `__tests__/transacoes/r189-busca-nao-pula-transacoes-clientes.test.ts`.
+ */
+import { createRequire } from 'node:module'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+const ROOT = process.cwd()
+
+/** empacota `app/(dashboard)/<rota>/page.tsx` num IIFE que monta a página em `#r` */
+export async function empacotarPagina(dir: string, rota: string): Promise<string> {
+  const { build } = createRequire(join(ROOT, 'package.json'))('esbuild') as typeof import('esbuild')
+  const out = join(dir, `${rota.replace(/\W/g, '_')}.js`)
+  await build({
+    stdin: {
+      contents: `import React from 'react';import {createRoot} from 'react-dom/client';import Page from './app/(dashboard)/${rota}/page';createRoot(document.getElementById('r')).render(React.createElement(Page));`,
+      resolveDir: ROOT, loader: 'tsx',
+    },
+    bundle: true, outfile: out, format: 'iife', jsx: 'automatic', loader: { '.css': 'empty' }, logLevel: 'error',
+    define: { 'process.env.NODE_ENV': '"production"' },
+    plugins: [{
+      name: 'dubles-do-next',
+      setup(b) {
+        b.onResolve({ filter: /^next\/(navigation|link|dynamic|image)$/ }, (a) => ({ path: a.path, namespace: 'duble' }))
+        b.onLoad({ filter: /.*/, namespace: 'duble' }, (a) => ({
+          loader: 'tsx', resolveDir: ROOT,
+          contents: ({
+            'next/navigation': `export const useSearchParams=()=>new URLSearchParams(window.location.search);export const usePathname=()=>window.location.pathname;export const useParams=()=>({});export const useRouter=()=>({push:(u)=>window.__nav.push(['push',u]),replace:(u)=>window.__nav.push(['replace',u]),refresh:()=>window.__nav.push(['refresh']),back(){},forward(){},prefetch(){}});export const redirect=()=>{};export const notFound=()=>{};`,
+            'next/link': `import React from 'react';export default React.forwardRef(function L({href,children,prefetch,scroll,replace,...p},r){return React.createElement('a',{href:typeof href==='string'?href:'#',ref:r,...p},children)})`,
+            'next/dynamic': `import React from 'react';export default function d(f){const C=React.lazy(()=>f().then(m=>({default:m.default??m})));return (p)=>React.createElement(React.Suspense,{fallback:null},React.createElement(C,p))}`,
+            'next/image': `import React from 'react';export default (p)=>React.createElement('img',p)`,
+          } as Record<string, string>)[a.path],
+        }))
+        b.onResolve({ filter: /^@\// }, (a) => b.resolve('./' + a.path.slice(2), { resolveDir: ROOT, kind: a.kind }))
+      },
+    }],
+  })
+  return readFileSync(out, 'utf8')
+}
+
+/** o CSS REAL do app — sem ele nada pinta e a altura/contraste mediriam o nada */
+export async function compilarCssDoApp(): Promise<string> {
+  const req = createRequire(join(ROOT, 'package.json'))
+  const postcss = req('postcss') as typeof import('postcss').default
+  const tailwind = req('tailwindcss') as (c: { config: string }) => import('postcss').AcceptedPlugin
+  const de = join(ROOT, 'app/globals.css')
+  const r = await postcss([tailwind({ config: join(ROOT, 'tailwind.config.ts') })]).process(readFileSync(de, 'utf8'), { from: de })
+  return r.css
+}
+
+/** o HTML mínimo que carrega o CSS e o pacote (o `__nav` nasce antes da página) */
+export const htmlDaPagina = (js: string) =>
+  `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/app.css"><script>window.__nav=[]</script></head><body><div id="r"></div><script src="/${js}"></script></body></html>`
