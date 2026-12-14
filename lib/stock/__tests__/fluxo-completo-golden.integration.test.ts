@@ -5,6 +5,7 @@
 // SEM divergência (recebido == nota) e COM divergência (faltou → movimento pela RECEBIDA).
 // SEFAZ falha graciosa (sem cert). Golden trava: mexeu no cálculo do custo, quebra aqui.
 
+import { classificacaoDeTeste } from './_classificacao-de-teste'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'
@@ -72,7 +73,7 @@ describe('GOLDEN fluxo completo — NF-e real → conferência → movimentos ao
 
   it('SEM divergência: recebido == nota → 120 UN, valor 926,40 ao centavo, dup 926,40, sai da fila', async () => {
     const inp = await inputConferencia(0)
-    const r = await confirmarConferencia({ companyId, nfeId, userId: 'u', ...inp })
+    const r = await confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */,  companyId, nfeId, userId: 'u', ...inp })
     expect(r.divergente).toBe(false)
     expect(r.movimentos).toBe(1)
     expect(r.valorEntrada).toBe(926.4) // 120 × 7,72
@@ -92,7 +93,7 @@ describe('GOLDEN fluxo completo — NF-e real → conferência → movimentos ao
 
   it('COM divergência: faltaram 2 (recebido 118) → movimento pela RECEBIDA, 910,96 ao centavo, DIVERGENTE_ACEITA', async () => {
     const inp = await inputConferencia(2)
-    const r = await confirmarConferencia({ companyId, nfeId, userId: 'u', ...inp })
+    const r = await confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */,  companyId, nfeId, userId: 'u', ...inp })
     expect(r.divergente).toBe(true)
     expect(r.valorEntrada).toBe(910.96) // 118 × 7,72 = 910,96 (não 926,40 da nota)
 

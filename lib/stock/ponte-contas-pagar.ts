@@ -267,6 +267,10 @@ export async function enviarParaContasPagar(
 
       const nNF = nNFdaChave(s.chave)
       const ehEquip = notasDeEquipamento.has(s.nfeId)
+      // ⭐ R184 + R177 ⑥ — a categoria e o meio escolhidos NA NOTA (stock_nfe_classificacao)
+      const classif = ehEquip ? null : await db.stockNfeClassificacao.findUnique({
+        where: { companyId_nfeId: { companyId: input.companyId, nfeId: s.nfeId } }, select: { categoryId: true, meio: true },
+      })
       const conta = await createContaPendente({
         companyId: input.companyId,
         lifecycle: 'PAYABLE',
@@ -277,12 +281,14 @@ export async function enviarParaContasPagar(
         // ⭐ a categoria é a DECLARAÇÃO do dono no funil ("🏭 Equipamento"), repetida aqui —
         // nunca um palpite sobre o nome do produto.
         ...(ehEquip && categoriaEquipamento ? { categoryId: categoriaEquipamento } : {}),
+        ...(classif ? { categoryId: classif.categoryId, meioPlanejado: classif.meio ?? null } : {}),
         // rastro pro humano; o vínculo de máquina é o stock_payable_link
         notes: `Gerada pelo estoque na conferência da NF-e ${s.chave}.`
           + (ehEquip ? ' Nota de EQUIPAMENTO (imobilizado): não entra no DRE como despesa.' : ''),
         origin: ORIGEM_PONTE,
-        // ⭐ R177 — a exceção DITA: o destino das duplicatas de mercadoria no DRE é decisão do dono (pendente desde 11/12)
-        semCategoriaPorLei: 'ESTOQUE_NF',
+        // ⭐ R177 — a exceção DITA, agora SÓ pro LEGADO (nota recebida antes da porta R184 existir — sem
+        // classificação gravada). Nota nova sempre tem classificação: a confirmação recusa sem categoria.
+        ...(classif || (ehEquip && categoriaEquipamento) ? {} : { semCategoriaPorLei: 'ESTOQUE_NF' as const }),
       }, input.ctx)
 
       await db.stockPayableLink.create({

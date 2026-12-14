@@ -3,6 +3,7 @@
 // conferência gravada, contas a pagar sugerido, item novo cadastrado + mapeamento
 // aprendido, nota sai da fila, saldo bate, ISOLAMENTO. (SEFAZ falha graciosa: sem cert.)
 
+import { classificacaoDeTeste } from './_classificacao-de-teste'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { prisma } from '@/lib/db'
 import { confirmarConferencia } from '../confirmar-conferencia'
@@ -46,7 +47,7 @@ afterEach(async () => {
 
 describe('confirmarConferencia', () => {
   it('gera movimentos, conferência, contas a pagar, cadastra item novo, aprende e tira da fila', async () => {
-    const r = await confirmarConferencia({
+    const r = await confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */, 
       companyId, nfeId, userId: 'user-teste',
       fornecedor: { cnpj: FORN, nome: 'FORNECEDOR CONFIRMAR', uf: 'RS' },
       itens: [
@@ -91,7 +92,7 @@ describe('confirmarConferencia', () => {
   it('CONVERSÃO DE UNIDADE (Bortolazzo): 3 EB × R$45 com fator 12 → 36 UN a R$ 3,75/UN', async () => {
     // simula a nota real: FRUKI GUARANA 12UN, uCom=EB (caixa), controle em UN (garrafa)
     const it = (await prisma.stockNfeItem.findFirst({ where: { companyId, cProd: 'C2' } }))!
-    const r = await confirmarConferencia({
+    const r = await confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */, 
       companyId, nfeId, userId: 'u', fornecedor: { cnpj: FORN, nome: 'BORTOLAZZO' },
       itens: [{ nfeItemId: it.id, cProd: 'C2', xProd: 'FRUKI GUARANA 600ML 12UN', uCom: 'EB', qtdNota: 3, vUnCom: 45, qtdRecebida: 36, mapeado: { itemId: 'novo-fruki', nome: 'Fruki Guaraná 600ml', unidadeControle: 'UN', categoria: 'REVENDA', fatorConversao: 12, novo: true } }],
     })
@@ -110,7 +111,7 @@ describe('confirmarConferencia', () => {
   // A nota do setup tem temXmlCompleto=true → SEFAZ; virando false → DANFE_MANUAL.
   it('movimento nasce origem=SEFAZ quando a nota tem XML completo', async () => {
     const item1 = (await prisma.stockNfeItem.findFirst({ where: { companyId, cProd: 'C2' } }))!
-    await confirmarConferencia({ companyId, nfeId, userId: 'u', fornecedor: { cnpj: FORN, nome: 'X' }, itens: [{ nfeItemId: item1.id, cProd: 'C2', xProd: 'REFRI', uCom: 'UN', qtdNota: 24, vUnCom: 12, qtdRecebida: 24, mapeado: { itemId: itemExistenteId, nome: 'Refri', unidadeControle: 'UN', fatorConversao: 1, novo: false } }] })
+    await confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */,  companyId, nfeId, userId: 'u', fornecedor: { cnpj: FORN, nome: 'X' }, itens: [{ nfeItemId: item1.id, cProd: 'C2', xProd: 'REFRI', uCom: 'UN', qtdNota: 24, vUnCom: 12, qtdRecebida: 24, mapeado: { itemId: itemExistenteId, nome: 'Refri', unidadeControle: 'UN', fatorConversao: 1, novo: false } }] })
     const movs = await prisma.stockMovement.findMany({ where: { companyId, tipo: 'ENTRADA_NF' } })
     expect(movs.length).toBeGreaterThan(0)
     expect(movs.every((m) => m.origem === 'SEFAZ')).toBe(true)
@@ -120,7 +121,7 @@ describe('confirmarConferencia', () => {
     // nota SEM XML completo = os itens vieram do DANFE digitado (feature 23/08)
     await prisma.stockNfe.update({ where: { id: nfeId }, data: { temXmlCompleto: false } })
     const item1 = (await prisma.stockNfeItem.findFirst({ where: { companyId, cProd: 'C2' } }))!
-    await confirmarConferencia({ companyId, nfeId, userId: 'u', fornecedor: { cnpj: FORN, nome: 'X' }, itens: [{ nfeItemId: item1.id, cProd: 'C2', xProd: 'REFRI', uCom: 'UN', qtdNota: 24, vUnCom: 12, qtdRecebida: 24, mapeado: { itemId: itemExistenteId, nome: 'Refri', unidadeControle: 'UN', fatorConversao: 1, novo: false } }] })
+    await confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */,  companyId, nfeId, userId: 'u', fornecedor: { cnpj: FORN, nome: 'X' }, itens: [{ nfeItemId: item1.id, cProd: 'C2', xProd: 'REFRI', uCom: 'UN', qtdNota: 24, vUnCom: 12, qtdRecebida: 24, mapeado: { itemId: itemExistenteId, nome: 'Refri', unidadeControle: 'UN', fatorConversao: 1, novo: false } }] })
     const movs = await prisma.stockMovement.findMany({ where: { companyId, tipo: 'ENTRADA_NF' } })
     expect(movs.length).toBeGreaterThan(0)
     expect(movs.every((m) => m.origem === 'DANFE_MANUAL')).toBe(true)
@@ -128,7 +129,7 @@ describe('confirmarConferencia', () => {
 
   it('idempotente: confirmar 2× a mesma nota → erro (não duplica)', async () => {
     const item1 = (await prisma.stockNfeItem.findFirst({ where: { companyId, cProd: 'C2' } }))!
-    const payload = { companyId, nfeId, userId: 'u', fornecedor: { cnpj: FORN, nome: 'X' }, itens: [{ nfeItemId: item1.id, cProd: 'C2', xProd: 'REFRI', uCom: 'UN', qtdNota: 24, vUnCom: 12, qtdRecebida: 24, mapeado: { itemId: itemExistenteId, nome: 'Refri', unidadeControle: 'UN' as const, fatorConversao: 1, novo: false } }] }
+    const payload = { classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */,  companyId, nfeId, userId: 'u', fornecedor: { cnpj: FORN, nome: 'X' }, itens: [{ nfeItemId: item1.id, cProd: 'C2', xProd: 'REFRI', uCom: 'UN', qtdNota: 24, vUnCom: 12, qtdRecebida: 24, mapeado: { itemId: itemExistenteId, nome: 'Refri', unidadeControle: 'UN' as const, fatorConversao: 1, novo: false } }] }
     await confirmarConferencia(payload)
     const foto = async () => [await prisma.stockMovement.count({ where: { companyId } }), await prisma.stockReceiptConference.count({ where: { companyId } }),
       await prisma.stockPayableSuggestion.count({ where: { companyId } }), (await prisma.stockNfe.findUniqueOrThrow({ where: { id: nfeId } })).status]
@@ -140,9 +141,11 @@ describe('confirmarConferencia', () => {
   })
 
   it('ISOLAMENTO: confirmar não muda nenhum módulo fechado', async () => {
+    // R184: a categoria é escolhida ANTES (já existe no plano de contas) — a foto do isolamento vem depois
+    const cl = await classificacaoDeTeste(prisma, companyId)
     const antes = await snapshotClosedModules(prisma, companyId)
     const item1 = (await prisma.stockNfeItem.findFirst({ where: { companyId, cProd: 'C2' } }))!
-    await confirmarConferencia({ companyId, nfeId, userId: 'u', fornecedor: { cnpj: FORN, nome: 'X' }, itens: [{ nfeItemId: item1.id, cProd: 'C2', xProd: 'REFRI', uCom: 'UN', qtdNota: 24, vUnCom: 12, qtdRecebida: 24, mapeado: { itemId: itemExistenteId, nome: 'Refri', unidadeControle: 'UN', fatorConversao: 1, novo: false } }] })
+    await confirmarConferencia({ classificacao: cl /* R184: a categoria escolhida no Escolhedor */,  companyId, nfeId, userId: 'u', fornecedor: { cnpj: FORN, nome: 'X' }, itens: [{ nfeItemId: item1.id, cProd: 'C2', xProd: 'REFRI', uCom: 'UN', qtdNota: 24, vUnCom: 12, qtdRecebida: 24, mapeado: { itemId: itemExistenteId, nome: 'Refri', unidadeControle: 'UN', fatorConversao: 1, novo: false } }] })
     expect(isolationHeld(antes, await snapshotClosedModules(prisma, companyId))).toBe(true)
   })
 })

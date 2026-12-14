@@ -8,6 +8,7 @@
 // ⚠️ Este teste roda o CAMINHO REAL (o mesmo orquestrador que a rota chama), não uma
 // réplica da lógica — senão provaria o meu raciocínio, não o sistema.
 
+import { classificacaoDeTeste } from '../../__tests__/_classificacao-de-teste'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { prisma } from '@/lib/db'
 import { buildAuthContextForTest } from '@/lib/auth/rbac'
@@ -42,7 +43,7 @@ async function notaSemDuplicata() {
   return { nfeId: nfe.id, itemId: item.id }
 }
 
-const conferir = () => confirmarConferencia({
+const conferir = async () => confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */, 
   companyId, nfeId, userId,
   fornecedor: { cnpj: CNPJ_FORN, nome: 'MARIA LUIZA COELHO PIENEGONDA' },
   itens: [{

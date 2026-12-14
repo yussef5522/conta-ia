@@ -4242,6 +4242,31 @@ model StockNotaCorrigida {
   @@map("stock_nota_corrigida")
 }
 
+/// ⭐⭐⭐ R184 + R177 ⑥ — A CATEGORIA E O MEIO NASCEM NA NOTA (13/12/2026 · lei docs/recebimentos-referencia-v3.html)
+///
+/// O que a pessoa escolheu na porta do pagamento da nota — guardado COM a nota, porque as parcelas
+/// podem virar conta a pagar DEPOIS ("sem data, defino depois"). Fato datado com autor (padrão de
+/// `StockNfeCortesia`). A ponte lê daqui: a conta a pagar de nota nova nasce COM categoria — a
+/// exceção tipada ESTOQUE_NF só sobra pro legado (nota recebida antes desta porta existir).
+/// `meio` NULL = "sem meio" (não trava — igual ao contas a pagar, R159).
+model StockNfeClassificacao {
+  id             String   @id @default(cuid())
+  companyId      String
+  nfeId          String
+  categoryId     String
+  /// REGRA (do fornecedor) | HISTORIA (sugestão marcada) | ESCOLHA (a pessoa escolheu)
+  fonteCategoria String
+  meio           String?
+  /// REGRA | HISTORIA | ESCOLHA | null (sem meio)
+  fonteMeio      String?
+  definidaPorId  String?
+  definidaEm     DateTime @default(now())
+
+  @@unique([companyId, nfeId])
+  @@index([companyId])
+  @@map("stock_nfe_classificacao")
+}
+
 // ESTOQUE FASE 2 item 2.0 (21/08) — PRODUÇÃO (cadastros que a produção vai usar): setor,
 // colaborador e FICHA TÉCNICA versionada. SEM ordem de produção ainda (2.1). Isolado,
 // CREATE-only, companyId VALOR sem @relation.

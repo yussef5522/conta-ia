@@ -1,6 +1,7 @@
 // ESTOQUE — o JUIZ (E1/E2/E3/E15). Confirma uma conferência real → 0 issues pra a
 // empresa; quebra CADA invariante → o juiz pega. REGRA 1: falha antes, passa depois.
 
+import { classificacaoDeTeste } from './_classificacao-de-teste'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { prisma } from '@/lib/db'
 import { confirmarConferencia } from '../confirmar-conferencia'
@@ -20,7 +21,7 @@ beforeEach(async () => {
   nfeId = nfe.id
   const it = await prisma.stockNfeItem.create({ data: { companyId, nfeId, chave: nfe.chave, nItem: 1, cProd: 'A', xProd: 'CARNE', ncm: '0201', uCom: 'KG', qCom: 10, vUnCom: 40, vProd: 400 } })
   await prisma.stockNfeDup.create({ data: { companyId, nfeId, nDup: '001', dVenc: new Date('2026-09-10'), vDup: 400 } })
-  await confirmarConferencia({ companyId, nfeId, userId: 'u', fornecedor: { cnpj: FORN, nome: 'FORN JUIZ' }, itens: [{ nfeItemId: it.id, cProd: 'A', xProd: 'CARNE', uCom: 'KG', qtdNota: 10, vUnCom: 40, qtdRecebida: 10, mapeado: { itemId: 'novo-1', nome: 'Carne', unidadeControle: 'KG', categoria: 'MATERIA_PRIMA', fatorConversao: 1, novo: true } }] })
+  await confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */,  companyId, nfeId, userId: 'u', fornecedor: { cnpj: FORN, nome: 'FORN JUIZ' }, itens: [{ nfeItemId: it.id, cProd: 'A', xProd: 'CARNE', uCom: 'KG', qtdNota: 10, vUnCom: 40, qtdRecebida: 10, mapeado: { itemId: 'novo-1', nome: 'Carne', unidadeControle: 'KG', categoria: 'MATERIA_PRIMA', fatorConversao: 1, novo: true } }] })
 })
 afterEach(async () => {
   await prisma.$executeRawUnsafe(`DROP TRIGGER IF EXISTS trg_stock_movement_no_update;`).catch(() => {})

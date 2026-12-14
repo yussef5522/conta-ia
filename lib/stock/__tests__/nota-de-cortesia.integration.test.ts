@@ -18,6 +18,7 @@
  * cortesia a custo zero derrubaria o custo médio e as margens das fichas. O teste (b) mostra
  * a conta.
  */
+import { classificacaoDeTeste } from './_classificacao-de-teste'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { prisma } from '@/lib/db'
 import { confirmarConferencia } from '../confirmar-conferencia'
@@ -89,7 +90,7 @@ afterEach(async () => {
 
 describe('nota de cortesia/bonificação', () => {
   it('(a) o estoque ENTRA com qtd e custo da nota, e ZERO conta a pagar nasce', async () => {
-    const r = await confirmarConferencia({
+    const r = await confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */, 
       companyId, nfeId, userId: 'u1', fornecedor: { cnpj: FORN, nome: 'BORTOLAZZO' },
       itens: itensDoGesto(), cortesia: true, cortesiaMotivo: 'bonificação de volume',
     })
@@ -142,7 +143,7 @@ describe('nota de cortesia/bonificação', () => {
     expect(antes.saldo).toBe(10)
     expect(antes.custoMedio).toBe(30)
 
-    await confirmarConferencia({
+    await confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */, 
       companyId, nfeId, userId: 'u1', fornecedor: { cnpj: FORN, nome: 'BORTOLAZZO' },
       itens: itensDoGesto(), cortesia: true,
     })
@@ -161,7 +162,7 @@ describe('nota de cortesia/bonificação', () => {
    * (zero duplicata, sem parcelas) é recusada. É a tela que o dono viu.
    */
   it('(c) SEM a opção cortesia, a mesma nota segue BLOQUEADA (o defeito de hoje)', async () => {
-    await expect(confirmarConferencia({
+    await expect(confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */, 
       companyId, nfeId, userId: 'u1', fornecedor: { cnpj: FORN, nome: 'BORTOLAZZO' },
       itens: itensDoGesto(),
     })).rejects.toThrow(/não traz boleto no XML/)
@@ -182,7 +183,7 @@ describe('nota de cortesia/bonificação', () => {
       data: { companyId, nfeId, nDup: '001', dVenc: new Date('2026-11-15'), vDup: V_NF },
     })
 
-    await expect(confirmarConferencia({
+    await expect(confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */, 
       companyId, nfeId, userId: 'u1', fornecedor: { cnpj: FORN, nome: 'BORTOLAZZO' },
       itens: itensDoGesto(), cortesia: true,
     })).rejects.toThrow(/traz boleto no XML/)
@@ -201,7 +202,7 @@ describe('nota de cortesia/bonificação', () => {
       data: { companyId, nfeId, nDup: '001', dVenc: new Date('2026-11-15'), vDup: V_NF },
     })
 
-    await confirmarConferencia({
+    await confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */, 
       companyId, nfeId, userId: 'u1', fornecedor: { cnpj: FORN, nome: 'BORTOLAZZO' },
       itens: itensDoGesto(),
     })
@@ -224,7 +225,7 @@ describe('nota de cortesia/bonificação', () => {
    * substituição de uma existente.
    */
   it('(d2) "sem data, defino depois" segue gerando sugestão A DEFINIR', async () => {
-    await confirmarConferencia({
+    await confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */, 
       companyId, nfeId, userId: 'u1', fornecedor: { cnpj: FORN, nome: 'BORTOLAZZO' },
       itens: itensDoGesto(), pagamento: { semDataDefinirDepois: true },
     })
@@ -238,7 +239,7 @@ describe('nota de cortesia/bonificação', () => {
 
   /** ⛔ uma marca por nota — o `@@unique` é a trava, não a boa intenção do chamador */
   it('⛔ confirmar a mesma nota 2× é impossível (e a marca não duplica)', async () => {
-    const payload = {
+    const payload = { classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */, 
       companyId, nfeId, userId: 'u1', fornecedor: { cnpj: FORN, nome: 'BORTOLAZZO' },
       itens: itensDoGesto(), cortesia: true,
     }

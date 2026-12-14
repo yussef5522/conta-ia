@@ -14,6 +14,7 @@
 // ```
 // Converter tudo ×2 daria **118,4** — **51,2 kg de queijo inventados**.
 
+import { classificacaoDeTeste } from './_classificacao-de-teste'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { prisma } from '@/lib/db'
 import { confirmarConferencia } from '../confirmar-conferencia'
@@ -67,7 +68,7 @@ afterEach(async () => {
   await prisma.company.deleteMany({ where: { id: companyId } })
 })
 
-const conferirTrocandoPraKg = () => confirmarConferencia({
+const conferirTrocandoPraKg = async () => confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */, 
   companyId, nfeId, userId: 'u', fornecedor: { cnpj: FORN, nome: 'LATICINIOS SANTO CRISTO' },
   itens: [{
     nfeItemId: (undefined as unknown as string), cProd: '70', xProd: 'QUEIJO MUSSARELA FATIADO 2KG',
@@ -87,7 +88,7 @@ const conferirTrocandoPraKg = () => confirmarConferencia({
 describe('⛔⛔ corrigir a unidade na CONFERÊNCIA vira o ITEM, não só a entrada', () => {
   it('⭐⭐ o item passa a falar KG — a tela e o estoque dizem a mesma coisa', async () => {
     const ni = await prisma.stockNfeItem.findFirst({ where: { companyId, nfeId }, select: { id: true } })
-    await confirmarConferencia({
+    await confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */, 
       companyId, nfeId, userId: 'u', fornecedor: { cnpj: FORN, nome: 'LATICINIOS SANTO CRISTO' },
       itens: [{ nfeItemId: ni!.id, cProd: '70', xProd: 'QUEIJO MUSSARELA FATIADO 2KG', uCom: 'UN', qtdNota: 16, vUnCom: 68.90, qtdRecebida: 32, unidadeEntrada: 'KG',
         mapeado: { itemId: queijoId, nome: 'QUEIJO MUSSARELA FATIADO 2KG', unidadeControle: 'UN', fatorConversao: 2, novo: false }, embalagemRespondida: true /* R179 ①: a pessoa respondeu a pergunta da embalagem */ }],
@@ -99,7 +100,7 @@ describe('⛔⛔ corrigir a unidade na CONFERÊNCIA vira o ITEM, não só a entr
 
   it('⭐⭐⭐ o saldo vira 67,2 KG — e NÃO 118,4 (o reunitizar global inventaria 51,2 kg)', async () => {
     const ni = await prisma.stockNfeItem.findFirst({ where: { companyId, nfeId }, select: { id: true } })
-    await confirmarConferencia({
+    await confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */, 
       companyId, nfeId, userId: 'u', fornecedor: { cnpj: FORN, nome: 'L' },
       itens: [{ nfeItemId: ni!.id, cProd: '70', xProd: 'Q', uCom: 'UN', qtdNota: 16, vUnCom: 68.90, qtdRecebida: 32, unidadeEntrada: 'KG',
         mapeado: { itemId: queijoId, nome: 'Q', unidadeControle: 'UN', fatorConversao: 2, novo: false }, embalagemRespondida: true /* R179 ①: a pessoa respondeu a pergunta da embalagem */ }],
@@ -115,7 +116,7 @@ describe('⛔⛔ corrigir a unidade na CONFERÊNCIA vira o ITEM, não só a entr
   it('⛔⛔ o VALOR do estoque é invariante ao centavo — a régua mudou, o dinheiro não', async () => {
     const antes = await saldoItem(prisma, companyId, queijoId)
     const ni = await prisma.stockNfeItem.findFirst({ where: { companyId, nfeId }, select: { id: true } })
-    await confirmarConferencia({
+    await confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */, 
       companyId, nfeId, userId: 'u', fornecedor: { cnpj: FORN, nome: 'L' },
       itens: [{ nfeItemId: ni!.id, cProd: '70', xProd: 'Q', uCom: 'UN', qtdNota: 16, vUnCom: 68.90, qtdRecebida: 32, unidadeEntrada: 'KG',
         mapeado: { itemId: queijoId, nome: 'Q', unidadeControle: 'UN', fatorConversao: 2, novo: false }, embalagemRespondida: true /* R179 ①: a pessoa respondeu a pergunta da embalagem */ }],
@@ -128,7 +129,7 @@ describe('⛔⛔ corrigir a unidade na CONFERÊNCIA vira o ITEM, não só a entr
 
   it('⭐ o fator do fornecedor A GRANEL não se mexe — ele já manda em KG', async () => {
     const ni = await prisma.stockNfeItem.findFirst({ where: { companyId, nfeId }, select: { id: true } })
-    await confirmarConferencia({
+    await confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */, 
       companyId, nfeId, userId: 'u', fornecedor: { cnpj: FORN, nome: 'L' },
       itens: [{ nfeItemId: ni!.id, cProd: '70', xProd: 'Q', uCom: 'UN', qtdNota: 16, vUnCom: 68.90, qtdRecebida: 32, unidadeEntrada: 'KG',
         mapeado: { itemId: queijoId, nome: 'Q', unidadeControle: 'UN', fatorConversao: 2, novo: false }, embalagemRespondida: true /* R179 ①: a pessoa respondeu a pergunta da embalagem */ }],
@@ -149,7 +150,7 @@ describe('⛔⛔ corrigir a unidade na CONFERÊNCIA vira o ITEM, não só a entr
 
     const ni = await prisma.stockNfeItem.findFirst({ where: { companyId, nfeId }, select: { id: true } })
     const antesMov = await prisma.stockMovement.count({ where: { companyId, itemId: queijoId } })
-    await expect(confirmarConferencia({
+    await expect(confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */, 
       companyId, nfeId, userId: 'u', fornecedor: { cnpj: FORN, nome: 'L' },
       itens: [{ nfeItemId: ni!.id, cProd: '70', xProd: 'Q', uCom: 'UN', qtdNota: 16, vUnCom: 68.90, qtdRecebida: 32, unidadeEntrada: 'KG',
         mapeado: { itemId: queijoId, nome: 'Q', unidadeControle: 'UN', fatorConversao: 2, novo: false }, embalagemRespondida: true /* R179 ①: a pessoa respondeu a pergunta da embalagem */ }],
@@ -181,7 +182,7 @@ describe('⛔ R179 ① — a troca de fator é embalagem NOVA: sem a resposta da
       (await prisma.stockNfe.findUniqueOrThrow({ where: { id: nfeId } })).status,
     ]
     const antes = await foto()
-    await expect(confirmarConferencia({
+    await expect(confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */, 
       companyId, nfeId, userId: 'u', fornecedor: { cnpj: FORN, nome: 'LATICINIOS SANTO CRISTO' },
       itens: [{
         nfeItemId: (undefined as unknown as string), cProd: '70', xProd: 'QUEIJO MUSSARELA FATIADO 2KG',

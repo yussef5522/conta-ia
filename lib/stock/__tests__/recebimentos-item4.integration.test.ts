@@ -1,6 +1,7 @@
 // ESTOQUE FASE 1 item 4 — recebimentos: "deixar pra depois" (adiada silencia), lista
 // "Recebidas", RECIBO derivado, busca por chave idempotente. Executa os caminhos reais.
 
+import { classificacaoDeTeste } from './_classificacao-de-teste'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { prisma } from '@/lib/db'
 import { listRecebimentos } from '../sefaz/recebimentos'
@@ -69,7 +70,7 @@ describe('recebimentos item 4', () => {
     const it = await prisma.stockNfeItem.create({ data: { companyId, nfeId: nfe.id, chave: CHAVE_CONF, nItem: 1, cProd: 'X1', xProd: 'REFRI 2L', uCom: 'UN', qCom: 24, vUnCom: 12, vProd: 288 } })
     await prisma.stockNfeDup.create({ data: { companyId, nfeId: nfe.id, nDup: '001', dVenc: new Date('2026-09-10'), vDup: 288 } })
 
-    const r = await confirmarConferencia({
+    const r = await confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */, 
       companyId, nfeId: nfe.id, userId: 'u', fornecedor: { cnpj: '10101010000101', nome: 'FORNECEDOR B' },
       itens: [{ nfeItemId: it.id, cProd: 'X1', xProd: 'REFRI 2L', uCom: 'UN', qtdNota: 24, vUnCom: 12, qtdRecebida: 24, mapeado: { itemId: 'n', nome: 'Refri 2L', unidadeControle: 'UN', categoria: 'REVENDA', fatorConversao: 1, novo: true } }],
     })

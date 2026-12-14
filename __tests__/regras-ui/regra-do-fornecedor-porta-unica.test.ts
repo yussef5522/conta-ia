@@ -86,6 +86,8 @@ describe('⛔⛔ R159 — o MEIO pela mesma porta (lei docs/cap-referencia-v1-7.
       'app/api/contas-a-pagar/route.ts': 'R161: o corpo do POST vai pela porta rápida → create',
       'lib/contas-pagar/porta-form.ts': 'R161: monta o corpo do POST da avulsa (vai pela porta do create)',
       'app/(dashboard)/empresas/[id]/contas-pagar/import/import-excel-client.tsx': 'nada (o tipo vem como meio)',
+      'lib/stock/conference.ts': 'R184 (13/12): leitura (o meio da regra do fornecedor vira SUGESTÃO na porta do pagamento; nada grava)',
+      'lib/stock/ponte-contas-pagar.ts': 'R184 (13/12): repassa o meio DECLARADO na nota (stock_nfe_classificacao) ao `createContaPendente` (nascimento pela porta do create)',
     }
     const citam = [...varrer('lib'), ...varrer('app'), ...varrer('components')].filter((p) => /meioPlanejado/.test(ler(p)))
     const fora = citam.filter((p) => !ESCREVEM.has(p) && !(p in LEEM))

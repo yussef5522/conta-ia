@@ -7,6 +7,7 @@
 // São **12 latas de 400 g**, não 12 quilos. E a própria nota se contradiz: `uCom = KG`,
 // `uTrib = UN` — é daí que sai a sugestão, medida, não chutada.
 
+import { classificacaoDeTeste } from './_classificacao-de-teste'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { prisma } from '@/lib/db'
 import { confirmarConferencia } from '../confirmar-conferencia'
@@ -58,8 +59,8 @@ afterEach(async () => {
   await prisma.company.deleteMany({ where: { id: companyId } })
 })
 
-const confirmar = (unidadeEntrada: string | null) =>
-  confirmarConferencia({
+const confirmar = async (unidadeEntrada: string | null) =>
+  confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */, 
     companyId, nfeId, userId,
     fornecedor: { cnpj: CNPJ_FORN, nome: 'ALAN SALBEGO DA SILVA' },
     itens: [{
@@ -111,7 +112,7 @@ describe('⭐⭐ conferir 12 KG da nota como 12 UN', () => {
 
   it('⛔ sem correção, nada é gravado — correção que não corrige não existe', async () => {
     // item em KG, entrada em KG: caminho normal
-    await confirmarConferencia({
+    await confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */, 
       companyId, nfeId, userId, fornecedor: { cnpj: CNPJ_FORN, nome: 'ALAN' },
       itens: [{
         nfeItemId: itemNfeId, cProd: '12457', xProd: 'LEITE', uCom: 'KG', uTrib: 'UN',
@@ -158,7 +159,7 @@ describe('⭐⭐ a próxima nota do mesmo fornecedor APRENDE — e sugere, não 
 describe('⛔⛔ o GUARD do fator continua valendo (item 4 do dono)', () => {
   it('⛔⛔ KG → UN com fator 1 é RECUSADO quando o item é de outra unidade', async () => {
     // entrada em KG (a da nota) contra item controlado em UN, sem fator: bloqueia
-    await expect(confirmarConferencia({
+    await expect(confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */, 
       companyId, nfeId, userId, fornecedor: { cnpj: CNPJ_FORN, nome: 'ALAN' },
       itens: [{
         nfeItemId: itemNfeId, cProd: '12457', xProd: 'LEITE', uCom: 'KG', uTrib: 'UN',

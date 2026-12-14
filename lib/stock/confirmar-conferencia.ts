@@ -10,6 +10,7 @@
 
 import { exigirNotaNaFila, StatusDaNotaError } from './recebimentos/guarda-status'
 import { perguntasDeEmbalagemPendentes, PerguntaDeEmbalagemError, registrarConferenciaNoCatalogo } from './recebimentos/catalogo-db'
+import { CategoriaObrigatoriaError } from '@/lib/contas-pagar/categoria-na-origem'
 import { reguaDoNome } from '@/lib/nomes/regua-do-nome'
 import { itemComMesmoNome, registrarApelido } from './itens/porta-do-nome'
 import type { PrismaClient } from '@prisma/client'
@@ -75,10 +76,21 @@ export interface ConfirmItemInput {
    */
   embalagemRespondida?: boolean
 }
+/** ⭐ R184 + R177 ⑥ — a categoria e o meio da conta a pagar que a nota vai gerar (escolhidos na porta do pagamento) */
+export interface ClassificacaoDaNota {
+  categoryId: string
+  /** de onde veio o que valeu: REGRA do fornecedor · HISTORIA (sugestão marcada, clicada) · ESCOLHA */
+  fonteCategoria: 'REGRA' | 'HISTORIA' | 'ESCOLHA'
+  /** null/ausente = "sem meio" (não trava — R159) */
+  meio?: 'boleto' | 'pix' | 'dinheiro' | 'cartao' | null
+  fonteMeio?: 'REGRA' | 'HISTORIA' | 'ESCOLHA' | null
+}
 export interface ConfirmInput {
   companyId: string
   nfeId: string
   userId: string
+  /** ⭐ R184 — obrigatória quando a nota gera conta a pagar (não é cortesia e tem linha de estoque) */
+  classificacao?: ClassificacaoDaNota | null
   fornecedor: { cnpj: string; nome: string; uf?: string | null }
   itens: ConfirmItemInput[]
   /**
@@ -261,6 +273,19 @@ export async function confirmarConferencia(input: ConfirmInput): Promise<Confirm
     })),
   })
   if (pendentes.length) throw new PerguntaDeEmbalagemError(pendentes)
+  /**
+   * ⛔⛔ R177 ⑥ + R184 — A CONTA A PAGAR DA NOTA NASCE COM CATEGORIA. Nota que vai gerar cobrança (não é
+   * cortesia, tem mercadoria) sem categoria escolhida → recusa COM NOME, e nada é gravado. Sem a exceção
+   * ESTOQUE_NF pra nota nova: ela só sobra pro legado (nota recebida antes desta porta), na ponte.
+   */
+  const geraConta = !input.cortesia && paraEstoque.length > 0
+  if (geraConta) {
+    const cat = input.classificacao?.categoryId
+      ? await prisma.category.findFirst({ where: { id: input.classificacao.categoryId, companyId }, select: { id: true } })
+      : null
+    if (!cat) throw new CategoriaObrigatoriaError(`a conta desta nota (${input.fornecedor.nome})`)
+    if (input.classificacao!.meio && !['boleto', 'pix', 'dinheiro', 'cartao'].includes(input.classificacao!.meio)) throw new Error('Meio de pagamento inválido.')
+  }
   // ⭐ R179 ⑥ — o nItem da linha vai pro movimento (rastreio nota ↔ movimento fechado)
   const nItemDe = new Map((await prisma.stockNfeItem.findMany({ where: { companyId, nfeId }, select: { id: true, nItem: true } })).map((x) => [x.id, x.nItem]))
 
@@ -357,6 +382,16 @@ export async function confirmarConferencia(input: ConfirmInput): Promise<Confirm
           companyId, supplierCnpj: cnpj, cProd: it.cProd || null, xProd: it.xProd || null,
         })
       }
+    }
+
+    // ⭐ R184 — a decisão de categoria/meio fica COM a nota (as parcelas podem virar conta depois)
+    if (geraConta && input.classificacao) {
+      const c = input.classificacao
+      await tx.stockNfeClassificacao.upsert({
+        where: { companyId_nfeId: { companyId, nfeId } },
+        create: { companyId, nfeId, categoryId: c.categoryId, fonteCategoria: c.fonteCategoria, meio: c.meio ?? null, fonteMeio: c.meio ? c.fonteMeio ?? 'ESCOLHA' : null, definidaPorId: userId ?? null },
+        update: { categoryId: c.categoryId, fonteCategoria: c.fonteCategoria, meio: c.meio ?? null, fonteMeio: c.meio ? c.fonteMeio ?? 'ESCOLHA' : null, definidaPorId: userId ?? null, definidaEm: new Date() },
+      })
     }
 
     // (b) conferência

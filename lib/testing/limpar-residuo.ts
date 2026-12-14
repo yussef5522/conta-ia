@@ -38,7 +38,7 @@ const TABELAS_POR_COMPANY = [
   // teste de agosto, com a duplicata do 26/08) impedia a TRAVA da chave natural de nascer no banco de teste
   'vendaDiaria', 'taxasDoContrato',
   // ⭐ R178/R179 (13/12) — o arquivo da nota, o evento SEFAZ agendado e o catálogo de embalagens
-  'stockNfeArquivamento', 'stockSefazEvent', 'stockNfeRecusa', 'stockEmbalagem', 'stockNotaCorrigida',
+  'stockNfeArquivamento', 'stockSefazEvent', 'stockNfeRecusa', 'stockEmbalagem', 'stockNotaCorrigida', 'stockNfeClassificacao',
 ] as const
 
 /** fotografia das empresas ANTES da rodada — o que existir além disso é resíduo dela */

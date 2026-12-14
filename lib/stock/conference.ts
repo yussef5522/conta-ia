@@ -2,6 +2,8 @@
 // pra a tela ser UMA só). Read-only: mostra itens, mapeamento existente e sugestões.
 // Enquanto o CONFIRMAR não liga, NÃO grava. Só LÊ.
 
+import { categoriaPelaRegra, sugestoesPorHistoria, sugestoesDeMeioPorHistoria } from '@/lib/contas-pagar/regra-do-fornecedor'
+import { meioPelaRegra } from '@/lib/contas-pagar/meio'
 import { catalogoDoCodigo, historicoDeCusto } from './recebimentos/catalogo-db'
 import { provaDaNota, type Embalagem } from './recebimentos/embalagem'
 import { avaliarUnidadeDeEntrada, normalizarUnidade } from './unidade-de-entrada'
@@ -76,6 +78,17 @@ export interface ConfView {
   duplicatasXml: { nDup: string | null; valor: number; dVenc: string | null }[]
   /** o fornecedor da nota já existe no FINANCEIRO? (≠ `fornecedor.jaCadastrado`, que é o estoque) */
   fornecedorNoFinanceiro: boolean
+  /**
+   * ⭐ R184 + R177 ⑥ — o que a porta do pagamento SUGERE (nunca vale sem 1 clique — a tela marca, a pessoa
+   * escolhe): REGRA do fornecedor primeiro, senão a HISTÓRIA dele. Fornecedor novo = tudo null (campo neutro).
+   */
+  pagamentoSugerido?: {
+    supplierId: string | null
+    categoria: { categoryId: string; nome: string; fonte: 'REGRA' | 'HISTORIA'; regraId: string | null } | null
+    meio: { meio: string; fonte: 'REGRA' | 'HISTORIA' } | null
+    /** a classificação JÁ gravada pra esta nota (re-abrir não perde a escolha) */
+    jaEscolhida: { categoryId: string; meio: string | null } | null
+  }
 }
 
 const r2 = (n: number) => Math.round((n + 1e-9) * 100) / 100
@@ -232,5 +245,31 @@ export async function buildConferenceView(companyId: string, nfeId: string, db: 
       nDup: x.numero, valor: x.valor, dVenc: x.dVenc ? x.dVenc.toISOString() : null,
     })),
     fornecedorNoFinanceiro: fornFin,
+    pagamentoSugerido: await sugestaoDoPagamento(db, companyId, nfeId, cnpj),
   }
+}
+
+/** ⭐ R184 — regra do fornecedor → história; nunca preenche "valendo": só a sugestão marcada. */
+async function sugestaoDoPagamento(db: Db, companyId: string, nfeId: string, cnpj: string): Promise<NonNullable<ConfView['pagamentoSugerido']>> {
+  const so = (x: string | null | undefined) => (x ?? '').replace(/\D/g, '')
+  const fornecedores = so(cnpj) ? await db.supplier.findMany({ where: { companyId }, select: { id: true, cnpj: true } }) : []
+  const supplierId = fornecedores.find((f) => so(f.cnpj) === so(cnpj))?.id ?? null
+  const ja = await db.stockNfeClassificacao.findUnique({ where: { companyId_nfeId: { companyId, nfeId } }, select: { categoryId: true, meio: true } })
+  let categoria: NonNullable<ConfView['pagamentoSugerido']>['categoria'] = null
+  let meio: NonNullable<ConfView['pagamentoSugerido']>['meio'] = null
+  if (supplierId) {
+    const pelaRegra = await categoriaPelaRegra(db, supplierId, null)
+    const catId = pelaRegra.categoryId ?? (await sugestoesPorHistoria(db, companyId, [supplierId])).get(supplierId)?.categoryId ?? null
+    if (catId) {
+      const c = await db.category.findFirst({ where: { id: catId, companyId }, select: { name: true } })
+      if (c) categoria = { categoryId: catId, nome: c.name, fonte: pelaRegra.categoryId ? 'REGRA' : 'HISTORIA', regraId: pelaRegra.categoriaRegraId }
+    }
+    const m = await meioPelaRegra(db, supplierId, null)
+    if (m.meioPlanejado) meio = { meio: m.meioPlanejado, fonte: 'REGRA' }
+    else {
+      const h = (await sugestoesDeMeioPorHistoria(db, companyId, [supplierId])).get(supplierId)
+      if (h) meio = { meio: h.meio, fonte: 'HISTORIA' }
+    }
+  }
+  return { supplierId, categoria, meio, jaEscolhida: ja ? { categoryId: ja.categoryId, meio: ja.meio } : null }
 }

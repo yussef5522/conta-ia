@@ -2,6 +2,7 @@
 // Fixture real: molho OESA 103180 — a entrada de 28/08 foi conferida com 12,12 e o mapa foi sobrescrito
 // pra 1,01 SEM AVISO. O R179 ① mata isso: as duas embalagens convivem, nenhuma apaga a outra, e a
 // próxima nota PERGUNTA antes de valer.
+import { classificacaoDeTeste } from '../../__tests__/_classificacao-de-teste'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { prisma } from '@/lib/db'
 import { confirmarConferencia } from '../../confirmar-conferencia'
@@ -21,7 +22,7 @@ async function notaNaFila(qCom: number, vUnCom: number) {
   return { nfeId: n.id, nfeItemId: ni.id, chave: ch }
 }
 
-const confirmar = (n: { nfeId: string; nfeItemId: string }, qCom: number, vUnCom: number, fator: number, respondida?: boolean) => confirmarConferencia({
+const confirmar = async (n: { nfeId: string; nfeItemId: string }, qCom: number, vUnCom: number, fator: number, respondida?: boolean) => confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */, 
   companyId, nfeId: n.nfeId, userId: 'u', fornecedor: { cnpj: OESA, nome: 'OESA' },
   itens: [{ nfeItemId: n.nfeItemId, cProd: '103180', xProd: 'MOLHO TOMATE PIZZA 1,01KG', uCom: 'UN', qtdNota: qCom, vUnCom, qtdRecebida: qCom * fator,
     mapeado: { itemId, nome: 'Molho de tomate', unidadeControle: 'KG', fatorConversao: fator, novo: false }, ...(respondida ? { embalagemRespondida: true } : {}) }],

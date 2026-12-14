@@ -8,6 +8,7 @@
 // ⚠️ E O CAMPO É OPCIONAL, de propósito: nota de pix combinado segue direto pro A DEFINIR.
 // **A apurar > número inventado** — obrigar data aqui só produziria data falsa.
 
+import { classificacaoDeTeste } from '../../__tests__/_classificacao-de-teste'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { prisma } from '@/lib/db'
 import { confirmarConferencia } from '../../confirmar-conferencia'
@@ -37,8 +38,8 @@ async function notaSemDuplicata() {
   return { nfeId: nfe.id, itemId: item.id }
 }
 
-const confirmar = (pagamento?: { parcelas?: { dVenc: Date; valor: number }[]; semDataDefinirDepois?: boolean }) =>
-  confirmarConferencia({
+const confirmar = async (pagamento?: { parcelas?: { dVenc: Date; valor: number }[]; semDataDefinirDepois?: boolean }) =>
+  confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */, 
     companyId, nfeId, userId,
     fornecedor: { cnpj: '11222333000144', nome: 'CEREALISTA GIRUA LTDA' },
     itens: [{

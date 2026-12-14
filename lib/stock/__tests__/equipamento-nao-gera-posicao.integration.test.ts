@@ -16,6 +16,7 @@
  * nunca grep na fonte. Grep não distingue *"refatorei"* de *"quebrei"*.
  */
 
+import { classificacaoDeTeste } from './_classificacao-de-teste'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { prisma } from '@/lib/db'
 import { confirmarConferencia } from '../confirmar-conferencia'
@@ -75,7 +76,7 @@ afterEach(async () => {
 })
 
 /** a mesma nota, com a boleadora indo pelo FUNIL de equipamento */
-const comoEquipamento = () => confirmarConferencia({
+const comoEquipamento = async () => confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */, 
   companyId, nfeId, userId: 'dono-1',
   fornecedor: { cnpj: FORN, nome: 'MAQUINAS BOL LTDA', uf: 'RS' },
   itens: [
@@ -88,7 +89,7 @@ const comoEquipamento = () => confirmarConferencia({
 })
 
 /** ⛔ a MESMA nota pelo caminho ANTIGO — o vermelho do defeito */
-const comoEstoque = () => confirmarConferencia({
+const comoEstoque = async () => confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */, 
   companyId, nfeId, userId: 'dono-1',
   fornecedor: { cnpj: FORN, nome: 'MAQUINAS BOL LTDA', uf: 'RS' },
   itens: [
@@ -207,7 +208,7 @@ describe('⛔ O VERMELHO DO DEFEITO — a MESMA nota pelo caminho antigo', () =>
 
 describe('⚠️ nota MISTA — cada linha segue o SEU destino', () => {
   it('⭐ a boleadora vira equipamento e a caixa vira estoque, na MESMA nota', async () => {
-    const r = await confirmarConferencia({
+    const r = await confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */, 
       companyId, nfeId, userId: 'dono-1',
       fornecedor: { cnpj: FORN, nome: 'MAQUINAS BOL LTDA', uf: 'RS' },
       itens: [
@@ -240,7 +241,7 @@ describe('⛔ a recusa que ENSINA — linha de estoque sem item não some em sil
   it('RECUSA nomeando o produto e a saída, sem gravar nada', async () => {
     // ⚠️ a tela já barra; a rota pode ser chamada por outro caminho, e aí esta recusa é a
     // única proteção que sobra contra a nota entrar com um item a MENOS, calada.
-    await expect(confirmarConferencia({
+    await expect(confirmarConferencia({ classificacao: await classificacaoDeTeste(prisma, companyId) /* R184: a categoria escolhida no Escolhedor */, 
       companyId, nfeId, userId: 'dono-1',
       fornecedor: { cnpj: FORN, nome: 'MAQUINAS BOL LTDA', uf: 'RS' },
       itens: [{
@@ -256,6 +257,8 @@ describe('⛔ a recusa que ENSINA — linha de estoque sem item não some em sil
 
 describe('⚠️ ISOLAMENTO — equipamento não atravessa a fronteira', () => {
   it('registrar equipamento não escreve em NENHUM módulo fechado', async () => {
+    // R184: a categoria é escolhida ANTES (já existe no plano de contas) — a foto do isolamento vem depois
+    const cl = await classificacaoDeTeste(prisma, companyId)
     const antes = await snapshotClosedModules(prisma, companyId)
     await comoEquipamento()
     const depois = await snapshotClosedModules(prisma, companyId)

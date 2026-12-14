@@ -6,6 +6,8 @@ import { z } from 'zod'
 import { prisma } from '@/lib/db'
 import { respostaDoStatus } from '@/lib/stock/recebimentos/guarda-status'
 import { PerguntaDeEmbalagemError } from '@/lib/stock/recebimentos/catalogo-db'
+import { CategoriaObrigatoriaError } from '@/lib/contas-pagar/categoria-na-origem'
+import { lembrarRegra } from '@/lib/contas-pagar/regra-do-fornecedor'
 import { guardStock } from '@/lib/stock/require-stock'
 import { confirmarConferencia } from '@/lib/stock/confirmar-conferencia'
 import { getAuthContext } from '@/lib/auth/rbac'
@@ -91,6 +93,15 @@ const bodySchema = z.object({
   boletosSelecionados: z.array(z.string()).optional(),
   /** aceite pra cadastrar o fornecedor no financeiro com o dado do XML */
   cadastrarFornecedor: z.boolean().optional(),
+  /** ⭐ R184 + R177 ⑥ — a categoria (e o meio) da conta a pagar desta nota, escolhidos no Escolhedor */
+  classificacao: z.object({
+    categoryId: z.string().min(1),
+    fonteCategoria: z.enum(['REGRA', 'HISTORIA', 'ESCOLHA']),
+    meio: z.enum(['boleto', 'pix', 'dinheiro', 'cartao']).nullable().optional(),
+    fonteMeio: z.enum(['REGRA', 'HISTORIA', 'ESCOLHA']).nullable().optional(),
+  }).nullable().optional(),
+  /** ⭐ R157 ③ — "lembrar pra este fornecedor": grava a REGRA (categoria + meio) depois que a conta nasce */
+  lembrarRegra: z.boolean().optional(),
 })
 
 export async function POST(request: NextRequest, { params }: Params) {
@@ -107,6 +118,7 @@ export async function POST(request: NextRequest, { params }: Params) {
       confirmouResiduo: parsed.data.confirmouResiduo,
       cortesia: parsed.data.cortesia,
       cortesiaMotivo: parsed.data.cortesiaMotivo,
+      classificacao: parsed.data.classificacao ?? null,
       pagamento: parsed.data.pagamento
         ? { parcelas: parsed.data.pagamento.parcelas.map((p) => ({ dVenc: new Date(`${p.dVenc}T00:00:00.000Z`), valor: p.valor })) }
         : undefined })
@@ -147,12 +159,21 @@ export async function POST(request: NextRequest, { params }: Params) {
         }
       }
     }
-    return NextResponse.json({ ok: true, resultado: r, ponte, ponteErro })
+    // ⭐ R157 ③ — "lembrar pra este fornecedor": a regra nasce do GESTO, pela porta única, com desfazer
+    let regra: { regraId: string; trocou: string | null } | null = null
+    if (parsed.data.lembrarRegra && parsed.data.classificacao && ctx.hasPermission('stock.manage')) {
+      const link = await prisma.stockPayableLink.findFirst({ where: { companyId, origem: 'NFE', refId: nfeId, supplierId: { not: null } }, select: { supplierId: true } })
+      if (link?.supplierId) {
+        regra = await lembrarRegra(prisma, ctx, { companyId, supplierId: link.supplierId, categoryId: parsed.data.classificacao.categoryId, meio: parsed.data.classificacao.meio ?? null })
+      }
+    }
+    return NextResponse.json({ ok: true, resultado: r, ponte, ponteErro, regra })
   } catch (e) {
     // ⭐ R178 ④ — nota fora da fila = 409 (nada mudou); o resto segue 422 como sempre
     const st = respostaDoStatus(e)
     if (st) return NextResponse.json(st.body, { status: st.status })
     // ⭐ R179 ① — a pergunta da embalagem: a tela recebe AS LINHAS pra perguntar no lugar certo
+    if (e instanceof CategoriaObrigatoriaError) return NextResponse.json({ erro: e.message, codigo: e.code, campo: e.campo }, { status: 422 })
     if (e instanceof PerguntaDeEmbalagemError) return NextResponse.json({ erro: e.message, codigo: e.codigo, linhas: e.linhas }, { status: 422 })
     return NextResponse.json({ erro: (e as Error).message }, { status: 422 })
   }
