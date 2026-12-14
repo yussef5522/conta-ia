@@ -3581,6 +3581,8 @@ model StockNfeItem {
   vProd     Float?
   uTrib     String?
   qTrib     Float?
+  /// ⭐ R179 ⑦ (13/12) — o valor unitário TRIBUTÁVEL (mais um farejador de fator). Só notas novas.
+  vUnTrib   Float?
   criadoEm  DateTime @default(now())
 
   @@index([companyId, nfeId])
@@ -4176,6 +4178,68 @@ model StockNfeArquivamento {
   @@index([companyId])
   @@index([companyId, nfeId])
   @@map("stock_nfe_arquivamento")
+}
+
+/// ⭐⭐⭐ R179 ① — O CATÁLOGO DE EMBALAGENS (13/12/2026 · lei docs/recebimentos-referencia-v3.html)
+///
+/// Por (fornecedor, código) cada embalagem vista — (unidade da nota, fator) — é UMA linha, com a
+/// data da última conferência. Embalagem nova ADICIONA (nunca sobrescreve a outra); o fator
+/// divergente PERGUNTA antes de valer. O legado entra A_CONFIRMAR quando a história o desmente.
+/// `chave` = "UNIDADE|fator(4 casas)" — a identidade da embalagem (o @@unique é o "nunca duas").
+model StockEmbalagem {
+  id                  String    @id @default(cuid())
+  companyId           String
+  supplierCnpj        String
+  cProd               String
+  itemId              String
+  chave               String
+  unidadeNota         String
+  fator               Float
+  /// CONFIRMADA | A_CONFIRMAR
+  estado              String
+  /// CONFERENCIA | LEGADO
+  origem              String
+  ultimaConferenciaEm DateTime?
+  conferidaPorId      String?
+  criadaEm            DateTime  @default(now())
+  atualizadaEm        DateTime  @updatedAt
+
+  @@unique([companyId, supplierCnpj, cProd, chave])
+  @@index([companyId, itemId])
+  @@map("stock_embalagem")
+}
+
+/// ⭐⭐ R179 ④ — "CORRIGIR ESTA NOTA" (13/12/2026 · lei docs/recebimentos-referencia-v3.html)
+///
+/// O rastro de cada linha corrigida: o movimento original, o estorno, o relançamento e (quando a
+/// entrada era ANTERIOR à última contagem do item) a compensação que mantém a âncora. Saldo e
+/// custo antes → depois ficam gravados como FOTO do que o preview mostrou (não são fonte: o saldo
+/// continua sendo Σ movimentos). ⛔ Os mapas não mudam aqui — corrigir é SÓ a nota.
+model StockNotaCorrigida {
+  id                  String   @id @default(cuid())
+  companyId           String
+  nfeId               String
+  receiptId           String
+  itemId              String
+  movimentoOriginalId String
+  estornoId           String
+  relancamentoId      String
+  compensacaoId       String?
+  fatorAntigo         Float
+  fatorNovo           Float
+  /// ANTERIOR (à última contagem do item: saldo de hoje não muda) | POSTERIOR (muda exatamente a diferença)
+  caso                String
+  contagemEm          DateTime?
+  saldoAntes          Float
+  saldoDepois         Float
+  custoAntes          Float?
+  custoDepois         Float?
+  criadoPorId         String?
+  criadoEm            DateTime @default(now())
+
+  @@index([companyId, nfeId])
+  @@index([companyId, itemId])
+  @@map("stock_nota_corrigida")
 }
 
 // ESTOQUE FASE 2 item 2.0 (21/08) — PRODUÇÃO (cadastros que a produção vai usar): setor,

@@ -24,7 +24,7 @@ let itemNfeId = ''
 async function notaSemDuplicata() {
   const nfe = await prisma.stockNfe.create({
     data: {
-      companyId, chave: `4126${Date.now()}`.padEnd(44, '0'), status: 'EM_CONFERENCIA',
+      companyId, chave: `4126${Date.now()}`.padEnd(44, '0'), status: 'AGUARDANDO_MERCADORIA', /* R178 ④ (lei recebimentos v3): a nota real na fila — EM_CONFERENCIA nunca existiu em stock_nfe */
       temXmlCompleto: true, vNF: TOTAL, dataEmissao: new Date('2026-09-04T00:00:00Z'), nsu: `${Date.now()}`,
     },
   })
@@ -130,7 +130,7 @@ describe('⛔⛔ as parcelas têm que FECHAR com a nota', () => {
     expect(await prisma.stockPayableSuggestion.count({ where: { companyId } })).toBe(0)
     // ⛔ e a nota NÃO foi confirmada: recusa cedo, sem meia-gravação
     const nfe = await prisma.stockNfe.findUniqueOrThrow({ where: { id: nfeId }, select: { status: true } })
-    expect(nfe.status).toBe('EM_CONFERENCIA')
+    expect(nfe.status).toBe('AGUARDANDO_MERCADORIA') // nada gravado: a nota segue NA FILA (R178 ④)
     expect(await prisma.stockMovement.count({ where: { companyId } })).toBe(0)
   })
 
@@ -161,7 +161,7 @@ describe('⛔⛔ SEM RESPONDER NÃO CONFIRMA — a porta que fecha a fábrica da
     expect(await prisma.stockPayableSuggestion.count({ where: { companyId } })).toBe(0)
     // ⛔ recusa CEDO: a nota nem sai de EM_CONFERENCIA, sem meia-gravação
     const nfe = await prisma.stockNfe.findUniqueOrThrow({ where: { id: nfeId }, select: { status: true } })
-    expect(nfe.status).toBe('EM_CONFERENCIA')
+    expect(nfe.status).toBe('AGUARDANDO_MERCADORIA') // nada gravado: a nota segue NA FILA (R178 ④)
     expect(await prisma.stockMovement.count({ where: { companyId } })).toBe(0)
   })
 

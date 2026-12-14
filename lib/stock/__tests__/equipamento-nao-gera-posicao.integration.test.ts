@@ -168,7 +168,8 @@ describe('⭐ NF com linha de EQUIPAMENTO: zero movimento de estoque', () => {
     // ⚠️ o nome é honesto: quem barra aqui é o guard de RE-CONFERÊNCIA do motor, não o
     // upsert do cadastro. O upsert (por `companyId_nfeItemId`) existe pra os caminhos que
     // reabrem a conferência — e afirmar que ele é o que segura ISTO seria inventar.
-    await expect(comoEquipamento()).rejects.toThrow(/já foi conferida/i)
+    // ⭐ R178 ④ (lei docs/recebimentos-referencia-v3.html) — a 2ª confirmação é 409 na guarda de status
+    await expect(comoEquipamento()).rejects.toMatchObject({ http: 409, message: expect.stringMatching(/já foi recebida/) })
     const lista = await listarEquipamentos(companyId, prisma)
     expect(lista.quantos).toBe(1)
     expect(lista.totalInvestido).toBe(21000)

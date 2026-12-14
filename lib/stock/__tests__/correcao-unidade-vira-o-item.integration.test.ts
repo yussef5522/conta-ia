@@ -73,6 +73,9 @@ const conferirTrocandoPraKg = () => confirmarConferencia({
     nfeItemId: (undefined as unknown as string), cProd: '70', xProd: 'QUEIJO MUSSARELA FATIADO 2KG',
     uCom: 'UN', qtdNota: 16, vUnCom: 68.90, qtdRecebida: 32, unidadeEntrada: 'KG',
     mapeado: { itemId: queijoId, nome: 'QUEIJO MUSSARELA FATIADO 2KG', unidadeControle: 'UN', fatorConversao: 2, novo: false },
+    // ⭐ R179 ① (lei docs/recebimentos-referencia-v3.html): UN×2 é embalagem NOVA pro catálogo (o mapa
+    // conhecia UN×1) — na tela a pessoa RESPONDE a pergunta; sem a resposta o servidor recusa (teste abaixo)
+    embalagemRespondida: true,
   }],
   // ⚠️ 13/09: a nota sem duplicata no XML passou a EXIGIR resposta no confirm — ou o
   // vencimento digitado, ou este aceite explícito. **O silêncio era a fábrica das 21
@@ -87,7 +90,7 @@ describe('⛔⛔ corrigir a unidade na CONFERÊNCIA vira o ITEM, não só a entr
     await confirmarConferencia({
       companyId, nfeId, userId: 'u', fornecedor: { cnpj: FORN, nome: 'LATICINIOS SANTO CRISTO' },
       itens: [{ nfeItemId: ni!.id, cProd: '70', xProd: 'QUEIJO MUSSARELA FATIADO 2KG', uCom: 'UN', qtdNota: 16, vUnCom: 68.90, qtdRecebida: 32, unidadeEntrada: 'KG',
-        mapeado: { itemId: queijoId, nome: 'QUEIJO MUSSARELA FATIADO 2KG', unidadeControle: 'UN', fatorConversao: 2, novo: false } }],
+        mapeado: { itemId: queijoId, nome: 'QUEIJO MUSSARELA FATIADO 2KG', unidadeControle: 'UN', fatorConversao: 2, novo: false }, embalagemRespondida: true /* R179 ①: a pessoa respondeu a pergunta da embalagem */ }],
       pagamento: { semDataDefinirDepois: true }, // ⚠️ 13/09: nota sem duplicata exige resposta no confirm (o silêncio era a fábrica das 21)
     })
     const item = await prisma.stockItem.findUnique({ where: { id: queijoId }, select: { unidadeControle: true } })
@@ -99,7 +102,7 @@ describe('⛔⛔ corrigir a unidade na CONFERÊNCIA vira o ITEM, não só a entr
     await confirmarConferencia({
       companyId, nfeId, userId: 'u', fornecedor: { cnpj: FORN, nome: 'L' },
       itens: [{ nfeItemId: ni!.id, cProd: '70', xProd: 'Q', uCom: 'UN', qtdNota: 16, vUnCom: 68.90, qtdRecebida: 32, unidadeEntrada: 'KG',
-        mapeado: { itemId: queijoId, nome: 'Q', unidadeControle: 'UN', fatorConversao: 2, novo: false } }],
+        mapeado: { itemId: queijoId, nome: 'Q', unidadeControle: 'UN', fatorConversao: 2, novo: false }, embalagemRespondida: true /* R179 ①: a pessoa respondeu a pergunta da embalagem */ }],
       pagamento: { semDataDefinirDepois: true }, // ⚠️ 13/09: nota sem duplicata exige resposta no confirm (o silêncio era a fábrica das 21)
     })
     const s = await saldoItem(prisma, companyId, queijoId)
@@ -115,7 +118,7 @@ describe('⛔⛔ corrigir a unidade na CONFERÊNCIA vira o ITEM, não só a entr
     await confirmarConferencia({
       companyId, nfeId, userId: 'u', fornecedor: { cnpj: FORN, nome: 'L' },
       itens: [{ nfeItemId: ni!.id, cProd: '70', xProd: 'Q', uCom: 'UN', qtdNota: 16, vUnCom: 68.90, qtdRecebida: 32, unidadeEntrada: 'KG',
-        mapeado: { itemId: queijoId, nome: 'Q', unidadeControle: 'UN', fatorConversao: 2, novo: false } }],
+        mapeado: { itemId: queijoId, nome: 'Q', unidadeControle: 'UN', fatorConversao: 2, novo: false }, embalagemRespondida: true /* R179 ①: a pessoa respondeu a pergunta da embalagem */ }],
       pagamento: { semDataDefinirDepois: true }, // ⚠️ 13/09: nota sem duplicata exige resposta no confirm (o silêncio era a fábrica das 21)
     })
     const depois = await saldoItem(prisma, companyId, queijoId)
@@ -128,7 +131,7 @@ describe('⛔⛔ corrigir a unidade na CONFERÊNCIA vira o ITEM, não só a entr
     await confirmarConferencia({
       companyId, nfeId, userId: 'u', fornecedor: { cnpj: FORN, nome: 'L' },
       itens: [{ nfeItemId: ni!.id, cProd: '70', xProd: 'Q', uCom: 'UN', qtdNota: 16, vUnCom: 68.90, qtdRecebida: 32, unidadeEntrada: 'KG',
-        mapeado: { itemId: queijoId, nome: 'Q', unidadeControle: 'UN', fatorConversao: 2, novo: false } }],
+        mapeado: { itemId: queijoId, nome: 'Q', unidadeControle: 'UN', fatorConversao: 2, novo: false }, embalagemRespondida: true /* R179 ①: a pessoa respondeu a pergunta da embalagem */ }],
       pagamento: { semDataDefinirDepois: true }, // ⚠️ 13/09: nota sem duplicata exige resposta no confirm (o silêncio era a fábrica das 21)
     })
     const granel = await prisma.stockSupplierProduct.findFirst({ where: { companyId, supplierCnpj: FORN_GRANEL } })
@@ -149,7 +152,7 @@ describe('⛔⛔ corrigir a unidade na CONFERÊNCIA vira o ITEM, não só a entr
     await expect(confirmarConferencia({
       companyId, nfeId, userId: 'u', fornecedor: { cnpj: FORN, nome: 'L' },
       itens: [{ nfeItemId: ni!.id, cProd: '70', xProd: 'Q', uCom: 'UN', qtdNota: 16, vUnCom: 68.90, qtdRecebida: 32, unidadeEntrada: 'KG',
-        mapeado: { itemId: queijoId, nome: 'Q', unidadeControle: 'UN', fatorConversao: 2, novo: false } }],
+        mapeado: { itemId: queijoId, nome: 'Q', unidadeControle: 'UN', fatorConversao: 2, novo: false }, embalagemRespondida: true /* R179 ①: a pessoa respondeu a pergunta da embalagem */ }],
       pagamento: { semDataDefinirDepois: true }, // ⚠️ 13/09: nota sem duplicata exige resposta no confirm (o silêncio era a fábrica das 21)
     })).rejects.toThrow(/troca de unidade não pôde ser aplicada/)
 
@@ -166,5 +169,27 @@ describe('⛔⛔ corrigir a unidade na CONFERÊNCIA vira o ITEM, não só a entr
     expect(p.plano.naoSeiConverter).toHaveLength(0)
     expect(p.depois.saldo).toBe(35.2)               // 16 + 19,2 (a nota de hoje ainda não entrou)
     expect(p.depois.valor).toBe(p.antes.valor)      // ⭐ o dinheiro não muda
+  })
+})
+
+describe('⛔ R179 ① — a troca de fator é embalagem NOVA: sem a resposta da pessoa, nada grava', () => {
+  it('sem `embalagemRespondida` a confirmação é 422 (pergunta) e o item, o saldo e o mapa ficam como estavam', async () => {
+    const foto = async () => [
+      (await prisma.stockItem.findUniqueOrThrow({ where: { id: queijoId } })).unidadeControle,
+      await prisma.stockMovement.count({ where: { companyId } }),
+      (await prisma.stockSupplierProduct.findFirstOrThrow({ where: { companyId, supplierCnpj: FORN, cProd: '70' } })).fatorConversao,
+      (await prisma.stockNfe.findUniqueOrThrow({ where: { id: nfeId } })).status,
+    ]
+    const antes = await foto()
+    await expect(confirmarConferencia({
+      companyId, nfeId, userId: 'u', fornecedor: { cnpj: FORN, nome: 'LATICINIOS SANTO CRISTO' },
+      itens: [{
+        nfeItemId: (undefined as unknown as string), cProd: '70', xProd: 'QUEIJO MUSSARELA FATIADO 2KG',
+        uCom: 'UN', qtdNota: 16, vUnCom: 68.90, qtdRecebida: 32, unidadeEntrada: 'KG',
+        mapeado: { itemId: queijoId, nome: 'QUEIJO MUSSARELA FATIADO 2KG', unidadeControle: 'UN', fatorConversao: 2, novo: false },
+      }],
+      pagamento: { semDataDefinirDepois: true },
+    } as never)).rejects.toMatchObject({ codigo: 'PERGUNTA_DE_EMBALAGEM', linhas: [{ estado: 'NOVA' }] })
+    expect(await foto()).toEqual(antes)
   })
 })

@@ -32,7 +32,7 @@ export async function saveNfeCompleta(input: { nfeId: string; companyId: string;
       data: nfe.itens.map((i) => ({
         companyId, nfeId, chave, nItem: i.nItem, cProd: i.cProd ?? null, cEAN: i.cEAN ?? null, xProd: i.xProd,
         ncm: i.ncm ?? null, cest: i.cest ?? null, cfop: i.cfop ?? null, uCom: i.uCom ?? null,
-        qCom: i.qCom, vUnCom: i.vUnCom, vProd: i.vProd, uTrib: i.uTrib ?? null, qTrib: i.qTrib,
+        qCom: i.qCom, vUnCom: i.vUnCom, vProd: i.vProd, uTrib: i.uTrib ?? null, qTrib: i.qTrib, vUnTrib: i.vUnTrib ?? null,
       })),
     })
   }

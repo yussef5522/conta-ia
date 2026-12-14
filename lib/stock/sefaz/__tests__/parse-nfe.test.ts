@@ -55,3 +55,12 @@ describe('parseNfeCompleta — golden', () => {
     expect(() => parseNfeCompleta('<resNFe><chNFe>123</chNFe></resNFe>')).toThrow(NfeParseError)
   })
 })
+
+describe('R179 ⑦ (lei docs/recebimentos-referencia-v3.html) — o vUnTrib passa a ser lido', () => {
+  it('cada item traz o valor unitário tributável do XML (número, nunca string)', () => {
+    const p = parseNfeCompleta(xml)
+    const doXml = [...xml.matchAll(/<vUnTrib>([^<]*)<\/vUnTrib>/g)].map((m) => Number(m[1]))
+    expect(doXml.length).toBeGreaterThan(0)
+    expect(p.itens.map((i) => i.vUnTrib)).toEqual(doXml)
+  })
+})

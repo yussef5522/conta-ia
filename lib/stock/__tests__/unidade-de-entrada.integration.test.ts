@@ -26,7 +26,7 @@ let chave = ''
 async function notaDoLeite() {
   chave = `4326${Date.now()}`.padEnd(44, '0')
   const nfe = await prisma.stockNfe.create({
-    data: { companyId, chave, status: 'EM_CONFERENCIA', temXmlCompleto: true, vNF: 191.88,
+    data: { companyId, chave, status: 'AGUARDANDO_MERCADORIA', /* R178 ④ (lei recebimentos v3): a nota real na fila — EM_CONFERENCIA nunca existiu em stock_nfe */ temXmlCompleto: true, vNF: 191.88,
       dataEmissao: new Date('2026-09-05T00:00:00Z'), nsu: `${Date.now()}` },
   })
   const item = await prisma.stockNfeItem.create({
@@ -129,7 +129,7 @@ describe('⭐⭐ a próxima nota do mesmo fornecedor APRENDE — e sugere, não 
     await confirmar('UN')
     // a nota seguinte, mesmo fornecedor, mesmo cProd, mesma unidade errada
     const outra = await prisma.stockNfe.create({
-      data: { companyId, chave: `4326${Date.now() + 1}`.padEnd(44, '0'), status: 'EM_CONFERENCIA',
+      data: { companyId, chave: `4326${Date.now() + 1}`.padEnd(44, '0'), status: 'AGUARDANDO_MERCADORIA', /* R178 ④ (lei recebimentos v3): a nota real na fila — EM_CONFERENCIA nunca existiu em stock_nfe */
         temXmlCompleto: true, vNF: 191.88, dataEmissao: new Date('2026-09-10T00:00:00Z'), nsu: `${Date.now() + 1}` },
     })
     await prisma.stockNfeItem.create({

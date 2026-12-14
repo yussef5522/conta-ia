@@ -174,6 +174,8 @@ export const MAPA_DA_EXCLUSAO: Readonly<Record<string, Destino>> = {
   stock_nfe_adiada: { destino: 'DELETE', chaves: ['companyId'] },
   stock_nfe_cortesia: { destino: 'DELETE', chaves: ['companyId'] },
   stock_nfe_arquivamento: { destino: 'DELETE', chaves: ['companyId'] },
+  stock_embalagem: { destino: 'DELETE', chaves: ['companyId'] },
+  stock_nota_corrigida: { destino: 'DELETE', chaves: ['companyId'] },
   stock_nfe_dup: { destino: 'DELETE', chaves: ['companyId'] },
   stock_nfe_emit: { destino: 'DELETE', chaves: ['companyId'] },
   stock_nfe_item: { destino: 'DELETE', chaves: ['companyId'] },

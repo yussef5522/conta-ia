@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/db'
 import { respostaDoStatus } from '@/lib/stock/recebimentos/guarda-status'
+import { PerguntaDeEmbalagemError } from '@/lib/stock/recebimentos/catalogo-db'
 import { guardStock } from '@/lib/stock/require-stock'
 import { confirmarConferencia } from '@/lib/stock/confirmar-conferencia'
 import { getAuthContext } from '@/lib/auth/rbac'
@@ -38,6 +39,8 @@ const itemSchema = z.object({
   destino: z.enum(DESTINOS as unknown as [DestinoDaLinha, ...DestinoDaLinha[]]).nullable().optional(),
   /** o nome do equipamento (só vale quando o destino é EQUIPAMENTO) */
   equipamentoNome: z.string().nullable().optional(),
+  /** ⭐ R179 ① — a pessoa respondeu a pergunta da embalagem desta linha (gesto, nunca default) */
+  embalagemRespondida: z.boolean().optional(),
   /**
    * ⛔ `null` quando a linha é EQUIPAMENTO — máquina não aponta pra item de prateleira.
    * ⚠️ Linha de ESTOQUE sem mapeado é RECUSADA pelo `confirmarConferencia`, com a frase que
@@ -149,6 +152,8 @@ export async function POST(request: NextRequest, { params }: Params) {
     // ⭐ R178 ④ — nota fora da fila = 409 (nada mudou); o resto segue 422 como sempre
     const st = respostaDoStatus(e)
     if (st) return NextResponse.json(st.body, { status: st.status })
+    // ⭐ R179 ① — a pergunta da embalagem: a tela recebe AS LINHAS pra perguntar no lugar certo
+    if (e instanceof PerguntaDeEmbalagemError) return NextResponse.json({ erro: e.message, codigo: e.codigo, linhas: e.linhas }, { status: 422 })
     return NextResponse.json({ erro: (e as Error).message }, { status: 422 })
   }
 }

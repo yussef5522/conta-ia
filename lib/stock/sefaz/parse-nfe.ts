@@ -38,6 +38,8 @@ export interface NfeItem {
   vProd: number | null
   uTrib?: string
   qTrib: number | null
+  /** ⭐ R179 ⑦ (13/12) — o valor unitário tributável: mais um farejador de fator */
+  vUnTrib: number | null
 }
 export interface NfeDup {
   nDup?: string
@@ -112,6 +114,7 @@ export function parseNfeCompleta(xml: string): NfeCompleta {
       vProd: num(p.vProd),
       uTrib: str(p.uTrib),
       qTrib: num(p.qTrib),
+      vUnTrib: num(p.vUnTrib),
     }
   })
 

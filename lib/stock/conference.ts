@@ -2,6 +2,8 @@
 // pra a tela ser UMA só). Read-only: mostra itens, mapeamento existente e sugestões.
 // Enquanto o CONFIRMAR não liga, NÃO grava. Só LÊ.
 
+import { catalogoDoCodigo, historicoDeCusto } from './recebimentos/catalogo-db'
+import { provaDaNota, type Embalagem } from './recebimentos/embalagem'
 import { avaliarUnidadeDeEntrada, normalizarUnidade } from './unidade-de-entrada'
 import type { PrismaClient, Prisma } from '@prisma/client'
 import { prisma as defaultPrisma } from '@/lib/db'
@@ -44,6 +46,14 @@ export interface ConfItem {
   /** ⭐ o que o sistema SUGERE sobre a unidade, com o motivo medido (nunca decide) */
   sugestaoDeUnidade: string | null
   fatorNota: number | null // qTrib/qCom quando uTrib é unidade de controle → o fator vem DA NOTA
+  /** ⭐ R179 ① — o CATÁLOGO de embalagens deste (fornecedor, código): alimenta o campo "1 UN = __" */
+  catalogo?: Embalagem[]
+  /** ⭐ R179 ② — custos por unidade de estoque das últimas entradas do item (mais recente primeiro):
+   *  a tela roda `sentinelaDeCusto` AO VIVO com o fator que a pessoa escolher (a mesma função pura) */
+  historicoDeCusto?: number[]
+  /** ⭐ R179 ⑦ — o fator que a própria nota declara (qTrib/uTrib); a tela mostra ao lado do lembrado quando divergem */
+  provaDaNota?: number | null
+  vUnTrib?: number | null
 }
 export interface ConfView {
   modoTeste: false
@@ -180,6 +190,16 @@ export async function buildConferenceView(companyId: string, nfeId: string, db: 
   // combinado GRAVOU (5 linhas em prod, 18:29), ele voltou pra tela e viu as 3 do XML —
   // **falha em silêncio**, a classe proibida. Segundo leitor da mesma pergunta = tela e
   // gravação discordando, exatamente a doença dos 7 detectores de par.
+  // ⭐ R179 ① ② ⑦ — catálogo, régua da sentinela e a prova da própria nota, por linha
+  const porItemNfe = new Map(itensNfe.map((x) => [x.id, x]))
+  for (const ci of itens) {
+    const raw = porItemNfe.get(ci.nfeItemId)
+    ci.vUnTrib = raw?.vUnTrib ?? null
+    ci.catalogo = cnpj && ci.cProd ? (await catalogoDoCodigo(db, { companyId, supplierCnpj: cnpj, cProd: ci.cProd, itemId: ci.mapeado?.itemId ?? null })).catalogo : []
+    ci.historicoDeCusto = ci.mapeado ? await historicoDeCusto(db, companyId, ci.mapeado.itemId) : []
+    ci.provaDaNota = ci.mapeado ? provaDaNota({ qCom: raw?.qCom ?? null, uTrib: raw?.uTrib ?? null, qTrib: raw?.qTrib ?? null, unidadeControle: ci.mapeado.unidadeControle }) : null
+  }
+
   const combinado = await combinadoDaNota(companyId, nfeId, db)
   const dups = (combinado?.parcelas ?? []).map((p) => ({ nDup: p.numero, vDup: p.valor, dVenc: p.dVenc }))
   const enviadas = new Set((await db.stockPayableLink.findMany({

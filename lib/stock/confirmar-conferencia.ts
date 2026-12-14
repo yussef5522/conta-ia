@@ -9,6 +9,7 @@
 // Isolado: só escreve stock_*. Idempotente: nota já confirmada não duplica.
 
 import { exigirNotaNaFila, StatusDaNotaError } from './recebimentos/guarda-status'
+import { perguntasDeEmbalagemPendentes, PerguntaDeEmbalagemError, registrarConferenciaNoCatalogo } from './recebimentos/catalogo-db'
 import { reguaDoNome } from '@/lib/nomes/regua-do-nome'
 import { itemComMesmoNome, registrarApelido } from './itens/porta-do-nome'
 import type { PrismaClient } from '@prisma/client'
@@ -68,6 +69,11 @@ export interface ConfirmItemInput {
    * partida no topo da transação (o laço que cria item só vê `paraEstoque`).
    */
   mapeado: { itemId: string; nome: string; unidadeControle: string; categoria?: string; fatorConversao: number; novo: boolean } | null
+  /**
+   * ⭐ R179 ① (13/12) — a pessoa RESPONDEU a pergunta da embalagem desta linha (nova, ou herdada
+   * "a confirmar"). ⚠️ Nasce ausente de propósito: responder é GESTO, nunca default.
+   */
+  embalagemRespondida?: boolean
 }
 export interface ConfirmInput {
   companyId: string
@@ -241,6 +247,23 @@ export async function confirmarConferencia(input: ConfirmInput): Promise<Confirm
     )
   }
 
+  /**
+   * ⛔⛔ R179 ① — FATOR DIVERGENTE NUNCA SOBRESCREVE CALADO (o molho OESA 103180: 12,12 virou 1,01
+   * no mapa em 28/08 sem ninguém saber). Embalagem nova ou herdada "a confirmar" sem a resposta da
+   * pessoa → 422 com as linhas, e nada é gravado. A pergunta mora na linha da tela; a trava, aqui.
+   */
+  const cnpjDaNota = input.fornecedor.cnpj.replace(/\D/g, '')
+  const pendentes = await perguntasDeEmbalagemPendentes(prisma, {
+    companyId, supplierCnpj: cnpjDaNota,
+    linhas: paraEstoque.map((i) => ({
+      nfeItemId: i.nfeItemId, xProd: i.xProd, cProd: i.cProd || null, uCom: i.uCom ?? null,
+      fator: i.mapeado.fatorConversao || 1, itemId: i.mapeado.novo ? null : i.mapeado.itemId, respondida: i.embalagemRespondida === true,
+    })),
+  })
+  if (pendentes.length) throw new PerguntaDeEmbalagemError(pendentes)
+  // ⭐ R179 ⑥ — o nItem da linha vai pro movimento (rastreio nota ↔ movimento fechado)
+  const nItemDe = new Map((await prisma.stockNfeItem.findMany({ where: { companyId, nfeId }, select: { id: true, nItem: true } })).map((x) => [x.id, x.nItem]))
+
   const conf = await prisma.$transaction(async (tx) => {
     // (a) fornecedor
     const cnpj = input.fornecedor.cnpj.replace(/\D/g, '')
@@ -287,6 +310,11 @@ export async function confirmarConferencia(input: ConfirmInput): Promise<Confirm
       }
       itemIdReal.set(it.nfeItemId, itemId)
       if (cnpj && it.cProd) {
+        // ⭐ R179 ① — a conferência entra no CATÁLOGO (adiciona/confirma; nunca apaga a outra embalagem)
+        await registrarConferenciaNoCatalogo(tx, {
+          companyId, supplierCnpj: cnpj, cProd: it.cProd, itemId, unidadeNota: it.uCom ?? null,
+          fator: it.mapeado.fatorConversao || 1, agora: new Date(), userId: userId ?? null,
+        })
         await tx.stockSupplierProduct.upsert({
           where: { companyId_supplierCnpj_cProd: { companyId, supplierCnpj: cnpj, cProd: it.cProd } },
           create: { companyId, supplierCnpj: cnpj, cProd: it.cProd, xProd: it.xProd, itemId, fatorConversao: it.mapeado.fatorConversao, unidadeNota: it.uCom },
@@ -454,7 +482,7 @@ export async function confirmarConferencia(input: ConfirmInput): Promise<Confirm
       await criarMovimento(tx, {
         companyId, itemId: itemIdReal.get(it.nfeItemId)!, tipo: 'ENTRADA_NF',
         quantidade: it.qtdRecebida, custoUnitario, custoTotal,
-        receiptId: conference.id, nfeChave: nfe.chave, nItem: null, origem, criadoPorId: userId,
+        receiptId: conference.id, nfeChave: nfe.chave, nItem: nItemDe.get(it.nfeItemId) ?? null, origem, criadoPorId: userId,
         confirmouResiduo: input.confirmouResiduo,
       })
 
