@@ -16,6 +16,15 @@ import { sanitizarQtd, valorQtd, textoQtd, descreverQtd, aceitaFracao } from '@/
 import { filtrarPorBusca } from '@/lib/busca-texto'
 import { avaliarUnidadeDeEntrada, normalizarUnidade } from '@/lib/stock/unidade-de-entrada'
 import type { CategoriaEstoque } from '@/lib/stock/sugestoes'
+import type { CategoryLite } from '@/lib/transacoes/category-search'
+import type { SituacaoDoPrazo } from '@/lib/stock/recebimentos/prazo-sefaz'
+import { vereditoDaEmbalagem, type Embalagem } from '@/lib/stock/recebimentos/embalagem'
+import { custoPorUnidadeDeEstoque, sentinelaDeCusto } from '@/lib/stock/recebimentos/sentinela'
+import { CabecaDaNota } from '@/components/recebimentos/cabeca-da-nota'
+import { SeletorDeEmbalagem, DicaDaEmbalagem, lerNumero } from '@/components/recebimentos/embalagem-da-linha'
+import { PortaDoPagamentoV3, provaDasParcelas, type PortaDoPagamento, type EscolhaDaCategoria, type EscolhaDoMeio } from '@/components/recebimentos/porta-do-pagamento'
+import { BarraDeFechamento, faltasDaNota, type OQueGrava } from '@/components/recebimentos/barra-de-fechamento'
+import { DialogoRecusar } from '@/components/recebimentos/dialogos'
 import {
   OPCOES_DO_FUNIL, VALOR_EQUIPAMENTO_NO_FUNIL, escolhaDoFunil, ehEquipamento,
   DESTINO_EQUIPAMENTO, type DestinoDaLinha,
@@ -34,6 +43,12 @@ export type Unidade = 'KG' | 'UN' | 'LT'
 export type Categoria = CategoriaEstoque
 const MOTIVOS = ['FALTOU', 'SOBROU', 'AVARIA', 'RECUSADO'] as const
 type Motivo = (typeof MOTIVOS)[number]
+/** R188 ⑧ — os motivos na língua da lei (faltou · sobrou · avaria · recusado) */
+const MOTIVO_LABEL: Record<Motivo, string> = { FALTOU: 'faltou', SOBROU: 'sobrou', AVARIA: 'avaria', RECUSADO: 'recusado' }
+const brlNum = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const iniciaisDaLinha = (x: string) => x.replace(/[^A-Za-zÀ-ú ]/g, ' ').split(/\s+/).filter((w) => w.length > 1).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '·'
+const AVAS_DA_LINHA = ['a-ver', 'a-ros', 'a-amb', 'a-ind', 'a-slt', 'a-red'] as const
+const avatarDaLinha = (x: string) => AVAS_DA_LINHA[[...x].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0) % AVAS_DA_LINHA.length]
 
 export interface ConfItem {
   nfeItemId: string; xProd: string; cProd: string; ncm: string; uCom: string; qCom: number; vUnCom: number; vProd: number
@@ -50,6 +65,8 @@ export interface ConfItem {
   destino?: DestinoDaLinha | null
   sugestao: { nome: string; unidade: Unidade | null; categoria: Categoria }
   uTrib?: string; fatorNota?: number | null // dupla unidade da NF-e (o fator vem da nota)
+  /** ⭐ R179 — o catálogo de embalagens do código, a régua da sentinela e a prova da própria nota */
+  catalogo?: Embalagem[]; historicoDeCusto?: number[]; provaDaNota?: number | null; vUnTrib?: number | null
 }
 export interface Duplicata { nDup: string | null; valor: number; dVenc: string | null; jaEnviada: boolean }
 export interface ConferenciaData {
@@ -69,6 +86,13 @@ export interface ConferenciaData {
   fornecedorNoFinanceiro?: boolean
   /** o usuário pode criar conta a pagar? (stock.manage) */
   podeEnviarBoletos?: boolean
+  /** ⭐ R184 — a sugestão da porta do pagamento (regra → história; nunca vale sem clique) */
+  pagamentoSugerido?: {
+    supplierId: string | null
+    categoria: { categoryId: string; nome: string; fonte: 'REGRA' | 'HISTORIA'; regraId: string | null } | null
+    meio: { meio: string; fonte: 'REGRA' | 'HISTORIA' } | null
+    jaEscolhida: { categoryId: string; meio: string | null } | null
+  }
 }
 export interface ItemExistente {
   id: string; nome: string; unidadeControle: string; categoria: string
@@ -127,9 +151,20 @@ interface EfeitoNoItem {
 }
 const brlPequeno = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
-export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeConfirmar }: {
+/** ⭐ R186 — a esteira: a nota anterior/seguinte NA ORDEM DECLARADA da fila, e o prazo SEFAZ da nota (R183) */
+export interface NavDaNota {
+  filaHref: string
+  anterior: string | null
+  proxima: string | null
+  proximaNome: string | null
+  posicao: { n: number; de: number } | null
+  prazo: SituacaoDoPrazo | null
+}
+
+export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeConfirmar, nav }: {
   data: ConferenciaData; itensExistentes: ItemExistente[]
   companyId?: string; nfeId?: string; podeConfirmar?: boolean
+  nav?: NavDaNota | null
 }) {
   const [fornCadastrado, setFornCadastrado] = useState(data.fornecedor.jaCadastrado)
   const [estado, setEstado] = useState<Record<string, Estado>>(() => {
@@ -165,6 +200,20 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
   const [editandoParcelas, setEditandoParcelas] = useState(false)
   const [salvandoParcelas, setSalvandoParcelas] = useState(false)
   const [cadastrarForn, setCadastrarForn] = useState(true)
+  // ⭐⭐ RECEBIMENTOS v3 (R179 ① · R184 · R185) — o que a pele nova acrescenta. REGRA 9: hooks no TOPO.
+  /** a pessoa RESPONDEU a pergunta da embalagem desta linha (gesto; o servidor trava sem ele) */
+  const [respondidas, setRespondidas] = useState<Record<string, boolean>>({})
+  const [categoria, setCategoria] = useState<EscolhaDaCategoria | null>(null)
+  const [meio, setMeio] = useState<EscolhaDoMeio | null>(null)
+  const [lembrar, setLembrar] = useState(false)
+  const [categorias, setCategorias] = useState<CategoryLite[]>([])
+  const [recusandoNota, setRecusandoNota] = useState(false)
+  useEffect(() => {
+    if (!companyId) return
+    fetch(`/api/empresas/${companyId}/categorias`).then((r) => r.json())
+      .then((j) => setCategorias(((j.categorias ?? []) as CategoryLite[]).filter((c) => c.type !== 'INCOME')))
+      .catch(() => setCategorias([]))
+  }, [companyId])
   /**
    * ⭐⭐⭐ O EFEITO DA TROCA DE UNIDADE NO ITEM, buscado do servidor (11/09/2026).
    *
@@ -217,6 +266,33 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
   }, [semDuplicataNoXml, cortesia, semDataDefinirDepois, parcelasPapel])
   const divergencias = useMemo(() => data.itens.filter((it) => { const e = estado[it.nfeItemId]; return e && Math.abs(e.qtdRecebida - it.qCom * (e.mapeado?.fatorConversao ?? 1)) > 0.0001 }).length, [data.itens, estado])
   const setItem = (id_: string, patch: Partial<Estado>) => setEstado((s) => ({ ...s, [id_]: { ...s[id_], ...patch } }))
+
+  // ⭐ R184 — as 3 portas são as MESMAS de hoje (o estado é o mesmo): só a escolha ficou explícita
+  const porta: PortaDoPagamento | null = cortesia ? 'CORTESIA' : semDataDefinirDepois ? 'SEM_DATA' : parcelasPapel.length ? 'VENCIMENTO' : null
+  const escolherPorta = (p: PortaDoPagamento) => { setCortesia(p === 'CORTESIA'); setSemDataDefinirDepois(p === 'SEM_DATA'); if (p !== 'VENCIMENTO') setParcelasPapel([]) }
+  const linhasDeEstoque = data.itens.filter((it) => !ehEquipamento(estado[it.nfeItemId]?.destino))
+  const geraConta = !cortesia && linhasDeEstoque.length > 0
+  // ⭐ R179 ① — as perguntas da embalagem ainda sem resposta (a mesma régua pura do servidor)
+  const perguntasPendentes = data.itens.filter((it) => {
+    const e = estado[it.nfeItemId]
+    if (!e?.mapeado || ehEquipamento(e.destino) || respondidas[it.nfeItemId] || !it.cProd) return false
+    const v = vereditoDaEmbalagem(it.catalogo ?? [], it.uCom, e.mapeado.fatorConversao || 1)
+    return v.estado === 'NOVA' || v.estado === 'A_CONFIRMAR'
+  }).length
+  const provaParcelas = provaDasParcelas(parcelasPapel, data.valorNota)
+  // ⭐ R185 — o que FALTA (trava o botão) e o que o confirmar VAI GRAVAR
+  const faltas = faltasDaNota({
+    semItem: data.itens.filter((it) => { const e = estado[it.nfeItemId]; return !e?.mapeado && !ehEquipamento(e?.destino) }).length,
+    perguntasDeEmbalagem: perguntasPendentes, geraConta, categoriaOk: !!categoria, semDuplicataNoXml, porta,
+    parcelasComData: parcelasPapel.length > 0 && parcelasPapel.every((x) => !!x.dVenc), parcelasFecham: provaParcelas.fecha, divergenciaSemMotivo: 0,
+  })
+  const grava: OQueGrava = (() => {
+    const porUnidade = new Map<string, number>()
+    for (const it of data.itens) { const e = estado[it.nfeItemId]; if (e?.mapeado && !ehEquipamento(e.destino)) porUnidade.set(e.mapeado.unidadeControle, (porUnidade.get(e.mapeado.unidadeControle) ?? 0) + e.qtdRecebida) }
+    const como = !semDuplicataNoXml ? `${boletos.length} ${boletos.length === 1 ? 'boleto' : 'boletos'} da nota` : porta === 'VENCIMENTO' ? `${parcelasPapel.length} ${parcelasPapel.length === 1 ? 'parcela' : 'parcelas'}` : porta === 'SEM_DATA' ? 'sem data' : '—'
+    return { estoque: [...porUnidade].map(([unidade, qtd]) => ({ unidade, qtd })), conta: geraConta ? { valor: data.valorNota ?? 0, como } : null, sefaz: true, equipamentos: data.itens.length - linhasDeEstoque.length }
+  })()
+  const somaItens = data.itens.reduce((t, it) => t + (it.vProd ?? 0), 0)
 
   /**
    * ⚠️ REGRA 9 — hook no TOPO, longe do JSX. Busca o efeito só das linhas em que a unidade
@@ -291,7 +367,9 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
         // ⭐ o DESTINO viaja no gesto. ⛔ Sem ele no corpo, a escolha do funil ficaria só
         // no estado da tela e o servidor criaria item de estoque pra uma máquina — é a
         // cicatriz do "a resposta coletada que ninguém envia" (12/09).
-        return { nfeItemId: it.nfeItemId, cProd: it.cProd, xProd: it.xProd, uCom: it.uCom, uTrib: it.uTrib, qtdNota: it.qCom, vUnCom: it.vUnCom, qtdRecebida: e.qtdRecebida, unidadeEntrada: e.unidadeEntrada ?? null, motivo: e.motivo, fotoBase64: e.fotoBase64, mapeado: e.mapeado, destino: e.destino ?? null, equipamentoNome: e.equipamentoNome ?? null }
+        return { nfeItemId: it.nfeItemId, cProd: it.cProd, xProd: it.xProd, uCom: it.uCom, uTrib: it.uTrib, qtdNota: it.qCom, vUnCom: it.vUnCom, qtdRecebida: e.qtdRecebida, unidadeEntrada: e.unidadeEntrada ?? null, motivo: e.motivo, fotoBase64: e.fotoBase64, mapeado: e.mapeado, destino: e.destino ?? null, equipamentoNome: e.equipamentoNome ?? null,
+          // ⭐ R179 ① — a resposta da pergunta da embalagem viaja no gesto (o servidor trava sem ela)
+          ...(respondidas[it.nfeItemId] ? { embalagemRespondida: true } : {}) }
       })
       const r = await fetch(`/api/empresas/${companyId}/estoque/recebimentos/${nfeId}/confirmar`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -305,19 +383,26 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
           // ⭐ só vai quando marcado — e o servidor recusa se o XML tiver duplicata
           ...(cortesia ? { cortesia: true } : {}),
           // ⚠️ só manda se o dono preencheu: lista vazia é "a definir", não erro
-          pagamento: parcelasPapel.length && parcelasPapel.every((p) => p.dVenc && Number(p.valor.replace(',', '.')) > 0)
-            ? { parcelas: parcelasPapel.map((p) => ({ dVenc: p.dVenc, valor: Number(p.valor.replace(',', '.')) })) }
+          // ⛔ vírgula decimal COM milhar ("5.604,75"): `Number(v.replace(',', '.'))` dava NaN — lê pela régua da tela
+          pagamento: parcelasPapel.length && parcelasPapel.every((p) => p.dVenc && lerNumero(p.valor) > 0)
+            ? { parcelas: parcelasPapel.map((p) => ({ dVenc: p.dVenc, valor: Math.round(lerNumero(p.valor) * 100) / 100 })) }
             : semDataDefinirDepois
             ? { semDataDefinirDepois: true }
             : undefined,
+          // ⭐ R184 + R177 ⑥ — a categoria (e o meio) da conta a pagar que esta nota gera
+          ...(geraConta && categoria ? { classificacao: { categoryId: categoria.categoryId, fonteCategoria: categoria.fonte, meio: meio?.meio ?? null, fonteMeio: meio?.fonte ?? null }, lembrarRegra: lembrar } : {}),
         }),
       })
       const j = await r.json().catch(() => ({ erro: 'Resposta inválida' }))
       if (!r.ok) {
         // ⭐ pergunta ≠ erro: ela tem RESPOSTA, e a tela oferece o botão em vez do vermelho
         if (j.code === 'RESIDUO_AO_CRUZAR_O_ZERO') { setPerguntaResiduo(j.erro); return }
+        // ⭐ R179 ① — o servidor achou embalagem sem resposta: some a "resposta" dessas linhas pra a pergunta voltar
+        if (j.codigo === 'PERGUNTA_DE_EMBALAGEM') { setRespondidas((r) => { const n = { ...r }; for (const l of j.linhas ?? []) delete n[l.nfeItemId]; return n }) }
         setErro(j.erro ?? 'Erro ao confirmar'); return
       }
+      // ⭐ R186 ① — a ESTEIRA: confirmou → abre a próxima da fila (a barra dizia qual); sem próxima, o recibo
+      if (nav?.proxima) { window.location.assign(`${nav.proxima}?recebida=${nfeId}`); return }
       setRecibo(j.resultado)
     } catch { setErro('Falha de rede ao confirmar.') } finally { setEnviando(false) }
   }
@@ -332,20 +417,18 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
     // em max-w-md. No desktop virava cabeçalho à esquerda, rodapé deslocado e
     // cards soltos cada um com sua largura. Agora: largura total + TABELA de
     // recebimento no desktop (padrão MarketMan/Apicbase), cards no mobile.
-    <div className="space-y-3 pb-24">
+    <section className="card nota" data-testid="nota-aberta">
       <AvisoDoModo modoTeste={data.modoTeste} />
-
-      {/* CABEÇALHO DA NOTA — uma linha só (era card de 3 blocos empilhados) */}
-      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-lg border border-slate-200 bg-white px-3 py-2">
-        <Store className="h-4 w-4 shrink-0 text-[#185FA5]" />
-        <span className="text-sm font-semibold text-slate-900">{data.fornecedor.nome}</span>
-        <span className="text-xs tabular-nums text-slate-400">
-          {fmtCnpj(data.fornecedor.cnpj)}{data.fornecedor.uf ? ` · ${data.fornecedor.uf}` : ''} · {data.itens.length} {data.itens.length === 1 ? 'item' : 'itens'}{data.valorNota != null ? ` · ${brl(data.valorNota)}` : ''} · emitida {fmtDia(data.dataEmissao)}
-        </span>
-        {!fornCadastrado ? (
-          <button onClick={() => setFornCadastrado(true)} className="ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-[#185FA5] px-3 text-xs font-semibold text-white hover:bg-[#0F4A8C]">Cadastrar fornecedor</button>
-        ) : <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-xs font-medium text-emerald-600"><Check className="h-3.5 w-3.5" /> Fornecedor cadastrado</span>}
-      </div>
+      <CabecaDaNota
+        nome={data.fornecedor.nome} cnpj={data.fornecedor.cnpj} uf={data.fornecedor.uf} emitida={data.dataEmissao} nItens={data.itens.length} valor={data.valorNota}
+        notaReal={!data.modoTeste} fornecedorNovo={!fornCadastrado} onCadastrar={() => setFornCadastrado(true)}
+        cfops={data.itens.map((i) => i.cfop).filter((c): c is string => !!c)} prazo={nav?.prazo ?? null}
+        mapeados={data.itens.filter((it) => { const e = estado[it.nfeItemId]; return !!e?.mapeado || ehEquipamento(e?.destino) }).length}
+        pagamentoOk={faltas.every((f) => !['pagamento', 'vencimento', 'parcelas', 'categoria'].includes(f.chave))}
+        filaHref={nav?.filaHref ?? (companyId ? `/empresas/${companyId}/estoque/recebimentos` : '#')}
+        anterior={nav?.anterior ?? null} proxima={nav?.proxima ?? null} posicao={nav?.posicao ?? null}
+      />
+      <div className="nbody">
 
       {/* NOTA SÓ-RESUMO. ⚠️ O texto anterior afirmava "a Ciência já foi enviada; o XML chega
        * na próxima consulta" — MENTIRA que custou 2 dias de nota presa (23/08): nada
@@ -374,179 +457,119 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
         )
       ) : (
       <>
-      {/* ===== DESKTOP: tabela de recebimento ===== */}
-      <div className="hidden overflow-hidden rounded-lg border border-slate-200 bg-white sm:block">
-        <table className="density-normal w-full">
-          <thead><tr className="border-b border-slate-100 text-left text-[11px] uppercase tracking-wide text-slate-400">
-            <th className="px-3 py-2 font-medium">Item da nota</th>
-            <th className="px-3 py-2 text-right font-medium">Qtd nota</th>
-            <th className="px-3 py-2 font-medium">Destino no estoque</th>
-            <th className="px-3 py-2 text-right font-medium">Qtd recebida</th>
-            <th className="px-3 py-2 text-right font-medium">Divergência</th>
-            <th className="px-3 py-2 font-medium">Status</th>
-          </tr></thead>
-          <tbody>
-            {data.itens.map((it) => {
-              const e = estado[it.nfeItemId]
-              const esperada = it.qCom * (e?.mapeado?.fatorConversao ?? 1)
-              const diverge = !!e && Math.abs(e.qtdRecebida - esperada) > 0.0001
-              const delta = e ? e.qtdRecebida - esperada : 0
-              const precisaFator = !!e?.mapeado && it.uCom.toUpperCase() !== e.mapeado.unidadeControle.toUpperCase()
-              const setF = (nf: number) => { if (nf > 0 && e?.mapeado) setItem(it.nfeItemId, { mapeado: { ...e.mapeado, fatorConversao: nf }, qtdRecebida: it.qCom * nf }) }
-              return (
-                <Fragment key={it.nfeItemId}>
-                  <tr className={`border-b border-slate-50 ${diverge ? 'bg-amber-50/40' : ''} ${!e?.mapeado && !ehEquipamento(e?.destino) ? 'bg-amber-50/60' : ''} ${ehEquipamento(e?.destino) ? 'bg-violet-50/40' : ''}`}>
-                    <td className="px-3 py-1 text-[13px]">
-                      <p className="font-medium text-slate-800">{it.xProd}</p>
-                      <p className="text-[11px] text-slate-400">cód. {it.cProd} · {brl(it.vUnCom)}/{it.uCom}</p>
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-1 text-right text-[13px] tabular-nums text-slate-600">{it.qCom} {it.uCom}</td>
-                    <td className="px-3 py-1 text-[13px]">
-                      {e?.mapeado ? (
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <button onClick={() => setSheetItem(it)} className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[12px] font-medium text-emerald-700 hover:bg-emerald-100">
-                            <Check className="h-3 w-3" /> {e.mapeado.nome}
-                          </button>
-                          {/* fator inline — só quando a unidade da nota difere da de controle */}
-                          {precisaFator && (() => {
-                            // a sugestão é da unidade DESTE item (cheddar em KG = 18,16; em UN = 8)
-                            const sug = sugerirFator({ xProd: it.xProd, unidadeControle: e.mapeado!.unidadeControle, uCom: it.uCom, fatorNota: it.fatorNota, vUnCom: it.vUnCom })
-                            const difere = sug.fator != null && Math.abs(sug.fator - e.mapeado!.fatorConversao) > 0.0001
-                            return (
-                              <span className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] ${e.mapeado!.fatorConversao <= 1 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500'}`}>
-                                1 {it.uCom} =
-                                {/* ⛔ o rótulo é o "1 CX =" ao lado (FIXO, não some ao digitar).
-                                    ⚠️ o placeholder era a PERGUNTA ("quantas KG tem 1 CX?") e
-                                    sumia no primeiro dígito — virou EXEMPLO, que é o papel dele. */}
-                                <input type="number" inputMode="decimal" value={e.mapeado!.fatorConversao || ''} placeholder="12"
-                                  aria-label={placeholderFator(e.mapeado!.unidadeControle, it.uCom)}
-                                  title={placeholderFator(e.mapeado!.unidadeControle, it.uCom)}
-                                  onChange={(ev) => setF(Number(ev.target.value))} className="w-16 rounded border border-slate-300 px-1 py-0 text-right tabular-nums" />
-                                {e.mapeado!.unidadeControle}
-                                {difere && (
-                                  <button onClick={() => setF(sug.fator!)} title={sug.explicacao ?? ''}
-                                    className="rounded-full border border-sky-300 bg-sky-50 px-1.5 text-[10px] font-medium text-sky-700">
-                                    {sug.origem === 'nota' ? 'nota diz' : 'sugestão'} {sug.fator}
-                                  </button>
-                                )}
-                                {sug.explicacao && <span className="text-slate-400">{sug.explicacao}</span>}
-                                {e.mapeado!.fatorConversao <= 1 && <AlertTriangle className="h-3 w-3" />}
-                              </span>
-                            )
-                          })()}
-                        </div>
-                      ) : ehEquipamento(e?.destino) ? (
-                        /*
-                          ⭐⭐ A LINHA DE EQUIPAMENTO DIZ O QUE É E O QUE NÃO VAI ACONTECER.
-                          ⛔ Ela NÃO vira "mapear" nem fica âmbar de pendência: a pergunta
-                          está respondida — o que falta é nada.
-                        */
-                        <button onClick={() => setSheetItem(it)} className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[12px] font-medium text-violet-800 hover:bg-violet-200" title="não cria item de estoque, não gera movimento">
-                          🏭 {e?.equipamentoNome || it.xProd} <span className="font-normal text-violet-600">· equipamento</span>
-                        </button>
-                      ) : (
-                        <button onClick={() => setSheetItem(it)} className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[12px] font-medium text-amber-800 hover:bg-amber-100">
-                          <Search className="h-3.5 w-3.5" /> Que produto é este?
-                        </button>
+      {/* ===== DESKTOP: a grade v3 (R188) — todos os controles de hoje, na pele da lei ===== */}
+      <div className="hidden sm:block" data-testid="itens-da-nota">
+        <div className="ith"><span>Item da nota</span><span className="r">Qtd nota</span><span>Destino no estoque</span><span className="r">Qtd recebida</span><span className="r">Divergência</span><span className="r">Status</span></div>
+        {data.itens.map((it) => {
+          const e = estado[it.nfeItemId]
+          const esperada = it.qCom * (e?.mapeado?.fatorConversao ?? 1)
+          const diverge = !!e && Math.abs(e.qtdRecebida - esperada) > 0.0001
+          const delta = e ? e.qtdRecebida - esperada : 0
+          const precisaFator = !!e?.mapeado && it.uCom.toUpperCase() !== e.mapeado.unidadeControle.toUpperCase()
+          const setF = (nf: number) => { if (nf > 0 && e?.mapeado) setItem(it.nfeItemId, { mapeado: { ...e.mapeado, fatorConversao: nf }, qtdRecebida: it.qCom * nf }) }
+          const fator = e?.mapeado?.fatorConversao || 1
+          return (
+            <Fragment key={it.nfeItemId}>
+              <div className="it num" data-item={it.nfeItemId}>
+                <span className="who">
+                  <span className={`ava ${avatarDaLinha(it.xProd)}`}>{iniciaisDaLinha(it.xProd)}</span>
+                  <span className="wn"><b>{it.xProd}</b><small>cód. {it.cProd} · R$ {brlNum(it.vUnCom)}/{it.uCom}{e?.mapeado && precisaFator ? <> · <span className="chipm">R$ {brlNum(custoPorUnidadeDeEstoque(it.vUnCom, fator))}/{e.mapeado.unidadeControle}</span></> : null}</small></span>
+                </span>
+                <span className="r val">{String(it.qCom).replace('.', ',')} {it.uCom}</span>
+                <span className="dst">
+                  {e?.mapeado ? (
+                    <>
+                      <button type="button" onClick={() => setSheetItem(it)} style={{ all: 'unset', cursor: 'pointer' }}><b style={{ color: 'var(--rcb-ver)', display: 'flex', gap: 5, alignItems: 'center' }}><Check size={13} />{e.mapeado.nome}</b></button>
+                      {precisaFator && (
+                        <SeletorDeEmbalagem uCom={it.uCom} unidadeControle={e.mapeado.unidadeControle} fator={fator} catalogo={it.catalogo ?? []}
+                          onFator={(f) => { setF(f); setRespondidas((r) => { const n = { ...r }; delete n[it.nfeItemId]; return n }) }} />
                       )}
-                    </td>
-                    <td className="px-3 py-1 text-right">
-                      {ehEquipamento(e?.destino) ? (
-                        /* ⛔ sem campo de quantidade/unidade: não há prateleira pra ajustar */
-                        <span className="text-[12px] text-violet-700">
-                          {it.qCom} {it.uCom} · {brl(it.qCom * it.vUnCom)}
-                          <span className="ml-1 block text-[10.5px] text-violet-500">fora do estoque</span>
-                        </span>
-                      ) : e?.mapeado ? (
-                        <span className="inline-flex items-center gap-1.5">
-                          {/* ⛔⛔ NUNCA `type="number"` AQUI: sem `step` o HTML assume 1 e o
-                              navegador recusa 0,6 sozinho — sem erro, sem log, sem nada no
-                              nosso código pra procurar. Era essa a trava do peso fracionado.
-                              (E é a mesma decisão que a contagem já tinha tomado.) */}
-                          <CampoQuantidade
-                            valor={e.qtdRecebida} unidade={e.mapeado!.unidadeControle}
-                            onChange={(v) => setItem(it.nfeItemId, { qtdRecebida: v })}
-                            className={`h-8 w-24 rounded-lg border px-2 text-right text-[13px] tabular-nums ${diverge ? 'border-amber-400 bg-amber-50' : 'border-slate-300'}`} />
-                          {/* ⭐⭐ A UNIDADE DE ENTRADA É EDITÁVEL (05/09) — caso real: o ALAN
-                              mandou "12 KG" de leite em pó que são 12 LATAS. A NOTA fica
-                              como veio; o que muda é a ENTRADA, com rastro. */}
-                          <select
-                            value={e.unidadeEntrada ?? it.uCom}
-                            onChange={(ev) => setItem(it.nfeItemId, { unidadeEntrada: ev.target.value === it.uCom ? null : ev.target.value })}
-                            className={`h-8 rounded-lg border px-1 text-[11px] ${e.unidadeEntrada && e.unidadeEntrada !== it.uCom ? 'border-sky-400 bg-sky-50 text-sky-800' : 'border-slate-200 text-slate-500'}`}
-                            title="a unidade que ENTRA no estoque — a nota continua registrada como veio"
-                          >
-                            {[...new Set([it.uCom, it.uTrib, e.mapeado.unidadeControle, 'UN', 'KG', 'LT'].filter(Boolean))].map((u) => (
-                              <option key={u} value={u}>{u}</option>
-                            ))}
-                          </select>
-                        </span>
-                      ) : <span className="text-xs text-slate-300">—</span>}
-                      {/* ⚠️ SUGERE COM O MOTIVO, nunca troca sozinho */}
-                      {e?.mapeado && it.sugestaoDeUnidade && (e.unidadeEntrada ?? it.uCom) === it.uCom && (
-                        <p className="mt-0.5 max-w-[280px] text-left text-[10px] leading-tight text-sky-700">{it.sugestaoDeUnidade}</p>
-                      )}
-                      {e?.unidadeEntrada && e.unidadeEntrada !== it.uCom && (
-                        <p className="mt-0.5 text-right text-[10px] text-sky-700">
-                          a nota diz {it.qCom} {it.uCom} · entra como {e.qtdRecebida} {e.unidadeEntrada}
-                        </p>
-                      )}
-                      {/* ⭐⭐⭐ O EFEITO NO ITEM, ANTES DO CONFIRMAR (11/09/2026).
-                          ⛔ Até hoje a correção virava a ENTRADA e não virava o ITEM — o
-                          recibo dizia "32 KG" e o estoque seguia contando UN. Agora ela
-                          reunitiza o item no mesmo ato, e o dono vê isso ANTES de clicar. */}
-                      {efeitoNoItem[it.nfeItemId] && (
-                        <div className="mt-1 max-w-[300px] rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-left text-[10px] leading-tight text-sky-900">
-                          {efeitoNoItem[it.nfeItemId]!.bloqueios.length ? (
-                            <><b className="text-rose-700">não dá pra trocar a unidade deste item:</b> {efeitoNoItem[it.nfeItemId]!.bloqueios[0]}</>
-                          ) : (
-                            <>
-                              <b>o item passa a ser controlado em {efeitoNoItem[it.nfeItemId]!.unidadeNova}</b><br />
-                              saldo {efeitoNoItem[it.nfeItemId]!.antes.saldo} {efeitoNoItem[it.nfeItemId]!.unidadeControle} → <b>{efeitoNoItem[it.nfeItemId]!.depois.saldo} {efeitoNoItem[it.nfeItemId]!.unidadeNova}</b>
-                              {' · '}valor {brlPequeno(efeitoNoItem[it.nfeItemId]!.antes.valor)} (não muda)<br />
-                              <span className="text-sky-700">
-                                {efeitoNoItem[it.nfeItemId]!.plano.converte.length} movimento(s) convertem · {efeitoNoItem[it.nfeItemId]!.plano.jaEstaCerto.length} já estão certos
-                                {efeitoNoItem[it.nfeItemId]!.fichas.length > 0 && ` · ${efeitoNoItem[it.nfeItemId]!.fichas.length} ficha(s) convertem junto`}
-                              </span>
-                            </>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                    <td className={`whitespace-nowrap px-3 py-1 text-right text-[13px] tabular-nums ${diverge ? 'font-semibold text-amber-700' : 'text-slate-300'}`}>
-                      {diverge ? `${delta > 0 ? '+' : ''}${Number(delta.toFixed(3))}` : '—'}
-                    </td>
-                    <td className="px-3 py-1">
-                      {!e?.mapeado ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">mapear</span>
-                        : diverge ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">divergência</span>
-                        : <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-700">confere</span>}
-                    </td>
-                  </tr>
-                  {/* a divergência EXPANDE a linha — só quando existe */}
-                  {diverge && (
-                    <tr className="border-b border-slate-50 bg-amber-50/60">
-                      <td colSpan={6} className="px-3 py-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <PerguntaAjusteQtd
-                            ajuste={interpretarAjusteQtd({ qtdNota: it.qCom, qtdRecebida: e!.qtdRecebida, vUnCom: it.vUnCom, fatorAtual: e!.mapeado?.fatorConversao ?? 1 })}
-                            onConversao={(f) => setItem(it.nfeItemId, { mapeado: { ...e!.mapeado!, fatorConversao: f }, motivo: null })}
-                          />
-                          <span className="flex items-center gap-1 text-[11px] font-semibold text-amber-800"><AlertTriangle className="h-3.5 w-3.5" /> Veio diferente da nota — por quê?</span>
-                          {MOTIVOS.map((m) => <button key={m} onClick={() => setItem(it.nfeItemId, { motivo: m })} className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${e!.motivo === m ? 'bg-amber-600 text-white' : 'border border-amber-300 bg-white text-amber-700'}`}>{m}</button>)}
-                          <label className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-amber-300 bg-white px-2.5 py-0.5 text-[11px] font-medium text-amber-700">
-                            <Camera className="h-3 w-3" /> {e!.fotoBase64 ? 'trocar foto' : 'foto'}
-                            <input type="file" accept="image/*" capture="environment" className="hidden" onChange={async (ev) => { const f = ev.target.files?.[0]; if (f) setItem(it.nfeItemId, { fotoBase64: await comprimirFoto(f) }) }} />
-                          </label>
-                          {e!.fotoBase64 && <img src={e!.fotoBase64} alt="foto da divergência" className="h-10 rounded object-cover" />}
-                        </div>
-                      </td>
-                    </tr>
+                      {precisaFator && (() => {
+                        const sug = sugerirFator({ xProd: it.xProd, unidadeControle: e.mapeado!.unidadeControle, uCom: it.uCom, fatorNota: it.fatorNota, vUnCom: it.vUnCom })
+                        const difere = sug.fator != null && Math.abs(sug.fator - fator) > 0.0001
+                        return difere ? <button type="button" className="sug" onClick={() => setF(sug.fator!)} title={sug.explicacao ?? ''} style={{ marginTop: 5 }}>{sug.origem === 'nota' ? 'nota diz' : 'sugestão'} {String(sug.fator).replace('.', ',')}</button> : null
+                      })()}
+                    </>
+                  ) : ehEquipamento(e?.destino) ? (
+                    <button type="button" className="pill p-ind" onClick={() => setSheetItem(it)} title="não cria item de estoque">🏭 {e?.equipamentoNome || it.xProd} · equipamento</button>
+                  ) : (
+                    <button type="button" className="btn ask sm" onClick={() => setSheetItem(it)} data-que-produto={it.nfeItemId}><Search size={13} />Que produto é este?</button>
                   )}
-                </Fragment>
-              )
-            })}
-          </tbody>
-        </table>
+                </span>
+                <span className="r">
+                  {ehEquipamento(e?.destino) ? (
+                    <span className="muted">fora do estoque</span>
+                  ) : e?.mapeado ? (
+                    <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+                      {/* ⛔⛔ NUNCA `type="number"` AQUI: sem `step` o navegador recusa 0,6 sozinho (a trava do peso fracionado) */}
+                      <CampoQuantidade valor={e.qtdRecebida} unidade={e.mapeado.unidadeControle} onChange={(v) => setItem(it.nfeItemId, { qtdRecebida: v })}
+                        className={`inp${diverge ? ' need' : ''}`} />
+                      {/* ⭐⭐ a unidade de ENTRADA é editável (05/09): a nota fica como veio, a entrada muda com rastro */}
+                      <select value={e.unidadeEntrada ?? it.uCom} onChange={(ev) => setItem(it.nfeItemId, { unidadeEntrada: ev.target.value === it.uCom ? null : ev.target.value })}
+                        className="inp un" title="a unidade que ENTRA no estoque — a nota continua registrada como veio" style={{ font: 'inherit' }}>
+                        {[...new Set([it.uCom, it.uTrib, e.mapeado.unidadeControle, 'UN', 'KG', 'LT'].filter(Boolean))].map((u) => <option key={u} value={u}>{u}</option>)}
+                      </select>
+                    </span>
+                  ) : <span className="nada">—</span>}
+                </span>
+                <span className={`r ${diverge ? '' : 'zero'}`} style={diverge ? { color: 'var(--rcb-amb)', fontWeight: 600 } : undefined}>
+                  {e?.mapeado ? `${diverge && delta > 0 ? '+' : ''}${String(Number(delta.toFixed(3))).replace('.', ',')} ${e.mapeado.unidadeControle}` : <span className="nada">—</span>}
+                </span>
+                <span className="r">
+                  {(() => {
+                    if (ehEquipamento(e?.destino)) return <span className="pill p-ind">equipamento</span>
+                    if (!e?.mapeado) return <span className="pill p-amb">mapear</span>
+                    // ⛔ R179 ② — fator que a sentinela acusa (ou embalagem sem resposta) NUNCA aparece como "confere"
+                    const v = it.cProd && !respondidas[it.nfeItemId] ? vereditoDaEmbalagem(it.catalogo ?? [], it.uCom, fator) : null
+                    const s2 = sentinelaDeCusto(custoPorUnidadeDeEstoque(it.vUnCom, fator), it.historicoDeCusto ?? [])
+                    if (s2.estado === 'FORA' || v?.estado === 'NOVA' || v?.estado === 'A_CONFIRMAR') return <span className="pill p-amb" data-status="embalagem">conferir embalagem</span>
+                    if (diverge) return <span className="pill p-amb">divergência</span>
+                    return <span className="pill p-ver"><i className="dotv" />confere</span>
+                  })()}
+                </span>
+              </div>
+              {e?.mapeado && !ehEquipamento(e.destino) && (
+                <DicaDaEmbalagem uCom={it.uCom} unidadeControle={e.mapeado.unidadeControle} vUnCom={it.vUnCom} fator={fator}
+                  catalogo={it.catalogo ?? []} historicoDeCusto={it.historicoDeCusto ?? []} provaDaNota={it.provaDaNota ?? null}
+                  respondida={!!respondidas[it.nfeItemId] || !it.cProd} onResponder={() => setRespondidas((r) => ({ ...r, [it.nfeItemId]: true }))}
+                  dicaDeHoje={(e.unidadeEntrada ?? it.uCom) === it.uCom ? it.sugestaoDeUnidade ?? null : null} />
+              )}
+              {e?.unidadeEntrada && e.unidadeEntrada !== it.uCom && (
+                <div className="dica">a nota diz {String(it.qCom).replace('.', ',')} {it.uCom} · entra como {String(e.qtdRecebida).replace('.', ',')} {e.unidadeEntrada}</div>
+              )}
+              {/* ⭐⭐⭐ O EFEITO NO ITEM, ANTES DO CONFIRMAR (11/09) — a correção vira o ITEM, e o dono vê ANTES de clicar */}
+              {efeitoNoItem[it.nfeItemId] && (
+                <div className="dica">
+                  {efeitoNoItem[it.nfeItemId]!.bloqueios.length ? (
+                    <><b style={{ color: 'var(--rcb-ros)' }}>não dá pra trocar a unidade deste item:</b> {efeitoNoItem[it.nfeItemId]!.bloqueios[0]}</>
+                  ) : (
+                    <>
+                      <b>o item passa a ser controlado em {efeitoNoItem[it.nfeItemId]!.unidadeNova}</b> · saldo {efeitoNoItem[it.nfeItemId]!.antes.saldo} {efeitoNoItem[it.nfeItemId]!.unidadeControle} → <b>{efeitoNoItem[it.nfeItemId]!.depois.saldo} {efeitoNoItem[it.nfeItemId]!.unidadeNova}</b>
+                      {' · '}valor {brlPequeno(efeitoNoItem[it.nfeItemId]!.antes.valor)} (não muda) · {efeitoNoItem[it.nfeItemId]!.plano.converte.length} movimento(s) convertem · {efeitoNoItem[it.nfeItemId]!.plano.jaEstaCerto.length} já estão certos
+                      {efeitoNoItem[it.nfeItemId]!.fichas.length > 0 && ` · ${efeitoNoItem[it.nfeItemId]!.fichas.length} ficha(s) convertem junto`}
+                    </>
+                  )}
+                </div>
+              )}
+              {/* ⭐ R188 ⑧ — a divergência é número; o MOTIVO só aparece quando ≠ 0 */}
+              {diverge && (
+                <div className="dica" style={{ background: 'var(--rcb-ambbg)', color: 'var(--rcb-amb)', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }} data-divergencia={it.nfeItemId}>
+                  <PerguntaAjusteQtd
+                    ajuste={interpretarAjusteQtd({ qtdNota: it.qCom, qtdRecebida: e!.qtdRecebida, vUnCom: it.vUnCom, fatorAtual: e!.mapeado?.fatorConversao ?? 1 })}
+                    onConversao={(f) => setItem(it.nfeItemId, { mapeado: { ...e!.mapeado!, fatorConversao: f }, motivo: null })}
+                  />
+                  <span style={{ display: 'inline-flex', gap: 5, alignItems: 'center' }}><AlertTriangle size={13} />veio diferente da nota — por quê?</span>
+                  {MOTIVOS.map((m) => <button key={m} type="button" onClick={() => setItem(it.nfeItemId, { motivo: m })} className={`pill ${e!.motivo === m ? 'p-amb' : 'p-slt'}`} style={e!.motivo === m ? { background: 'var(--rcb-ambfill)', color: '#2C1E03' } : undefined}>{MOTIVO_LABEL[m]}</button>)}
+                  <label className="pill p-slt" style={{ cursor: 'pointer' }}>
+                    <Camera size={12} /> {e!.fotoBase64 ? 'trocar foto' : 'foto'}
+                    <input type="file" accept="image/*" capture="environment" className="hidden" onChange={async (ev) => { const f = ev.target.files?.[0]; if (f) setItem(it.nfeItemId, { fotoBase64: await comprimirFoto(f) }) }} />
+                  </label>
+                  {e!.fotoBase64 && <img src={e!.fotoBase64} alt="foto da divergência" style={{ height: 40, borderRadius: 6 }} />}
+                </div>
+              )}
+            </Fragment>
+          )
+        })}
       </div>
 
       {/* ===== MOBILE: cards empilhados (INTOCADO — o dono confere no celular) ===== */}
@@ -633,92 +656,35 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
       </>
       )}
 
-      {/* ===== PAGAMENTO — quando o XML não traz boleto (04/09) ===== */}
-      {data.itens.length > 0 && semDuplicataNoXml && (
-        <div className="rounded-lg border border-slate-200 bg-white">
-          <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-3 py-2">
-            <Receipt className="h-4 w-4 shrink-0 text-[#185FA5]" />
-            <h3 className="text-sm font-semibold text-slate-900">Pagamento</h3>
-            <span className="text-[11px] text-slate-400">esta nota não traz boleto no XML</span>
-          </div>
-          <div className="space-y-2 p-3">
-            {parcelasPapel.length === 0 ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-slate-600">Você tem o boleto em mãos?</span>
-                <button type="button"
-                  onClick={() => setParcelasPapel([{ dVenc: '', valor: (data.valorNota ?? 0).toFixed(2).replace('.', ',') }])}
-                  className="inline-flex h-7 items-center rounded-lg border border-[#185FA5] px-2.5 text-[11px] font-medium text-[#185FA5] hover:bg-blue-50">
-                  informar o vencimento
-                </button>
-                {/* ⛔⛔ ERA UMA FRASE PASSIVA ("ou deixe a definir") e virou ESCOLHA (13/09):
-                    o dono tem que MARCAR. O servidor recusa confirmar sem uma das duas
-                    respostas — a trava mora lá, não aqui (a régua do FREIO da contagem:
-                    aviso que vive no componente some no dia em que a rota for chamada por
-                    outro caminho, e foi por outro caminho que as 21 entraram). */}
-                <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-slate-600">
-                  <input type="checkbox" checked={semDataDefinirDepois}
-                    onChange={(e) => setSemDataDefinirDepois(e.target.checked)}
-                    className="h-3.5 w-3.5 accent-[#185FA5]" />
-                  sem data — <b>defino depois</b> (entra na fila de notas sem vencimento)
-                </label>
-                {/* ⭐⭐⭐ A TERCEIRA RESPOSTA (04/11/2026): "não vai ser paga".
-                    A nota de bonificação de fábrica não tem vencimento porque não tem
-                    dívida — empurrá-la pro A DEFINIR criava conta a pagar fantasma e
-                    acendia o F5. ⚠️ A trava e a régua moram no SERVIDOR; isto é só o dedo
-                    do dono. O selo de CFOP ao lado SUGERE, nunca decide. */}
-                <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-slate-600">
-                  <input type="checkbox" checked={cortesia}
-                    onChange={(e) => setCortesia(e.target.checked)}
-                    data-testid="conferencia-cortesia"
-                    className="h-3.5 w-3.5 accent-[#185FA5]" />
-                  <b>cortesia/bonificação</b> — sem cobrança (o estoque entra, nenhuma conta nasce)
-                </label>
-                {cfopDeBonificacao && (
-                  <span className="inline-flex items-center rounded-md bg-amber-50 px-1.5 py-0.5 text-[10.5px] font-medium text-amber-700">
-                    CFOP {cfopDeBonificacao} — parece bonificação
-                  </span>
-                )}
-              </div>
-            ) : (
-              <>
-                {parcelasPapel.map((p, i) => (
-                  <div key={i} className="flex flex-wrap items-center gap-2">
-                    <span className="w-16 text-[11px] text-slate-500">{parcelasPapel.length > 1 ? `parcela ${i + 1}` : 'vence em'}</span>
-                    <input type="date" value={p.dVenc}
-                      onChange={(e) => setParcelasPapel((a) => a.map((x, j) => (j === i ? { ...x, dVenc: e.target.value } : x)))}
-                      className="h-8 rounded-lg border border-slate-300 px-2 text-xs" />
-                    <input value={p.valor} inputMode="decimal"
-                      onChange={(e) => setParcelasPapel((a) => a.map((x, j) => (j === i ? { ...x, valor: e.target.value } : x)))}
-                      className="h-8 w-28 rounded-lg border border-slate-300 px-2 text-right text-xs" />
-                    <button type="button" onClick={() => setParcelasPapel((a) => a.filter((_, j) => j !== i))}
-                      className="text-[11px] text-slate-400 hover:text-slate-700">remover</button>
-                  </div>
-                ))}
-                <div className="flex flex-wrap items-center gap-2">
-                  <button type="button"
-                    onClick={() => setParcelasPapel((a) => [...a, { dVenc: '', valor: '' }])}
-                    className="text-[11px] text-[#185FA5] hover:underline">+ parcela (30/60/90)</button>
-                  {/* ⛔ a soma tem que FECHAR com a nota, ao centavo — igual a todo o resto */}
-                  {(() => {
-                    const soma = parcelasPapel.reduce((s2, x) => s2 + (Number(x.valor.replace(',', '.')) || 0), 0)
-                    const dif = Math.round((soma - (data.valorNota ?? 0)) * 100) / 100
-                    return Math.abs(dif) > 0.01
-                      ? <span className="text-[11px] font-medium text-rose-600">soma {brl(soma)} · {dif > 0 ? 'sobra' : 'falta'} {brl(Math.abs(dif))} pra fechar a nota</span>
-                      : <span className="text-[11px] text-emerald-700">fecha com a nota ({brl(soma)})</span>
-                  })()}
-                </div>
-              </>
-            )}
-          </div>
-        </div>
+      {/* ===== R184 — A PORTA DO PAGAMENTO (as mesmas 3 portas de hoje + categoria + meio + parcelas) ===== */}
+      {data.itens.length > 0 && (
+        <PortaDoPagamentoV3
+          semDuplicataNoXml={semDuplicataNoXml} porta={porta} onPorta={escolherPorta}
+          parcelas={parcelasPapel} onParcelas={setParcelasPapel}
+          categoria={categoria} onCategoria={setCategoria} meio={meio} onMeio={setMeio}
+          lembrar={lembrar} onLembrar={setLembrar} categorias={categorias}
+          sugestao={data.pagamentoSugerido ?? null} vNF={data.valorNota} emissao={data.dataEmissao}
+          cortesiaPermitida={semDuplicataNoXml}
+          inputCortesia={
+            /* ⭐⭐⭐ A TERCEIRA RESPOSTA (04/11): "não vai ser paga" — o checkbox REAL de sempre, na pele do rádio da lei.
+               ⚠️ A trava e a régua moram no SERVIDOR; isto é só o dedo do dono. */
+            <input type="checkbox" checked={cortesia}
+              onChange={(e) => { setCortesia(e.target.checked); if (e.target.checked) { setSemDataDefinirDepois(false); setParcelasPapel([]) } }}
+              data-testid="conferencia-cortesia" disabled={!semDuplicataNoXml}
+              className="rad" style={{ appearance: 'none', cursor: 'inherit' }} aria-label="cortesia/bonificação" />
+          }
+        />
+      )}
+      {data.itens.length > 0 && semDuplicataNoXml && cfopDeBonificacao && (
+        <div className="dica">CFOP {cfopDeBonificacao} — parece bonificação. Se não há nada a pagar, escolha cortesia/bonificação.</div>
       )}
 
       {/* ===== PONTE 1 — BOLETOS DA NOTA ===== */}
       {data.itens.length > 0 && dupsPendentes.length > 0 && (
-        <div className="rounded-lg border border-slate-200 bg-white">
-          <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-3 py-2">
-            <Receipt className="h-4 w-4 shrink-0 text-[#185FA5]" />
-            <h3 className="text-sm font-semibold text-slate-900">Boletos da nota ({dupsPendentes.length} {dupsPendentes.length === 1 ? 'parcela' : 'parcelas'})</h3>
+        <div className="pay" data-testid="boletos-da-nota">
+          <div className="pay-t">
+            <Receipt size={15} style={{ color: 'var(--rcb-ind)' }} />
+            <b>Boletos da nota ({dupsPendentes.length} {dupsPendentes.length === 1 ? 'parcela' : 'parcelas'})</b>
             {/* ⭐ SELO — o combinado ≠ a nota. Sem ele, o dono ajusta as parcelas, volta e
                 não tem como saber se pegou (foi exatamente o que aconteceu). */}
             {data.renegociada && (
@@ -852,55 +818,30 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
         </div>
       )}
 
-      {/* BARRA FIXA de largura total (era bloco `mx-auto max-w-md` = solto no meio
-       * da tela no desktop). `md:left-60` = largura da sidebar (w-60). */}
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 px-4 py-2.5 backdrop-blur md:left-60">
-        {/*
-          ⭐⭐ A PERGUNTA DO RESÍDUO — com a CONTA na tela, que é o que a torna respondível.
-          ⛔ Âmbar, não vermelho: item negativo é um fato da vida real e esta nota é a CURA.
-          Pintar de erro faria o dono achar que precisa consertar algo antes.
-        */}
-        {perguntaResiduo && (
-          <div className="mb-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2">
-            <p className="text-[12px] leading-snug text-amber-900">{perguntaResiduo}</p>
-            <div className="mt-2 flex gap-2">
-              <button onClick={() => setPerguntaResiduo(null)} disabled={enviando}
-                className="rounded-lg bg-white px-3 py-1.5 text-xs font-medium text-slate-600 ring-1 ring-slate-300 disabled:opacity-50">
-                agora não
-              </button>
-              <button onClick={() => void confirmar(true)} disabled={enviando}
-                className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50">
-                {enviando ? 'Confirmando…' : 'Confirmar — a nota entra e o resíduo vira ajuste'}
-              </button>
-            </div>
-          </div>
-        )}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span className="text-xs tabular-nums text-slate-500"><b className="text-slate-800">{nMapeados}/{data.itens.length}</b> mapeados</span>
-          {divergencias > 0 && <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-600"><AlertTriangle className="h-3.5 w-3.5" /> {divergencias} divergência{divergencias > 1 ? 's' : ''}</span>}
-          <span className="hidden text-[11px] text-slate-400 lg:block">Gera os movimentos de estoque + contas a pagar sugerido + Confirmação na SEFAZ.</span>
-          {erro && <span className="rounded-md bg-rose-50 px-2 py-1 text-xs text-rose-700">{erro}</span>}
-          <div className="ml-auto">
-            {podeConfirmar ? (
-              <button onClick={() => void confirmar()} disabled={!totalMapeado || !pagamentoRespondido || enviando}
-                className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#185FA5] px-5 text-sm font-semibold text-white hover:bg-[#0F4A8C] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 sm:w-auto">
-                {enviando
-                  ? <><Loader2 className="h-4 w-4 animate-spin" /> Confirmando…</>
-                  : !totalMapeado
-                  ? 'Mapeie todos os itens pra confirmar'
-                  // ⚠️ o rótulo DIZ o que falta — botão cinza mudo manda o dono adivinhar
-                  : !pagamentoRespondido
-                  ? 'Diga como esta nota vai ser paga'
-                  : <><PackageCheck className="h-4 w-4" /> Confirmar recebimento</>}
-              </button>
-            ) : (
-              <button disabled className="h-10 w-full cursor-not-allowed rounded-xl bg-slate-200 px-5 text-sm font-semibold text-slate-400 sm:w-auto">
-                {totalMapeado ? '✓ Pronto — modo teste (não grava)' : 'Mapeie todos os itens'}
-              </button>
-            )}
+      {/* ⭐⭐ A PERGUNTA DO RESÍDUO — com a CONTA na tela (âmbar: a nota é a CURA do item negativo) */}
+      {perguntaResiduo && (
+        <div className="dica" style={{ background: 'var(--rcb-ambbg)', color: 'var(--rcb-amb)' }} role="alert">
+          <p>{perguntaResiduo}</p>
+          <div className="pf">
+            <button type="button" className="btn ghost sm" onClick={() => setPerguntaResiduo(null)} disabled={enviando}>agora não</button>
+            <button type="button" className="btn amb sm" onClick={() => void confirmar(true)} disabled={enviando}>{enviando ? 'Confirmando…' : 'Confirmar — a nota entra e o resíduo vira ajuste'}</button>
           </div>
         </div>
+      )}
+      {erro && <div className="pill p-ros" role="alert" style={{ marginTop: 12, whiteSpace: 'normal' }}>{erro}</div>}
+      {data.itens.length > 0 && (
+        <BarraDeFechamento
+          mapeados={data.itens.filter((it) => { const e = estado[it.nfeItemId]; return !!e?.mapeado || ehEquipamento(e?.destino) }).length}
+          nItens={data.itens.length} faltas={faltas} grava={grava} provaCentavo={{ itens: somaItens, nota: data.valorNota }}
+          onConfirmar={() => void confirmar()} onRecusar={() => setRecusandoNota(true)} ocupado={enviando}
+          proxima={nav?.proximaNome ?? null} podeConfirmar={!!podeConfirmar}
+        />
+      )}
       </div>
+      {recusandoNota && companyId && nfeId && (
+        <DialogoRecusar empresaId={companyId} nfeId={nfeId} fornecedor={data.fornecedor.nome} valor={data.valorNota}
+          onFechar={() => setRecusandoNota(false)} onRecusou={() => { if (nav?.filaHref) window.location.assign(nav.filaHref) }} />
+      )}
 
       {sheetItem && <MapearSheet item={sheetItem} existentes={itensExistentes} onClose={() => setSheetItem(null)}
         onEscolher={(m) => { setItem(sheetItem.nfeItemId, { mapeado: m, destino: null, qtdRecebida: sheetItem.qCom * m.fatorConversao }); setSheetItem(null) }}
@@ -911,7 +852,7 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
           ⚠️ E a quantidade volta pra a da NOTA (fator 1): fator é conversão de PRATELEIRA.
         */
         onEquipamento={(nome) => { setItem(sheetItem.nfeItemId, { mapeado: null, destino: DESTINO_EQUIPAMENTO, equipamentoNome: nome, qtdRecebida: sheetItem.qCom, unidadeEntrada: null, motivo: null }); setSheetItem(null) }} />}
-    </div>
+    </section>
   )
 }
 

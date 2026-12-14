@@ -11,4 +11,6 @@ export const ANCORAS = {
   CARTAO_VIGIA: 'pergunta-cartao-vigia',
   // (25/11) a ficha que chegou depois: venda de dia fechado sem baixa — baixar agora o que ficou pra trás?
   FICHA_TARDIA: 'pergunta-ficha-tardia',
+  // (13/12) R187 — o par venda × devolução da fila de recebimentos: "esta devolução anula aquela venda?" / proposta de estorno
+  PAR_DA_NOTA: 'pergunta-par-da-nota',
 } as const

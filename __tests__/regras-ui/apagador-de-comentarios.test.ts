@@ -162,8 +162,10 @@ describe('⛔ FALHA ALTO — vigia lendo lixo é pior que vigia nenhum', () => {
  * remove só comentários de verdade, e o `data-testid` que caía no ponto cego está visível.
  */
 describe('a tela real medida em 04/11', () => {
+  // ⭐ 13/12 (Recebimentos v3): a conferência mudou de pele; a TELA MEDIDA EM 04/11 fica CONGELADA como fixture —
+  // a prova é do PARSER (o ponto cego da régua velha), e ela não pode depender de o arquivo vivo seguir igual
   const ALVO = 'components/estoque/conferencia-view.tsx'
-  const cru = readFileSync(join(process.cwd(), ALVO), 'utf8')
+  const cru = readFileSync(join(process.cwd(), '__tests__/regras-ui/fixtures/conferencia-view-04-11.tsx.txt'), 'utf8')
 
   /** as três substituições da régua velha, reproduzidas para comparar */
   const reguaVelha = (s: string) => s

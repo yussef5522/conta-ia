@@ -3,6 +3,7 @@
 // Só LÊ.
 
 import { idsRecusados } from '../recusa-nota'
+import { normalizarBusca } from '@/lib/busca-texto'
 import { naturezaDasNotas, type NaturezaDaLinha } from '../recebimentos/natureza-da-fila'
 import { autorizacaoDoXml, diaBr, situacaoDoPrazo, EVENTOS_CONCLUSIVOS, type SituacaoDoPrazo } from '../recebimentos/prazo-sefaz'
 import { manifestacoesPorChave, saudeDaSefaz, type EstadoDaManifestacao, type SaudeDaSefaz } from './saude'
@@ -30,6 +31,8 @@ export interface RecebimentoCard {
   natureza: NaturezaDaLinha
   /** ⭐ R183 — o prazo SEFAZ (90 dias da autorização); o chip só acende com ≤ 30 dias */
   prazo: SituacaoDoPrazo
+  /** ⭐ R185 — quantos itens da nota já têm mapa (código ou nome) — "pronta · x/y" medido, nunca desenhado */
+  mapeados: number
 }
 
 /** ⭐ R178 ② — nota ARQUIVADA (fora da fila, reversível em 1 clique) */
@@ -67,6 +70,8 @@ export interface RecebimentosData {
   arquivadas: ArquivadaCard[]
   /** ⭐ R181 ③ — o card de saúde da SEFAZ */
   saudeSefaz: SaudeDaSefaz
+  /** ⭐ o ritmo REAL da fila (últimos 90 dias): dias da emissão até a conferência */
+  ritmo: { medianaDias: number | null; p95Dias: number | null; amostra: number }
   recebidas: RecebidaCard[]
   historicasCount: number
   historicasPeriodo: { de: string | null; ate: string | null }
@@ -151,6 +156,26 @@ export async function listRecebimentos(
   }))
 
   const itensPorNfe = new Map(itemCounts.map((g) => [g.nfeId, g._count._all]))
+  // ⭐ R185 — itens já mapeados por nota da fila (mapa por código OU por nome do mesmo fornecedor)
+  const itensDaFila = filaNotas.length ? await db.stockNfeItem.findMany({ where: { companyId, nfeId: { in: filaNotas.map((n) => n.id) } }, select: { nfeId: true, cProd: true, xProd: true } }) : []
+  const cnpjsDaFila = [...new Set(filaNotas.map((n) => n.emitCnpj).filter((c): c is string => !!c))]
+  const [mapasCod, mapasNome] = cnpjsDaFila.length ? await Promise.all([
+    db.stockSupplierProduct.findMany({ where: { companyId, supplierCnpj: { in: cnpjsDaFila } }, select: { supplierCnpj: true, cProd: true } }),
+    db.stockSupplierProdutoNome.findMany({ where: { companyId, supplierCnpj: { in: cnpjsDaFila } }, select: { supplierCnpj: true, xProdNormalizado: true } }),
+  ]) : [[], []]
+  const temCod = new Set(mapasCod.map((m) => `${m.supplierCnpj}|${m.cProd}`))
+  const temNome = new Set(mapasNome.map((m) => `${m.supplierCnpj}|${m.xProdNormalizado}`))
+  const cnpjDe = new Map(filaNotas.map((n) => [n.id, n.emitCnpj ?? '']))
+  const mapeadosPorNfe = new Map<string, number>()
+  for (const it of itensDaFila) {
+    const c = cnpjDe.get(it.nfeId) ?? ''
+    if ((it.cProd && temCod.has(`${c}|${it.cProd}`)) || temNome.has(`${c}|${normalizarBusca(it.xProd ?? '')}`)) mapeadosPorNfe.set(it.nfeId, (mapeadosPorNfe.get(it.nfeId) ?? 0) + 1)
+  }
+  // ⭐ o ritmo REAL (90 dias): emissão → conferência
+  const conf90 = await db.stockReceiptConference.findMany({ where: { companyId, status: { in: ['CONFIRMADA', 'DIVERGENTE_ACEITA'] }, confirmadoEm: { gte: new Date(agora.getTime() - 90 * 86_400_000) } }, select: { nfeId: true, confirmadoEm: true } })
+  const emissoes = new Map((conf90.length ? await db.stockNfe.findMany({ where: { companyId, id: { in: conf90.map((c) => c.nfeId) } }, select: { id: true, dataEmissao: true } }) : []).map((n) => [n.id, n.dataEmissao]))
+  const dias = conf90.map((c) => { const e = emissoes.get(c.nfeId); return e && c.confirmadoEm ? Math.max(0, Math.floor((c.confirmadoEm.getTime() - e.getTime()) / 86_400_000)) : null }).filter((d): d is number => d != null).sort((a, b) => a - b)
+  const quantil = (q: number) => (dias.length ? dias[Math.min(dias.length - 1, Math.ceil(q * dias.length) - 1)] : null)
   const adiadaPorNfe = new Map(adiadas.map((a) => [a.nfeId, a.motivo]))
   const confPorNfe = new Map(conferencias.map((c) => [c.nfeId, c]))
 
@@ -168,6 +193,7 @@ export async function listRecebimentos(
     motivoAdiada: adiadaPorNfe.get(n.id) ?? null,
     natureza: naturezas.get(n.id) ?? { trilho: 'COMPRA', selos: [], par: null, gesto: null },
     prazo: prazoDe.get(n.id) ?? semPrazo,
+    mapeados: mapeadosPorNfe.get(n.id) ?? 0,
   }))
 
   const recebidas: RecebidaCard[] = recebidasNotas
@@ -194,6 +220,7 @@ export async function listRecebimentos(
     fila,
     arquivadas,
     saudeSefaz: await saudeDaSefaz(db, companyId, agora),
+    ritmo: { medianaDias: quantil(0.5), p95Dias: quantil(0.95), amostra: dias.length },
     recebidas,
     historicasCount: histAgg._count._all,
     historicasPeriodo: {

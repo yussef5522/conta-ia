@@ -6,6 +6,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { prisma } from '@/lib/db'
 import { previewCorrigirNota, corrigirNota } from '../corrigir-nota'
 import { saldoItem } from '../../saldo'
+import { buildRecibo } from '../../recibo'
 
 const CNPJ = '88123456000333'
 const FORN = '11222333000144'
@@ -30,7 +31,7 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  for (const t of ['stockNotaCorrigida', 'stockContagemItem', 'stockContagem', 'stockMovement', 'stockSaldoCache', 'stockItemCustoVigente', 'stockReceiptConference',
+  for (const t of ['stockNotaCorrigida', 'stockConferenceItem', 'stockContagemItem', 'stockContagem', 'stockMovement', 'stockSaldoCache', 'stockItemCustoVigente', 'stockReceiptConference',
     'stockSupplierProduct', 'stockEmbalagem', 'stockNfeItem', 'stockNfe', 'stockItem'] as const) {
     // @ts-expect-error dinâmico
     await prisma[t].deleteMany({ where: { companyId } })
@@ -97,5 +98,19 @@ describe('R179 ④ — corrigir esta nota respeita a âncora', () => {
     await expect(previewCorrigirNota({ companyId, linhas: [{ movimentoId: novo.id, fatorNovo: 0.2 }] }, prisma)).rejects.toMatchObject({ http: 422 })
     await prisma.stockNfe.update({ where: { id: nfeId }, data: { status: 'ARQUIVADA' } })
     await expect(corrigirNota({ companyId, nfeId, linhas: [{ movimentoId: novo.id, fatorNovo: 1 }] }, prisma)).rejects.toMatchObject({ http: 409 })
+  })
+
+  it('Parte 7.1 — o RECIBO depois de corrigir: o valor que entrou segue R$ 50 (a compensação não é entrada), a linha do tempo mostra a correção e só a relançada é corrigível', async () => {
+    await contar(2)
+    const rc = (await prisma.stockReceiptConference.findFirstOrThrow({ where: { companyId } })).id
+    await prisma.stockConferenceItem.create({ data: { companyId, conferenceId: rc, itemId, xProd: 'CREME DE LEITE 200G', qtdNota: 10, unidadeNota: 'UN', qtdRecebida: 10 } })
+    await corrigirNota({ companyId, nfeId, linhas: [{ movimentoId: movId, fatorNovo: 0.2 }] }, prisma)
+    const r = (await buildRecibo(companyId, rc, prisma))!
+    expect(r.valorEntrada).toBe(50)
+    expect(r.linhaDoTempo.map((a) => a.tipo)).toContain('CORRECAO')
+    expect(r.linhaDoTempo.find((a) => a.tipo === 'CORRECAO')!.texto).toContain('fator 1 → 0,2 · antes da última contagem (saldo de hoje mantido)')
+    expect(r.corrigiveis).toHaveLength(1)
+    expect(r.corrigiveis[0]).toMatchObject({ quantidade: 2, fatorEfetivo: 0.2 })
+    expect(r.itens[0]).toMatchObject({ quantidade: 2, custoTotal: 50 })
   })
 })

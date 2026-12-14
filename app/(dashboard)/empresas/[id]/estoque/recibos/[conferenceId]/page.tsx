@@ -4,7 +4,9 @@
 // o que aquela conferência fez no estoque: itens conferidos (nota vs recebido, divergência),
 // movimentos gerados (o que entrou), duplicatas sugeridas. Link da nota, da ficha, das Recebidas.
 
-import { useEffect, useState, use, useCallback } from 'react'
+import { useEffect, useState, useCallback } from 'react'
+import { useParams } from 'next/navigation'
+import { LinhaDoTempo, CorrigirEstaNota, type AtoDoRecibo, type Corrigivel } from '@/components/recebimentos/recibo-v3'
 import { Card, CardContent } from '@/components/ui/card'
 import { Receipt, Loader2, ArrowLeft, Package, CheckCircle2, AlertTriangle, Camera, ExternalLink, CalendarPlus } from 'lucide-react'
 import { DefinirParcelasDaNota } from '@/components/estoque/definir-parcelas-da-nota'
@@ -19,6 +21,7 @@ interface Recibo {
   confirmadoEm: string | null; fornecedor: { nome: string | null; cnpj: string | null }
   valorEntrada: number; vNF: number | null
   itens: ReciboItem[]; parcelas: ParcelaComEstado[]; conferidoPor: string | null
+  linhaDoTempo?: AtoDoRecibo[]; corrigiveis?: Corrigivel[]
 }
 
 /**
@@ -58,12 +61,15 @@ function SeloDaParcela({ estado }: { estado: ParcelaComEstado['estado'] }) {
   return <span className={`inline-block rounded px-1.5 py-0.5 text-[11px] font-semibold ${m[0]}`}>{m[1]}</span>
 }
 
-export default function ReciboPage({ params }: { params: Promise<{ id: string; conferenceId: string }> }) {
-  const { id, conferenceId } = use(params)
+export default function ReciboPage() {
+  const params = useParams<{ id: string; conferenceId: string }>()
+  const id = params?.id ?? ''
+  const conferenceId = params?.conferenceId ?? ''
   const [r, setR] = useState<Recibo | null | undefined>(undefined)
   const [definindo, setDefinindo] = useState(false)
 
   const carregar = useCallback(() => {
+    if (!id || !conferenceId) { setR(null); return } // ⛔ sem recibo pra buscar: diz, nunca fica "carregando…"
     fetch(`/api/empresas/${id}/estoque/recibos/${conferenceId}`).then((x) => x.json()).then((j) => setR(j.recibo ?? null)).catch(() => setR(null))
   }, [id, conferenceId])
   useEffect(() => { carregar() }, [carregar])
@@ -198,6 +204,12 @@ export default function ReciboPage({ params }: { params: Promise<{ id: string; c
       )}
 
       <p className="text-xs text-slate-400">Conferido por {r.conferidoPor ?? '—'} · chave {r.chave}</p>
+
+      {/* ⭐ Parte 7.1 (Recebimentos v3) — a linha do tempo e o "corrigir esta nota", na pele da lei */}
+      <div data-tela="recebimentos">
+        <LinhaDoTempo atos={r.linhaDoTempo ?? []} />
+        <CorrigirEstaNota empresaId={id} nfeId={r.nfeId} linhas={r.corrigiveis ?? []} onCorrigiu={carregar} />
+      </div>
     </div>
   )
 }

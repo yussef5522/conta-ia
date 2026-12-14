@@ -5,8 +5,10 @@
 // ⛔ REGRA 8b (aborta se a empresa não existe neste banco) · sem `--aplicar` = só a foto.
 //
 // Uso (servidor, depois do pg_dump conferido):
-//   npx tsx scripts/r178-arquivar-as-escondidas.ts --empresa <id> --n 34 --centavos 8619273 [--aplicar]
+//   npx tsx scripts/r178-arquivar-as-escondidas.ts --empresa <id> --n 34 --centavos 8619273 --chaves /tmp/34-chaves.txt --corte 2026-12-14T01:23:00Z [--aplicar]
+// ⚠️ o arquivo de chaves mora FORA do repo (chave de emitente pessoa física carrega o CPF).
 import { PrismaClient } from '@prisma/client'
+import { readFileSync } from 'node:fs'
 import { exigirEmpresaNesteBanco } from '../lib/scripts/prova-banco'
 import { migrarEscondidas } from '../lib/stock/recebimentos/migrar-escondidas'
 
@@ -24,9 +26,14 @@ async function main() {
   try {
     await exigirEmpresaNesteBanco(db, companyId)
     console.log('FOTO ANTES', await foto(db, companyId), '· eventos SEFAZ', await db.stockSefazEvent.count({ where: { companyId } }))
-    const r = await migrarEscondidas(db, companyId, { n, centavos }, process.argv.includes('--aplicar'))
+    const arqChaves = arg('--chaves')
+    const nominais = arqChaves ? readFileSync(arqChaves, 'utf8').split(/\s+/).map((x) => x.trim()).filter((x) => /^\d{44}$/.test(x)) : undefined
+    const corte = arg('--corte') ? new Date(arg('--corte')!) : undefined
+    const r = await migrarEscondidas(db, companyId, { n, centavos, nominais, corteDoDossie: corte }, process.argv.includes('--aplicar'))
     console.log(`ALVO ${r.alvos.length} notas · ${(r.centavos / 100).toFixed(2)}`)
-    for (const a of r.alvos) console.log(`  CHAVE ${a.chave} · ${a.motivo}`)
+    for (const a of r.alvos) console.log(`  CHAVE ${a.chave} · ${a.motivo} · ${(a.centavos / 100).toFixed(2)}`)
+    for (const x of r.naoMigraram) console.log(`  NÃO MIGRA ${x.chave} · ${x.motivo}`)
+    for (const x of r.posDossie) console.log(`  PÓS-DOSSIÊ (migra, autorizado) ${x.chave} · ${x.motivo} · ${(x.centavos / 100).toFixed(2)}`)
     if (!r.aplicou) { console.log('DRY-RUN — nada gravado (use --aplicar)'); return }
     console.log('FOTO DEPOIS', await foto(db, companyId), '· eventos SEFAZ', await db.stockSefazEvent.count({ where: { companyId } }),
       '· arquivadas pela migração', await db.stockNfeArquivamento.count({ where: { companyId, origem: 'MIGRACAO_R178', ativa: { not: null } } }))

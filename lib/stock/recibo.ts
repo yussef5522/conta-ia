@@ -48,7 +48,13 @@ export interface ReciboData {
    */
   parcelas: ParcelaComEstado[]
   conferidoPor: string | null
+  /** ⭐ Parte 7.1 — a LINHA DO TEMPO da nota: quem conferiu e quando, movimentos, contas geradas, eventos SEFAZ, correções */
+  linhaDoTempo: AtoDoRecibo[]
+  /** ⭐ R179 ④ — as entradas VIVAS desta nota que "corrigir esta nota" pode estornar e relançar */
+  corrigiveis: Array<{ movimentoId: string; xProd: string; itemNome: string | null; quantidade: number; custoUnitario: number; fatorEfetivo: number | null; unidadeNota: string | null }>
 }
+
+export interface AtoDoRecibo { em: string; tipo: 'CONFERENCIA' | 'MOVIMENTO' | 'CONTA' | 'SEFAZ' | 'CORRECAO'; texto: string; quem: string | null }
 
 const round2 = (n: number) => Math.round((n + 1e-9) * 100) / 100
 
@@ -59,7 +65,7 @@ export async function buildRecibo(companyId: string, conferenceId: string, db: D
   const [nfe, confItens, movimentos, dups] = await Promise.all([
     db.stockNfe.findFirst({ where: { id: conf.nfeId, companyId }, select: { chave: true, emitNome: true, emitCnpj: true, vNF: true } }),
     db.stockConferenceItem.findMany({ where: { companyId, conferenceId }, orderBy: { criadoEm: 'asc' } }),
-    db.stockMovement.findMany({ where: { companyId, receiptId: conferenceId }, select: { itemId: true, quantidade: true, custoUnitario: true, custoTotal: true } }),
+    db.stockMovement.findMany({ where: { companyId, receiptId: conferenceId }, select: { id: true, tipo: true, estornoDeId: true, nItem: true, itemId: true, quantidade: true, custoUnitario: true, custoTotal: true, criadoEm: true, criadoPorId: true } }),
     estadoDasParcelas(companyId, conf.nfeId, db),
   ])
 
@@ -69,8 +75,14 @@ export async function buildRecibo(companyId: string, conferenceId: string, db: D
   const usuario = conf.conferidoPorId ? await db.user.findUnique({ where: { id: conf.conferidoPorId }, select: { name: true } }).catch(() => null) : null
 
   // movimento por item (1 ENTRADA_NF por item na conferência)
+  // ⭐ R179 ④ — só as entradas VIVAS (a estornada sai; a relançada entra): o recibo mostra o que vale hoje
+  const estornados = new Set(movimentos.filter((m) => m.tipo === 'ESTORNO' && m.estornoDeId).map((m) => m.estornoDeId!))
+  const vivas = movimentos.filter((m) => m.tipo === 'ENTRADA_NF' && !estornados.has(m.id))
   const movPorItem = new Map<string, { quantidade: number; custoUnitario: number; custoTotal: number }>()
-  for (const m of movimentos) movPorItem.set(m.itemId, { quantidade: m.quantidade, custoUnitario: m.custoUnitario, custoTotal: m.custoTotal })
+  for (const m of vivas) {
+    const a = movPorItem.get(m.itemId)
+    movPorItem.set(m.itemId, a ? { quantidade: a.quantidade + m.quantidade, custoUnitario: m.custoUnitario, custoTotal: a.custoTotal + m.custoTotal } : { quantidade: m.quantidade, custoUnitario: m.custoUnitario, custoTotal: m.custoTotal })
+  }
 
   const itens: ReciboItem[] = confItens.map((c) => {
     const mov = c.itemId ? movPorItem.get(c.itemId) : undefined
@@ -99,10 +111,49 @@ export async function buildRecibo(companyId: string, conferenceId: string, db: D
     divergente: conf.status === 'DIVERGENTE_ACEITA',
     confirmadoEm: conf.confirmadoEm?.toISOString() ?? null,
     fornecedor: { nome: nfe?.emitNome ?? null, cnpj: nfe?.emitCnpj ?? null },
-    valorEntrada: round2(movimentos.reduce((s, m) => s + m.custoTotal, 0)),
+    // ⚠️ o valor que ENTROU são as entradas vivas (a compensação da âncora de um "corrigir esta nota" não é entrada)
+    valorEntrada: round2(vivas.reduce((s, m) => s + m.custoTotal, 0)),
     vNF: nfe?.vNF ?? null,
     itens,
     parcelas: dups,
     conferidoPor: usuario?.name ?? null,
+    linhaDoTempo: await linhaDoTempo(db, companyId, conf, movimentos, nomePorItem, usuario?.name ?? null),
+    corrigiveis: await corrigiveis(db, companyId, conf.chave, vivas, confItens, nomePorItem),
   }
+}
+
+type Mov = { id: string; tipo: string; estornoDeId: string | null; nItem: number | null; itemId: string; quantidade: number; custoUnitario: number; custoTotal: number; criadoEm: Date; criadoPorId: string | null }
+const fmtQ = (n: number) => String(Number(n.toFixed(3))).replace('.', ',')
+const fmtR = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const ROT_EVENTO: Record<string, string> = { '210200': 'Confirmação', '210210': 'Ciência', '210220': 'Desconhecimento', '210240': 'Operação não Realizada' }
+
+async function linhaDoTempo(db: Db, companyId: string, conf: { nfeId: string; chave: string; confirmadoEm: Date | null }, movs: Mov[], nomePorItem: Map<string, string>, conferidoPor: string | null): Promise<AtoDoRecibo[]> {
+  const atos: AtoDoRecibo[] = []
+  if (conf.confirmadoEm) atos.push({ em: conf.confirmadoEm.toISOString(), tipo: 'CONFERENCIA', texto: 'nota conferida e recebida', quem: conferidoPor })
+  const extras = [...new Set([...nomePorItem.keys(), ...movs.map((m) => m.itemId)])].filter((i) => !nomePorItem.has(i))
+  const nomes = new Map(nomePorItem)
+  if (extras.length) for (const i of await db.stockItem.findMany({ where: { companyId, id: { in: extras } }, select: { id: true, nome: true } })) nomes.set(i.id, i.nome)
+  const ROT: Record<string, string> = { ENTRADA_NF: 'entrada', ESTORNO: 'estorno', AJUSTE_CONTAGEM: 'ajuste da âncora da contagem' }
+  for (const m of movs) atos.push({ em: m.criadoEm.toISOString(), tipo: 'MOVIMENTO', texto: `${ROT[m.tipo] ?? m.tipo.toLowerCase()} · ${nomes.get(m.itemId) ?? 'item'} ${m.quantidade > 0 ? '+' : ''}${fmtQ(m.quantidade)} · R$ ${fmtR(m.custoTotal)}`, quem: null })
+  const links = await db.stockPayableLink.findMany({ where: { companyId, origem: 'NFE', refId: conf.nfeId }, select: { criadoEm: true, valor: true, dVenc: true, nDup: true } })
+  for (const l of links) atos.push({ em: l.criadoEm.toISOString(), tipo: 'CONTA', texto: `conta a pagar${l.nDup ? ` (parcela ${l.nDup})` : ''} · R$ ${fmtR(l.valor)} · vence ${l.dVenc.toISOString().slice(0, 10).split('-').reverse().join('/')}`, quem: null })
+  const evs = await db.stockSefazEvent.findMany({ where: { companyId, chave: conf.chave }, select: { criadoEm: true, atualizadoEm: true, tpEvento: true, status: true, cStat: true, xMotivo: true } })
+  for (const e of evs) atos.push({ em: (e.status === 'ENVIADO' ? e.atualizadoEm : e.criadoEm).toISOString(), tipo: 'SEFAZ', texto: `SEFAZ · ${ROT_EVENTO[e.tpEvento] ?? e.tpEvento} · ${e.status === 'ENVIADO' ? 'registrada' : e.status === 'ERRO' ? `rejeitada${e.xMotivo ? `: ${e.xMotivo.replace(/^Rejei[cç][aã]o:\s*/i, '').slice(0, 80)}` : ''}` : e.status.toLowerCase()}`, quem: null })
+  const corr = await db.stockNotaCorrigida.findMany({ where: { companyId, nfeId: conf.nfeId }, select: { criadoEm: true, itemId: true, fatorAntigo: true, fatorNovo: true, caso: true, saldoAntes: true, saldoDepois: true, criadoPorId: true } })
+  const quem = new Map((await db.user.findMany({ where: { id: { in: corr.map((c) => c.criadoPorId).filter((x): x is string => !!x) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]))
+  for (const c of corr) atos.push({ em: c.criadoEm.toISOString(), tipo: 'CORRECAO', texto: `nota corrigida · ${nomes.get(c.itemId) ?? 'item'}: fator ${fmtQ(c.fatorAntigo)} → ${fmtQ(c.fatorNovo)} · ${c.caso === 'ANTERIOR' ? 'antes da última contagem (saldo de hoje mantido)' : `saldo ${fmtQ(c.saldoAntes)} → ${fmtQ(c.saldoDepois)}`}`, quem: c.criadoPorId ? quem.get(c.criadoPorId) ?? null : null })
+  return atos.sort((a, b) => a.em.localeCompare(b.em))
+}
+
+async function corrigiveis(db: Db, companyId: string, chave: string, vivas: Mov[], confItens: Array<{ itemId: string | null; xProd: string; unidadeNota: string | null; qtdNota: number }>, nomePorItem: Map<string, string>): Promise<ReciboData['corrigiveis']> {
+  const linhas = await db.stockNfeItem.findMany({ where: { companyId, chave }, select: { nItem: true, qCom: true, vProd: true, xProd: true, uCom: true } })
+  return vivas.map((m) => {
+    const l = m.nItem != null ? linhas.find((x) => x.nItem === m.nItem) : linhas.length === 1 ? linhas[0] : linhas.find((x) => x.vProd != null && Math.abs(x.vProd - m.custoTotal) < 0.02)
+    const ci = confItens.find((c) => c.itemId === m.itemId)
+    return {
+      movimentoId: m.id, xProd: l?.xProd ?? ci?.xProd ?? '', itemNome: nomePorItem.get(m.itemId) ?? null,
+      quantidade: m.quantidade, custoUnitario: m.custoUnitario, unidadeNota: l?.uCom ?? ci?.unidadeNota ?? null,
+      fatorEfetivo: l?.qCom ? Math.round((m.quantidade / l.qCom) * 10_000) / 10_000 : null,
+    }
+  })
 }

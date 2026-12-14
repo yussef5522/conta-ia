@@ -158,6 +158,8 @@ meio por `lib/vendas/meio.ts`). Caso e fichados: `sprints-historico.md` (08/12).
 reprocessa; partição só por `partesDoPdv`); trava parcial da chave COMPLETA em `venda_diaria` (MANUAL fora); conferência = `conferirAoCentavo`
 (lote do banco, taxa de `taxas_do_contrato`, nunca inventada); recompute só com `CERCA_DA_VENDA` + R67 + C61; Despesa = `computeDreResult`.
 
+**RECEBIMENTOS v3 (R178–R188, 13/12)** — lei `docs/recebimentos-referencia-v3.html`. Nota fora da fila = 409 (`exigirNotaNaFila`); arquivar = UMA porta (`recebimentos/arquivar.ts`); par só PROVADO por refNFe; fator novo pergunta (`stock_embalagem`); corrigir nota respeita a âncora; conta da nota nasce com categoria; SEFAZ só em `contaia-prod`. Caso: `sprints-historico.md`.
+
 **MESA EMENDA v4 (R171–R177, 11–12/12)** — lei `docs/mesa-emenda-referencia-v4.html`. Diferença banco×conta tem UMA porta
 (`portaDaDiferenca`, 1:1 E N:1): ±0,02 fecha e lança o filho sozinho; acima, só nomeada; TODO motivo vira lançamento em casa FIXA
 (`categoriaDaCasa`, nunca regex). Chip da linha + sentinela: `categoria-da-linha.ts`; trava de categoria = `contasSemCategoria`.

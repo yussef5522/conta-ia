@@ -244,4 +244,42 @@ describe('R178 ② — a migração AUTORIZADA das 34 escondidas (13/12): R$ 86.
     expect(await prisma.stockNfeRecusa.findFirstOrThrow({ where: { id: umaArq.recusaId! } })).toMatchObject({ reabertaEm: expect.any(Date) })
     expect(await prisma.stockSefazEvent.count({ where: { companyId } })).toBe(0)
   })
+
+  describe('pinada pelas 34 CHAVES (decisão do dono, 13/12)', () => {
+    const CORTE = new Date('2026-12-14T01:23:00Z') // 13/12 22:23 no Brasil
+    const chavesDasEscondidas = async () => (await prisma.stockNfeRecusa.findMany({ where: { companyId }, orderBy: { criadoEm: 'asc' }, select: { chave: true } })).map((r) => r.chave)
+
+    it('as 34 nominais migram; a reaberta NÃO migra e é reportada; a recusada DEPOIS do dossiê migra e é reportada', async () => {
+      await semear()
+      const nominais = await chavesDasEscondidas()
+      // uma nominal voltou pra fila (a recusa foi reaberta na tela antiga)
+      await prisma.stockNfeRecusa.updateMany({ where: { companyId, chave: nominais[0] }, data: { reabertaEm: new Date() } })
+      // e uma nova recusada na tela antiga DEPOIS do dossiê
+      const nova = await nota({ forn: 'NOVA', vNF: 12.34, tpNF: '1', cfop: '5102' })
+      await prisma.stockNfeRecusa.create({ data: { companyId, nfeId: nova.id, chave: nova.chave, motivo: 'NAO_E_MINHA', criadoEm: new Date('2026-12-14T02:00:00Z') } })
+      const r = await migrarEscondidas(prisma, companyId, { n: 34, centavos: 8619273, nominais, corteDoDossie: CORTE }, true)
+      expect(r.naoMigraram).toEqual([{ chave: nominais[0], motivo: 'voltou pra fila (recusa reaberta)' }])
+      expect(r.posDossie.map((a) => a.chave)).toEqual([nova.chave])
+      expect(r.alvos).toHaveLength(34) // 33 nominais + 1 pós-dossiê
+      expect(await prisma.stockNfe.count({ where: { companyId, status: 'ARQUIVADA' } })).toBe(34)
+      expect(await prisma.stockSefazEvent.count({ where: { companyId } })).toBe(0)
+    })
+
+    it('escondida FORA da lista recusada ANTES do dossiê = diferença não autorizada → ABORTA sem gravar', async () => {
+      await semear()
+      const nominais = await chavesDasEscondidas()
+      const intrusa = await nota({ forn: 'VELHA', vNF: 1, tpNF: '1', cfop: '5102' })
+      await prisma.stockNfeRecusa.create({ data: { companyId, nfeId: intrusa.id, chave: intrusa.chave, motivo: 'NAO_E_MINHA', criadoEm: new Date('2026-12-01T12:00:00Z') } })
+      const antes = await foto()
+      await expect(migrarEscondidas(prisma, companyId, { n: 34, centavos: 8619273, nominais, corteDoDossie: CORTE }, true)).rejects.toThrow(/ANTES do dossiê/)
+      expect(await foto()).toEqual(antes)
+    })
+
+    it('a lista cuja soma não é R$ 86.192,73 não é a do dono → ABORTA', async () => {
+      await semear()
+      const nominais = (await chavesDasEscondidas()).slice(0, 33)
+      const outra = await nota({ forn: 'X', vNF: 5, tpNF: '1', cfop: '5102' })
+      await expect(migrarEscondidas(prisma, companyId, { n: 34, centavos: 8619273, nominais: [...nominais, outra.chave], corteDoDossie: CORTE }, true)).rejects.toThrow(/somam/)
+    })
+  })
 })

@@ -1,0 +1,73 @@
+'use client'
+// ⭐⭐⭐ R185 + R186 — A BARRA DE FECHAMENTO (lei docs/recebimentos-referencia-v3.html): "N/N mapeados" + o que FALTA
+// em chips + o que o confirmar VAI GRAVAR em número (estoque · conta a pagar · SEFAZ). O botão só fica verde quando
+// NADA falta (nunca verde mentindo — A7); ⌘↵ confirma; a barra diz qual nota abre depois (a esteira).
+import { useEffect } from 'react'
+import { ArrowRight, Check, Package, Receipt, Send, Loader2 } from 'lucide-react'
+import { brl, brlR } from './tipos'
+
+export interface FaltaDaNota { chave: string; texto: string }
+export interface OQueGrava { estoque: Array<{ qtd: number; unidade: string }>; conta: { valor: number; como: string } | null; sefaz: boolean; equipamentos: number }
+
+/** PURO: o que falta pra confirmar (a mesma lista que trava o botão e que a barra mostra). */
+export function faltasDaNota(f: {
+  semItem: number; perguntasDeEmbalagem: number; geraConta: boolean; categoriaOk: boolean; semDuplicataNoXml: boolean
+  porta: 'VENCIMENTO' | 'SEM_DATA' | 'CORTESIA' | null; parcelasComData: boolean; parcelasFecham: boolean; divergenciaSemMotivo: number
+}): FaltaDaNota[] {
+  const out: FaltaDaNota[] = []
+  if (f.semItem) out.push({ chave: 'mapear', texto: `mapear ${f.semItem} ${f.semItem === 1 ? 'item' : 'itens'}` })
+  if (f.perguntasDeEmbalagem) out.push({ chave: 'embalagem', texto: `confirmar ${f.perguntasDeEmbalagem} ${f.perguntasDeEmbalagem === 1 ? 'embalagem' : 'embalagens'}` })
+  if (f.divergenciaSemMotivo) out.push({ chave: 'motivo', texto: `motivo de ${f.divergenciaSemMotivo} ${f.divergenciaSemMotivo === 1 ? 'divergência' : 'divergências'}` })
+  if (f.semDuplicataNoXml && !f.porta) out.push({ chave: 'pagamento', texto: 'como vai ser paga' })
+  if (f.semDuplicataNoXml && f.porta === 'VENCIMENTO' && !f.parcelasComData) out.push({ chave: 'vencimento', texto: 'vencimento' })
+  if (f.semDuplicataNoXml && f.porta === 'VENCIMENTO' && f.parcelasComData && !f.parcelasFecham) out.push({ chave: 'parcelas', texto: 'parcelas = nota' })
+  if (f.geraConta && !f.categoriaOk) out.push({ chave: 'categoria', texto: 'categoria' })
+  return out
+}
+
+export function BarraDeFechamento({ mapeados, nItens, faltas, grava, provaCentavo, onConfirmar, onRecusar, ocupado, proxima, podeConfirmar }: {
+  mapeados: number; nItens: number; faltas: FaltaDaNota[]; grava: OQueGrava; provaCentavo: { itens: number; nota: number | null } | null
+  onConfirmar: () => void; onRecusar: () => void; ocupado: boolean; proxima: string | null; podeConfirmar: boolean
+}) {
+  const pronto = faltas.length === 0 && podeConfirmar
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && pronto && !ocupado) { e.preventDefault(); onConfirmar() } }
+    document.addEventListener('keydown', h)
+    return () => document.removeEventListener('keydown', h)
+  }, [pronto, ocupado, onConfirmar])
+  const fecha = provaCentavo && provaCentavo.nota != null && Math.round(provaCentavo.itens * 100) === Math.round(provaCentavo.nota * 100)
+  return (
+    <div className="fech num" data-testid="barra-de-fechamento" style={{ position: 'sticky', bottom: 0, zIndex: 5 }}>
+      <div className="fi">
+        <span className="cnt" data-testid="mapeados">{mapeados}/{nItens} mapeados</span>
+        {faltas.length > 0 ? (
+          <span className="grp" data-testid="faltas"><span className="gl">falta</span>{faltas.map((f) => <span key={f.chave} className="fx miss">{f.texto}</span>)}</span>
+        ) : (
+          <span className="grp">
+            {fecha && <span className="fx ok"><Check size={12} />itens {brlR(provaCentavo!.itens)} = nota {brlR(provaCentavo!.nota)} · fecha ao centavo</span>}
+            <span className="fx ok"><Check size={12} />tudo conferido</span>
+          </span>
+        )}
+        <span className="grp" data-testid="ao-confirmar"><span className="gl">ao confirmar</span>
+          {grava.estoque.length > 0 && <span className="fx"><Package size={12} />estoque <b>{grava.estoque.map((e) => `+${String(Number(e.qtd.toFixed(3))).replace('.', ',')} ${e.unidade}`).join(' · ')}</b></span>}
+          {grava.equipamentos > 0 && <span className="fx">{grava.equipamentos} equipamento{grava.equipamentos > 1 ? 's' : ''} (fora do estoque)</span>}
+          {grava.conta ? <span className="fx"><Receipt size={12} />conta a pagar <b>{brlR(grava.conta.valor)}</b> · {grava.conta.como}</span> : <span className="fx">sem conta a pagar</span>}
+          {grava.sefaz && <span className="fx"><Send size={12} />SEFAZ <b>confirmação</b></span>}
+        </span>
+      </div>
+      <div className="fa">
+        <button type="button" className="btn ros" onClick={onRecusar}>recusar nota</button>
+        {pronto ? (
+          <button type="button" className="btn go xl" onClick={onConfirmar} disabled={ocupado} data-testid="confirmar-recebimento">
+            {ocupado ? <Loader2 size={15} className="animate-spin" /> : null}Confirmar recebimento<span className="kbd k-on">⌘↵</span>
+          </button>
+        ) : (
+          <button type="button" className="btn off xl" disabled data-testid="confirmar-recebimento">
+            {!podeConfirmar ? 'Sem permissão pra confirmar' : faltas[0]?.chave === 'mapear' ? `Mapeie ${faltas[0].texto.replace('mapear ', 'os ')} pra confirmar` : 'Falta responder pra confirmar'}
+          </button>
+        )}
+        {proxima && <span className="prox">depois abre<ArrowRight size={12} /><b>{proxima}</b></span>}
+      </div>
+    </div>
+  )
+}
