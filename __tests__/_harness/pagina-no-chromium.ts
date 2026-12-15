@@ -51,6 +51,8 @@ export async function compilarCssDoApp(): Promise<string> {
   return r.css
 }
 
-/** o HTML mínimo que carrega o CSS e o pacote (o `__nav` nasce antes da página) */
+/** o HTML mínimo que carrega o CSS e o pacote (o `__nav` nasce antes da página).
+ *  ⭐ (14/12, v3.1) o `<body>` leva a fonte do app: em prod quem a põe é o `inter.className` do `app/layout.tsx`
+ *  (next/font) — sem ela o navegador caía no serifado padrão e a FOTO mentia (o "recibo serifado" era só do ambiente). */
 export const htmlDaPagina = (js: string) =>
-  `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/app.css"><script>window.__nav=[]</script></head><body><div id="r"></div><script src="/${js}"></script></body></html>`
+  `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/app.css"><script>window.__nav=[]</script><style>body{font-family:Inter,-apple-system,system-ui,sans-serif}</style></head><body><div id="r"></div><script src="/${js}"></script></body></html>`

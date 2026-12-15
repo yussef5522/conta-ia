@@ -53,7 +53,7 @@ export function ListaNotasSemVencimento({ empresaId }: { empresaId: string }) {
       // pergunta. Recarregar a lista inteira seria mais lento e diria a mesma coisa.
       setNotas((atual) => (atual ?? []).filter((x) => x.nfeId !== n.nfeId))
     } catch {
-      setErroEnvio('Falha de rede ao mandar pro contas a pagar.')
+      setErroEnvio('Falha de rede.')
     } finally { setEnviando(null) }
   }
 
@@ -74,7 +74,7 @@ export function ListaNotasSemVencimento({ empresaId }: { empresaId: string }) {
   if (erro) {
     return (
       <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[13px] text-amber-800">
-        Não consegui carregar as notas sem vencimento — a ausência aqui não é prova de que não existem.
+        <span title="A ausência aqui não é prova de que não existem.">Não consegui carregar as notas sem vencimento.</span>
       </div>
     )
   }

@@ -2,12 +2,15 @@
 // universo mínimo onde o par pode morar (as chaves que o refNFe cita + as notas do mesmo
 // emitente com o mesmo valor). A decisão é toda do `natureza.ts` (puro).
 import type { PrismaClient, Prisma } from '@prisma/client'
+import { naoEParVivos } from './nao-e-par'
 import { chavesReferenciadas, gestoDoPar, naturezaDaNota, type GestoDoPar, type Natureza, type NotaParaNatureza } from './natureza'
 
 type Db = PrismaClient | Prisma.TransactionClient
 
 export interface NaturezaDaLinha extends Natureza {
   gesto: GestoDoPar | null
+  /** ⭐ R191 ④ — a conferência da compra já recebida (o "ver a compra" abre o recibo dela) */
+  compraConferenciaId: string | null
 }
 
 const SEL = { id: true, chave: true, emitCnpj: true, vNF: true, tpNF: true, status: true, docXml: true, dataEmissao: true } as const
@@ -42,9 +45,16 @@ export async function naturezaDasNotas(db: Db, companyId: string, nfeIds: string
     id: n.id, chave: n.chave, emitCnpj: n.emitCnpj, vNF: n.vNF, tpNF: n.tpNF, status: n.status, dataEmissao: n.dataEmissao,
     cfops: cfopsDe.get(n.id) ?? [], refs: refsDe.get(n.id) ?? chavesReferenciadas(n.docXml),
   }))
-  for (const n of universo.slice(0, base.length)) {
-    const nat = naturezaDaNota(n, universo)
-    out.set(n.id, { ...nat, gesto: nat.par ? gestoDoPar(nat.par) : null })
+  const negados = await naoEParVivos(db, companyId, todas.map((n) => n.id))
+  const nats = universo.slice(0, base.length).map((n) => ({ id: n.id, nat: naturezaDaNota(n, universo, negados) }))
+  const compras = nats.filter((x) => x.nat.par && gestoDoPar(x.nat.par) === 'PROPOR_ESTORNO').map((x) => x.nat.par!.outraId)
+  const confs = compras.length
+    ? await db.stockReceiptConference.findMany({ where: { companyId, nfeId: { in: compras } }, select: { id: true, nfeId: true } })
+    : []
+  const confDe = new Map(confs.map((c) => [c.nfeId, c.id]))
+  for (const { id, nat } of nats) {
+    const gesto = nat.par ? gestoDoPar(nat.par) : null
+    out.set(id, { ...nat, gesto, compraConferenciaId: gesto === 'PROPOR_ESTORNO' ? confDe.get(nat.par!.outraId) ?? null : null })
   }
   return out
 }

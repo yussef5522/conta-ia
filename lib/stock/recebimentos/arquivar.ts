@@ -14,6 +14,7 @@ import { prisma as defaultPrisma } from '@/lib/db'
 import { acharPar, chavesReferenciadas, gestoDoPar, type NotaParaNatureza } from './natureza'
 import { StatusDaNotaError } from './guarda-status'
 import { cancelarManifestacaoAgendada } from '../sefaz/manifestacao'
+import { naoEParVivos } from './nao-e-par'
 
 type Tx = Prisma.TransactionClient
 
@@ -53,7 +54,7 @@ export async function arquivarNaTransacao(tx: Tx, input: {
   return { arquivamentoId: row.id, chave: nfe.chave }
 }
 
-async function notaParaNatureza(db: PrismaClient | Tx, companyId: string, nfeId: string): Promise<NotaParaNatureza | null> {
+export async function notaParaNatureza(db: PrismaClient | Tx, companyId: string, nfeId: string): Promise<NotaParaNatureza | null> {
   const n = await db.stockNfe.findFirst({
     where: { id: nfeId, companyId },
     select: { id: true, chave: true, emitCnpj: true, vNF: true, tpNF: true, status: true, docXml: true, dataEmissao: true },
@@ -80,10 +81,12 @@ export async function arquivarPar(input: {
 }, db: PrismaClient = defaultPrisma): Promise<{ arquivadas: string[]; prova: 'PROVADO' | 'PROVAVEL' }> {
   const [a, b] = await Promise.all([notaParaNatureza(db, input.companyId, input.nfeId), notaParaNatureza(db, input.companyId, input.parNfeId)])
   if (!a || !b) throw new StatusDaNotaError('Nota não encontrada nesta empresa.', 404)
-  const par = acharPar(a, [a, b])
+  // ⭐ R191 ③ — par que o dono negou não arquiva como par
+  const par = acharPar(a, [a, b], await naoEParVivos(db, input.companyId, [a.id, b.id]))
   if (!par || par.outraId !== b.id) throw new StatusDaNotaError('Estas duas notas não formam um par de venda e devolução.', 422)
   const gesto = gestoDoPar(par)
-  if (gesto === 'PROPOR_ESTORNO') throw new StatusDaNotaError('A compra original já foi recebida — arquivar não serve: o caminho é estornar, e quem decide é o dono.', 409)
+  // a compra original já recebida: o gesto é `arquivarDevolucaoDeCompraRecebida` (só a devolução sai; a compra fica)
+  if (gesto === 'PROPOR_ESTORNO') throw new StatusDaNotaError('A compra desta devolução já foi recebida — arquive só a devolução, pelo ⋯ da linha.', 409)
   if (a.status !== NA_FILA || b.status !== NA_FILA) throw new StatusDaNotaError('As duas notas do par precisam estar na fila — nada foi arquivado.', 409)
   if (par.prova === 'PROVAVEL' && input.confirmoQueEPar !== true) {
     throw new StatusDaNotaError('Mesmo valor e mesmo fornecedor não provam que é par — confirme que esta devolução anula aquela venda.', 422)
@@ -93,6 +96,29 @@ export async function arquivarPar(input: {
     await arquivarNaTransacao(tx, { companyId: input.companyId, nfeId: b.id, motivo: 'PAR_DEVOLUCAO', userId: input.userId, par: { nfeId: a.id, prova: par.prova } })
   })
   return { arquivadas: [a.id, b.id], prova: par.prova }
+}
+
+/**
+ * ⭐ R191 ④ — DEVOLUÇÃO DE COMPRA JÁ RECEBIDA (a Oderich): o dono arquiva SÓ a devolução, pelo ⋯ da linha.
+ * Gesto humano, com rastro (`arquivadaPorId`); a compra fica como está (estoque e conta intocados — o estorno de compra
+ * paga ainda não existe). O registro guarda a compra em `parNfeId`, então o desarquivar devolve só esta nota
+ * (a compra não tem arquivamento). ⛔ Nenhum evento SEFAZ: PAR_DEVOLUCAO não manifesta.
+ */
+export async function arquivarDevolucaoDeCompraRecebida(input: { companyId: string; nfeId: string; userId?: string | null }, db: PrismaClient = defaultPrisma): Promise<{ arquivadas: string[] }> {
+  const a = await notaParaNatureza(db, input.companyId, input.nfeId)
+  if (!a) throw new StatusDaNotaError('Nota não encontrada nesta empresa.', 404)
+  // o universo do par: a compra citada pelo refNFe (ou a de mesmo fornecedor + valor) — recalculado no servidor
+  const cand = await db.stockNfe.findMany({
+    where: { companyId: input.companyId, id: { not: a.id }, OR: [...(a.refs.length ? [{ chave: { in: a.refs } }] : []), ...(a.emitCnpj && a.vNF ? [{ emitCnpj: a.emitCnpj, vNF: a.vNF }] : [])] },
+    select: { id: true },
+  })
+  const universo = (await Promise.all(cand.map((c) => notaParaNatureza(db, input.companyId, c.id)))).filter((x): x is NotaParaNatureza => !!x)
+  const par = acharPar(a, [a, ...universo], await naoEParVivos(db, input.companyId, [a.id, ...universo.map((u) => u.id)]))
+  if (!par || gestoDoPar(par) !== 'PROPOR_ESTORNO') throw new StatusDaNotaError('Esta nota não é devolução de uma compra já recebida.', 422)
+  await db.$transaction(async (tx) => {
+    await arquivarNaTransacao(tx, { companyId: input.companyId, nfeId: a.id, motivo: 'PAR_DEVOLUCAO', userId: input.userId, par: { nfeId: par.outraId, prova: par.prova } })
+  })
+  return { arquivadas: [a.id] }
 }
 
 /**

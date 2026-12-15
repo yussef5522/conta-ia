@@ -50,7 +50,7 @@ describe('a tela nova não volta às cores fixas nem desenha texto-de-lei', () =
   const ARQUIVOS = [
     'app/(dashboard)/empresas/[id]/estoque/recebimentos/page.tsx',
     'app/(dashboard)/empresas/[id]/estoque/recebimentos/[nfeId]/page.tsx',
-    'components/recebimentos/kpis.tsx', 'components/recebimentos/fila-v3.tsx', 'components/recebimentos/perguntas-da-fila.tsx',
+    'components/recebimentos/kpis.tsx', 'components/recebimentos/fila-v3.tsx',
     'components/recebimentos/dialogos.tsx', 'components/recebimentos/cabeca-da-nota.tsx', 'components/recebimentos/embalagem-da-linha.tsx',
     'components/recebimentos/porta-do-pagamento.tsx', 'components/recebimentos/barra-de-fechamento.tsx', 'components/recebimentos/recibo-v3.tsx',
   ]

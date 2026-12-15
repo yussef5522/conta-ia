@@ -12,12 +12,18 @@
 //     (alarme falso repetido é como um alarme morre).
 // ⛔ Oscilação acima de 50% na própria história NÃO alarga a banda (ela mesma já é suspeita).
 // ⛔ Menos de 2 entradas = SEM_REGUA (ausência ≠ "confere": número sem régua é pior que ausência).
+// ⛔⛔ R192 ⑤ (v3.1, 14/12) — A BANDA NÃO APRENDE COM O ERRO: nenhuma história alarga a tolerância além de 0,6× a
+//    1,7× da mediana. Antes a banda ia até ±50% e a METADE exata (0,5×) passava como "confere" — fator errado
+//    pela metade não acendia. Agora o dobro (2×) e a metade (0,5×) acendem SEMPRE.
 //
 // PURO: sem banco.
 
 export const PISO_DA_BANDA = 0.08
 export const TETO_DA_OSCILACAO = 0.5
 export const JANELA = 6
+/** R192 ⑤ — o teto da banda, em razão da mediana: nenhuma história passa disso */
+export const BANDA_MIN = 0.6
+export const BANDA_MAX = 1.7
 
 export type Sentinela =
   | { estado: 'SEM_REGUA'; custo: number; entradas: number }
@@ -42,8 +48,19 @@ export function sentinelaDeCusto(custo: number, historico: readonly number[]): S
   const tolerancia = r4(Math.max(PISO_DA_BANDA, osc))
   const razao = r4(custo / m)
   const variacaoUltima = h[0] > 0 ? r4(custo / h[0] - 1) : null
-  const fora = Math.abs(razao - 1) > tolerancia + 1e-9
+  const fora = Math.abs(razao - 1) > tolerancia + 1e-9 || razao < BANDA_MIN - 1e-9 || razao > BANDA_MAX + 1e-9
   return { estado: fora ? 'FORA' : 'CONFERE', custo: r4(custo), mediana: r4(m), tolerancia, razao, variacaoUltima, entradas: h.length }
+}
+
+/**
+ * ⭐ R192 ① — a diferença em língua de número: "7×" (o dobro ou mais) · "÷3" (a metade ou menos) · "+12%" / "−8%".
+ * `razao` = custo ÷ mediana.
+ */
+export function diferencaDaSentinela(razao: number): string {
+  if (razao >= 2) return `${Math.round(razao)}×`
+  if (razao > 0 && razao <= 0.5) return `÷${Math.round(1 / razao)}`
+  const pct = Math.round((razao - 1) * 100)
+  return pct >= 0 ? `+${pct}%` : `−${Math.abs(pct)}%`
 }
 
 /** O custo por unidade de estoque de uma linha da nota com um fator. */

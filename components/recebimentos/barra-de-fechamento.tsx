@@ -16,7 +16,8 @@ export function faltasDaNota(f: {
 }): FaltaDaNota[] {
   const out: FaltaDaNota[] = []
   if (f.semItem) out.push({ chave: 'mapear', texto: `mapear ${f.semItem} ${f.semItem === 1 ? 'item' : 'itens'}` })
-  if (f.perguntasDeEmbalagem) out.push({ chave: 'embalagem', texto: `confirmar ${f.perguntasDeEmbalagem} ${f.perguntasDeEmbalagem === 1 ? 'embalagem' : 'embalagens'}` })
+  // R192 ③ — o irmão do "mapear": "embalagem" (a linha diz o mesmo)
+  if (f.perguntasDeEmbalagem) out.push({ chave: 'embalagem', texto: f.perguntasDeEmbalagem === 1 ? 'embalagem' : `${f.perguntasDeEmbalagem} embalagens` })
   if (f.divergenciaSemMotivo) out.push({ chave: 'motivo', texto: `motivo de ${f.divergenciaSemMotivo} ${f.divergenciaSemMotivo === 1 ? 'divergência' : 'divergências'}` })
   if (f.semDuplicataNoXml && !f.porta) out.push({ chave: 'pagamento', texto: 'como vai ser paga' })
   if (f.semDuplicataNoXml && f.porta === 'VENCIMENTO' && !f.parcelasComData) out.push({ chave: 'vencimento', texto: 'vencimento' })

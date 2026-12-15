@@ -61,7 +61,7 @@ export type Selo =
   | { tipo: 'TPNF_ENTRADA' }
   | { tipo: 'CFOP_DEVOLUCAO'; cfop: string }
   | { tipo: 'REMESSA'; cfop: string }
-  | { tipo: 'PAR'; prova: 'PROVADO' | 'PROVAVEL'; outraId: string; outraChave: string; outraStatus: string; outraTpNF: string | null; ladoDevolucao: 'ESTA' | 'OUTRA' }
+  | { tipo: 'PAR'; prova: 'PROVADO' | 'PROVAVEL'; outraId: string; outraChave: string; outraStatus: string; outraTpNF: string | null; ladoDevolucao: 'ESTA' | 'OUTRA'; outraEmissao: string | null }
 
 export type Trilho = 'COMPRA' | 'NAO_E_COMPRA'
 
@@ -70,6 +70,13 @@ export interface Natureza {
   selos: Selo[]
   /** o par (se houver) — atalho do selo PAR */
   par: Extract<Selo, { tipo: 'PAR' }> | null
+  /** ⭐ R191 ③ — o par que o DONO disse que não é (gravado): a outra nota, pra o ⋯ oferecer o desfazer */
+  parNegado: { outraId: string } | null
+}
+
+/** ⭐ R191 ③ — a chave de um "não é par" (a ordem das duas notas não importa). */
+export function chaveDoNaoEPar(a: string, b: string): string {
+  return a < b ? `${a}|${b}` : `${b}|${a}`
 }
 
 /** É o lado "devolução" de um par? tpNF=0 (o emitente registrou ENTRADA) ou CFOP de devolução. */
@@ -88,9 +95,11 @@ const mesmoValor = (a: number | null, b: number | null) => a != null && b != nul
  *           um dos lados é devolução (venda × devolução). Duas COMPRAS iguais nunca viram par.
  * Mais de um candidato provável → nenhum (ambíguo não é par; a tela não adivinha).
  */
-export function acharPar(nota: NotaParaNatureza, universo: NotaParaNatureza[]): Extract<Selo, { tipo: 'PAR' }> | null {
+export function acharPar(nota: NotaParaNatureza, universo: NotaParaNatureza[], naoEPar: ReadonlySet<string> = new Set()): Extract<Selo, { tipo: 'PAR' }> | null {
   const estaDev = ehLadoDevolucao(nota)
-  const outras = universo.filter((o) => o.id !== nota.id)
+  // ⭐ R191 ③ — o "não é par" do dono vale pra sempre (até ele desfazer): a outra nota some do universo do par
+  const outras = universo.filter((o) => o.id !== nota.id && !naoEPar.has(chaveDoNaoEPar(nota.id, o.id)))
+  const emissao = (o: NotaParaNatureza) => (o.dataEmissao ? o.dataEmissao.toISOString() : null)
 
   // 1) PROVADO — pelo refNFe, em qualquer direção
   for (const o of outras) {
@@ -100,7 +109,7 @@ export function acharPar(nota: NotaParaNatureza, universo: NotaParaNatureza[]): 
     if (!estaDev && !outraDev) continue // refNFe entre duas compras (ex.: complementar) não é devolução
     return {
       tipo: 'PAR', prova: 'PROVADO', outraId: o.id, outraChave: o.chave, outraStatus: o.status, outraTpNF: o.tpNF,
-      ladoDevolucao: estaDev ? 'ESTA' : 'OUTRA',
+      ladoDevolucao: estaDev ? 'ESTA' : 'OUTRA', outraEmissao: emissao(o),
     }
   }
 
@@ -114,24 +123,27 @@ export function acharPar(nota: NotaParaNatureza, universo: NotaParaNatureza[]): 
   const o = candidatas[0]
   return {
     tipo: 'PAR', prova: 'PROVAVEL', outraId: o.id, outraChave: o.chave, outraStatus: o.status, outraTpNF: o.tpNF,
-    ladoDevolucao: estaDev ? 'ESTA' : 'OUTRA',
+    ladoDevolucao: estaDev ? 'ESTA' : 'OUTRA', outraEmissao: emissao(o),
   }
 }
 
 /** Os selos e o trilho de UMA nota. */
-export function naturezaDaNota(nota: NotaParaNatureza, universo: NotaParaNatureza[]): Natureza {
+export function naturezaDaNota(nota: NotaParaNatureza, universo: NotaParaNatureza[], naoEPar: ReadonlySet<string> = new Set()): Natureza {
   const selos: Selo[] = []
   if (nota.tpNF === '0') selos.push({ tipo: 'TPNF_ENTRADA' })
   const cfopDev = nota.cfops.find(ehCfopDeDevolucao)
   if (cfopDev) selos.push({ tipo: 'CFOP_DEVOLUCAO', cfop: cfopDev })
-  const par = acharPar(nota, universo)
+  const par = acharPar(nota, universo, naoEPar)
   if (par) selos.push(par)
+  // o par que o dono negou: o que SERIA par sem a negação (só pra o ⋯ oferecer o desfazer)
+  const negado = naoEPar.size ? acharPar(nota, universo) : null
+  const parNegado = negado && naoEPar.has(chaveDoNaoEPar(nota.id, negado.outraId)) ? { outraId: negado.outraId } : null
   const remessa = nota.cfops.find(ehCfopDeRemessa)
   if (remessa) selos.push({ tipo: 'REMESSA', cfop: remessa })
 
   // R178 ①: devolução e par saem do trilho de compra · R187 ③: remessa SÓ ganha selo
   const naoECompra = nota.tpNF === '0' || !!cfopDev || !!par
-  return { trilho: naoECompra ? 'NAO_E_COMPRA' : 'COMPRA', selos, par }
+  return { trilho: naoECompra ? 'NAO_E_COMPRA' : 'COMPRA', selos, par, parNegado }
 }
 
 /**

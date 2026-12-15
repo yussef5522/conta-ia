@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium, type Browser } from 'playwright'
 import { empacotarPagina, compilarCssDoApp, htmlDaPagina } from '../_harness/pagina-no-chromium'
+import { censoDaProsa } from './_censo-da-prosa'
 
 const BASE = 'http://tela.test'
 const EMP = 'emp-rcb'
@@ -23,7 +24,7 @@ const RECIBO = {
     { em: '2026-11-01T13:00:01.000Z', tipo: 'MOVIMENTO', texto: 'entrada · Creme de leite +10 · R$ 50,00', quem: null },
     { em: '2026-11-01T13:00:05.000Z', tipo: 'SEFAZ', texto: 'SEFAZ · Confirmação · registrada', quem: null },
   ],
-  corrigiveis: [{ movimentoId: 'm1', xProd: 'CREME DE LEITE 200G', itemNome: 'Creme de leite', quantidade: 10, custoUnitario: 5, fatorEfetivo: 1, unidadeNota: 'UN' }],
+  corrigiveis: [{ movimentoId: 'm1', xProd: 'CREME DE LEITE 200G', itemNome: 'Creme de leite', unidadeControle: 'KG', quantidade: 10, custoUnitario: 5, fatorEfetivo: 1, unidadeNota: 'UN' }],
 }
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), 'rcb-recibo-'))
@@ -62,9 +63,63 @@ describe('o recibo na pele v3', () => {
     await page.click('text=ver o efeito')
     await page.waitForSelector('[data-testid="preview-correcao"]')
     expect(await page.$eval('[data-testid="preview-correcao"]', (e) => e.getAttribute('data-caso'))).toBe('ANTERIOR')
-    expect(await page.$eval('[data-testid="preview-correcao"]', (e) => e.textContent)).toContain('o saldo de hoje não muda')
+    // ⭐ R195 (v3.1) — número em selos, antes → depois; a contagem que segura o saldo é um selo. Nenhum parágrafo.
+    expect(await page.$$eval('[data-testid="preview-correcao"] .pill', (els) => els.map((e) => (e as HTMLElement).innerText.replace(/\s+/g, ' ').trim())))
+      .toEqual(['entrada 10 → 2 KG', 'custo R$ 5,00 → R$ 25,00/KG', 'saldo hoje 2 KG', 'contagem de 10/11'])
+    expect(await page.evaluate(() => document.body.innerText.includes('quando o fator (a embalagem) entrou errado'))).toBe(false)
     expect(chamadas).toEqual([{ acao: 'PREVIEW', linhas: [{ movimentoId: 'm1', fatorNovo: 0.2 }] }])
     if (process.env.RECEBIMENTOS_PNG_DIR) await page.screenshot({ path: join(process.env.RECEBIMENTOS_PNG_DIR, 'recibo-corrigir-claro.png'), fullPage: true })
     await page.close()
   })
+
+  /** o recibo com o preview aberto: `prev` é o que o servidor devolve */
+  async function comPreview(largura: number, prev: Record<string, unknown>, dark = false) {
+    const page = await browser.newPage({ viewport: { width: largura, height: 900 } })
+    const rota = `/empresas/${EMP}/estoque/recibos/c1`
+    await page.route('**/*', async (route) => {
+      const u = new URL(route.request().url())
+      const json = (b: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(b) })
+      if (u.pathname === rota) return route.fulfill({ contentType: 'text/html', body: htmlDaPagina('pagina.js').replace('<script>window.__nav=[]</script>', `<script>window.__nav=[];window.__params={id:'${EMP}',conferenceId:'c1'};${dark ? "document.documentElement.classList.add('dark')" : ''}</script>`) })
+      if (u.pathname === '/pagina.js') return route.fulfill({ contentType: 'application/javascript', body: js })
+      if (u.pathname === '/app.css') return route.fulfill({ contentType: 'text/css', body: css })
+      if (u.pathname === `/api/empresas/${EMP}/estoque/recibos/c1`) return json({ recibo: RECIBO })
+      if (u.pathname.endsWith('/corrigir')) return json({ preview: [prev] })
+      return route.fulfill({ status: 503, contentType: 'application/json', body: '{}' })
+    })
+    await page.goto(`${BASE}${rota}`)
+    await page.waitForSelector('[data-testid="linha-do-tempo"]')
+    await page.click('[data-testid="corrigir-esta-nota"] button:has-text("corrigir")')
+    await page.fill('[data-testid="fator-certo"]', '0,2')
+    await page.click('text=ver o efeito')
+    await page.waitForSelector('[data-testid="preview-correcao"]')
+    return page
+  }
+  const POSTERIOR = { movimentoId: 'm1', caso: 'POSTERIOR', contagemEm: null, fatorAntigo: 1, fatorNovo: 0.2, quantidadeAntes: 10, quantidadeDepois: 2, custoUnitarioAntes: 5, custoUnitarioDepois: 25, saldo: { antes: 12, depois: 4 }, custoMedio: { antes: 5, depois: 9 }, compensacao: null }
+
+  it('R195 — quando o saldo muda, o selo diz "saldo hoje 12 → 4 KG" (e não há selo de contagem)', async () => {
+    const page = await comPreview(1280, POSTERIOR)
+    expect(await page.$$eval('[data-testid="preview-correcao"] .pill', (els) => els.map((e) => (e as HTMLElement).innerText.replace(/\s+/g, ' ').trim())))
+      .toEqual(['entrada 10 → 2 KG', 'custo R$ 5,00 → R$ 25,00/KG', 'saldo hoje 12 → 4 KG'])
+    await page.close()
+  })
+
+  it('⛔ R190 ③ — o recibo com o corrigir aberto: nenhum texto corrido passa de 8 palavras fora do ⓘ (desktop E celular)', async () => {
+    for (const largura of [1280, 390]) {
+      const page = await comPreview(largura, POSTERIOR)
+      const frases = await censoDaProsa(page, 8, 'body')
+      expect(frases, `${largura}px · recibo: ${JSON.stringify(frases)}`).toEqual([])
+      await page.close()
+    }
+  })
+
+  // 📸 v3.1 — as fotos pro pente do dono (só com RECEBIMENTOS_PNG_DIR): 1280 e 390, claro e escuro
+  const VARIANTES = [1280, 390].flatMap((largura) => [false, true].map((dark) => ({ largura, dark, sufixo: `${largura}-${dark ? 'escuro' : 'claro'}` })))
+
+  it.skipIf(!process.env.RECEBIMENTOS_PNG_DIR)('📸 fotos do recibo com o corrigir v3.1', async () => {
+    for (const v of VARIANTES) {
+      const page = await comPreview(v.largura, { ...POSTERIOR, caso: 'ANTERIOR', contagemEm: '2026-11-10T13:00:00.000Z', saldo: { antes: 2, depois: 2 } }, v.dark)
+      await page.screenshot({ path: join(process.env.RECEBIMENTOS_PNG_DIR!, `recibo-corrigir-${v.sufixo}.png`), fullPage: true })
+      await page.close()
+    }
+  }, 300_000)
 })

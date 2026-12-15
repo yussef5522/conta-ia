@@ -14,7 +14,7 @@ describe('R185 — o que falta', () => {
   })
   it('parcelas com data que não fecham com a nota = falta "parcelas = nota"; a embalagem sem resposta e a divergência sem motivo também travam', () => {
     expect(faltasDaNota({ ...base, porta: 'VENCIMENTO', parcelasComData: true, parcelasFecham: false }).map((f) => f.chave)).toEqual(['parcelas'])
-    expect(faltasDaNota({ ...base, perguntasDeEmbalagem: 1, divergenciaSemMotivo: 2 }).map((f) => f.texto)).toEqual(['confirmar 1 embalagem', 'motivo de 2 divergências'])
+    expect(faltasDaNota({ ...base, perguntasDeEmbalagem: 1, divergenciaSemMotivo: 2 }).map((f) => f.texto)).toEqual(['embalagem', 'motivo de 2 divergências'])
   })
   it('cortesia não gera conta: não pede categoria', () => {
     expect(faltasDaNota({ ...base, porta: 'CORTESIA', geraConta: false, categoriaOk: false })).toEqual([])

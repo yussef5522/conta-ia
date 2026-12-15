@@ -43,11 +43,13 @@ export interface SaudeDaSefaz {
   lacunas24h: number
   manifestacoes: { agendadas: number; rejeitadas: number; noTeto: number }
   cienciasComErro24h: number
+  /** ⭐ R194 ③ — o que mora atrás do "ver" do cartão: as rejeitadas COM o motivo (as 10 mais novas) */
+  rejeitadasComMotivo: Array<{ chave: string; tpEvento: string; cStat: string | null; motivo: string; em: string }>
 }
 
 export async function saudeDaSefaz(db: Db, companyId: string, agora: Date): Promise<SaudeDaSefaz> {
   const desde = new Date(agora.getTime() - 86_400_000)
-  const [ultima, state, consultas, c656, lacunas, agendadas, rejeitadas, noTeto, ciencias] = await Promise.all([
+  const [ultima, state, consultas, c656, lacunas, agendadas, rejeitadas, noTeto, ciencias, rejLista] = await Promise.all([
     db.stockSefazLog.findFirst({ where: { companyId, cStat: { not: 'LACUNA' } }, orderBy: { criadoEm: 'desc' }, select: { criadoEm: true, cStat: true } }),
     db.stockSefazState.findUnique({ where: { companyId }, select: { blockedUntil: true } }),
     db.stockSefazLog.count({ where: { companyId, criadoEm: { gte: desde }, cStat: { not: 'LACUNA' } } }),
@@ -57,6 +59,12 @@ export async function saudeDaSefaz(db: Db, companyId: string, agora: Date): Prom
     db.stockSefazEvent.count({ where: { companyId, tpEvento: { in: CONCLUSIVOS }, status: 'ERRO', cStat: { not: null } } }),
     db.stockSefazEvent.count({ where: { companyId, tpEvento: { in: CONCLUSIVOS }, status: 'ERRO', cStat: null, proximoRetry: null } }),
     db.stockSefazEvent.count({ where: { companyId, tpEvento: TP_EVENTO.CIENCIA, status: 'ERRO', criadoEm: { gte: desde } } }),
+    // a MESMA régua do contador `rejeitadas` + `noTeto` (com cStat, ou sem cStat e sem nova tentativa)
+    db.stockSefazEvent.findMany({
+      where: { companyId, tpEvento: { in: CONCLUSIVOS }, status: 'ERRO', OR: [{ cStat: { not: null } }, { cStat: null, proximoRetry: null }] },
+      orderBy: { atualizadoEm: 'desc' }, take: 10,
+      select: { chave: true, tpEvento: true, cStat: true, xMotivo: true, atualizadoEm: true },
+    }),
   ])
   return {
     ultimaConsulta: ultima ? { em: ultima.criadoEm.toISOString(), cStat: ultima.cStat } : null,
@@ -64,5 +72,6 @@ export async function saudeDaSefaz(db: Db, companyId: string, agora: Date): Prom
     consultas24h: consultas, consumoIndevido24h: c656, lacunas24h: lacunas,
     manifestacoes: { agendadas, rejeitadas, noTeto },
     cienciasComErro24h: ciencias,
+    rejeitadasComMotivo: rejLista.map((e) => ({ chave: e.chave, tpEvento: e.tpEvento, cStat: e.cStat, motivo: e.xMotivo ?? '', em: e.atualizadoEm.toISOString() })),
   }
 }

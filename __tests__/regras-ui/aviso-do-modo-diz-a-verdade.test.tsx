@@ -5,11 +5,17 @@
 import { describe, it, expect } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { AvisoDoModo } from '@/components/estoque/aviso-do-modo'
+import { CabecaDaNota } from '@/components/recebimentos/cabeca-da-nota'
 
 describe('o aviso do modo da conferência de nota', () => {
-  it('⭐⭐ nota real: diz que o Confirmar GRAVA — nunca "em breve" nem "nada é gravado"', () => {
-    const html = renderToStaticMarkup(<AvisoDoModo modoTeste={false} />)
-    expect(html).toContain('Confirmar grava a entrada no estoque')
+  it('⭐⭐ nota real: SEM faixa (R193) — o selo "nota real" do header diz que o Confirmar GRAVA, no ⓘ; nunca "em breve" nem "nada é gravado"', () => {
+    expect(renderToStaticMarkup(<AvisoDoModo modoTeste={false} />)).toBe('')
+    const html = renderToStaticMarkup(
+      <CabecaDaNota nome="X" cnpj="" uf="" emitida={null} nItens={1} valor={1} notaReal fornecedorNovo={false} cfops={[]} prazo={null}
+        mapeados={1} pagamentoOk filaHref="#" anterior={null} proxima={null} posicao={null} />,
+    )
+    expect(html).toContain('nota real')
+    expect(html).toContain('title="Confirmar grava a entrada no estoque."')
     expect(html.toLowerCase()).not.toContain('em breve')
     expect(html.toLowerCase()).not.toContain('nada é gravado')
   })

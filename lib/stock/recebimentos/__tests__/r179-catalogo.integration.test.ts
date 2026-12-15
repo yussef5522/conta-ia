@@ -63,7 +63,7 @@ describe('R179 ① — o molho OESA 103180 no caminho real da confirmação', ()
     expect([await prisma.stockMovement.count({ where: { companyId } }), (await prisma.stockNfe.findUniqueOrThrow({ where: { id: n.nfeId } })).status]).toEqual(antes)
   })
 
-  it('respondida: confirma, as DUAS embalagens ficam gravadas (nenhuma apaga a outra) e a próxima nota igual passa sem pergunta', async () => {
+  it('respondida: confirma, as DUAS embalagens ficam gravadas (nenhuma apaga a outra); a próxima nota igual não pergunta pela EMBALAGEM, mas a SENTINELA segue acesa (R192 ⑤: a banda não aprende com o erro)', async () => {
     const n = await notaNaFila(1, 40.16)
     await confirmar(n, 1, 40.16, 1.01, true)
     const rows = await prisma.stockEmbalagem.findMany({ where: { companyId }, orderBy: { chave: 'asc' } })
@@ -71,7 +71,10 @@ describe('R179 ① — o molho OESA 103180 no caminho real da confirmação', ()
     expect(rows[0].ultimaConferenciaEm).not.toBeNull()
 
     const n2 = await notaNaFila(2, 40.8)
-    await expect(confirmar(n2, 2, 40.8, 1.01)).resolves.toBeTruthy()
+    // ⭐ R192 ⑤ (v3.1) — 40,80 ÷ 1,01 = 40,40/KG contra a mediana do item (~5,70): 7× — acende SEMPRE, mesmo com a
+    // embalagem já confirmada; o "veio assim" da nota de antes não alarga a banda. A resposta é o MESMO gesto.
+    await expect(confirmar(n2, 2, 40.8, 1.01)).rejects.toMatchObject({ codigo: 'PERGUNTA_DE_EMBALAGEM', linhas: [{ nfeItemId: n2.nfeItemId, estado: 'SENTINELA' }] })
+    await expect(confirmar(n2, 2, 40.8, 1.01, true)).resolves.toBeTruthy()
     // e voltar pra caixa de 12,12 ainda PERGUNTA (está no catálogo, mas a confirmar)
     const n3 = await notaNaFila(1, 90.84)
     await expect(confirmar(n3, 1, 90.84, 12.12)).rejects.toMatchObject({ codigo: 'PERGUNTA_DE_EMBALAGEM' })

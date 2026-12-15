@@ -12,6 +12,8 @@ import { join } from 'node:path'
 import { chromium, type Browser, type Page } from 'playwright'
 import { empacotarPagina, compilarCssDoApp, htmlDaPagina } from '../_harness/pagina-no-chromium'
 import { filaReal } from './_fila-real'
+import { censoDaProsa, entreKpisELista } from './_censo-da-prosa'
+import { chaveDoNaoEPar } from '@/lib/stock/recebimentos/natureza'
 
 const BASE = 'http://tela.test'
 const EMP = 'emp-rcb'
@@ -21,7 +23,10 @@ let css = ''
 let js = ''
 let browser: Browser
 
-async function abrir(opts: { dark?: boolean; largura?: number } = {}): Promise<Page> {
+/** os POSTs que a tela mandou (o gesto se prova pelo CORPO que sai, não pelo botão) */
+let posts: Array<{ path: string; body: Record<string, unknown> }> = []
+async function abrir(opts: { dark?: boolean; largura?: number; naoEPar?: ReadonlySet<string> } = {}): Promise<Page> {
+  posts = []
   const page = await browser.newPage({ viewport: { width: opts.largura ?? 1280, height: 900 } })
   const erros: string[] = []
   page.on('pageerror', (e) => erros.push(String(e)))
@@ -31,7 +36,8 @@ async function abrir(opts: { dark?: boolean; largura?: number } = {}): Promise<P
     if (u.pathname === ROTA) return route.fulfill({ contentType: 'text/html', body: htmlDaPagina('pagina.js').replace('<script>window.__nav=[]</script>', `<script>window.__nav=[];window.__params={id:'${EMP}'};${opts.dark ? "document.documentElement.classList.add('dark')" : ''}</script>`) })
     if (u.pathname === '/pagina.js') return route.fulfill({ contentType: 'application/javascript', body: js })
     if (u.pathname === '/app.css') return route.fulfill({ contentType: 'text/css', body: css })
-    if (u.pathname === `/api/empresas/${EMP}/estoque/recebimentos`) return json({ recebimentos: filaReal() })
+    if (route.request().method() === 'POST' && u.pathname.endsWith('/arquivo')) { posts.push({ path: u.pathname, body: JSON.parse(route.request().postData() ?? '{}') }); return json({ ok: true }) }
+    if (u.pathname === `/api/empresas/${EMP}/estoque/recebimentos`) return json({ recebimentos: filaReal('2026-12-13', opts.naoEPar) })
     if (u.pathname === `/api/empresas/${EMP}/estoque/entrada-manual`) return json({ entradas: [] })
     if (u.pathname === `/api/empresas/${EMP}/estoque/vencimento`) return json({ pendentes: [], porNota: [] })
     if (u.pathname === `/api/empresas/${EMP}/estoque/notas-sem-vencimento`) return json({ notas: [] })
@@ -83,31 +89,143 @@ describe('a fila real de 13/12 na tela', () => {
     await p.close()
   })
 
-  it('R178/R187 selos da nota + a PERGUNTA NO TOPO com os 3 pares (Frigorífico provável · SPAL provado · Oderich já recebida)', async () => {
+  const ABAS = ['fila', 'prontas', 'novo', 'nao', 'depois', 'arquivadas', 'recebidas'] as const
+
+  it('⛔⛔ R190 ① — entre os KPIs e a lista NÃO EXISTE NADA, aba por aba, no desktop E no celular (o cartão "Devolução na fila" morreu)', async () => {
+    for (const largura of [1280, 390]) {
+      const p = await abrir({ largura })
+      for (const aba of ABAS) {
+        await p.click(`[data-aba="${aba}"]`)
+        expect({ largura, aba, meio: await entreKpisELista(p) }).toEqual({ largura, aba, meio: [] })
+      }
+      expect(!!(await p.$('[data-pergunta-do-sistema]')), '[data-pergunta-do-sistema]').toBe(false)
+      expect(await p.evaluate(() => document.body.innerText.includes('Devolução na fila'))).toBe(false)
+      await p.close()
+    }
+  })
+
+  it('⛔⛔ R190 ③ — nenhum texto corrido passa de 8 palavras fora do ⓘ, em nenhuma aba, nos dois viewports (nome de fornecedor é dado)', async () => {
+    for (const largura of [1280, 390]) {
+      const p = await abrir({ largura })
+      for (const aba of ABAS) {
+        await p.click(`[data-aba="${aba}"]`)
+        const frases = await censoDaProsa(p)
+        expect(frases, `${largura}px · aba ${aba}: ${JSON.stringify(frases)}`).toEqual([])
+      }
+      // o "ver" do cartão SEFAZ também é tela
+      await p.click('[data-testid="sefaz-ver-abrir"]')
+      const ver = await censoDaProsa(p)
+      expect(ver, `${largura}px · ver SEFAZ: ${JSON.stringify(ver)}`).toEqual([])
+      await p.close()
+    }
+  })
+
+  it('R191 ① — 1 selo por linha, lista FECHADA, em língua de gente: nada de tpNF/CFOP na fila; remessa segue na linha de compra', async () => {
     const p = await abrir()
-    const selosOderich = await p.$eval('[data-linha="ODERICH"] .pr', (e) => e.textContent)
-    expect(selosOderich).toContain('devolução · CFOP 1202')
-    expect(selosOderich).toContain('par provado · a compra já foi recebida')
-    expect(await p.$eval('[data-linha="OESA1"] .pr', (e) => e.textContent)).toContain('remessa 5949')
-    const topo = await p.$('[data-pergunta-do-sistema="pergunta-par-da-nota"]')
-    expect(topo).not.toBeNull()
-    expect(await p.$eval('[data-testid="contador-da-pergunta"]', (e) => e.textContent)).toBe('3 pares esperando tua decisão')
-    // a pergunta vem ANTES da fila (lei da pergunta no topo)
-    const ordem = await p.evaluate(() => { const a = document.querySelector('[data-pergunta-do-sistema]')!, b = document.querySelector('[data-testid="fila"]')!; return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING })
-    expect(ordem).toBeTruthy()
-    // a Oderich não tem "arquivar": só ver a proposta (decisão do dono, 13/12)
-    expect(await p.$('[data-arquivar-par="ODERICH"]')).toBeNull()
-    expect(await p.$('[data-arquivar-par="FRIGD"]')).not.toBeNull()
+    const selos = async (id: string) => p.$$eval(`[data-linha="${id}"] .pr .pill`, (els) => els.map((e) => e.textContent))
+    expect(await selos('ODERICH')).toEqual(['devolução · compra de 05/10 já recebida'])
+    expect(await selos('FRIGV')).toEqual(['par provável · devolução de 30/11'])
+    expect(await selos('FRIGD')).toEqual(['devolução · mesmo valor'])
+    expect(await selos('SPALV')).toEqual(['par provado · devolução de 08/12'])
+    expect(await selos('SPALD')).toEqual(['devolução · venda de 04/12'])
+    expect(await selos('OESA1')).toContain('remessa 5949')
+    const tudo = await p.$eval('[data-testid="lista-da-fila"]', (e) => (e as HTMLElement).innerText)
+    expect(tudo).not.toMatch(/tpNF|CFOP/)
     await p.close()
+  })
+
+  it('R191 ② — par = 1 botão "arquivar o par" (o provável manda a confirmação explícita); somem "é par?", "abrir →" e "ver a proposta"; a linha abre com clique', async () => {
+    const p = await abrir()
+    expect(await p.$$eval('[data-arquivar-par]', (els) => els.map((e) => [e.getAttribute('data-arquivar-par'), e.textContent]))).toEqual([['FRIGD', 'arquivar o par'], ['SPALD', 'arquivar o par']])
+    const tela = await p.evaluate(() => document.body.innerText)
+    for (const morto of ['é par?', 'sim, é par', 'ver a proposta', 'abrir']) expect(tela).not.toContain(morto)
+    await p.click('[data-arquivar-par="FRIGD"]')
+    await p.click('[data-arquivar-par="SPALD"]')
+    expect(posts.map((x) => x.body)).toEqual([
+      { acao: 'ARQUIVAR_PAR', parNfeId: 'FRIGV', confirmoQueEPar: true }, // provável: o clique É a confirmação
+      { acao: 'ARQUIVAR_PAR', parNfeId: 'SPALV', confirmoQueEPar: false },
+    ])
+    // a devolução abre com clique (como as outras)
+    await Promise.all([p.waitForURL('**/estoque/recebimentos/FRIGD'), p.click('[data-linha="FRIGD"] .who')])
+    await p.close()
+  })
+
+  it('R191 ③ — "não é par" mora no ⋯ das DUAS linhas e grava; com o fato gravado a venda volta pra compra, a devolução fica "devolução", e o ⋯ oferece o desfazer', async () => {
+    const p = await abrir()
+    await p.click('[data-linha="FRIGV"] .dots')
+    await p.click('[data-nao-e-par="FRIGV"]')
+    expect(posts.map((x) => [x.path.split('/').at(-2), x.body])).toEqual([['FRIGV', { acao: 'NAO_E_PAR', parNfeId: 'FRIGD' }]])
+    await p.close()
+    const q = await abrir({ naoEPar: new Set([chaveDoNaoEPar('FRIGV', 'FRIGD')]) })
+    expect(await q.$eval('[data-linha="FRIGV"]', (e) => e.getAttribute('data-estado'))).not.toBe('NAO_E_COMPRA')
+    expect(await q.$$eval('[data-linha="FRIGD"] .pr .pill', (els) => els.map((e) => e.textContent))).toEqual(['devolução'])
+    expect(!!(await q.$('[data-arquivar-par="FRIGD"]')), '[data-arquivar-par="FRIGD"]').toBe(false)
+    await q.click('[data-linha="FRIGD"] .dots')
+    await q.click('[data-e-par="FRIGD"]')
+    expect(posts.map((x) => x.body)).toEqual([{ acao: 'DESFAZER_NAO_E_PAR', parNfeId: 'FRIGV' }])
+    await q.close()
+  })
+
+  it('R191 ④ — Oderich: "ver a compra" abre o recibo da compra; o ⋯ tem "arquivar" (gesto humano, só a devolução)', async () => {
+    const p = await abrir()
+    expect(await p.$eval('[data-ver-a-compra="ODERICH"]', (e) => e.getAttribute('href'))).toBe('/empresas/emp-rcb/estoque/recibos/c-orig-oderich')
+    await p.click('[data-linha="ODERICH"] .dots')
+    await p.click('[data-arquivar-devolucao="ODERICH"]')
+    expect(posts.map((x) => x.body)).toEqual([{ acao: 'ARQUIVAR_DEVOLUCAO_DE_COMPRA' }])
+    await p.close()
+  })
+
+  it('⛔ R194 ① — o número do cartão é o número da aba que ele abre (não é compra · arquivadas · recebidas), e nada some', async () => {
+    const p = await abrir()
+    const km = (rot: string) => p.$$eval('.kpi', (els, r) => (els.find((e) => e.textContent?.includes(r)) as HTMLElement | undefined)?.innerText ?? '', rot)
+    expect(await km('NÃO É COMPRA')).toContain(`${await contador(p, 'nao')} notas`)
+    expect(await km('ARQUIVADAS')).toContain(`${await contador(p, 'arquivadas')} notas`)
+    expect(await km('RECEBIDAS')).toContain(`${await contador(p, 'recebidas')} entradas`)
+    await p.click('[data-aba="recebidas"]')
+    expect(await p.$$eval('[data-recebida]', (els) => els.length)).toBe(3) // 2 NF-e + 1 entrada manual: as 3 que o cartão conta
+    expect(await p.$eval('[data-recebida="M1"] .pr', (e) => e.textContent)).toBe('entrada manual')
+    await p.close()
+  })
+
+  it('R194 ② — o cabeçalho diz o que a coluna mostra em cada aba (ITENS com número nas duas)', async () => {
+    const p = await abrir()
+    const th = () => p.$eval('[data-cabecalho]', (e) => [...e.children].map((c) => c.textContent).filter(Boolean))
+    expect(await th()).toEqual(['Fornecedor', 'Emissão', 'Itens', 'Valor', 'Espera', 'Prontidão'])
+    await p.click('[data-aba="arquivadas"]')
+    expect(await th()).toEqual(['Fornecedor', 'Emissão', 'Itens', 'Valor', 'Prazo SEFAZ', 'Motivo'])
+    expect(await p.$eval('[data-arquivada="A1"] .num.r', (e) => e.textContent)).toBe('3')
+    await p.click('[data-aba="recebidas"]')
+    expect(await th()).toEqual(['Fornecedor', 'Emissão', 'Itens', 'Valor', 'Recebida', 'Estado'])
+    expect(await p.$eval('[data-recebida="R1"] .num.r', (e) => e.textContent)).toBe('6')
+    await p.close()
+  })
+
+  it('R194 ③ — cartão SEFAZ: 2 fatos + a porta; consultas e rejeitadas com o motivo moram atrás do "ver"; fato nunca quebra no meio', async () => {
+    for (const largura of [1280, 390]) {
+      const p = await abrir({ largura })
+      expect(await p.$eval('[data-testid="saude-sefaz"] .km', (e) => (e as HTMLElement).innerText.replace(/\s+/g, ' ').trim())).toBe('11 bloqueios em 24h · 1 aguardando envio · ver')
+      await p.click('[data-testid="sefaz-ver-abrir"]')
+      const ver = await p.$eval('[data-testid="sefaz-ver"]', (e) => (e as HTMLElement).innerText)
+      expect(ver).toContain('21 consultas em 24h')
+      expect(ver).toContain('confirmação · 596')
+      // cada fato (.nw) cabe numa linha só
+      // fato quebrado = o MESMO fato em mais de uma LINHA (tops distintos) — vários retângulos na mesma linha não contam
+      const quebrados = await p.$$eval('.kpi .km .nw', (els) => els.map((e) => [e.textContent, [...new Set([...e.getClientRects()].map((r) => Math.round(r.top)))].length]).filter(([, n]) => (n as number) > 1))
+      expect(quebrados, `${largura}px: ${JSON.stringify(quebrados)}`).toEqual([])
+      await p.close()
+    }
   })
 
   it('R189 a busca não pula: filtra 250 ms depois, foco fica no campo, URL sem navegar, a lista não encolhe', async () => {
     const p = await abrir()
     const campo = p.locator('input[aria-label="buscar na fila"]')
-    await p.evaluate(() => window.scrollTo(0, 260))
-    const y0 = await p.evaluate(() => Math.round(window.scrollY))
+    // ⚠️ (14/12, v3.1) sem o cartão do par a barra da fila subiu: rola até o campo ficar 60px abaixo do topo (visível —
+    // o navegador não rola pra focar) e o y0 se mede DEPOIS do foco; o que a lei proíbe é a tela pular ENQUANTO filtra
+    await p.evaluate(() => window.scrollTo(0, Math.round(document.querySelector('input[aria-label="buscar na fila"]')!.getBoundingClientRect().top + window.scrollY - 60)))
     const h0 = await p.$eval('[data-testid="lista-da-fila"]', (e) => e.getBoundingClientRect().height)
     await campo.focus()
+    const y0 = await p.evaluate(() => Math.round(window.scrollY))
+    expect(y0).toBeGreaterThan(0)
     await campo.pressSequentially('oesa', { delay: 40 })
     expect(await ids(p)).toHaveLength(23) // ainda não filtrou (a pausa é depois da ÚLTIMA tecla)
     await p.waitForTimeout(400)
@@ -148,7 +266,7 @@ describe('a fila real de 13/12 na tela', () => {
   it('Parte 7.1 — RECEBIDAS é a MESMA lista densa (busca por fornecedor, chave ou NF) e ARQUIVADAS mostra a hora real da manifestação', async () => {
     const p = await abrir()
     await p.click('[data-aba="recebidas"]')
-    expect(await p.$$eval('[data-recebida]', (els) => els.length)).toBe(2)
+    expect(await p.$$eval('[data-recebida]', (els) => els.length)).toBe(3)
     expect(await p.$eval('[data-recebida="R1"] a', (e) => e.getAttribute('href'))).toBe('/empresas/emp-rcb/estoque/recibos/c1')
     if (process.env.RECEBIMENTOS_PNG_DIR) await p.screenshot({ path: join(process.env.RECEBIMENTOS_PNG_DIR, 'recebidas-claro.png'), fullPage: false })
     await p.click('[data-aba="arquivadas"]')
@@ -157,4 +275,22 @@ describe('a fila real de 13/12 na tela', () => {
     if (process.env.RECEBIMENTOS_PNG_DIR) await p.screenshot({ path: join(process.env.RECEBIMENTOS_PNG_DIR, 'arquivadas-claro.png'), fullPage: false })
     await p.close()
   })
+
+  // 📸 v3.1 — as fotos pro pente do dono (só com RECEBIMENTOS_PNG_DIR): 1280 e 390, claro e escuro
+  const VARIANTES = [1280, 390].flatMap((largura) => [false, true].map((dark) => ({ largura, dark, sufixo: `${largura}-${dark ? 'escuro' : 'claro'}` })))
+
+  it.skipIf(!process.env.RECEBIMENTOS_PNG_DIR)('📸 fotos da fila v3.1', async () => {
+    const dir = process.env.RECEBIMENTOS_PNG_DIR!
+    for (const v of VARIANTES) {
+      const p = await abrir({ largura: v.largura, dark: v.dark })
+      await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+      await p.screenshot({ path: join(dir, `fila-fim-${v.sufixo}.png`), fullPage: true })
+      for (const aba of ['nao', 'arquivadas', 'recebidas'] as const) {
+        await p.click(`[data-aba="${aba}"]`)
+        await p.waitForTimeout(150)
+        await p.screenshot({ path: join(dir, `fila-${aba === 'nao' ? 'nao-e-compra' : aba}-${v.sufixo}.png`), fullPage: true })
+      }
+      await p.close()
+    }
+  }, 300_000)
 })

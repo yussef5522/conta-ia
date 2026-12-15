@@ -3,7 +3,7 @@
 // Garoto UN→CX→KG · molho OESA 103180 (12,12 sobrescrito por 1,01 em 28/08) · Coca LT12 (LAT, fator 1).
 import { describe, it, expect } from 'vitest'
 import { vereditoDaEmbalagem, registrarNoCatalogo, catalogoDoLegado, exigePergunta, provaDaNota, type Embalagem } from '../embalagem'
-import { sentinelaDeCusto, custoPorUnidadeDeEstoque, PISO_DA_BANDA } from '../sentinela'
+import { sentinelaDeCusto, custoPorUnidadeDeEstoque, PISO_DA_BANDA, diferencaDaSentinela } from '../sentinela'
 
 const conf = (unidadeNota: string, fator: number, dia = '2026-11-06'): Embalagem => ({ unidadeNota, fator, estado: 'CONFIRMADA', ultimaConferencia: dia, origem: 'CONFERENCIA' })
 
@@ -83,8 +83,29 @@ describe('R179 ② — a sentinela de custo (banda do próprio item)', () => {
     expect(sentinelaDeCusto(custoPorUnidadeDeEstoque(11.8, 0.25), [47.2, 47.2, 46.9]).estado).toBe('CONFERE')
   })
 
-  it('o requeijão que oscila de verdade (24,00 ↔ 41,93) NÃO vira alarme de rotina', () => {
-    expect(sentinelaDeCusto(24, [41.9333, 24, 41.9333]).estado).toBe('CONFERE')
+  it('o requeijão que oscila de verdade NÃO vira alarme de rotina DENTRO da banda; ⛔ R192 ⑤ (v3.1): a história nunca alarga além de 0,6×–1,7× — 24,00 contra a mediana 41,93 (0,57×) passa a acender', () => {
+    expect(sentinelaDeCusto(26, [41.9333, 24, 41.9333]).estado).toBe('CONFERE') // 0,62× — dentro do teto
+    expect(sentinelaDeCusto(24, [41.9333, 24, 41.9333]).estado).toBe('FORA') // 0,57× — abaixo de 0,6×
+  })
+
+  it('⛔⛔ R192 ⑤ — A BANDA NÃO APRENDE COM O ERRO: história suja (uma entrada 12× fora) e o dobro ou a metade acendem SEMPRE', () => {
+    const suja = [5.7, 5.5, 68.4, 5.9, 5.6, 5.8] // uma entrada 12× fora (o fator errado que entrou calado)
+    expect(sentinelaDeCusto(5.7 * 2, suja).estado).toBe('FORA') // o dobro
+    expect(sentinelaDeCusto(5.7 / 2, suja).estado).toBe('FORA') // a metade
+    expect(sentinelaDeCusto(5.7, suja).estado).toBe('CONFERE') // o preço de sempre segue calmo
+    // a oscilação legítima de até 50% (que alargava a banda) não deixa a metade exata passar
+    const larga = [10, 15, 10, 5.1, 10]
+    expect(sentinelaDeCusto(5, larga).estado).toBe('FORA') // 0,5× da mediana 10
+    expect(sentinelaDeCusto(20, larga).estado).toBe('FORA') // 2×
+  })
+
+  it('R192 ① — a diferença em número: "N×" (dobro ou mais) · "÷N" (metade ou menos) · senão ±NN%', () => {
+    expect(diferencaDaSentinela(39.76 / 5.7)).toBe('7×')
+    expect(diferencaDaSentinela(2)).toBe('2×')
+    expect(diferencaDaSentinela(0.5)).toBe('÷2')
+    expect(diferencaDaSentinela(0.25)).toBe('÷4')
+    expect(diferencaDaSentinela(1.12)).toBe('+12%')
+    expect(diferencaDaSentinela(0.92)).toBe('−8%')
   })
 
   it('oscilação acima de 50% na história não alarga a banda (ela mesma já é suspeita)', () => {

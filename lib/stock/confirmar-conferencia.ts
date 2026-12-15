@@ -271,7 +271,7 @@ export async function confirmarConferencia(input: ConfirmInput): Promise<Confirm
     companyId, supplierCnpj: cnpjDaNota,
     linhas: paraEstoque.map((i) => ({
       nfeItemId: i.nfeItemId, xProd: i.xProd, cProd: i.cProd || null, uCom: i.uCom ?? null,
-      fator: i.mapeado.fatorConversao || 1, itemId: i.mapeado.novo ? null : i.mapeado.itemId, respondida: i.embalagemRespondida === true,
+      fator: i.mapeado.fatorConversao || 1, itemId: i.mapeado.novo ? null : i.mapeado.itemId, respondida: i.embalagemRespondida === true, vUnCom: i.vUnCom,
     })),
   })
   if (pendentes.length) throw new PerguntaDeEmbalagemError(pendentes)

@@ -2,17 +2,20 @@
 // ⭐⭐⭐ R186 + R188 ④⑦ — A FILA (lei docs/recebimentos-referencia-v3.html): lista densa, fio de cor por estado,
 // selos que a NOTA declara, o par colado, menu ⋯ real, ordem declarada + cabeçalho que ordena, contadores vivos.
 // As abas ARQUIVADAS e RECEBIDAS usam a MESMA lista (Parte 7.1). Zero texto-de-lei no desenho.
+// ⭐ v3.1 (R190–R194): 1 selo por linha (`selosDaLinha`, lista FECHADA); a linha abre com clique ou ↵ (todas);
+// "não é par" e "arquivar" moram no ⋯; cabeçalho diz o que a coluna mostra em cada aba.
 import { forwardRef, useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import {
   ArrowRight, ArrowUpDown, CalendarClock, CheckCircle2, Clock3, Link2, MoreHorizontal, Search, X,
-  Receipt, Undo2, Ban, SlidersHorizontal, Archive,
+  Receipt, Undo2, Ban, SlidersHorizontal, Archive, Unlink, PackagePlus,
 } from 'lucide-react'
 import { escLimpaBusca, seguraFoco, limparEFocar } from '@/lib/ui/busca-que-nao-pula'
 import { estadoDaLinha, type Aba, type Ordem } from '@/lib/stock/recebimentos/fila-da-tela'
+import { selosDaLinha } from '@/lib/stock/recebimentos/selo-da-linha'
 import {
   avatar, brl, cnpjFmt, ddmm, ddmmaaaa, hhmm, iniciais, ROTULO_ARQUIVO, ROTULO_EVENTO,
-  type NotaArquivada, type NotaDaFila, type NotaRecebida, type Selo,
+  type NotaArquivada, type NotaDaFila, type NotaRecebida,
 } from './tipos'
 
 export interface ContadoresDasAbas { fila: number; prontas: number; novo: number; nao: number; depois: number; arquivadas: number; recebidas: number }
@@ -24,23 +27,7 @@ const ABAS: Array<{ k: Aba; rot: string; amb?: boolean }> = [
 ]
 const ROT_ORDEM: Record<Ordem, string> = { declarada: 'prontas primeiro', fornecedor: 'fornecedor', emissao: 'emissão', itens: 'itens', valor: 'valor', espera: 'espera' }
 
-function seloPill(s: Selo, nota: NotaDaFila, porId: Map<string, NotaDaFila>): ReactNode {
-  switch (s.tipo) {
-    case 'TPNF_ENTRADA': return <span key="tp" className="pill p-amb">devolução · tpNF 0</span>
-    case 'CFOP_DEVOLUCAO': return <span key="cf" className="pill p-amb">devolução · CFOP {s.cfop}</span>
-    case 'REMESSA': return <span key="rm" className="pill p-slt">remessa {s.cfop}</span>
-    case 'PAR': {
-      const outra = porId.get(s.outraId)
-      const quando = outra?.dataEmissao ? ` de ${ddmm(outra.dataEmissao)}` : ''
-      const papel = s.ladoDevolucao === 'ESTA' ? `anula a venda${quando}` : `devolução${quando}`
-      if (s.outraStatus === 'CONFIRMADA') return <span key="par" className="pill p-amb"><Link2 size={12} />par provado · a compra já foi recebida</span>
-      return <span key="par" className="pill p-amb"><Link2 size={12} />{s.prova === 'PROVADO' ? 'par provado' : 'par provável'} · {papel}</span>
-    }
-  }
-  void nota
-}
-
-function Prontidao({ n, porId }: { n: NotaDaFila; porId: Map<string, NotaDaFila> }) {
+function Prontidao({ n }: { n: NotaDaFila }) {
   const e = estadoDaLinha(n)
   const novos = Math.max(0, n.nItens - n.mapeados)
   return (
@@ -50,7 +37,9 @@ function Prontidao({ n, porId }: { n: NotaDaFila; porId: Map<string, NotaDaFila>
       {e === 'ITEM_NOVO' && n.nItens > 0 && <span className="pill p-amb">{novos} {novos === 1 ? 'novo' : 'novos'}{n.mapeados ? ` · ${n.mapeados} ${n.mapeados === 1 ? 'conhecido' : 'conhecidos'}` : ''}</span>}
       {e === 'PRA_DEPOIS' && <span className="pill p-slt">pra depois{n.motivoAdiada ? ` · ${n.motivoAdiada}` : ''}</span>}
       {n.cancelada && <span className="pill p-ros">cancelada na SEFAZ</span>}
-      {n.natureza.selos.map((s) => seloPill(s, n, porId))}
+      {selosDaLinha(n.natureza).map((s) => (
+        <span key={s.texto} className={`pill p-${s.tom}`} data-selo={s.par ? 'par' : 'nat'}>{s.par && <Link2 size={12} />}{s.texto}</span>
+      ))}
     </span>
   )
 }
@@ -69,55 +58,74 @@ function Espera({ n }: { n: NotaDaFila }) {
   )
 }
 
-const MenuDaLinha = forwardRef<HTMLDivElement, { n: NotaDaFila; onAjustar: () => void; onAdiar: (v: boolean) => void; onRecusar: () => void; onFechar: () => void }>(
-  function MenuDaLinha({ n, onAjustar, onAdiar, onRecusar, onFechar }, ref) {
+export interface GestosDaLinha {
+  onAjustar: () => void; onAdiar: (v: boolean) => void; onRecusar: () => void
+  /** R191 ③ — "não é par" (true) / desfazer (false), com a outra nota do par */
+  onNaoEPar: (n: NotaDaFila, outraId: string, nao: boolean) => void
+  /** R191 ④ — arquivar a devolução de uma compra já recebida */
+  onArquivarDevolucao: (n: NotaDaFila) => void
+}
+
+const MenuDaLinha = forwardRef<HTMLDivElement, { n: NotaDaFila; g: GestosDaLinha; onFechar: () => void }>(
+  function MenuDaLinha({ n, g, onFechar }, ref) {
     useEffect(() => {
       const fora = (e: MouseEvent) => { if (ref && 'current' in ref && ref.current && !ref.current.contains(e.target as Node)) onFechar() }
       const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onFechar() }
       document.addEventListener('mousedown', fora); document.addEventListener('keydown', esc)
       return () => { document.removeEventListener('mousedown', fora); document.removeEventListener('keydown', esc) }
     }, [onFechar, ref])
+    const fecha = (f: () => void) => () => { onFechar(); f() }
+    const par = n.natureza.par
+    const naoEPar = par && n.natureza.gesto === 'ARQUIVAR_PAR'
     return (
       <div className="menu" role="menu" ref={ref}>
-        <button type="button" role="menuitem" className="mi hot" onClick={onAjustar}><SlidersHorizontal size={14} />ajustar parcelas</button>
-        <button type="button" role="menuitem" className="mi" onClick={() => onAdiar(!n.adiada)}><Clock3 size={14} />{n.adiada ? 'voltar pra fila' : 'pra depois'}</button>
+        <button type="button" role="menuitem" className="mi hot" onClick={fecha(g.onAjustar)}><SlidersHorizontal size={14} />ajustar parcelas</button>
+        <button type="button" role="menuitem" className="mi" onClick={fecha(() => g.onAdiar(!n.adiada))}><Clock3 size={14} />{n.adiada ? 'voltar pra fila' : 'pra depois'}</button>
+        {naoEPar && <button type="button" role="menuitem" className="mi" data-nao-e-par={n.id} onClick={fecha(() => g.onNaoEPar(n, par!.outraId, true))}><Unlink size={14} />não é par</button>}
+        {n.natureza.parNegado && <button type="button" role="menuitem" className="mi" data-e-par={n.id} onClick={fecha(() => g.onNaoEPar(n, n.natureza.parNegado!.outraId, false))}><Link2 size={14} />é par, afinal</button>}
+        {n.natureza.gesto === 'PROPOR_ESTORNO' && <button type="button" role="menuitem" className="mi" data-arquivar-devolucao={n.id} onClick={fecha(() => g.onArquivarDevolucao(n))}><Archive size={14} />arquivar</button>}
         <hr />
-        <button type="button" role="menuitem" className="mi dng" onClick={onRecusar}><Ban size={14} />recusar nota<small>some da fila · SEFAZ avisada</small></button>
+        <button type="button" role="menuitem" className="mi dng" onClick={fecha(g.onRecusar)}><Ban size={14} />recusar nota<small>some da fila · SEFAZ avisada</small></button>
       </div>
     )
   },
 )
 
-export function LinhaDaFila({ n, porId, empresaId, foco, aberta, onFoco, onAjustar, onAdiar, onRecusar, onArquivarPar }: {
-  n: NotaDaFila; porId: Map<string, NotaDaFila>; empresaId: string; foco: boolean; aberta: boolean
-  onFoco: () => void; onAjustar: () => void; onAdiar: (v: boolean) => void; onRecusar: () => void; onArquivarPar?: () => void
+export function LinhaDaFila({ n, empresaId, foco, aberta, onFoco, gestos }: {
+  n: NotaDaFila; empresaId: string; foco: boolean; aberta: boolean; onFoco: () => void; gestos: GestosDaLinha
 }) {
   const [menu, setMenu] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const e = estadoDaLinha(n)
   const cls = e === 'PRONTA' ? 'ok' : e === 'NAO_E_COMPRA' ? 'nao' : e === 'ITEM_NOVO' ? 'novo' : ''
   const href = `/empresas/${empresaId}/estoque/recebimentos/${n.id}`
+  // ⭐ R191 ② — a linha abre com clique (como as outras); botão, link e menu dentro dela seguem sendo deles
+  const abrir = (ev: React.MouseEvent) => {
+    if ((ev.target as HTMLElement).closest('a,button,[role="menu"],input')) return
+    window.location.assign(href)
+  }
+  const verCompra = n.natureza.gesto === 'PROPOR_ESTORNO' && n.natureza.compraConferenciaId
   return (
-    <div className={`row ${cls}${aberta ? ' aberta' : ''}${foco ? ' foco' : ''}`} data-linha={n.id} data-estado={e} onMouseEnter={onFoco}>
+    <div className={`row ${cls}${aberta ? ' aberta' : ''}${foco ? ' foco' : ''}`} data-linha={n.id} data-estado={e} data-abre onMouseEnter={onFoco} onClick={abrir}>
       <span className="who"><span className={`ava ${avatar(n.emitNome)}`}>{iniciais(n.emitNome)}</span><span className="wn"><b>{n.emitNome ?? '(sem nome)'}</b><small className="num">{cnpjFmt(n.emitCnpj)}</small></span></span>
       <span className="num muted">{ddmm(n.dataEmissao)}</span>
       <span className="num r">{n.nItens}</span>
       <span className="num r val">{brl(n.vNF)}</span>
       <Espera n={n} />
-      <Prontidao n={n} porId={porId} />
+      <Prontidao n={n} />
       <span className="ac">
         {aberta && <span className="pill p-ind">aberta</span>}
         {!aberta && e !== 'NAO_E_COMPRA' && (
           <Link href={href} className={`btn sm ${e === 'PRONTA' ? 'go' : 'dark'}`} data-conferir={n.id}>conferir<ArrowRight size={13} /></Link>
         )}
-        {!aberta && e !== 'NAO_E_COMPRA' && foco && <span className="kbd">↵</span>}
-        {e === 'NAO_E_COMPRA' && !onArquivarPar && n.natureza.gesto !== 'PROPOR_ESTORNO' && (
-          <Link href={href} className="btn amb sm">abrir<ArrowRight size={13} /></Link>
+        {!aberta && verCompra && (
+          <Link href={`/empresas/${empresaId}/estoque/recibos/${n.natureza.compraConferenciaId}`} className="btn ghost sm" data-ver-a-compra={n.id}>ver a compra<ArrowRight size={13} /></Link>
         )}
+        {!aberta && foco && <span className="kbd">↵</span>}
       </span>
       <span style={{ position: 'relative' }}>
         <button type="button" className="dots" aria-label="mais ações" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}><MoreHorizontal size={15} /></button>
-        {menu && <MenuDaLinha ref={menuRef} n={n} onFechar={() => setMenu(false)} onAjustar={() => { setMenu(false); onAjustar() }} onAdiar={(v) => { setMenu(false); onAdiar(v) }} onRecusar={() => { setMenu(false); onRecusar() }} />}
+        {menu && <MenuDaLinha ref={menuRef} n={n} g={gestos} onFechar={() => setMenu(false)} />}
       </span>
     </div>
   )
@@ -141,7 +149,7 @@ export function LinhaArquivada({ a, onDesarquivar }: { a: NotaArquivada; onDesar
     <div className="row" data-arquivada={a.nfeId}>
       <span className="who"><span className={`ava ${avatar(a.emitNome)}`}>{iniciais(a.emitNome)}</span><span className="wn"><b>{a.emitNome ?? '(sem nome)'}</b><small className="num">arquivada {ddmmaaaa(a.arquivadaEm)}{a.origem === 'MIGRACAO_R178' ? ' · da recusa antiga' : ''}</small></span></span>
       <span className="num muted">{ddmm(a.dataEmissao)}</span>
-      <span className="num r" />
+      <span className="num r">{a.nItens}</span>
       <span className="num r val">{brl(a.vNF)}</span>
       <span className="num r esp">
         {a.prazo.estado === 'VENCIDA' && <small className="prz">prazo SEFAZ vencido há {a.prazo.diasVencida}d</small>}
@@ -155,15 +163,19 @@ export function LinhaArquivada({ a, onDesarquivar }: { a: NotaArquivada; onDesar
 }
 
 export function LinhaRecebida({ r, empresaId }: { r: NotaRecebida; empresaId: string }) {
-  const href = r.conferenceId ? `/empresas/${empresaId}/estoque/recibos/${r.conferenceId}` : null
+  const manual = r.tipo === 'MANUAL'
+  const href = manual ? `/empresas/${empresaId}/estoque/entradas/${r.nfeId}` : r.conferenceId ? `/empresas/${empresaId}/estoque/recibos/${r.conferenceId}` : null
   return (
-    <div className="row ok" data-recebida={r.nfeId}>
+    <div className="row ok" data-recebida={r.nfeId} data-tipo={r.tipo}>
       <span className="who"><span className={`ava ${avatar(r.emitNome)}`}>{iniciais(r.emitNome)}</span><span className="wn"><b>{r.emitNome ?? '(sem nome)'}</b><small className="num">{r.nNF ? `NF ${r.nNF}` : ''}</small></span></span>
-      <span className="num muted">{ddmm(r.confirmadoEm)}</span>
-      <span className="num r" />
+      <span className="num muted">{ddmm(r.dataEmissao)}</span>
+      <span className="num r">{r.nItens}</span>
       <span className="num r val">{brl(r.vNF)}</span>
-      <span className="num r esp"><b>{hhmm(r.confirmadoEm)}</b></span>
-      <span className="pr">{r.divergente ? <span className="pill p-amb">com divergência</span> : <span className="pill p-ver"><CheckCircle2 size={12} />recebida</span>}</span>
+      <span className="num r esp"><b>{ddmm(r.confirmadoEm)} {hhmm(r.confirmadoEm)}</b></span>
+      <span className="pr">
+        {manual ? <span className="pill p-ind" data-selo="manual"><PackagePlus size={12} />entrada manual</span>
+          : r.divergente ? <span className="pill p-amb">com divergência</span> : <span className="pill p-ver"><CheckCircle2 size={12} />recebida</span>}
+      </span>
       <span className="ac">{href && <Link href={href} className="btn ghost sm"><Receipt size={13} />recibo</Link>}</span>
       <span />
     </div>
@@ -205,12 +217,21 @@ export function FerramentasDaFila({ aba, onAba, cont, ordem, onOrdem, busca, onB
   )
 }
 
-export function CabecalhoDaFila({ ordem, onOrdenar }: { ordem: Ordem; onOrdenar: (o: Ordem) => void }) {
+/** ⭐ R194 ② — o cabeçalho diz o que a coluna mostra EM CADA ABA */
+export function CabecalhoDaFila({ aba, ordem, onOrdenar }: { aba: Aba; ordem: Ordem; onOrdenar: (o: Ordem) => void }) {
   const th = (o: Ordem, rot: string, r = false) => (
     <button type="button" className={r ? 'r' : ''} onClick={() => onOrdenar(o)} aria-pressed={ordem === o} style={{ all: 'unset', cursor: 'pointer', textAlign: r ? 'right' : 'left', textTransform: 'inherit', letterSpacing: 'inherit' }}>{rot}</button>
   )
+  if (aba === 'arquivadas' || aba === 'recebidas') {
+    const fim = aba === 'arquivadas' ? ['Prazo SEFAZ', 'Motivo'] : ['Recebida', 'Estado']
+    return (
+      <div className="th" data-cabecalho={aba}>
+        <span>Fornecedor</span><span>Emissão</span><span className="r">Itens</span><span className="r">Valor</span><span className="r">{fim[0]}</span><span>{fim[1]}</span><span /><span />
+      </div>
+    )
+  }
   return (
-    <div className="th">
+    <div className="th" data-cabecalho="fila">
       {th('fornecedor', 'Fornecedor')}{th('emissao', 'Emissão')}{th('itens', 'Itens', true)}{th('valor', 'Valor', true)}{th('espera', 'Espera', true)}<span>Prontidão</span><span /><span />
     </div>
   )

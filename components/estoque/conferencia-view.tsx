@@ -18,10 +18,9 @@ import { avaliarUnidadeDeEntrada, normalizarUnidade } from '@/lib/stock/unidade-
 import type { CategoriaEstoque } from '@/lib/stock/sugestoes'
 import type { CategoryLite } from '@/lib/transacoes/category-search'
 import type { SituacaoDoPrazo } from '@/lib/stock/recebimentos/prazo-sefaz'
-import { vereditoDaEmbalagem, type Embalagem } from '@/lib/stock/recebimentos/embalagem'
-import { custoPorUnidadeDeEstoque, sentinelaDeCusto } from '@/lib/stock/recebimentos/sentinela'
+import type { Embalagem } from '@/lib/stock/recebimentos/embalagem'
 import { CabecaDaNota } from '@/components/recebimentos/cabeca-da-nota'
-import { SeletorDeEmbalagem, DicaDaEmbalagem, lerNumero } from '@/components/recebimentos/embalagem-da-linha'
+import { SeletorDeEmbalagem, ContaDaSentinela, embalagemDaLinha, lerNumero } from '@/components/recebimentos/embalagem-da-linha'
 import { PortaDoPagamentoV3, provaDasParcelas, type PortaDoPagamento, type EscolhaDaCategoria, type EscolhaDoMeio } from '@/components/recebimentos/porta-do-pagamento'
 import { BarraDeFechamento, faltasDaNota, type OQueGrava } from '@/components/recebimentos/barra-de-fechamento'
 import { DialogoRecusar } from '@/components/recebimentos/dialogos'
@@ -272,13 +271,14 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
   const escolherPorta = (p: PortaDoPagamento) => { setCortesia(p === 'CORTESIA'); setSemDataDefinirDepois(p === 'SEM_DATA'); if (p !== 'VENCIMENTO') setParcelasPapel([]) }
   const linhasDeEstoque = data.itens.filter((it) => !ehEquipamento(estado[it.nfeItemId]?.destino))
   const geraConta = !cortesia && linhasDeEstoque.length > 0
-  // ⭐ R179 ① — as perguntas da embalagem ainda sem resposta (a mesma régua pura do servidor)
-  const perguntasPendentes = data.itens.filter((it) => {
+  // ⭐ R179 ① + R192 ③ — as linhas cuja embalagem pede resposta (sentinela FORA, embalagem nova ou "a confirmar"):
+  // a MESMA régua pura do servidor (`embalagemDaLinha`); a linha diz "embalagem" e a barra lista em "falta"
+  const embalagemDe = (it: ConferenciaData['itens'][number]) => {
     const e = estado[it.nfeItemId]
-    if (!e?.mapeado || ehEquipamento(e.destino) || respondidas[it.nfeItemId] || !it.cProd) return false
-    const v = vereditoDaEmbalagem(it.catalogo ?? [], it.uCom, e.mapeado.fatorConversao || 1)
-    return v.estado === 'NOVA' || v.estado === 'A_CONFIRMAR'
-  }).length
+    if (!e?.mapeado || ehEquipamento(e.destino)) return null
+    return embalagemDaLinha({ uCom: it.uCom, vUnCom: it.vUnCom, fator: e.mapeado.fatorConversao || 1, catalogo: it.catalogo ?? [], historicoDeCusto: it.historicoDeCusto ?? [], cProd: it.cProd || null, respondida: !!respondidas[it.nfeItemId] })
+  }
+  const perguntasPendentes = data.itens.filter((it) => embalagemDe(it)?.pendente).length
   const provaParcelas = provaDasParcelas(parcelasPapel, data.valorNota)
   // ⭐ R185 — o que FALTA (trava o botão) e o que o confirmar VAI GRAVAR
   const faltas = faltasDaNota({
@@ -418,12 +418,14 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
     // cards soltos cada um com sua largura. Agora: largura total + TABELA de
     // recebimento no desktop (padrão MarketMan/Apicbase), cards no mobile.
     <section className="card nota" data-testid="nota-aberta">
-      <AvisoDoModo modoTeste={data.modoTeste} />
+      {/* ⛔ R193 — a faixa "Nota real…" morreu: o selo "nota real" no header é o único lugar (a frase mora no ⓘ dele) */}
+      {data.modoTeste && <AvisoDoModo modoTeste />}
       <CabecaDaNota
         nome={data.fornecedor.nome} cnpj={data.fornecedor.cnpj} uf={data.fornecedor.uf} emitida={data.dataEmissao} nItens={data.itens.length} valor={data.valorNota}
         notaReal={!data.modoTeste} fornecedorNovo={!fornCadastrado} onCadastrar={() => setFornCadastrado(true)}
         cfops={data.itens.map((i) => i.cfop).filter((c): c is string => !!c)} prazo={nav?.prazo ?? null}
         mapeados={data.itens.filter((it) => { const e = estado[it.nfeItemId]; return !!e?.mapeado || ehEquipamento(e?.destino) }).length}
+        embalagens={perguntasPendentes}
         pagamentoOk={faltas.every((f) => !['pagamento', 'vencimento', 'parcelas', 'categoria'].includes(f.chave))}
         filaHref={nav?.filaHref ?? (companyId ? `/empresas/${companyId}/estoque/recebimentos` : '#')}
         anterior={nav?.anterior ?? null} proxima={nav?.proxima ?? null} posicao={nav?.posicao ?? null}
@@ -439,18 +441,15 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
           <ItensManuaisEditor companyId={companyId} nfeId={nfeId} valorNota={data.valorNota}
             onCancelar={() => setDigitando(false)} onSalvo={() => location.reload()} />
         ) : (
-          <div className="flex flex-wrap items-start gap-3 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3">
-            <Eye className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
-            <div className="min-w-[16rem] flex-1">
-              <p className="text-sm font-medium text-sky-900">Essa nota veio só como resumo — a SEFAZ ainda não liberou os itens.</p>
-              <p className="mt-0.5 text-xs text-sky-700">
-                A Ciência da operação é o que destrava o XML completo, e ela vai automaticamente na consulta de hora em hora — normalmente o detalhe aparece aqui em pouco tempo.
-                <b> Se o caminhão já chegou, não espere:</b> digite os itens do DANFE de papel e confira agora. Quando o XML vier, ele só é guardado pra auditoria — não refaz nem duplica o que você conferiu.
-              </p>
-            </div>
+          // ⛔ R190 ③ (v3.1) — sem caixa e sem parágrafo: o fato num selo, a explicação no ⓘ, o gesto no botão
+          <div className="ffoot" data-testid="nota-so-resumo" style={{ gap: 8, flexWrap: 'wrap', padding: '14px 4px' }}>
+            <Eye size={14} />
+            <span className="pill p-slt">só o resumo · itens ainda não liberados</span>
+            <span className="inf" title={'A Ciência da operação destrava o XML completo e vai sozinha na consulta de hora em hora. Se o caminhão já chegou, digite os itens do DANFE de papel e confira agora; quando o XML vier, ele só é guardado pra auditoria — não refaz nem duplica o que você conferiu.'} aria-label={'A Ciência da operação destrava o XML completo e vai sozinha na consulta de hora em hora. Se o caminhão já chegou, digite os itens do DANFE de papel e confira agora; quando o XML vier, ele só é guardado pra auditoria — não refaz nem duplica o que você conferiu.'}>i</span>
+            <span className="sp" />
             {companyId && nfeId && (
-              <button onClick={() => setDigitando(true)} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#185FA5] px-3 text-xs font-semibold text-white hover:bg-[#0F4A8C]">
-                <Keyboard className="h-4 w-4" /> Digitar itens da nota (do papel)
+              <button type="button" onClick={() => setDigitando(true)} className="btn dark sm">
+                <Keyboard size={14} /> digitar itens do papel
               </button>
             )}
           </div>
@@ -468,20 +467,24 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
           const precisaFator = !!e?.mapeado && it.uCom.toUpperCase() !== e.mapeado.unidadeControle.toUpperCase()
           const setF = (nf: number) => { if (nf > 0 && e?.mapeado) setItem(it.nfeItemId, { mapeado: { ...e.mapeado, fatorConversao: nf }, qtdRecebida: it.qCom * nf }) }
           const fator = e?.mapeado?.fatorConversao || 1
+          const emb = embalagemDe(it)
+          const responder = () => setRespondidas((r) => ({ ...r, [it.nfeItemId]: true }))
           return (
             <Fragment key={it.nfeItemId}>
-              <div className="it num" data-item={it.nfeItemId}>
+              <div className={`it num${emb?.pendente ? ' sent' : ''}`} data-item={it.nfeItemId}>
                 <span className="who">
                   <span className={`ava ${avatarDaLinha(it.xProd)}`}>{iniciaisDaLinha(it.xProd)}</span>
-                  <span className="wn"><b>{it.xProd}</b><small>cód. {it.cProd} · R$ {brlNum(it.vUnCom)}/{it.uCom}{e?.mapeado && precisaFator ? <> · <span className="chipm">R$ {brlNum(custoPorUnidadeDeEstoque(it.vUnCom, fator))}/{e.mapeado.unidadeControle}</span></> : null}</small></span>
+                  <span className="wn"><b>{it.xProd}</b><small>cód. {it.cProd} · R$ {brlNum(it.vUnCom)}/{it.uCom}{emb && e?.mapeado && (precisaFator || emb.sentinela.estado === 'FORA') ? <> · <ContaDaSentinela e={emb} unidadeControle={e.mapeado.unidadeControle} /></> : null}</small></span>
                 </span>
                 <span className="r val">{String(it.qCom).replace('.', ',')} {it.uCom}</span>
                 <span className="dst">
                   {e?.mapeado ? (
                     <>
                       <button type="button" onClick={() => setSheetItem(it)} style={{ all: 'unset', cursor: 'pointer' }}><b style={{ color: 'var(--rcb-ver)', display: 'flex', gap: 5, alignItems: 'center' }}><Check size={13} />{e.mapeado.nome}</b></button>
-                      {precisaFator && (
+                      {(precisaFator || emb?.pendente) && (
                         <SeletorDeEmbalagem uCom={it.uCom} unidadeControle={e.mapeado.unidadeControle} fator={fator} catalogo={it.catalogo ?? []}
+                          pendente={!!emb?.pendente} onVeioAssim={responder}
+                          dica={(e.unidadeEntrada ?? it.uCom) === it.uCom ? it.sugestaoDeUnidade ?? null : null}
                           onFator={(f) => { setF(f); setRespondidas((r) => { const n = { ...r }; delete n[it.nfeItemId]; return n }) }} />
                       )}
                       {precisaFator && (() => {
@@ -519,21 +522,13 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
                   {(() => {
                     if (ehEquipamento(e?.destino)) return <span className="pill p-ind">equipamento</span>
                     if (!e?.mapeado) return <span className="pill p-amb">mapear</span>
-                    // ⛔ R179 ② — fator que a sentinela acusa (ou embalagem sem resposta) NUNCA aparece como "confere"
-                    const v = it.cProd && !respondidas[it.nfeItemId] ? vereditoDaEmbalagem(it.catalogo ?? [], it.uCom, fator) : null
-                    const s2 = sentinelaDeCusto(custoPorUnidadeDeEstoque(it.vUnCom, fator), it.historicoDeCusto ?? [])
-                    if (s2.estado === 'FORA' || v?.estado === 'NOVA' || v?.estado === 'A_CONFIRMAR') return <span className="pill p-amb" data-status="embalagem">conferir embalagem</span>
+                    // ⛔ R179 ② + R192 ③ — embalagem sem resposta NUNCA aparece como "confere": o status diz "embalagem"
+                    if (emb?.pendente) return <span className="pill p-amb" data-status="embalagem">embalagem</span>
                     if (diverge) return <span className="pill p-amb">divergência</span>
                     return <span className="pill p-ver"><i className="dotv" />confere</span>
                   })()}
                 </span>
               </div>
-              {e?.mapeado && !ehEquipamento(e.destino) && (
-                <DicaDaEmbalagem uCom={it.uCom} unidadeControle={e.mapeado.unidadeControle} vUnCom={it.vUnCom} fator={fator}
-                  catalogo={it.catalogo ?? []} historicoDeCusto={it.historicoDeCusto ?? []} provaDaNota={it.provaDaNota ?? null}
-                  respondida={!!respondidas[it.nfeItemId] || !it.cProd} onResponder={() => setRespondidas((r) => ({ ...r, [it.nfeItemId]: true }))}
-                  dicaDeHoje={(e.unidadeEntrada ?? it.uCom) === it.uCom ? it.sugestaoDeUnidade ?? null : null} />
-              )}
               {e?.unidadeEntrada && e.unidadeEntrada !== it.uCom && (
                 <div className="dica">a nota diz {String(it.qCom).replace('.', ',')} {it.uCom} · entra como {String(e.qtdRecebida).replace('.', ',')} {e.unidadeEntrada}</div>
               )}
@@ -587,18 +582,22 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
                     <div className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
                       <Check className="h-4 w-4 shrink-0" /> <span className="font-medium">{e.mapeado.nome}</span>
                     </div>
-                    {/* fator SEMPRE visível e editável quando a unidade da nota difere da de controle */}
-                    {it.uCom.toUpperCase() !== e.mapeado.unidadeControle.toUpperCase() && (() => {
+                    {/* fator SEMPRE visível e editável quando a unidade da nota difere da de controle.
+                        ⛔ R192 (v3.1) — no celular vale o mesmo: sem caixa âmbar, sem frase; a conta é número e a resposta
+                        ("veio assim") mora no campo, como no desktop (a MESMA `embalagemDaLinha`) */}
+                    {(() => {
+                      const emb = embalagemDe(it)
+                      if (!(it.uCom.toUpperCase() !== e.mapeado.unidadeControle.toUpperCase() || emb?.pendente)) return null
                       const f = e.mapeado.fatorConversao
-                      const setF = (nf: number) => { if (nf > 0) setItem(it.nfeItemId, { mapeado: { ...e.mapeado!, fatorConversao: nf }, qtdRecebida: it.qCom * nf }) }
+                      const setF = (nf: number) => { if (nf > 0) { setItem(it.nfeItemId, { mapeado: { ...e.mapeado!, fatorConversao: nf }, qtdRecebida: it.qCom * nf }); setRespondidas((r) => { const n = { ...r }; delete n[it.nfeItemId]; return n }) } }
                       return (
-                        <div className={`flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-xs ${f <= 1 ? 'bg-amber-50 text-amber-800' : 'bg-slate-50 text-slate-600'}`}>
+                        <div className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600" data-embalagem-celular={emb?.pendente ? 'pendente' : 'ok'}>
                           <span>1 {it.uCom} =</span>
-                          <input type="number" inputMode="decimal" value={f} onChange={(ev) => setF(Number(ev.target.value))} className="w-16 rounded border border-slate-300 px-2 py-1 text-right tabular-nums" />
+                          <input type="number" inputMode="decimal" value={f} onChange={(ev) => setF(Number(ev.target.value))} className={`w-16 rounded border px-2 py-1 text-right tabular-nums ${emb?.pendente ? 'border-amber-400' : 'border-slate-300'}`} />
                           <span>{e.mapeado.unidadeControle}</span>
-                          <span className="text-slate-400">→ {it.qCom} {it.uCom} = {it.qCom * f} {e.mapeado.unidadeControle} · {brl(it.vUnCom / (f || 1))}/{e.mapeado.unidadeControle}</span>
-                          {it.fatorNota && it.fatorNota !== f && <button onClick={() => setF(it.fatorNota!)} className="rounded-full border border-sky-300 bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700">a nota diz {it.fatorNota}</button>}
-                          {f <= 1 && <span className="flex items-center gap-1 font-medium"><AlertTriangle className="h-3 w-3" /> a nota veio em {it.uCom} — confira o fator</span>}
+                          {emb && <span data-tela="recebimentos" style={{ display: 'contents' }}><ContaDaSentinela e={emb} unidadeControle={e.mapeado.unidadeControle} /></span>}
+                          {it.fatorNota && it.fatorNota !== f && <button onClick={() => setF(it.fatorNota!)} className="rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700">nota diz {it.fatorNota}</button>}
+                          {emb?.pendente && <button type="button" onClick={() => setRespondidas((r) => ({ ...r, [it.nfeItemId]: true }))} className="rounded-full border border-amber-400 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-amber-800" data-testid="veio-assim-celular">veio assim</button>}
                         </div>
                       )
                     })()}
@@ -692,11 +691,11 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
                 renegociado
               </span>
             )}
-            <p className="hidden flex-1 text-xs text-slate-400 lg:block">
-              {data.podeEnviarBoletos === false
-                ? 'Ficam esperando aprovação de quem cuida do financeiro'
-                : 'Enviar pro Contas a Pagar? Você confirma; nada entra às cegas'}
-            </p>
+            {/* ⛔ R190 ③ (v3.1) — a frase virou ⓘ (texto corrido > 8 palavras não mora na tela) */}
+            <span className="inf" data-testid="boletos-inf"
+              title={data.podeEnviarBoletos === false ? 'Ficam esperando aprovação de quem cuida do financeiro.' : 'Os marcados vão pro Contas a Pagar quando você confirmar; nada entra às cegas.'}
+              aria-label={data.podeEnviarBoletos === false ? 'Ficam esperando aprovação de quem cuida do financeiro.' : 'Os marcados vão pro Contas a Pagar quando você confirmar; nada entra às cegas.'}>i</span>
+            <span className="flex-1" />
             {/* ⭐ O COMBINADO ≠ A NOTA (29/08) — o fornecedor cancelou os boletos da nota e
                 mandou outros. A lista do XML é a SUGESTÃO; quem manda é o combinado. */}
             {data.podeEnviarBoletos !== false && (
@@ -712,8 +711,9 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
 
           {data.podeEnviarBoletos === false ? (
             <p className="px-3 py-2 text-xs text-slate-500">
-              Você confere a nota e o estoque entra normal — mas criar conta a pagar é do dono.
-              Estas {dupsPendentes.length} parcelas ficam esperando em <b>Estoque → Contas a pagar</b>.
+              {/* ⛔ R190 ③ (v3.1) — fato em número; a explicação no ⓘ */}
+              {dupsPendentes.length} parcelas esperando o dono · <b>Estoque → Contas a pagar</b>{' '}
+              <span className="inf" title="Você confere a nota e o estoque entra normal; criar conta a pagar é do dono." aria-label="Você confere a nota e o estoque entra normal; criar conta a pagar é do dono.">i</span>
             </p>
           ) : (
             <>
@@ -754,8 +754,8 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
                 <label className="flex items-start gap-2 border-t border-slate-100 bg-amber-50/60 px-3 py-2">
                   <input type="checkbox" checked={cadastrarForn} onChange={(e) => setCadastrarForn(e.target.checked)} className="mt-0.5 h-4 w-4" />
                   <span className="text-xs text-amber-900">
-                    <b>{data.fornecedor.nome}</b> ainda não existe no financeiro — cadastrar como fornecedor também?
-                    <span className="block text-[11px] text-amber-700">CNPJ e razão social vêm do XML da nota (dado da SEFAZ). Sem isso a conta a pagar não pode ser criada.</span>
+                    cadastrar <b>{data.fornecedor.nome}</b> no financeiro?{' '}
+                    <span className="inf" title="CNPJ e razão social vêm do XML da nota (dado da SEFAZ). Sem o cadastro a conta a pagar não pode ser criada." aria-label="CNPJ e razão social vêm do XML da nota (dado da SEFAZ). Sem o cadastro a conta a pagar não pode ser criada.">i</span>
                   </span>
                 </label>
               )}
@@ -769,9 +769,10 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
                 </p>
               )}
               <p className="border-t border-slate-100 px-3 py-1.5 text-[11px] text-slate-400">
+                {/* ⛔ R190 ③ (v3.1) — número, não frase: "vai pro Contas a Pagar ao confirmar" a barra de fechamento já diz */}
                 {boletos.length === 0
-                  ? 'Nenhum boleto marcado — nada vai pro Contas a Pagar.'
-                  : `${boletos.length} de ${dupsPendentes.length} marcados · ${brl(dupsPendentes.filter((d) => boletos.includes(d.nDup ?? '')).reduce((s2, d) => s2 + d.valor, 0))} irão pro Contas a Pagar ao confirmar.`}
+                  ? 'nenhum boleto marcado'
+                  : `${boletos.length} de ${dupsPendentes.length} marcados · ${brl(dupsPendentes.filter((d) => boletos.includes(d.nDup ?? '')).reduce((s2, d) => s2 + d.valor, 0))}`}
               </p>
             </>
           )}
@@ -824,7 +825,7 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
           <p>{perguntaResiduo}</p>
           <div className="pf">
             <button type="button" className="btn ghost sm" onClick={() => setPerguntaResiduo(null)} disabled={enviando}>agora não</button>
-            <button type="button" className="btn amb sm" onClick={() => void confirmar(true)} disabled={enviando}>{enviando ? 'Confirmando…' : 'Confirmar — a nota entra e o resíduo vira ajuste'}</button>
+            <button type="button" className="btn amb sm" onClick={() => void confirmar(true)} disabled={enviando}>{enviando ? 'Confirmando…' : 'confirmar com ajuste do resíduo'}</button>
           </div>
         </div>
       )}
@@ -1043,7 +1044,7 @@ function Recibo({ recibo, companyId }: { recibo: any; companyId?: string }) {
           {recibo.sefaz?.ok ? <span className="font-medium text-emerald-600">✓ cStat {recibo.sefaz.cStat}</span>
             : <span className="font-medium text-amber-600">{recibo.sefaz?.cStat ?? '—'} (o cron reenvia)</span>}
         </div>
-        {recibo.divergente && <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-700">Conferência com divergência registrada — o estoque entrou pela quantidade RECEBIDA.</p>}
+        {recibo.divergente && <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-700">divergência registrada · entrou a quantidade RECEBIDA</p>}
       </div>
       {companyId && (
         <div className="mt-6 flex gap-2">
@@ -1082,14 +1083,14 @@ function PerguntaAjusteQtd({ ajuste, onConversao }: {
           <span className="block text-[11px] text-sky-700 tabular-nums">
             valor fica {brl(ajuste.conversao.valorTotal)} · custo {brl(ajuste.conversao.custoUnitario)}/un
           </span>
-          <span className="block text-[10px] text-sky-600">o valor da nota não muda — ex: 1 cartela = 30 ovos</span>
+          <span className="block text-[10px] text-sky-600" title="o valor da nota não muda">ex: 1 cartela = 30 ovos</span>
         </button>
         <div className="rounded-md border border-slate-200 bg-white p-2">
           <span className="block text-[11px] font-semibold text-slate-700">Recebi uma quantidade diferente</span>
           <span className="block text-[11px] text-slate-600 tabular-nums">
             valor vai pra {brl(ajuste.quantidadeReal.valorTotal)} · custo {brl(ajuste.quantidadeReal.custoUnitario)}/un
           </span>
-          <span className="block text-[10px] text-slate-500">é o que está selecionado — diga o motivo abaixo</span>
+          <span className="block text-[10px] text-slate-500">selecionado · diga o motivo abaixo</span>
         </div>
       </div>
     </div>

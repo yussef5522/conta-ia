@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { chromium, type Browser, type Page } from 'playwright'
 import { empacotarPagina, compilarCssDoApp, htmlDaPagina } from '../_harness/pagina-no-chromium'
 import { filaReal } from './_fila-real'
+import { censoDaProsa } from './_censo-da-prosa'
 
 const BASE = 'http://tela.test'
 const EMP = 'emp-rcb'
@@ -38,6 +39,12 @@ const CENAS: Record<string, unknown> = {
     ],
     pagamentoSugerido: { supplierId: null, categoria: null, meio: null, jaEscolhida: null },
   },
+  // a nota que veio só como resumo (CIA DA FRUTA 14,99 — 0 itens no XML): sem caixa, sem parágrafo
+  CIA1: {
+    modoTeste: false, nfeId: 'CIA1', chave: 'x', fornecedor: { nome: 'CIA DA FRUTA COMERCIO DE FRUTAS', cnpj: '12345678000188', uf: 'RS', jaCadastrado: true },
+    dataEmissao: '2026-12-12T12:00:00.000Z', valorNota: 14.99, temItens: false, duplicatas: [], renegociada: false, motivoRenegociacao: null, duplicatasXml: [], fornecedorNoFinanceiro: true,
+    itens: [], pagamentoSugerido: { supplierId: null, categoria: null, meio: null, jaEscolhida: null },
+  },
   BRAVO: {
     modoTeste: false, nfeId: 'BRAVO', chave: 'x', fornecedor: { nome: 'BRAVO BAGS COMERCIO DE MOCHILAS', cnpj: '12345678000199', uf: 'SC', jaCadastrado: true },
     dataEmissao: '2026-12-08T12:00:00.000Z', valorNota: 4348.49, temItens: true, renegociada: false, motivoRenegociacao: null, fornecedorNoFinanceiro: true,
@@ -48,8 +55,8 @@ const CENAS: Record<string, unknown> = {
   },
 }
 
-async function abrir(nota: string, opts: { dark?: boolean } = {}): Promise<{ page: Page; posts: unknown[] }> {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+async function abrir(nota: string, opts: { dark?: boolean; largura?: number } = {}): Promise<{ page: Page; posts: unknown[] }> {
+  const page = await browser.newPage({ viewport: { width: opts.largura ?? 1280, height: 900 } })
   const posts: unknown[] = []
   const erros: string[] = []
   page.on('pageerror', (e) => erros.push(String(e)))
@@ -85,21 +92,32 @@ afterAll(async () => { await browser?.close(); rmSync(dir, { recursive: true, fo
 describe('a nota aberta na pele v3', () => {
   it('OESA: o molho NÃO aparece como "confere" — a sentinela acusa (R$ 39,76/KG contra 5,70) e o catálogo herdado PERGUNTA; o botão não fica verde até responder', async () => {
     const { page, posts } = await abrir('OESA1')
-    const dica = page.locator('[data-testid="dica-embalagem"]')
-    await expect.poll(() => dica.getAttribute('data-sentinela')).toBe('FORA')
-    expect(await dica.textContent()).toContain('Confere a embalagem')
-    expect(await page.$('[data-testid="pergunta-embalagem"]')).not.toBeNull()
-    // e a coluna de status NÃO diz "confere" (decisão do dono, 13/12)
-    expect(await page.$eval('[data-item="m1"] [data-status]', (e) => e.textContent)).toBe('conferir embalagem')
-    expect(await page.$('[data-item="m1"] .p-ver')).toBeNull()
-    expect(await page.$eval('[data-testid="faltas"]', (e) => e.textContent)).toContain('confirmar 1 embalagem')
+    // ⭐ R192 ① (v3.1) — a conta é NÚMERO na linha do item, em âmbar: nenhuma caixa, nenhuma frase
+    expect(!!(await page.$('[data-testid="dica-embalagem"]')), '[data-testid="dica-embalagem"]').toBe(false)
+    expect(await page.$eval('[data-item="m1"] .wn small', (e) => (e as HTMLElement).innerText.replace(/\s+/g, ' ').trim())).toBe('cód. 103180 · R$ 40,16/UN · R$ 39,76/KG costuma R$ 5,70 · 7×')
+    expect(await page.$eval('[data-item="m1"] [data-sentinela="FORA"]', (e) => e.className)).toContain('c-amb')
+    // ② a resposta mora no campo "1 UN = [1,01] KG": contorno âmbar + "veio assim" + "outra embalagem"
+    expect(await page.$eval('[data-item="m1"] [data-embalagem]', (e) => e.getAttribute('data-embalagem'))).toBe('pendente')
+    expect(await page.$eval('[data-testid="seletor-embalagem"]', (e) => e.className)).toContain('sent')
+    expect(!!(await page.$('[data-testid="veio-assim"]')), '[data-testid="veio-assim"]').toBe(true)
+    expect(!!(await page.$('[data-testid="outra-embalagem"]')), '[data-testid="outra-embalagem"]').toBe(true)
+    // ③ status "embalagem" (irmão do "mapear"), barra "falta embalagem", etapa "1 · ITENS · 1 embalagem"
+    expect(await page.$eval('[data-item="m1"] [data-status]', (e) => e.textContent)).toBe('embalagem')
+    expect(!!(await page.$('[data-item="m1"] .p-ver')), '[data-item="m1"] .p-ver').toBe(false)
+    expect(await page.$$eval('[data-testid="faltas"] .fx', (els) => els.map((e) => e.textContent))).toEqual(['embalagem', 'como vai ser paga', 'categoria'])
+    expect(await page.$eval('[data-testid="etapa-itens"]', (e) => (e as HTMLElement).innerText.replace(/\s+/g, ' ').trim())).toBe('1 · ITENS · 1 embalagem')
     expect(await page.$eval('[data-testid="confirmar-recebimento"]', (e) => (e as HTMLButtonElement).disabled)).toBe(true)
+    // R193 — a faixa "Nota real — Confirmar grava…" não existe; o selo "nota real" aparece 1 vez, com a frase no ⓘ
+    expect(!!(await page.$('[data-testid="aviso-do-modo"]')), '[data-testid="aviso-do-modo"]').toBe(false)
+    expect(await page.evaluate(() => document.body.innerText.includes('Confirmar grava'))).toBe(false)
+    expect(await page.$$eval('[data-testid="selo-nota-real"]', (els) => els.map((e) => e.querySelector('[title]')?.getAttribute('title')))).toEqual(['Confirmar grava a entrada no estoque.'])
     // a sugestão de categoria é só MARCADA: não vale sem clique
     expect(await page.$eval('[data-testid="sugestao-categoria"]', (e) => e.textContent)).toContain('Matéria-Prima - Alimentos')
     expect(await page.$eval('[data-testid="faltas"]', (e) => e.textContent)).toContain('categoria')
     await png(page, 'nota-oesa-claro.png')
     // responde a embalagem, escolhe "sem data" e a categoria (1 clique) → verde; ⌘↵ confirma com tudo no corpo
-    await page.click('[data-testid="responder-embalagem"]')
+    await page.click('[data-testid="veio-assim"]')
+    expect(!!(await page.$('[data-item="m1"] [data-status="embalagem"]')), '[data-item="m1"] [data-status="embalagem"]').toBe(false) // respondida: a linha deixa de pedir
     await page.click('[data-porta="SEM_DATA"]')
     await page.click('[data-testid="categoria-da-nota"] button')
     await page.click('text=Matéria-Prima - Alimentos >> nth=-1')
@@ -131,7 +149,7 @@ describe('a nota aberta na pele v3', () => {
 
   it('BRAVO: "Boletos da nota" na pele v3 com as 4 parcelas do XML; tema escuro pinta a nota com o --sf escuro da lei', async () => {
     const { page } = await abrir('BRAVO')
-    expect(await page.$('[data-testid="boletos-da-nota"]')).not.toBeNull()
+    expect(!!(await page.$('[data-testid="boletos-da-nota"]')), '[data-testid="boletos-da-nota"]').toBe(true)
     expect(await page.$eval('[data-testid="boletos-da-nota"]', (e) => e.textContent)).toContain('Boletos da nota (4 parcelas)')
     await png(page, 'boletos-da-nota-claro.png')
     await page.close()
@@ -141,6 +159,28 @@ describe('a nota aberta na pele v3', () => {
     await escuro.close()
   })
 
+  it('⛔⛔ R190 ③ + R192 + R193 — a nota não tem caixa, faixa nem frase: nenhum texto corrido passa de 8 palavras fora do ⓘ (OESA · PLAST · BRAVO, desktop E celular)', async () => {
+    for (const largura of [1280, 390]) {
+      for (const nota of ['OESA1', 'PLAST', 'BRAVO', 'CIA1']) {
+        const { page } = await abrir(nota, { largura })
+        const frases = await censoDaProsa(page)
+        expect(frases, `${largura}px · ${nota}: ${JSON.stringify(frases)}`).toEqual([])
+        expect(!!(await page.$('[data-testid="aviso-do-modo"]')), '[data-testid="aviso-do-modo"]').toBe(false)
+        expect(!!(await page.$('[data-testid="dica-embalagem"]')), '[data-testid="dica-embalagem"]').toBe(false)
+        await page.close()
+      }
+    }
+  })
+
+  it('R192 no celular: a mesma pergunta, no mesmo campo, sem caixa — "veio assim" responde e destrava', async () => {
+    const { page } = await abrir('OESA1', { largura: 390 })
+    expect(await page.$eval('[data-embalagem-celular]', (e) => e.getAttribute('data-embalagem-celular'))).toBe('pendente')
+    expect(await page.$eval('[data-embalagem-celular]', (e) => (e as HTMLElement).innerText)).toContain('costuma R$ 5,70 · 7×')
+    await page.click('[data-testid="veio-assim-celular"]')
+    expect(await page.$eval('[data-embalagem-celular]', (e) => e.getAttribute('data-embalagem-celular'))).toBe('ok')
+    await page.close()
+  })
+
   it('R188: sem rolagem horizontal a 1280px e nenhum peso acima de 700 na nota', async () => {
     const { page } = await abrir('OESA1')
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280)
@@ -148,5 +188,18 @@ describe('a nota aberta na pele v3', () => {
     expect(Math.max(...pesos)).toBeLessThanOrEqual(700)
     await page.close()
   })
-})
 
+  // 📸 v3.1 — as fotos pro pente do dono (só com RECEBIMENTOS_PNG_DIR): 1280 e 390, claro e escuro
+  const VARIANTES = [1280, 390].flatMap((largura) => [false, true].map((dark) => ({ largura, dark, sufixo: `${largura}-${dark ? 'escuro' : 'claro'}` })))
+
+  it.skipIf(!process.env.RECEBIMENTOS_PNG_DIR)('📸 fotos da nota v3.1 (OESA · PLAST · boletos da nota)', async () => {
+    const dir = process.env.RECEBIMENTOS_PNG_DIR!
+    for (const v of VARIANTES) {
+      for (const [nota, nome] of [['OESA1', 'nota-oesa'], ['PLAST', 'nota-plast'], ['BRAVO', 'boletos-da-nota']] as const) {
+        const { page } = await abrir(nota, { largura: v.largura, dark: v.dark })
+        await page.screenshot({ path: join(dir, `${nome}-${v.sufixo}.png`), fullPage: true })
+        await page.close()
+      }
+    }
+  }, 300_000)
+})

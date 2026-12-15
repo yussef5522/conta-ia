@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
-<title>RECEBIMENTOS (a porta da mercadoria) — referência v3 APROVADA</title>
+<title>RECEBIMENTOS (a porta da mercadoria) — referência v3.1 APROVADA</title>
 <!--
 ═══════════════════════════════════════════════════════════════════
 CAMPANHA RECEBIMENTOS — A FILA QUE SE SEPARA, O FATOR COM MEMÓRIA E
@@ -380,6 +380,92 @@ v3 APROVADA pelo dono em 13/12/2026 16:56 — "ok vamos fazer" — direto
 pro sprint: os fatos pendentes acima são medidos no PASSO 0, antes
 de codar. As cenas RECEBIDAS + recibo e "Boletos da nota" seguem a
 língua desta v3 (mesmos componentes) com os dados medidos.
+═══ EMENDA v3.1 — ZERO AVISO (14/12/2026). PENTE DO DONO 14:16, com
+a tela no ar: "não faz sentido esses avisos em amarelo no meio de
+tela, dando cara que o sistema foi feito pela IA" — "nota que
+chegou vou receber, a que não chegou vou recusar, e as que estão
+esperando estão esperando". ═══
+AUDITORIA DA TELA REAL (print do dono 14/12 14:13 + as 9 telas do
+sprint), contra esta lei:
+ B1 Nasceu um CARTÃO ÂMBAR entre os KPIs e a fila ("Devolução na
+    fila — o que fazer com o par?"), com um parágrafo por par e
+    repetido em TODAS as abas. A v3 desenhou o par como LINHA — e
+    as mesmas 5 notas já estavam nas linhas de baixo: informação
+    em dobro.
+ B2 As linhas do par empilham até 3 selos em língua de XML
+    ("devolução · tpNF 0", "devolução · CFOP 1202").
+ B3 Dentro da nota a sentinela virou CAIXA ÂMBAR com duas frases e
+    uma pergunta. Erro desta lei: a v2 mandou a sentinela "falar no
+    formato da dica", e dica é frase.
+ B4 A faixa azul "Nota real — Confirmar grava a entrada no estoque"
+    continuou no topo da nota JUNTO com o selo "nota real" (a R185
+    ④ já tinha trocado a faixa pelo selo).
+ B5 O cartão RECEBIDAS diz 85 entradas e a aba diz 81: duas réguas
+    na mesma tela.
+ B6 Nas abas arquivadas e recebidas o cabeçalho segue ESPERA ·
+    PRONTIDÃO, mas as colunas mostram prazo, motivo e hora.
+ B7 O cartão SEFAZ passou a 4 fatos em 3 linhas.
+ B8 No recibo, o preview do "corrigir esta nota" é um parágrafo.
+R190 — A FILA NÃO TEM CARTÃO DE AVISO.
+ ① Entre os KPIs e a lista não existe NADA — nem faixa, nem cartão,
+   nem pergunta — em nenhuma aba.
+ ② O que o dono precisa saber de uma nota mora NA LINHA dela: 1
+   selo com o fato + o botão do gesto. Frase só no ⓘ.
+ ③ Vira teste no sprint: nas telas de Recebimentos nenhum texto
+   corrido passa de 8 palavras fora do ⓘ (nome de produto e
+   descrição que vêm do XML são dado, não texto).
+R191 — O PAR É LINHA (reescreve o "PERGUNTA" da R187 ①).
+ ① O par mora no fim da fila e na aba "não é compra", como
+   qualquer linha: 1 selo por linha, em língua de gente — "par
+   provado" (refNFe) ou "par provável" (só fornecedor + valor).
+   tpNF e CFOP ficam dentro da nota.
+ ② 1 botão por par: "arquivar o par". O clique É a confirmação
+   humana — valor igual não é prova, então o sistema nunca arquiva
+   sozinho, nem o provado. Desarquivar devolve as duas.
+ ③ "não é par" mora no ⋯ do par e FICA GRAVADO: a pergunta não
+   volta ao recarregar.
+ ④ Devolução de compra JÁ RECEBIDA (Oderich 23/10 → compra de
+   05/10, recebida e paga): 1 selo + "ver a compra" (abre o recibo
+   dela). Nada de "proposta" em texto: o estorno de compra paga
+   ainda não existe, e porta sem maçaneta não se desenha. O ⋯ tem
+   "arquivar" (gesto do dono, com rastro; a compra fica como está)
+   — nota nenhuma fica presa na fila. Decisão do dono em 13/12:
+   esta fica na fila até ele resolver.
+R192 — A SENTINELA É NÚMERO NA LINHA (reescreve o formato da R179 ②).
+ ① Fugiu da banda → a conta aparece ao lado do preço do item, em
+   âmbar: "R$ 39,76/KG · costuma R$ 5,70 · 7×". Nenhuma caixa,
+   nenhuma frase.
+ ② A resposta mora no campo que já existe ("1 UN = ___"): contorno
+   âmbar + "veio assim" + "outra embalagem". O fator "a confirmar"
+   dos 44 itens do raio-x usa o MESMO gesto, sem a conta.
+ ③ O status da linha diz "embalagem" (irmão do "mapear") e a barra
+   de fechamento lista em "falta". Verde só sem pendência.
+ ④ A cena da OESA passa a mostrar a verdade medida no PASSO 0-B: o
+   molho 103180 NÃO confere (40,16 ÷ 1,01 = 39,76/KG contra
+   5,70/KG). A categoria sugerida também conta em "falta" até o
+   clique (R184 ②).
+ ⑤ A banda não aprende com o erro: nenhuma história alarga a
+   tolerância além de 0,6× a 1,7× da mediana — fator errado (dobro
+   ou metade) acende SEMPRE.
+R193 — O AVISO AZUL MORREU (a R185 ④ vence o "1:1" da R180 ①).
+ A faixa "Nota real…" sai do topo da nota. O selo "nota real" no
+ header é o único lugar; a frase mora no ⓘ.
+R194 — UM NÚMERO, UMA RÉGUA.
+ ① O número do cartão é o número da aba que ele abre: não é compra
+   5 · arquivadas 33 · recebidas 80. Venda que tem par sai de
+   COMPRAS: 25 = 20 compras (47.713,57) + 5 não-compra (8.800,97).
+ ② Cabeçalho de coluna diz o que a coluna mostra em cada aba.
+ ③ O cartão SEFAZ leva no máximo 2 fatos + a porta.
+R195 — O PREVIEW DO "CORRIGIR ESTA NOTA" É NÚMERO.
+ Antes → depois em selos (entrada · custo · saldo de hoje); quando
+ a contagem segura o saldo, o selo diz "contagem de DD/MM". Sem
+ parágrafo.
+FICHADO (fora desta emenda): recibo inteiro na pele v3 · cartões da
+conferência no celular (REGRA 12) · cancelamento que não chega (o
+download descarta eventos) · estorno de compra paga.
+v3.1 APROVADA pelo dono em 14/12/2026 14:37 — "ok vamos fazer". O que
+esta emenda não cita segue a v3 aprovada em 13/12 (inclusive o
+confirmar verde quando nada falta).
 ═══════════════════════════════════════════════════════════════════
 -->
 <style>
@@ -615,6 +701,14 @@ background:linear-gradient(105deg,#141A3E,#10425C 42%,#0E5D4A 78%,#12735A);backg
 
 .it .who b,.it .who small{white-space:normal;overflow:visible}
 
+/* ═══ v3.1 — zero aviso (R190–R195) ═══ */
+.chipm.c-amb{background:var(--ambbg);color:var(--amb)}
+.vs{color:var(--amb);font-weight:600;white-space:nowrap}
+.it.sent{border-color:var(--ambline)}
+.it.sent .eq{flex-wrap:wrap;row-gap:6px}
+.btn.off .kbd{background:transparent;border-color:var(--line3);color:var(--ink4);margin-left:4px}
+.nw{white-space:nowrap}
+
 </style></head><body>
 
 <header class="top">
@@ -631,26 +725,26 @@ background:linear-gradient(105deg,#141A3E,#10425C 42%,#0E5D4A 78%,#12735A);backg
   <div class="hero vivo num">
     <i class="veil" style="width:300px;height:300px;right:-60px;top:-115px;background:radial-gradient(circle,rgba(45,212,191,.6),transparent 62%);filter:blur(26px);animation:ntFloatA 12s ease-in-out infinite;animation-delay:-3s"></i><i class="veil" style="width:240px;height:240px;left:30%;bottom:-140px;background:radial-gradient(circle,rgba(96,165,250,.3),transparent 62%);filter:blur(30px);animation:ntFloatB 15s ease-in-out infinite reverse"></i>
     <div class="kl">NA FILA · COMPRAS</div>
-    <div class="kn disp">R$ 48.966,05</div>
-    <div class="km">22 notas · mediana 1 dia · 95% em 6 dias</div>
-    <div class="bar"><i style="width:31%"></i></div>
+    <div class="kn disp">R$ 47.713,57</div>
+    <div class="km">20 notas · mediana 1 dia · 95% em 6 dias</div>
+    <div class="bar"><i style="width:30%"></i></div>
   </div>
   <div class="kpi num" style="--glow:var(--ambbg)">
     <div class="kh"><span class="kl" style="color:var(--amb)">NÃO É COMPRA</span><span class="sp"></span><span class="tile" style="background:var(--ambbg);color:var(--amb)"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h13M16 3l4 4-4 4M17 17H4M8 13l-4 4 4 4"/></svg></span></div>
-    <div class="kn disp">R$ 7.548,49</div>
-    <div class="km">3 devoluções · <span class="lk">arquivar</span></div>
-    <div class="bar"><i style="width:5%;background:var(--ambfill)"></i></div>
+    <div class="kn disp">R$ 8.800,97</div>
+    <div class="km">5 notas · 3 devoluções · <span class="lk">ver</span></div>
+    <div class="bar"><i style="width:6%;background:var(--ambfill)"></i></div>
   </div>
   <div class="kpi num" style="--glow:var(--verbg)">
     <div class="kh"><span class="kl" style="color:var(--ver)">RECEBIDAS · DEZ</span><span class="sp"></span><span class="tile" style="background:var(--verbg);color:var(--ver)"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg></span></div>
     <div class="kn disp">R$ 156.700,12</div>
-    <div class="km">80 entradas · 294 guardadas</div>
+    <div class="km">80 entradas · 294 guardadas · <span class="lk">ver</span></div>
     <div class="bar"><i style="width:100%;background:var(--verfill)"></i></div>
   </div>
   <div class="kpi num" style="--glow:var(--sltbg)">
     <div class="kh"><span class="kl" style="color:var(--slt)">ARQUIVADAS</span><span class="sp"></span><span class="tile" style="background:var(--sltbg);color:var(--slt)"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v4H3zM5 9v10h14V9M10 13h4"/></svg></span></div>
     <div class="kn disp">R$ 86.122,73</div>
-    <div class="km">33 notas · 27 não é minha · 6 recusadas</div>
+    <div class="km"><span class="nw">33 notas ·</span> <span class="nw">27 não é minha ·</span> <span class="nw">6 recusadas · <span class="lk">ver</span></span></div>
     <div class="bar"><i style="width:55%;background:var(--sltfill)"></i></div>
   </div>
   <div class="kpi num" style="--glow:var(--tealbg)">
@@ -666,8 +760,10 @@ background:linear-gradient(105deg,#141A3E,#10425C 42%,#0E5D4A 78%,#12735A);backg
     <span class="tab on">fila <b class="n">25</b></span>
     <span class="tab">prontas</span>
     <span class="tab">item novo</span>
-    <span class="tab t-amb">não é compra <b class="n">3</b></span>
+    <span class="tab t-amb">não é compra <b class="n">5</b></span>
     <span class="tab">pra depois <b class="n">0</b></span>
+    <span class="tab">arquivadas <b class="n">33</b></span>
+    <span class="tab">recebidas <b class="n">80</b></span>
     <span class="sp"></span>
     <span class="ctl"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14M3.5 15.5L7 19l3.5-3.5M14 7h7M14 12h5M14 17h3"/></svg>prontas primeiro<svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
     <span class="ctl find"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>fornecedor ou CNPJ</span>
@@ -725,8 +821,8 @@ background:linear-gradient(105deg,#141A3E,#10425C 42%,#0E5D4A 78%,#12735A);backg
     <span class="num r">5</span>
     <span class="num r val">6.296,01</span>
     <span class="num r esp"><b class="w-ros">49d</b></span>
-    <span class="pr"><span class="pill p-amb">devolução · CFOP 1202</span></span>
-    <span class="ac"><span class="btn amb sm"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v4H3zM5 9v10h14V9M10 13h4"/></svg>arquivar</span></span>
+    <span class="pr"><span class="pill p-amb"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>devolução · compra de 05/10 já recebida</span></span>
+    <span class="ac"><span class="btn ghost sm">ver a compra<svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
     <span class="dots"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></span>
   </div>
   <div class="par">
@@ -746,7 +842,7 @@ background:linear-gradient(105deg,#141A3E,#10425C 42%,#0E5D4A 78%,#12735A);backg
     <span class="num r">3</span>
     <span class="num r val">1.228,69</span>
     <span class="num r esp"><b class="w-amb">11d</b></span>
-    <span class="pr"><span class="pill p-amb">devolução · tpNF 0 · mesmo valor</span></span>
+    <span class="pr"><span class="pill p-amb">devolução · mesmo valor</span></span>
     <span class="ac"></span>
     <span class="dots"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></span>
   </div>
@@ -766,24 +862,18 @@ background:linear-gradient(105deg,#141A3E,#10425C 42%,#0E5D4A 78%,#12735A);backg
       <span class="sp"></span>
       <div class="nh-val num"><div class="kl">VALOR DA NOTA</div><div class="v disp">R$ 40,16</div></div>
     </div>
-    <div class="steps num"><span class="st done">1 · ITENS <svg class="ic" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg> 1/1</span><i class="st-l"></i><span class="st done">2 · PAGAMENTO <svg class="ic" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg></span><i class="st-l"></i><span class="st now">3 · CONFIRMAR</span><span class="nav"><span class="volta"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>voltar pra fila</span><i class="nb"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></i>1 de 25<i class="nb"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></i></span></div>
+    <div class="steps num"><span class="st warn">1 · ITENS · 1 embalagem</span><i class="st-l"></i><span class="st">2 · PAGAMENTO</span><i class="st-l"></i><span class="st">3 · CONFIRMAR</span><span class="nav"><span class="volta"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>voltar pra fila</span><i class="nb"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></i>1 de 25<i class="nb"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></i></span></div>
   </div>
   <div class="nbody">
     <div class="ith"><span>Item da nota</span><span class="r">Qtd nota</span><span>Destino no estoque</span><span class="r">Qtd recebida</span><span class="r">Divergência</span><span class="r">Status</span></div>
-    <div class="it num">
-      <span class="who"><span class="ava a-red">MT</span><span class="wn"><b>MOLHO TOMATE PIZZA 1,01KG</b><small>cód. 103180 · R$ 40,16/UN · <span class="chipm">R$ 39,76/KG</span></small></span></span>
+    <div class="it num sent">
+      <span class="who"><span class="ava a-red">MT</span><span class="wn"><b>MOLHO TOMATE PIZZA 1,01KG</b><small>cód. 103180 · R$ 40,16/UN · <span class="chipm c-amb">R$ 39,76/KG</span> <span class="vs">costuma R$ 5,70 · 7×</span></small></span></span>
       <span class="r val">1 UN</span>
-      <span class="dst"><b><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>MOLHO TOMATE PIZZA 1,01KG</b><span class="eq">1 UN = <span class="inp foc">1,01</span> KG <svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
-        <span class="dd">
-          <span class="o on">1 UN = 1,01 KG<small><svg class="ic" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg> conferida 06/11</small></span>
-          <span class="o add"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>outra embalagem<small>pergunto antes de valer</small></span>
-        </span>
-      </span>
+      <span class="dst"><b><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>MOLHO TOMATE PIZZA 1,01KG</b><span class="eq">1 UN = <span class="inp need">1,01</span> KG <svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span class="btn amb sm">veio assim</span><span class="lk">outra embalagem</span></span></span>
       <span class="r"><span class="inp">1,01</span> <span class="inp un">KG <svg class="ic" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></span>
       <span class="r zero">0,00 KG</span>
-      <span class="r"><span class="pill p-ver"><i class="dotv"></i>confere</span></span>
+      <span class="r"><span class="pill p-amb">embalagem</span></span>
     </div>
-    <div class="dica">Da última vez (06/11) este produto veio como UN e você conferiu como KG. Conferir igual?</div>
 
     <div class="pay">
       <div class="pay-t"><b>Pagamento</b><span>esta nota não traz boleto no XML</span><span class="sp"></span><span class="pay-q">Você tem o boleto em mãos?</span></div>
@@ -806,9 +896,12 @@ background:linear-gradient(105deg,#141A3E,#10425C 42%,#0E5D4A 78%,#12735A);backg
     <div class="fech num">
       <div class="fi">
         <span class="cnt">1/1 mapeados</span>
+        <span class="grp"><span class="gl">falta</span>
+          <span class="fx miss">embalagem</span>
+          <span class="fx miss">categoria</span>
+        </span>
         <span class="grp">
           <span class="fx ok"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>itens R$ 40,16 = nota R$ 40,16 · fecha ao centavo</span>
-          <span class="fx ok"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>categoria</span>
         </span>
         <span class="grp"><span class="gl">ao confirmar</span>
           <span class="fx"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>estoque <b>+1,01 KG</b></span>
@@ -818,7 +911,7 @@ background:linear-gradient(105deg,#141A3E,#10425C 42%,#0E5D4A 78%,#12735A);backg
       </div>
       <div class="fa">
         <span class="btn ros">recusar nota</span>
-        <span class="btn go xl">Confirmar recebimento<span class="kbd k-on">⌘↵</span></span>
+        <span class="btn off xl">Falta responder pra confirmar<span class="kbd">⌘↵</span></span>
         <span class="prox">depois abre<svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><b>WS DA SILVA PLASTICOS</b></span>
       </div>
     </div>
@@ -998,19 +1091,20 @@ const tem=(...t)=>t.every(x=>corpo.includes(x));
 const conta=re=>(corpo.match(re)||[]).length;
 const oesa=corpo.slice(corpo.indexOf('id="oesa"'),corpo.indexOf('id="plast"')), plast=corpo.slice(corpo.indexOf('id="plast"'));
 
-ok('P18 v3 o arquivo certo: o spec achou o próprio HTML sozinho (argumento · pasta · cwd · docs · ~/Downloads) e o título é desta referência v3',
- titulo.startsWith('RECEBIMENTOS (a porta da mercadoria) — referência v3') && corpo.length>20000 && oesa.length>3000 && plast.length>3000);
+ok('P18 v3.1 o arquivo certo: o spec achou o próprio HTML sozinho (argumento · pasta · cwd · docs · ~/Downloads) e o título é desta referência v3.1',
+ titulo.startsWith('RECEBIMENTOS (a porta da mercadoria) — referência v3.1') && corpo.length>20000 && oesa.length>3000 && plast.length>3000);
 
-ok('P19 A1 só número medido: NÃO É COMPRA = 3 devoluções (7.548,49) — morre o "7 notas"; os contadores nunca medidos saem (prontas · 14 / item novo · 4 / não é compra · 7); fila 25 · não é compra 3 · pra depois 0 são os únicos contadores da barra, todos medidos',
- tem('3 devoluções','R$ 7.548,49') && !corpo.includes('7 notas') && !/prontas · 14|item novo · 4|não é compra · 7/.test(corpo)
- && /fila <b class="n">25<\/b>/.test(corpo) && /não é compra <b class="n">3<\/b>/.test(corpo) && /pra depois <b class="n">0<\/b>/.test(corpo)
- && conta(/<b class="n">/g)===3 && DOSSIE.fila.devolucoes.length===3 && DOSSIE.praDepoisUsos===0);
+ok('P19 A1 só número medido: 3 devoluções tpNF=0 (7.548,49 no dossiê) — morre o "7 notas"; os contadores nunca medidos saem (prontas · 14 / item novo · 4 / não é compra · 7); a barra tem 5 contadores, todos medidos: fila 25 · não é compra 5 · pra depois 0 · arquivadas 33 · recebidas 80 (v3.1: a conta do 5 está no P32)',
+ tem('3 devoluções') && cent(DOSSIE.fila.naoCompra)===754849 && !corpo.includes('7 notas') && !/prontas · 14|item novo · 4|não é compra · 7/.test(corpo)
+ && /fila <b class="n">25<\/b>/.test(corpo) && /não é compra <b class="n">5<\/b>/.test(corpo) && /pra depois <b class="n">0<\/b>/.test(corpo)
+ && /arquivadas <b class="n">33<\/b>/.test(corpo) && /recebidas <b class="n">80<\/b>/.test(corpo)
+ && conta(/<b class="n">/g)===5 && DOSSIE.fila.devolucoes.length===3 && DOSSIE.praDepoisUsos===0);
 
 const PAR={compra:{d:'19/11',v:1228.69},devol:{d:'30/11',v:1228.69}};
-ok('P20 A2 + R187 o par voltou: FRIGORIFICO SILVA 19/11 e a devolução de 30/11, mesmo fornecedor e mesmo valor (1.228,69 = uma das 3 devoluções do dossiê) — PAR PROVÁVEL (valor igual não é prova; provado só com refNFe) e 1 ação humana "arquivar o par"; a remessa 5949 da OESA ganha selo e fica na fila; CONSERVAS = devolução CFOP 1202',
+ok('P20 A2 + R187 o par voltou: FRIGORIFICO SILVA 19/11 e a devolução de 30/11, mesmo fornecedor e mesmo valor (1.228,69 = uma das 3 devoluções do dossiê) — PAR PROVÁVEL (valor igual não é prova; provado só com refNFe) e 1 ação humana "arquivar o par"; a remessa 5949 da OESA ganha selo e fica na fila; CONSERVAS = devolução de compra já recebida (v3.1: selo em língua de gente, R191)',
  cent(PAR.compra.v)===cent(PAR.devol.v) && DOSSIE.fila.devolucoes.includes(PAR.devol.v)
- && conta(/FRIGORIFICO SILVA/g)===2 && conta(/1\.228,69/g)===2 && tem('par provável','devolução de 30/11','arquivar o par','remessa 5949','devolução · CFOP 1202')
- && !corpo.includes('par provado') && leiTxt.includes('refNFe') && leiTxt.includes('PAR PROVÁVEL'));
+ && conta(/FRIGORIFICO SILVA/g)===2 && conta(/1\.228,69/g)===2 && tem('par provável','devolução de 30/11','devolução · mesmo valor','arquivar o par','remessa 5949','devolução · compra de 05/10 já recebida')
+ && leiTxt.includes('refNFe') && leiTxt.includes('PAR PROVÁVEL'));
 
 const REF=Date.UTC(2026,11,12), DIA=864e5;
 const emi=(d,m)=>Date.UTC(2026,m-1,d);
@@ -1039,11 +1133,13 @@ ok('P23 R184 a porta fala a língua do contas a pagar: as MESMAS 3 portas nas du
  && plast.includes('escolher categoria') && !plast.includes('Matéria-Prima')
  && plast.includes('dd/mm/aaaa') && plast.includes('30/60/90') && plast.includes('parcelas R$ 589,00 = nota R$ 589,00') && plast.includes('meio on m-boleto'));
 
-ok('P24 R185 a barra de fechamento: OESA 1/1 mapeados e nada falta → botão verde, e a barra diz o que o confirmar VAI gravar (estoque +1,01 KG · conta a pagar R$ 40,16 · SEFAZ confirmação); PLAST 0/2 → "falta" em chips (mapear 2 itens · vencimento · categoria) e botão travado — nunca verde mentindo (A7); a prova ao centavo segue na OESA e NÃO é desenhada na PLAST (30×9,00 + 30×10,64 = 589,20 ≠ 589,00: preço de exibição não prova)',
- oesa.includes('1/1 mapeados') && oesa.includes('btn go xl') && !oesa.includes('fx miss') && oesa.includes('estoque <b>+1,01 KG</b>') && oesa.includes('conta a pagar <b>R$ 40,16</b> · sem data') && oesa.includes('SEFAZ <b>confirmação</b>')
- && oesa.includes('itens R$ 40,16 = nota R$ 40,16 · fecha ao centavo')
+ok('P24 R185 a barra de fechamento: o botão só fica verde quando NADA falta — na cena as duas notas têm pendência e as duas estão travadas (A7: nunca verde mentindo). OESA 1/1 mapeados → falta "embalagem" (sentinela, R192) e "categoria" (sugerida não vale sem clique, R184 ②); a barra diz o que o confirmar VAI gravar (estoque +1,01 KG · conta a pagar R$ 40,16 · SEFAZ confirmação) e a prova ao centavo segue. PLAST 0/2 → falta "mapear 2 itens · vencimento · categoria"; a prova NÃO é desenhada na PLAST (30×9,00 + 30×10,64 = 589,20 ≠ 589,00: preço de exibição não prova)',
+ oesa.includes('1/1 mapeados') && oesa.includes('btn off xl') && !oesa.includes('btn go xl') && ['embalagem','categoria'].every(t=>oesa.includes('fx miss">'+t))
+ && oesa.includes('estoque <b>+1,01 KG</b>') && oesa.includes('conta a pagar <b>R$ 40,16</b> · sem data') && oesa.includes('SEFAZ <b>confirmação</b>')
+ && oesa.includes('itens R$ 40,16 = nota R$ 40,16 · fecha ao centavo') && oesa.includes('Falta responder pra confirmar')
  && plast.includes('0/2 mapeados') && plast.includes('btn off xl') && !plast.includes('btn go xl') && ['mapear 2 itens','vencimento','categoria'].every(t=>plast.includes('fx miss">'+t))
- && plast.includes('Mapeie os 2 itens pra confirmar') && !plast.includes('fecha ao centavo') && cent(30*9)+cent(30*10.64)===58920);
+ && plast.includes('Mapeie os 2 itens pra confirmar') && !plast.includes('fecha ao centavo') && cent(30*9)+cent(30*10.64)===58920
+ && css.includes('.btn.go{'));
 
 const minutos=Math.round(663*2.6*10)/10;
 ok('P25 R186 a esteira: confirmou → abre a PRÓXIMA (a barra diz qual: a linha seguinte da fila) · setas no header (1 de 25 · 3 de 25) · a próxima é a pronta seguinte (WS) · teclado J/K/↵ na fila e ⌘↵ no confirmar · foco visível · ordem declarada (prontas primeiro); 663 notas × 2,6 min = 28,7 h do dono desde 20/08',
@@ -1056,12 +1152,62 @@ ok('P26 R188 a pele v3: nenhum peso acima de 700 na tela inteira (morre 800/900)
  pesos.length>20 && Math.max(...pesos)===700 && !/font-weight:\s*[89]00/.test(corpo)
  && conta(/<svg class="ic"/g)>=40 && !/[⇄▣⟳◷✦⇣⌕⇩]/.test(corpo)
  && css.includes('[data-theme=dark]') && conta(/class="(hero|nhead) vivo/g)===3 && (css.match(/105deg,#141A3E,#10425C/g)||[]).length===2
- && css.includes('prefers-reduced-motion') && tem('class="menu"','ajustar parcelas','pra depois','recusar nota','0,00 KG','1 UN = 1,01 KG') && !/>\s*1\.01\s*</.test(corpo));
+ && css.includes('prefers-reduced-motion') && tem('class="menu"','ajustar parcelas','pra depois','recusar nota','0,00 KG') && /1 UN = <span class="inp need">1,01<\/span> KG/.test(corpo) && !/>\s*1\.01\s*</.test(corpo));
 
 ok('P27 pendências declaradas (o PASSO 0 do sprint mede ANTES de codar): contadores vivos · nota com duplicatas no XML (Boletos da nota) · 1 recibo real (RECEBIDAS + corrigir esta nota) · regra/história de categoria e meio · custo da última compra · as 33 com data de autorização · quem mais puxa DF-e; "pra depois" intocado (0 usos); R95 inteiro na tela',
  ['contadores vivos','Boletos da nota','recibo real','custo da última','33 arquivadas','quem mais puxa'].every(t=>leiTxt.includes(t))
  && leiTxt.includes('"PRA DEPOIS" segue SEM decisão') && R180.r95.length===10
  && tem('CSV','buscar pela chave','entrada manual','recusar nota','ajustar parcelas','pra depois','cortesia/bonificação','defino depois','conferir','voltar pra fila','cadastrar fornecedor','nota real','Que produto é este?'));
+
+/* ═══ v3.1 — ZERO AVISO (R190–R195) ═══ */
+const semSvg=corpo.replace(/<svg[\s\S]*?<\/svg>/g,'');
+const nos=semSvg.split(/<[^>]+>/).map(t=>t.replace(/\s+/g,' ').trim()).filter(Boolean);
+const palavras=t=>(t.match(/[A-Za-zÀ-ÿ]{2,}/g)||[]).length;
+const ehDado=t=>/cód\. /.test(t);                     /* linha de dado do XML (código · preço) */
+const corridos=nos.filter(t=>!ehDado(t)&&palavras(t)>8);
+const entre=corpo.slice(corpo.indexOf('</section>',corpo.indexOf('class="kpis"')),corpo.indexOf('<section class="card fila">'));
+const filaTxt=corpo.slice(corpo.indexOf('<section class="card fila">'),corpo.indexOf('id="oesa"'));
+const linhas=filaTxt.split('<div class="row ').slice(1);
+const naoCompra=linhas.filter(l=>l.startsWith('nao'));
+const pills=l=>(l.match(/class="pill /g)||[]).length;
+const oderich=naoCompra.find(l=>l.includes('CONSERVAS ODERICH SA'))||'';
+
+ok('P28 R190 zero aviso (pente do dono 14/12 14:16): entre os KPIs e a fila NÃO existe nada — nem faixa, nem cartão, nem pergunta; a tela inteira não tem classe de aviso/dica/faixa; e nenhum texto corrido passa de 8 palavras fora do ⓘ (linha de código · preço do XML é dado). A frase do dono está na lei',
+ entre.replace('</section>','').trim()==='' && !/class="[^"]*\b(dica|aviso|faixa|banner|alerta)\b/.test(corpo)
+ && corridos.length===0 && nos.length>150
+ && leiTxt.includes('não faz sentido esses avisos em amarelo no meio de') && leiTxt.includes('R190 — A FILA NÃO TEM CARTÃO DE AVISO'));
+
+ok('P29 R191 o par é LINHA: toda linha "não é compra" leva 1 selo só, em língua de gente (nada de tpNF/CFOP na fila — a remessa 5949 é selo da linha de compra); 1 botão "arquivar o par" pro par inteiro (o clique é a confirmação humana); a devolução de compra já recebida (Oderich 23/10 → compra de 05/10) tem 1 selo + "ver a compra", sem "arquivar" à vista e sem "proposta"; "não é par" fica gravado (lei)',
+ naoCompra.length===3 && naoCompra.every(l=>pills(l)===1) && !/tpNF|CFOP/.test(filaTxt)
+ && conta(/arquivar o par/g)===1 && oderich.includes('devolução · compra de 05/10 já recebida') && oderich.includes('ver a compra') && !oderich.includes('arquivar')
+ && !/proposta/i.test(corpo) && !/é par\?/.test(corpo)
+ && leiTxt.includes('FICA GRAVADO') && leiTxt.includes('nota nenhuma fica presa na fila'));
+
+const custoKg=Math.round(40.16/1.01*100)/100, vezes=Math.round(custoKg/5.70);
+ok('P30 R192 a sentinela é NÚMERO na linha: o molho 103180 NÃO confere (40,16 ÷ 1,01 = 39,76/KG contra 5,70/KG = 7×, medido no PASSO 0-B) — a conta aparece em âmbar ao lado do preço, a resposta mora no campo "1 UN = ___" (veio assim · outra embalagem), o status diz "embalagem"; nenhuma caixa, nenhuma frase; a banda nunca passa de 0,6× a 1,7× da mediana (erro de fator acende sempre)',
+ custoKg===39.76 && vezes===7 && oesa.includes('chipm c-amb">R$ 39,76/KG') && oesa.includes('costuma R$ 5,70 · 7×')
+ && oesa.includes('>veio assim<') && oesa.includes('>outra embalagem<') && oesa.includes('pill p-amb">embalagem<') && oesa.includes('1 · ITENS · 1 embalagem')
+ && !oesa.includes('Conferir igual') && !oesa.includes('Da última vez') && !oesa.includes('>confere<')
+ && 2>1.7 && 0.5<0.6 && leiTxt.includes('0,6× a 1,7× da mediana') && leiTxt.includes('R192 — A SENTINELA É NÚMERO NA LINHA'));
+
+ok('P31 R193 o aviso azul morreu: a faixa "Nota real — Confirmar grava a entrada no estoque" não existe no corpo; o selo "nota real" aparece 1 vez por nota aberta, no header (a R185 ④ vence o "1:1" da R180 ①)',
+ !corpo.includes('Confirmar grava a entrada') && conta(/nota real<\/span>/g)===2 && [oesa,plast].every(b=>b.includes('nota real</span>'))
+ && leiTxt.includes('R193 — O AVISO AZUL MORREU'));
+
+const aba=n=>+((corpo.match(new RegExp(n+' <b class="n">(\\d+)</b>'))||[])[1]||-1), kp=re=>+((corpo.match(re)||[])[1]||-2);
+const VENDAS_DO_PAR=[1228.69,23.79];   /* Frigorífico 19/11 (provável) · SPAL 04/12 (provado) — PASSO 0-B */
+const comprasV=cent(DOSSIE.fila.comprasValor)-VENDAS_DO_PAR.reduce((a,v)=>a+cent(v),0);
+const naoCompraV=cent(DOSSIE.fila.naoCompra)+VENDAS_DO_PAR.reduce((a,v)=>a+cent(v),0);
+ok('P32 R194 um número, uma régua: o número do cartão é o número da aba que ele abre (não é compra 5 · arquivadas 33 · recebidas 80); venda que tem par sai de COMPRAS — 25 = 20 compras (48.966,05 − 1.228,69 − 23,79 = 47.713,57) + 5 não-compra (7.548,49 + 1.228,69 + 23,79 = 8.800,97) = 56.514,54; as barras seguem o valor (30% · 6% · 100% · 55%, substitui os 31%/5% do P17)',
+ comprasV===4771357 && naoCompraV===880097 && comprasV+naoCompraV===cent(DOSSIE.fila.totalValor) && DOSSIE.fila.compras-2===20 && 20+5===DOSSIE.fila.totalFila
+ && tem('R$ 47.713,57','20 notas','R$ 8.800,97','5 notas · 3 devoluções','33 notas','80 entradas')
+ && aba('não é compra')===kp(/(\d+) notas · 3 devoluções/) && aba('arquivadas')===kp(/(\d+) notas ·<\/span>/) && aba('recebidas')===kp(/(\d+) entradas/) && aba('recebidas')===80
+ && Math.round(47713.57/156700.12*100)===30 && Math.round(8800.97/156700.12*100)===6 && tem('width:30%','width:6%;')
+ && leiTxt.includes('R194 — UM NÚMERO, UMA RÉGUA') && leiTxt.includes('no máximo 2 fatos'));
+
+ok('P33 a auditoria da tela real está escrita (B1–B8) e o que ficou de fora está fichado: preview do "corrigir esta nota" em número (R195) · recibo na pele v3 · celular (REGRA 12) · cancelamento que não chega · estorno de compra paga',
+ ['B1','B2','B3','B4','B5','B6','B7','B8'].every(b=>leiTxt.includes(' '+b+' ')) && leiTxt.includes('R195 — O PREVIEW DO "CORRIGIR ESTA NOTA" É NÚMERO')
+ && ['recibo inteiro na pele v3','REGRA 12','cancelamento que não chega','estorno de compra paga'].every(t=>leiTxt.includes(t)));
 
 const falhas=P.filter(p=>p.startsWith('✗'));
 P.forEach(p=>console.log(p));

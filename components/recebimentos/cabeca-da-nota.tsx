@@ -7,13 +7,15 @@ import { ArrowLeft, Check, ChevronLeft, ChevronRight, CalendarClock, FileCheck2,
 import { brlR, cnpjFmt, ddmm } from './tipos'
 import type { SituacaoDoPrazo } from '@/lib/stock/recebimentos/prazo-sefaz'
 
-export function CabecaDaNota({ nome, cnpj, uf, emitida, nItens, valor, notaReal, fornecedorNovo, onCadastrar, cfops, prazo, mapeados, pagamentoOk, filaHref, anterior, proxima, posicao }: {
+export function CabecaDaNota({ nome, cnpj, uf, emitida, nItens, valor, notaReal, fornecedorNovo, onCadastrar, cfops, prazo, mapeados, embalagens = 0, pagamentoOk, filaHref, anterior, proxima, posicao }: {
   nome: string; cnpj: string; uf: string; emitida: string | null; nItens: number; valor: number | null
   notaReal: boolean; fornecedorNovo: boolean; onCadastrar?: () => void; cfops: string[]; prazo: SituacaoDoPrazo | null
   mapeados: number; pagamentoOk: boolean; filaHref: string
+  /** R192 ③ — linhas cuja embalagem ainda pede resposta: a etapa 1 diz "N embalagem" */
+  embalagens?: number
   anterior: string | null; proxima: string | null; posicao: { n: number; de: number } | null
 }) {
-  const itensOk = nItens > 0 && mapeados >= nItens
+  const itensOk = nItens > 0 && mapeados >= nItens && embalagens === 0
   const remessa = cfops.find((c) => ['5949', '6949', '5910', '6910'].includes(c))
   return (
     <div className="nhead vivo" data-testid="cabeca-da-nota">
@@ -24,7 +26,8 @@ export function CabecaDaNota({ nome, cnpj, uf, emitida, nItens, valor, notaReal,
             {nome}
             {fornecedorNovo && <span className="hchip amb">fornecedor novo</span>}
             {fornecedorNovo && onCadastrar && <button type="button" className="hchip btnh" onClick={onCadastrar}><UserPlus size={12} />cadastrar fornecedor</button>}
-            {notaReal && <span className="hchip"><FileCheck2 size={12} />nota real</span>}
+            {/* ⭐ R193 — o selo é o único lugar; a frase da faixa que morreu mora no ⓘ dele */}
+            {notaReal && <span className="hchip" data-testid="selo-nota-real"><FileCheck2 size={12} />nota real<span className="inf" title="Confirmar grava a entrada no estoque." aria-label="Confirmar grava a entrada no estoque." style={{ marginLeft: 4, width: 14, height: 14, fontSize: 9 }}>i</span></span>}
             {remessa && <span className="hchip">CFOP {remessa} · remessa</span>}
             {prazo?.estado === 'NO_PRAZO' && prazo.chip && <span className="hchip hot" data-testid="chip-prazo-nota"><CalendarClock size={12} />SEFAZ até {ddmm(prazo.prazoFinal)} · {prazo.diasRestantes}d</span>}
             {prazo?.estado === 'VENCIDA' && <span className="hchip hot">prazo SEFAZ vencido há {prazo.diasVencida}d</span>}
@@ -35,7 +38,7 @@ export function CabecaDaNota({ nome, cnpj, uf, emitida, nItens, valor, notaReal,
         <div className="nh-val num"><div className="kl">VALOR DA NOTA</div><div className="v disp">{brlR(valor)}</div></div>
       </div>
       <div className="steps num">
-        <span className={`st ${itensOk ? 'done' : 'warn'}`}>1 · ITENS {itensOk ? <Check size={12} /> : `${mapeados}/${nItens}`}</span>
+        <span className={`st ${itensOk ? 'done' : 'warn'}`} data-testid="etapa-itens">1 · ITENS {itensOk ? <Check size={12} /> : mapeados >= nItens && nItens > 0 ? `· ${embalagens} embalagem` : `${mapeados}/${nItens}`}</span>
         <i className="st-l" />
         <span className={`st ${itensOk && !pagamentoOk ? 'now' : itensOk && pagamentoOk ? 'done' : ''}`}>2 · PAGAMENTO{itensOk && pagamentoOk ? <Check size={12} /> : null}</span>
         <i className="st-l" />

@@ -7,7 +7,7 @@
 //    inteiro (com o estado que tinha) + a embalagem conferida — nada se perde, nada se sobrescreve.
 import type { PrismaClient, Prisma } from '@prisma/client'
 import { catalogoDoLegado, chaveDaEmbalagem, mesmoFator, registrarNoCatalogo, type Embalagem } from './embalagem'
-import { sentinelaDeCusto } from './sentinela'
+import { sentinelaDeCusto, custoPorUnidadeDeEstoque } from './sentinela'
 import { normalizarUnidade } from '../unidade-de-entrada'
 
 type Db = PrismaClient | Prisma.TransactionClient
@@ -101,22 +101,31 @@ export async function registrarConferenciaNoCatalogo(tx: Db, a: {
 export class PerguntaDeEmbalagemError extends Error {
   readonly http = 422
   readonly codigo = 'PERGUNTA_DE_EMBALAGEM'
-  constructor(readonly linhas: Array<{ nfeItemId: string; xProd: string; estado: 'NOVA' | 'A_CONFIRMAR' }>) {
-    super(`Confira a embalagem antes de confirmar: ${linhas.map((l) => l.xProd).join(' · ')} — ${linhas.length === 1 ? 'esta embalagem é nova ou ainda não foi confirmada' : 'estas embalagens são novas ou ainda não foram confirmadas'}.`)
+  constructor(readonly linhas: Array<{ nfeItemId: string; xProd: string; estado: EstadoPendente }>) {
+    super(`Confira a embalagem: ${linhas.map((l) => l.xProd).join(' · ')}.`)
     this.name = 'PerguntaDeEmbalagemError'
   }
 }
 
+/** NOVA / A_CONFIRMAR (o catálogo) · SENTINELA (R192 ③: o custo fugiu da banda — a mesma pergunta, o mesmo gesto) */
+export type EstadoPendente = 'NOVA' | 'A_CONFIRMAR' | 'SENTINELA'
+
 /** As linhas que ainda pedem resposta (vazio = pode confirmar). */
 export async function perguntasDeEmbalagemPendentes(db: Db, a: {
   companyId: string; supplierCnpj: string
-  linhas: Array<{ nfeItemId: string; xProd: string; cProd: string | null; uCom: string | null; fator: number; itemId: string | null; respondida?: boolean }>
-}): Promise<Array<{ nfeItemId: string; xProd: string; estado: 'NOVA' | 'A_CONFIRMAR' }>> {
+  linhas: Array<{ nfeItemId: string; xProd: string; cProd: string | null; uCom: string | null; fator: number; itemId: string | null; respondida?: boolean; vUnCom?: number }>
+}): Promise<Array<{ nfeItemId: string; xProd: string; estado: EstadoPendente }>> {
   const { vereditoDaEmbalagem } = await import('./embalagem')
-  const out: Array<{ nfeItemId: string; xProd: string; estado: 'NOVA' | 'A_CONFIRMAR' }> = []
+  const out: Array<{ nfeItemId: string; xProd: string; estado: EstadoPendente }> = []
   if (!a.supplierCnpj) return out
   for (const l of a.linhas) {
-    if (!l.cProd || l.respondida) continue
+    if (l.respondida) continue
+    // ⛔ R192 ③ — fator que a sentinela acusa não confirma calado: pede o MESMO "veio assim" da embalagem nova
+    if (l.itemId && l.vUnCom && l.vUnCom > 0) {
+      const s = sentinelaDeCusto(custoPorUnidadeDeEstoque(l.vUnCom, l.fator), await historicoDeCusto(db, a.companyId, l.itemId))
+      if (s.estado === 'FORA') { out.push({ nfeItemId: l.nfeItemId, xProd: l.xProd, estado: 'SENTINELA' }); continue }
+    }
+    if (!l.cProd) continue
     const { catalogo } = await catalogoDoCodigo(db, { companyId: a.companyId, supplierCnpj: a.supplierCnpj, cProd: l.cProd, itemId: l.itemId })
     const v = vereditoDaEmbalagem(catalogo, l.uCom, l.fator)
     if (v.estado === 'NOVA' || v.estado === 'A_CONFIRMAR') out.push({ nfeItemId: l.nfeItemId, xProd: l.xProd, estado: v.estado })

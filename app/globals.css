@@ -1902,6 +1902,31 @@ background:linear-gradient(105deg,#141A3E,#10425C 42%,#0E5D4A 78%,#12735A);backg
 /* ⛔ R188 ① — "o 800/900 morre na tela inteira": <b>/<strong> sem regra própria herdam `bolder`, que de 600 vira 900.
    O teto é 700; as regras da lei (`.who b`, `.fx b`…) são mais específicas e seguem valendo. */
 [data-tela="recebimentos"] :is(b,strong){font-weight:700}
+/* ═══ v3.1 — zero aviso (R190–R195, lei docs/recebimentos-referencia-v3.html) ═══ */
+[data-tela="recebimentos"] .chipm.c-amb{background:var(--rcb-ambbg);color:var(--rcb-amb)}
+[data-tela="recebimentos"] .vs{color:var(--rcb-amb);font-weight:600;white-space:nowrap}
+[data-tela="recebimentos"] .it.sent{border-color:var(--rcb-ambline)}
+[data-tela="recebimentos"] .it.sent .eq{flex-wrap:wrap;row-gap:6px}
+[data-tela="recebimentos"] .btn.off .kbd{background:transparent;border-color:var(--rcb-line3);color:var(--rcb-ink4);margin-left:4px}
+[data-tela="recebimentos"] .nw{white-space:nowrap}
+/* ⭐ REGRA 12 (14/12, v3.1) — a linha da fila no celular: a grade de 8 colunas esmagava o nome. Nome + valor em cima,
+   emissão · itens · espera embaixo, o selo e o gesto em linhas próprias. O cabeçalho some (cada dado diz o que é). */
+@media (max-width:640px){
+[data-tela="recebimentos"] .th{display:none}
+[data-tela="recebimentos"] .row{grid-template-columns:minmax(0,1fr) auto auto auto;grid-template-areas:"who who val dots" "emi itn esp esp" "pr pr pr pr" "ac ac ac ac";row-gap:6px;column-gap:10px}
+[data-tela="recebimentos"] .row>:nth-child(1){grid-area:who}[data-tela="recebimentos"] .row>:nth-child(2){grid-area:emi}[data-tela="recebimentos"] .row>:nth-child(3){grid-area:itn;text-align:left}[data-tela="recebimentos"] .row>:nth-child(3):not(:empty)::before{content:"itens ";color:var(--rcb-ink4)}
+[data-tela="recebimentos"] .row>:nth-child(4){grid-area:val}[data-tela="recebimentos"] .row>:nth-child(5){grid-area:esp}[data-tela="recebimentos"] .row>:nth-child(6){grid-area:pr}[data-tela="recebimentos"] .row>:nth-child(7){grid-area:ac;justify-content:flex-start}[data-tela="recebimentos"] .row>:nth-child(8){grid-area:dots}
+[data-tela="recebimentos"] .row>:nth-child(7):empty{display:none}
+}
+[data-tela="recebimentos"] .kpi:has(.sefaz-ver){overflow:visible;z-index:20}
+[data-tela="recebimentos"] .sefaz-ver{top:calc(100% + 10px);right:-6px}
+[data-tela="recebimentos"] .inp.sent{border-color:var(--rcb-ambfill);box-shadow:0 0 0 3px var(--rcb-ambbg)}
+[data-tela="recebimentos"] .row[data-abre]{cursor:pointer}
+[data-tela="recebimentos"] .pr .pill[data-selo="par"]{white-space:normal;height:auto;line-height:1.3;padding-block:3px}
+[data-tela="recebimentos"] .selos{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center}
+[data-tela="recebimentos"] .pv{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center}
+[data-tela="recebimentos"] input[type="checkbox"]{accent-color:var(--rcb-indfill)}
+[data-tela="recebimentos"] .sefaz-ver{position:absolute;right:12px;top:calc(100% + 6px);z-index:20;min-width:280px;max-width:360px;background:var(--rcb-sf);border:1px solid var(--rcb-line);border-radius:12px;box-shadow:var(--rcb-pop);padding:10px 12px;display:grid;gap:6px;font-size:12px;color:var(--rcb-ink2)}
 
 
 .topo {

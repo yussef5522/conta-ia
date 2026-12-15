@@ -187,8 +187,8 @@ export default function ReciboPage() {
               <CalendarPlus className="h-4 w-4" /> Definir parcelas e vencimentos
             </button>
           )}
-          <p className="mt-1 text-[11px] text-slate-400">
-            Conta paga e conciliada com o extrato sai do Contas a Pagar e vive em Movimentações — por isso o link.
+          <p className="mt-1 text-[11px] text-slate-400" title="Conta paga e conciliada com o extrato sai do Contas a Pagar e vive em Movimentações — por isso o link.">
+            paga e conciliada · mora em Movimentações
           </p>
         </div>
       )}

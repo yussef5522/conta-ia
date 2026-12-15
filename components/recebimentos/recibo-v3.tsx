@@ -4,12 +4,12 @@
 // diz o fator certo, vê o PREVIEW — o caso (antes/depois da última contagem), saldo e custo antes → depois — e só
 // então aplica. Estorna e relança SÓ a nota, com rastro; os mapas não mudam (ensinar a embalagem é a próxima nota).
 import { useState } from 'react'
-import { History, Wrench, Loader2, Check, Package, Receipt, Send, ClipboardCheck, AlertTriangle } from 'lucide-react'
+import { History, Wrench, Loader2, Check, Package, Receipt, Send, ClipboardCheck } from 'lucide-react'
 import { lerNumero, virgula } from './embalagem-da-linha'
-import { brl, brlR, ddmm, hhmm } from './tipos'
+import { brlR, ddmm, hhmm } from './tipos'
 
 export interface AtoDoRecibo { em: string; tipo: 'CONFERENCIA' | 'MOVIMENTO' | 'CONTA' | 'SEFAZ' | 'CORRECAO'; texto: string; quem: string | null }
-export interface Corrigivel { movimentoId: string; xProd: string; itemNome: string | null; quantidade: number; custoUnitario: number; fatorEfetivo: number | null; unidadeNota: string | null }
+export interface Corrigivel { movimentoId: string; xProd: string; itemNome: string | null; unidadeControle: string | null; quantidade: number; custoUnitario: number; fatorEfetivo: number | null; unidadeNota: string | null }
 interface Preview {
   movimentoId: string; caso: 'ANTERIOR' | 'POSTERIOR'; contagemEm: string | null; fatorAntigo: number; fatorNovo: number
   quantidadeAntes: number; quantidadeDepois: number; custoUnitarioAntes: number; custoUnitarioDepois: number
@@ -38,6 +38,25 @@ export function LinhaDoTempo({ atos }: { atos: AtoDoRecibo[] }) {
   )
 }
 
+const q = (n: number) => virgula(Math.round(n * 1000) / 1000)
+const Seta = () => <span aria-hidden="false">→</span>
+
+/** R195 — antes → depois, um selo por fato. Exportado pro teste executar o desenho. */
+export function PreviewEmSelos({ p, un }: { p: Preview; un: string }) {
+  const u = un ? ` ${un}` : ''
+  const saldoMuda = Math.abs(p.saldo.depois - p.saldo.antes) > 1e-6
+  return (
+    <div className="pv num" data-testid="preview-correcao" data-caso={p.caso}>
+      <span className="pill p-ind" data-selo="entrada">entrada {q(p.quantidadeAntes)} <Seta /> {q(p.quantidadeDepois)}{u}</span>
+      <span className="pill p-ind" data-selo="custo">custo {brlR(p.custoUnitarioAntes)} <Seta /> {brlR(p.custoUnitarioDepois)}{un ? `/${un}` : ''}</span>
+      {saldoMuda
+        ? <span className="pill p-amb" data-selo="saldo">saldo hoje {q(p.saldo.antes)} <Seta /> {q(p.saldo.depois)}{u}</span>
+        : <span className="pill p-slt" data-selo="saldo">saldo hoje {q(p.saldo.antes)}{u}</span>}
+      {p.caso === 'ANTERIOR' && p.contagemEm && <span className="pill p-slt" data-selo="contagem">contagem de {ddmm(p.contagemEm)}</span>}
+    </div>
+  )
+}
+
 export function CorrigirEstaNota({ empresaId, nfeId, linhas, onCorrigiu }: { empresaId: string; nfeId: string; linhas: Corrigivel[]; onCorrigiu: () => void }) {
   const [aberto, setAberto] = useState(false)
   const [mov, setMov] = useState<string>(linhas[0]?.movimentoId ?? '')
@@ -59,7 +78,7 @@ export function CorrigirEstaNota({ empresaId, nfeId, linhas, onCorrigiu }: { emp
   if (!linhas.length) return null
   return (
     <section className="card" style={{ padding: '15px 18px', marginTop: 16 }} data-testid="corrigir-esta-nota">
-      <div className="pay-t"><Wrench size={15} /><b>Corrigir esta nota</b><span>quando o fator (a embalagem) entrou errado</span><span className="sp" />
+      <div className="pay-t"><Wrench size={15} /><b>Corrigir esta nota</b><span className="sp" />
         {!aberto && <button type="button" className="btn ghost sm" onClick={() => setAberto(true)}>corrigir</button>}
       </div>
       {aberto && (
@@ -77,16 +96,9 @@ export function CorrigirEstaNota({ empresaId, nfeId, linhas, onCorrigiu }: { emp
             </span>
             <button type="button" className="btn dark sm" disabled={!(lerNumero(fator) > 0) || ocupado} onClick={() => chamar('PREVIEW')}>ver o efeito</button>
           </div>
-          {prev && (
-            <div className="dica" style={prev.caso === 'ANTERIOR' ? { background: 'var(--rcb-ambbg)', color: 'var(--rcb-amb)' } : undefined} data-testid="preview-correcao" data-caso={prev.caso}>
-              {prev.caso === 'ANTERIOR'
-                ? <><AlertTriangle size={13} style={{ display: 'inline', verticalAlign: -2 }} /> Esta entrada é <b>anterior à contagem de {ddmm(prev.contagemEm)}</b>: o saldo de hoje <b>não muda</b> ({virgula(prev.saldo.antes)}), mudam o histórico e o custo daqui pra frente.</>
-                : <>Esta entrada é <b>posterior à última contagem</b> (ou o item nunca foi contado): o saldo de hoje muda <b>{virgula(prev.saldo.antes)} → {virgula(prev.saldo.depois)}</b>.</>}
-              <span style={{ display: 'block', marginTop: 4 }}>
-                entrada {virgula(prev.quantidadeAntes)} → <b>{virgula(prev.quantidadeDepois)}</b> · custo da entrada {brlR(prev.custoUnitarioAntes)} → <b>{brlR(prev.custoUnitarioDepois)}</b> · custo médio {brlR(prev.custoMedio.antes)} → <b>{brlR(prev.custoMedio.depois)}</b>
-              </span>
-            </div>
-          )}
+          {/* ⭐ R195 (v3.1) — o preview é NÚMERO: antes → depois em selos (entrada · custo · saldo de hoje); quando a
+              contagem segura o saldo, o selo diz "contagem de DD/MM". Sem parágrafo. */}
+          {prev && <PreviewEmSelos p={prev} un={linha?.unidadeControle ?? ''} />}
           <div className="pf" style={{ justifyContent: 'flex-end', marginTop: 0 }}>
             <button type="button" className="btn ghost sm" onClick={() => { setAberto(false); setPrev(null) }}>cancelar</button>
             <button type="button" className="btn go sm" disabled={!prev || ocupado} onClick={() => chamar('APLICAR')} data-testid="aplicar-correcao">

@@ -42,6 +42,8 @@ export interface ArquivadaCard {
   emitNome: string | null
   vNF: number | null
   dataEmissao: string | null
+  /** R194 ② — a coluna ITENS da aba arquivadas */
+  nItens: number
   motivo: string
   origem: string
   arquivadaEm: string
@@ -53,12 +55,18 @@ export interface ArquivadaCard {
 }
 
 export interface RecebidaCard {
+  /** ⭐ R194 ① — a aba RECEBIDAS é a régua do cartão: NF-e conferida E entrada manual, na MESMA lista */
+  tipo: 'NFE' | 'MANUAL'
+  /** NFE: o id da nota · MANUAL: o id da entrada manual */
   nfeId: string
   conferenceId: string | null
   chave: string
   nNF: string | null
   emitNome: string | null
   vNF: number | null
+  /** R194 ② — EMISSÃO da nota (entrada manual: a data dela) e ITENS */
+  dataEmissao: string | null
+  nItens: number
   confirmadoEm: string | null
   divergente: boolean
 }
@@ -115,7 +123,7 @@ export async function listRecebimentos(
       // ⚠️ o `take` é só um teto de carga; quem recorta é a CONFERÊNCIA (abaixo), e a
       // nota sem conferência no mês cai fora no filtro logo depois
       take: 300,
-      select: { id: true, chave: true, emitNome: true, vNF: true },
+      select: { id: true, chave: true, emitNome: true, vNF: true, dataEmissao: true },
     }),
     /**
      * ⚠️ O RECORTE VAI NA **CONFERÊNCIA**, não na nota: `confirmadoEm` é *"quando eu
@@ -147,7 +155,13 @@ export async function listRecebimentos(
   const arqNotas = new Map((await db.stockNfe.findMany({
     where: { companyId, id: { in: arqRows.map((a) => a.nfeId) } }, select: { id: true, emitNome: true, vNF: true, dataEmissao: true },
   })).map((n) => [n.id, n]))
+  // ⭐ R194 ② — ITENS com número nas abas arquivadas e recebidas (contagem do banco, nunca do XML de cabeça)
+  const contarItens = async (ids: string[]) => new Map(ids.length
+    ? (await db.stockNfeItem.groupBy({ by: ['nfeId'], where: { companyId, nfeId: { in: ids } }, _count: { _all: true } })).map((g) => [g.nfeId, g._count._all])
+    : [])
+  const itensArq = await contarItens(arqRows.map((a) => a.nfeId))
   const arquivadas: ArquivadaCard[] = arqRows.map((a) => ({
+    nItens: itensArq.get(a.nfeId) ?? 0,
     nfeId: a.nfeId, chave: a.chave, emitNome: arqNotas.get(a.nfeId)?.emitNome ?? null, vNF: arqNotas.get(a.nfeId)?.vNF ?? null,
     dataEmissao: arqNotas.get(a.nfeId)?.dataEmissao?.toISOString() ?? null, motivo: a.motivo, origem: a.origem,
     arquivadaEm: a.arquivadaEm.toISOString(), parNfeId: a.parNfeId, parProva: a.parProva,
@@ -191,28 +205,53 @@ export async function listRecebimentos(
     esperandoDias: n.dataEmissao ? Math.floor((agora.getTime() - n.dataEmissao.getTime()) / 86_400_000) : null,
     adiada: adiadaPorNfe.has(n.id),
     motivoAdiada: adiadaPorNfe.get(n.id) ?? null,
-    natureza: naturezas.get(n.id) ?? { trilho: 'COMPRA', selos: [], par: null, gesto: null },
+    natureza: naturezas.get(n.id) ?? { trilho: 'COMPRA', selos: [], par: null, parNegado: null, gesto: null, compraConferenciaId: null },
     prazo: prazoDe.get(n.id) ?? semPrazo,
     mapeados: mapeadosPorNfe.get(n.id) ?? 0,
   }))
 
-  const recebidas: RecebidaCard[] = recebidasNotas
+  // ⭐ R194 ① — com mês, a régua é a CONFERÊNCIA do mês inteira (o `take` de carga nunca corta a aba)
+  const notasRecebidas = janela
+    ? await db.stockNfe.findMany({ where: { companyId, status: 'CONFIRMADA', id: { in: conferencias.map((c) => c.nfeId) } }, orderBy: { atualizadoEm: 'desc' }, select: { id: true, chave: true, emitNome: true, vNF: true, dataEmissao: true } })
+    : recebidasNotas
+  const itensRec = await contarItens(notasRecebidas.map((n) => n.id))
+  const recebidasNfe: RecebidaCard[] = notasRecebidas
     // ⭐ com mês, só a nota cuja CONFERÊNCIA caiu no mês — a nota sem conferência na
     // janela não é "recebida neste mês", ainda que esteja confirmada há tempos
     .filter((n) => !janela || confPorNfe.has(n.id))
     .map((n) => {
     const conf = confPorNfe.get(n.id)
     return {
+      tipo: 'NFE' as const,
       nfeId: n.id,
       conferenceId: conf?.id ?? null,
       chave: n.chave,
       nNF: nNFdaChave(n.chave),
       emitNome: n.emitNome,
       vNF: n.vNF,
+      dataEmissao: n.dataEmissao?.toISOString() ?? null,
+      nItens: itensRec.get(n.id) ?? 0,
       confirmadoEm: conf?.confirmadoEm?.toISOString() ?? null,
       divergente: conf?.status === 'DIVERGENTE_ACEITA',
     }
   })
+
+  // ⭐ R194 ① — a entrada manual do mês é recebimento do mês: entra na lista com o selo do que é (a mesma janela)
+  const manuais = await db.stockEntradaManual.findMany({
+    where: { companyId, ...(janela ? { data: { gte: janela.de, lt: janela.ate } } : {}) },
+    orderBy: { data: 'desc' },
+    select: { id: true, fornecedorNome: true, valorTotal: true, data: true, criadoEm: true },
+  })
+  const itensManuais = new Map(manuais.length
+    ? (await db.stockEntradaManualItem.groupBy({ by: ['entradaId'], where: { companyId, entradaId: { in: manuais.map((m) => m.id) } }, _count: { _all: true } })).map((g) => [g.entradaId, g._count._all])
+    : [])
+  const recebidas: RecebidaCard[] = [
+    ...recebidasNfe,
+    ...manuais.map((m) => ({
+      tipo: 'MANUAL' as const, nfeId: m.id, conferenceId: null, chave: '', nNF: null, emitNome: m.fornecedorNome,
+      vNF: m.valorTotal, dataEmissao: m.data.toISOString(), nItens: itensManuais.get(m.id) ?? 0, confirmadoEm: m.criadoEm.toISOString(), divergente: false,
+    })),
+  ]
 
   return {
     dataCorte: state?.dataCorte?.toISOString().slice(0, 10) ?? null,

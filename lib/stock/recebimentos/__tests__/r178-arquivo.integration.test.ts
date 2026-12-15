@@ -3,7 +3,8 @@
 // em prod no PASSO 0-B (13/12/2026); CNPJ/chave sintéticos.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { prisma } from '@/lib/db'
-import { arquivarPar, desarquivarNota } from '../arquivar'
+import { arquivarPar, arquivarDevolucaoDeCompraRecebida, desarquivarNota } from '../arquivar'
+import { marcarNaoEPar, desfazerNaoEPar } from '../nao-e-par'
 import { migrarEscondidas } from '../migrar-escondidas'
 import { exigirNotaNaFila } from '../guarda-status'
 import { recusarNota, reabrirNota } from '../../recusa-nota'
@@ -44,7 +45,7 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  for (const t of ['stockNfeArquivamento', 'stockSefazEvent', 'stockNfeRecusa', 'stockSefazState', 'stockNfeItem', 'stockNfe'] as const) {
+  for (const t of ['stockNfeNaoEPar', 'stockNfeArquivamento', 'stockSefazEvent', 'stockNfeRecusa', 'stockSefazState', 'stockNfeItem', 'stockNfe'] as const) {
     // @ts-expect-error dinâmico
     await prisma[t].deleteMany({ where: { companyId } })
   }
@@ -82,14 +83,50 @@ describe('R187 ② — o par: arquivar é clique humano, valor igual nunca é pr
     expect(await prisma.stockNfeArquivamento.findMany({ where: { companyId }, select: { parProva: true } })).toEqual([{ parProva: 'PROVAVEL' }, { parProva: 'PROVAVEL' }])
   })
 
-  it('Oderich 6.296,01 — compra original JÁ RECEBIDA: a devolução FICA NA FILA com o selo e a proposta; arquivar é 409 (decisão do dono, 13/12)', async () => {
+  it('Oderich 6.296,01 — compra original JÁ RECEBIDA: "arquivar o par" segue 409; ⭐ R191 ④ o ⋯ "arquivar" tira SÓ a devolução (compra intocada, nada na SEFAZ) e desarquivar devolve em 1 clique', async () => {
     const orig = await nota({ forn: 'ODERICH', vNF: 6296.01, tpNF: '1', cfop: '5102', status: 'CONFIRMADA' })
     const dev = await nota({ forn: 'ODERICH', vNF: 6296.01, tpNF: '0', cfop: '1202', refs: [orig.chave] })
     const linha = (await listRecebimentos(companyId, prisma)).fila.find((f) => f.id === dev.id)!
     expect(linha.natureza).toMatchObject({ trilho: 'NAO_E_COMPRA', gesto: 'PROPOR_ESTORNO', par: { prova: 'PROVADO', outraStatus: 'CONFIRMADA' } })
     const antes = await foto()
-    await expect(arquivarPar({ companyId, nfeId: dev.id, parNfeId: orig.id }, prisma)).rejects.toMatchObject({ http: 409, message: expect.stringMatching(/estornar/) })
+    await expect(arquivarPar({ companyId, nfeId: dev.id, parNfeId: orig.id }, prisma)).rejects.toMatchObject({ http: 409 })
     expect(await foto()).toEqual(antes)
+    // o gesto do ⋯: só a devolução sai; a compra fica como está; nenhum evento SEFAZ
+    expect(await arquivarDevolucaoDeCompraRecebida({ companyId, nfeId: dev.id, userId: 'u-dono' }, prisma)).toEqual({ arquivadas: [dev.id] })
+    expect((await prisma.stockNfe.findUniqueOrThrow({ where: { id: orig.id } })).status).toBe('CONFIRMADA')
+    expect((await prisma.stockNfe.findUniqueOrThrow({ where: { id: dev.id } })).status).toBe('ARQUIVADA')
+    expect(await prisma.stockNfeArquivamento.findFirst({ where: { companyId, ativa: dev.id } })).toMatchObject({ motivo: 'PAR_DEVOLUCAO', parNfeId: orig.id, arquivadaPorId: 'u-dono' })
+    expect(await prisma.stockSefazEvent.count({ where: { companyId } })).toBe(antes.ev)
+    expect((await listRecebimentos(companyId, prisma)).fila.some((f) => f.id === dev.id)).toBe(false)
+    expect((await desarquivarNota({ companyId, nfeId: dev.id }, prisma)).voltaram).toEqual([dev.id])
+    expect((await listRecebimentos(companyId, prisma)).fila.some((f) => f.id === dev.id)).toBe(true)
+    expect((await prisma.stockNfe.findUniqueOrThrow({ where: { id: orig.id } })).status).toBe('CONFIRMADA')
+  })
+
+  it('o gesto da Oderich NÃO serve pra devolução cuja venda está na fila nem pra compra comum (422, nada muda)', async () => {
+    const v = await nota({ forn: 'FRIGO3', vNF: 77.7, tpNF: '1', cfop: '5401' })
+    const d = await nota({ forn: 'FRIGO3', vNF: 77.7, tpNF: '0', cfop: '1410' })
+    const antes = await foto()
+    await expect(arquivarDevolucaoDeCompraRecebida({ companyId, nfeId: d.id }, prisma)).rejects.toMatchObject({ http: 422 })
+    await expect(arquivarDevolucaoDeCompraRecebida({ companyId, nfeId: v.id }, prisma)).rejects.toMatchObject({ http: 422 })
+    expect(await foto()).toEqual(antes)
+  })
+
+  it('⭐ R191 ③ — "não é par" FICA GRAVADO: recarregar não traz a pergunta de volta; a venda volta pro trilho de compra, a devolução fica "devolução"; arquivar como par vira 422; desfazer devolve o par', async () => {
+    const venda = await nota({ forn: 'FRIGO2', vNF: 1228.69, tpNF: '1', cfop: '5401' })
+    const dev = await nota({ forn: 'FRIGO2', vNF: 1228.69, tpNF: '0', cfop: '1410' })
+    const nat = async () => new Map((await listRecebimentos(companyId, prisma)).fila.map((f) => [f.id, f.natureza]))
+    expect((await nat()).get(venda.id)).toMatchObject({ trilho: 'NAO_E_COMPRA', par: { prova: 'PROVAVEL' } })
+    await marcarNaoEPar({ companyId, nfeId: venda.id, outraNfeId: dev.id, userId: 'u-dono' }, prisma)
+    await marcarNaoEPar({ companyId, nfeId: dev.id, outraNfeId: venda.id }, prisma) // idempotente (o ⋯ das DUAS linhas)
+    expect(await prisma.stockNfeNaoEPar.count({ where: { companyId, ativa: { not: null } } })).toBe(1)
+    const depois = await nat() // o "recarregar": a tela pede a fila de novo
+    expect(depois.get(venda.id)).toMatchObject({ trilho: 'COMPRA', par: null, parNegado: { outraId: dev.id } })
+    expect(depois.get(dev.id)).toMatchObject({ trilho: 'NAO_E_COMPRA', par: null, parNegado: { outraId: venda.id } })
+    await expect(arquivarPar({ companyId, nfeId: dev.id, parNfeId: venda.id, confirmoQueEPar: true }, prisma)).rejects.toMatchObject({ http: 422 })
+    await desfazerNaoEPar({ companyId, nfeId: dev.id, outraNfeId: venda.id }, prisma)
+    expect((await nat()).get(venda.id)).toMatchObject({ trilho: 'NAO_E_COMPRA', par: { prova: 'PROVAVEL' }, parNegado: null })
+    await expect(desfazerNaoEPar({ companyId, nfeId: dev.id, outraNfeId: venda.id }, prisma)).rejects.toMatchObject({ http: 409 })
   })
 
   it('duas compras iguais (Divine 248,32 ×2) não são par: arquivar como par é 422', async () => {

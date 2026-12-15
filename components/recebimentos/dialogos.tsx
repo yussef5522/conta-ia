@@ -64,8 +64,8 @@ export function DialogoRecusar({ empresaId, nfeId, fornecedor, valor, onFechar, 
         <div className="dica" style={{ marginTop: 12 }} data-testid="hora-da-manifestacao">
           {typeof feito === 'object' && 'saiEm' in feito && <>A SEFAZ recebe <b>{ROTULO_EVENTO[feito.tpEvento]}</b> às <b>{hhmm(feito.saiEm)}</b>. Até lá dá pra desfazer.</>}
           {typeof feito === 'object' && 'bloqueio' in feito && (feito.bloqueio === 'PRAZO'
-            ? <>O prazo de 90 dias da autorização já passou: a SEFAZ considera a operação confirmada. Nenhum evento foi enviado — leve ao contador.</>
-            : <>Esta nota já tem o máximo de 2 manifestações deste tipo. Nenhum evento novo foi enviado.</>)}
+            ? <span title="O prazo de 90 dias da autorização já passou: a SEFAZ considera a operação confirmada. Leve ao contador.">prazo SEFAZ vencido · nenhum evento enviado</span>
+            : <span title="Esta nota já tem o máximo oficial de 2 manifestações deste tipo.">limite de 2 manifestações · nenhum evento enviado</span>)}
           {feito === 'SEM' && <>A manifestação desta nota já está agendada.</>}
         </div>
         <div className="pf" style={{ justifyContent: 'flex-end' }}>
@@ -125,7 +125,7 @@ export function DialogoBuscarChave({ empresaId, onAchou, onFechar }: { empresaId
         <span className="num muted">{digitos.length}/44</span>
         <button type="button" className="btn pri" disabled={ocupado || digitos.length !== 44} onClick={buscar}>{ocupado ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />}buscar</button>
       </div>
-      {digitos.length === 0 && chave.trim() !== '' && <div className="dica">Aqui vão os 44 dígitos da chave. Pra achar por fornecedor, use a busca da lista.</div>}
+      {digitos.length === 0 && chave.trim() !== '' && <div className="dica" title="Pra achar por fornecedor, use a busca da lista.">só os 44 dígitos da chave</div>}
       {msg && <div className={`pill ${msg.ok ? 'p-ver' : 'p-ros'}`} style={{ marginTop: 10, whiteSpace: 'normal' }}>{msg.texto}</div>}
     </Fundo>
   )

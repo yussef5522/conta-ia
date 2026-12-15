@@ -19,7 +19,7 @@ export interface NotaDaFila {
   esperandoDias: number | null
   adiada: boolean
   motivoAdiada: string | null
-  natureza: Natureza & { gesto: GestoDoPar | null }
+  natureza: Natureza & { gesto: GestoDoPar | null; compraConferenciaId: string | null }
   prazo: SituacaoDoPrazo
   mapeados: number
 }
@@ -30,6 +30,7 @@ export interface NotaArquivada {
   emitNome: string | null
   vNF: number | null
   dataEmissao: string | null
+  nItens: number
   motivo: string
   origem: string
   arquivadaEm: string
@@ -40,12 +41,16 @@ export interface NotaArquivada {
 }
 
 export interface NotaRecebida {
+  /** R194 ① — NF-e conferida ou entrada manual: a aba lista as duas (o cartão conta o que a aba lista) */
+  tipo: 'NFE' | 'MANUAL'
   nfeId: string
   conferenceId: string | null
   chave: string
   nNF: string | null
   emitNome: string | null
   vNF: number | null
+  dataEmissao: string | null
+  nItens: number
   confirmadoEm: string | null
   divergente: boolean
 }
@@ -89,7 +94,7 @@ export const ROTULO_ARQUIVO: Record<string, string> = {
   NAO_E_MINHA: 'não é minha',
   RECUSADA_NA_ENTREGA: 'recusada na entrega',
   NAO_CHEGOU: 'não chegou',
-  PAR_DEVOLUCAO: 'par venda × devolução',
+  PAR_DEVOLUCAO: 'par · devolução',
 }
 
 export const ROTULO_EVENTO: Record<string, string> = {

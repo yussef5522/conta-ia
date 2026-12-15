@@ -4180,6 +4180,28 @@ model StockNfeArquivamento {
   @@map("stock_nfe_arquivamento")
 }
 
+/// ⭐ R191 ③ (14/12) — o "não é par" do dono FICA GRAVADO: a pergunta não volta ao recarregar.
+/// Desfazer = `desfeitaEm` (o fato fica; `ativa` = a chave das duas notas, só uma viva por vez).
+model StockNfeNaoEPar {
+  id            String    @id @default(cuid())
+  companyId     String
+  /// a devolução (o lado que declara)
+  nfeId         String
+  /// a outra nota (a venda / a compra)
+  outraNfeId    String
+  /// PROVADO | PROVAVEL — o que o detector dizia quando o dono negou
+  prova         String
+  criadoEm      DateTime  @default(now())
+  criadoPorId   String?
+  desfeitaEm    DateTime?
+  desfeitaPorId String?
+  /// chaveDoNaoEPar(nfeId, outraNfeId) enquanto vale; null quando desfeito
+  ativa         String?   @unique
+
+  @@index([companyId])
+  @@map("stock_nfe_nao_e_par")
+}
+
 /// ⭐⭐⭐ R179 ① — O CATÁLOGO DE EMBALAGENS (13/12/2026 · lei docs/recebimentos-referencia-v3.html)
 ///
 /// Por (fornecedor, código) cada embalagem vista — (unidade da nota, fator) — é UMA linha, com a

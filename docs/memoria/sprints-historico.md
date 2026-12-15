@@ -7186,3 +7186,12 @@ das conciliadas segue com a busca própria; "revisar as N" abre a prévia no top
 - Cicatrizes do sprint: guard da contagem de tabelas do mapa LGPD ficou VERMELHO no 1º commit (afirmei "guards verdes" sem a rodada
   pegar o arquivo — corrigido no 2º); 1º desenho da compensação do "corrigir esta nota" (custo médio) dava R$ 105/KG — certo é o custo
   da própria contagem; `bolder` de 600 vira 900; L7 × lei da tela no .btn.off (vale a L7, pro pente).
+
+## 14/12/2026 — MINI RECEBIMENTOS v3.1 · ZERO AVISO (R190–R195) — SEM DEPLOY (fotos pro pente)
+- Lei v3.1 (PINOS 30/30) no lugar da v3, mesmo caminho. Cartão "Devolução na fila" APAGADO; par = selo + "arquivar o par";
+  "não é par" gravado (`stock_nfe_nao_e_par`, porta `nao-e-par.ts`, migration aditiva 20261214150000, mapa LGPD 223→224);
+  Oderich: "ver a compra" + ⋯ "arquivar" (`arquivarDevolucaoDeCompraRecebida`, só a devolução, sem SEFAZ).
+- Sentinela na linha (sem caixa), banda com teto 0,6×–1,7× (o requeijão a 0,57× passa a acender), trava SENTINELA também no servidor.
+- 85×81 = 81 NF-e + 4 entradas manuais (régua do cartão era outra); agora a aba RECEBIDAS lista as manuais e `numerosDosCartoes` conta o que a aba lista.
+- Guard do censo da prosa (`__tests__/recebimentos/_censo-da-prosa.ts`): 1ª versão pulava bloco com filho em bloco — pego pela REGRA 11 (D8).
+- 656: 1 amostra pós-deploy com maxNSU=0 → a hipótese "outro consumidor" segue inconclusiva (~/Downloads/recebimentos-v3-telas/v3.1/dados/pericia-656.md).

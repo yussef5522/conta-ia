@@ -33,34 +33,42 @@ const LINHAS: Array<[string, ...L]> = [
 const cnpjDe = (nome: string) => String(Math.abs([...nome].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7))).padStart(14, '1').slice(0, 14)
 const chaveDe = (id: string) => `4326${[...id].map((c) => c.charCodeAt(0)).join('')}`.padEnd(44, '0').slice(0, 44)
 
-export function filaReal(hoje = '2026-12-13'): DadosDaFila {
-  const orig: NotaParaNatureza = { id: 'ORIG-ODERICH', chave: chaveDe('ORIG-ODERICH'), emitCnpj: cnpjDe('CONSERVAS ODERICH SA'), vNF: 6296.01, tpNF: '1', cfops: ['5102'], refs: [], status: 'CONFIRMADA' }
-  const notas: NotaParaNatureza[] = LINHAS.map(([id, nome, , , , vNF, tpNF, cfop, , ref]) => ({
+export function filaReal(hoje = '2026-12-13', naoEPar: ReadonlySet<string> = new Set()): DadosDaFila {
+  const orig: NotaParaNatureza = { id: 'ORIG-ODERICH', chave: chaveDe('ORIG-ODERICH'), emitCnpj: cnpjDe('CONSERVAS ODERICH SA'), vNF: 6296.01, tpNF: '1', cfops: ['5102'], refs: [], status: 'CONFIRMADA', dataEmissao: new Date('2026-10-05T12:00:00Z') }
+  const notas: NotaParaNatureza[] = LINHAS.map(([id, nome, emi, , , vNF, tpNF, cfop, , ref]) => ({
     id, chave: chaveDe(id), emitCnpj: cnpjDe(nome), vNF, tpNF, cfops: cfop ? [cfop] : [], refs: ref ? [chaveDe(ref)] : [], status: 'AGUARDANDO_MERCADORIA',
+    dataEmissao: new Date(`${emi}T12:00:00Z`),
   }))
   const universo = [...notas, orig]
   const fila: NotaDaFila[] = LINHAS.map(([id, nome, emi, aut, itens, vNF, , , map], i) => {
-    const nat = naturezaDaNota(notas[i], universo)
+    const nat = naturezaDaNota(notas[i], universo, naoEPar)
+    const gesto = nat.par ? gestoDoPar(nat.par) : null
     return {
       id, chave: notas[i].chave, emitNome: nome, emitCnpj: cnpjDe(nome), vNF, dataEmissao: `${emi}T12:00:00.000Z`, nItens: itens,
       cancelada: false, esperandoDias: Math.round((Date.parse(`${hoje}T12:00:00Z`) - Date.parse(`${emi}T12:00:00Z`)) / 86_400_000),
-      adiada: false, motivoAdiada: null, natureza: { ...nat, gesto: nat.par ? gestoDoPar(nat.par) : null },
+      adiada: false, motivoAdiada: null, natureza: { ...nat, gesto, compraConferenciaId: gesto === 'PROPOR_ESTORNO' ? 'c-orig-oderich' : null },
       prazo: situacaoDoPrazo(aut, hoje, false), mapeados: map,
     }
   })
   return {
     dataCorte: '2026-08-19', ultimoDownload: '2026-12-14T02:00:00.000Z', fila,
     arquivadas: [
-      { nfeId: 'A1', chave: chaveDe('A1'), emitNome: 'TVG COMERCIO DE PECAS DE REFRIGERACAO', vNF: 15000, dataEmissao: '2026-08-31T12:00:00.000Z', motivo: 'NAO_E_MINHA', origem: 'MIGRACAO_R178', arquivadaEm: '2026-12-14T03:00:00.000Z', parNfeId: null, parProva: null, prazo: situacaoDoPrazo('2026-08-31', hoje, false), manifestacao: null },
-      { nfeId: 'A2', chave: chaveDe('A2'), emitNome: 'OESA COMERCIO E REPRESENTACOES SA', vNF: 79.17, dataEmissao: '2026-09-16T12:00:00.000Z', motivo: 'NAO_E_MINHA', origem: 'MIGRACAO_R178', arquivadaEm: '2026-12-14T03:00:00.000Z', parNfeId: null, parProva: null, prazo: situacaoDoPrazo('2026-09-16', hoje, false), manifestacao: null },
-      { nfeId: 'A3', chave: chaveDe('A3'), emitNome: 'COOPERATIVA REGIONAL AURIVERDE', vNF: 3004.72, dataEmissao: '2026-10-14T12:00:00.000Z', motivo: 'RECUSADA_NA_ENTREGA', origem: 'GESTO', arquivadaEm: '2026-12-14T03:05:00.000Z', parNfeId: null, parProva: null, prazo: situacaoDoPrazo('2026-10-14', hoje, false), manifestacao: { estado: 'AGENDADA', tpEvento: '210240', saiEm: '2026-12-14T03:15:00.000Z' } },
+      { nfeId: 'A1', chave: chaveDe('A1'), emitNome: 'TVG COMERCIO DE PECAS DE REFRIGERACAO', vNF: 15000, dataEmissao: '2026-08-31T12:00:00.000Z', nItens: 3, motivo: 'NAO_E_MINHA', origem: 'MIGRACAO_R178', arquivadaEm: '2026-12-14T03:00:00.000Z', parNfeId: null, parProva: null, prazo: situacaoDoPrazo('2026-08-31', hoje, false), manifestacao: null },
+      { nfeId: 'A2', chave: chaveDe('A2'), emitNome: 'OESA COMERCIO E REPRESENTACOES SA', vNF: 79.17, dataEmissao: '2026-09-16T12:00:00.000Z', nItens: 3, motivo: 'NAO_E_MINHA', origem: 'MIGRACAO_R178', arquivadaEm: '2026-12-14T03:00:00.000Z', parNfeId: null, parProva: null, prazo: situacaoDoPrazo('2026-09-16', hoje, false), manifestacao: null },
+      { nfeId: 'A3', chave: chaveDe('A3'), emitNome: 'COOPERATIVA REGIONAL AURIVERDE', vNF: 3004.72, dataEmissao: '2026-10-14T12:00:00.000Z', nItens: 2, motivo: 'RECUSADA_NA_ENTREGA', origem: 'GESTO', arquivadaEm: '2026-12-14T03:05:00.000Z', parNfeId: null, parProva: null, prazo: situacaoDoPrazo('2026-10-14', hoje, false), manifestacao: { estado: 'AGENDADA', tpEvento: '210240', saiEm: '2026-12-14T03:15:00.000Z' } },
     ],
     recebidas: [
-      { nfeId: 'R1', conferenceId: 'c1', chave: chaveDe('R1'), nNF: '190771', emitNome: 'POMPEIA SA INDUSTRIA E COMERCIO', vNF: 2525.23, confirmadoEm: '2026-12-13T20:01:00.000Z', divergente: false },
-      { nfeId: 'R2', conferenceId: 'c2', chave: chaveDe('R2'), nNF: '289763', emitNome: 'A.S.D.S.', vNF: 83.78, confirmadoEm: '2026-12-13T19:56:00.000Z', divergente: false },
+      { tipo: 'NFE', nfeId: 'R1', conferenceId: 'c1', chave: chaveDe('R1'), nNF: '190771', emitNome: 'POMPEIA SA INDUSTRIA E COMERCIO', vNF: 2525.23, dataEmissao: '2026-12-11T12:00:00.000Z', nItens: 6, confirmadoEm: '2026-12-13T20:01:00.000Z', divergente: false },
+      { tipo: 'NFE', nfeId: 'R2', conferenceId: 'c2', chave: chaveDe('R2'), nNF: '289763', emitNome: 'A.S.D.S.', vNF: 83.78, dataEmissao: '2026-12-12T12:00:00.000Z', nItens: 2, confirmadoEm: '2026-12-13T19:56:00.000Z', divergente: false },
+      // ⭐ R194 ① — a entrada manual do mês mora NA MESMA lista (o cartão conta o que a aba lista)
+      { tipo: 'MANUAL', nfeId: 'M1', conferenceId: null, chave: '', nNF: null, emitNome: 'BIG GELO', vNF: 70, dataEmissao: '2026-12-06T15:00:00.000Z', nItens: 1, confirmadoEm: '2026-12-06T15:00:00.000Z', divergente: false },
     ],
     historicasCount: 294,
-    saudeSefaz: { ultimaConsulta: { em: '2026-12-14T02:00:00.000Z', cStat: '137' }, bloqueadaAte: null, consultas24h: 21, consumoIndevido24h: 11, lacunas24h: 0, manifestacoes: { agendadas: 1, rejeitadas: 0, noTeto: 0 }, cienciasComErro24h: 1 },
+    saudeSefaz: { ultimaConsulta: { em: '2026-12-14T02:00:00.000Z', cStat: '137' }, bloqueadaAte: null, consultas24h: 21, consumoIndevido24h: 11, lacunas24h: 0, manifestacoes: { agendadas: 1, rejeitadas: 2, noTeto: 0 }, cienciasComErro24h: 1,
+      rejeitadasComMotivo: [
+        { chave: chaveDe('S1'), tpEvento: '210200', cStat: '596', motivo: 'Rejeicao: Evento apresentado apos o prazo permitido para o evento: [3 meses]', em: '2026-12-14T03:35:00.000Z' },
+        { chave: chaveDe('S2'), tpEvento: '210200', cStat: '999', motivo: '2254 - Falha na validação de esquema Xml', em: '2026-11-19T21:17:00.000Z' },
+      ] },
     ritmo: { medianaDias: 1, p95Dias: 6, amostra: 412 },
   }
 }

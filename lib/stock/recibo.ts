@@ -51,7 +51,7 @@ export interface ReciboData {
   /** ⭐ Parte 7.1 — a LINHA DO TEMPO da nota: quem conferiu e quando, movimentos, contas geradas, eventos SEFAZ, correções */
   linhaDoTempo: AtoDoRecibo[]
   /** ⭐ R179 ④ — as entradas VIVAS desta nota que "corrigir esta nota" pode estornar e relançar */
-  corrigiveis: Array<{ movimentoId: string; xProd: string; itemNome: string | null; quantidade: number; custoUnitario: number; fatorEfetivo: number | null; unidadeNota: string | null }>
+  corrigiveis: Array<{ movimentoId: string; xProd: string; itemNome: string | null; unidadeControle: string | null; quantidade: number; custoUnitario: number; fatorEfetivo: number | null; unidadeNota: string | null }>
 }
 
 export interface AtoDoRecibo { em: string; tipo: 'CONFERENCIA' | 'MOVIMENTO' | 'CONTA' | 'SEFAZ' | 'CORRECAO'; texto: string; quem: string | null }
@@ -70,8 +70,9 @@ export async function buildRecibo(companyId: string, conferenceId: string, db: D
   ])
 
   const itemIds = [...new Set(confItens.map((c) => c.itemId).filter((i): i is string => !!i))]
-  const items = itemIds.length ? await db.stockItem.findMany({ where: { companyId, id: { in: itemIds } }, select: { id: true, nome: true } }) : []
+  const items = itemIds.length ? await db.stockItem.findMany({ where: { companyId, id: { in: itemIds } }, select: { id: true, nome: true, unidadeControle: true } }) : []
   const nomePorItem = new Map(items.map((i) => [i.id, i.nome]))
+  const unidadePorItem = new Map(items.map((i) => [i.id, i.unidadeControle]))
   const usuario = conf.conferidoPorId ? await db.user.findUnique({ where: { id: conf.conferidoPorId }, select: { name: true } }).catch(() => null) : null
 
   // movimento por item (1 ENTRADA_NF por item na conferência)
@@ -118,7 +119,7 @@ export async function buildRecibo(companyId: string, conferenceId: string, db: D
     parcelas: dups,
     conferidoPor: usuario?.name ?? null,
     linhaDoTempo: await linhaDoTempo(db, companyId, conf, movimentos, nomePorItem, usuario?.name ?? null),
-    corrigiveis: await corrigiveis(db, companyId, conf.chave, vivas, confItens, nomePorItem),
+    corrigiveis: await corrigiveis(db, companyId, conf.chave, vivas, confItens, nomePorItem, unidadePorItem),
   }
 }
 
@@ -145,7 +146,7 @@ async function linhaDoTempo(db: Db, companyId: string, conf: { nfeId: string; ch
   return atos.sort((a, b) => a.em.localeCompare(b.em))
 }
 
-async function corrigiveis(db: Db, companyId: string, chave: string, vivas: Mov[], confItens: Array<{ itemId: string | null; xProd: string; unidadeNota: string | null; qtdNota: number }>, nomePorItem: Map<string, string>): Promise<ReciboData['corrigiveis']> {
+async function corrigiveis(db: Db, companyId: string, chave: string, vivas: Mov[], confItens: Array<{ itemId: string | null; xProd: string; unidadeNota: string | null; qtdNota: number }>, nomePorItem: Map<string, string>, unidadePorItem: Map<string, string>): Promise<ReciboData['corrigiveis']> {
   const linhas = await db.stockNfeItem.findMany({ where: { companyId, chave }, select: { nItem: true, qCom: true, vProd: true, xProd: true, uCom: true } })
   return vivas.map((m) => {
     const l = m.nItem != null ? linhas.find((x) => x.nItem === m.nItem) : linhas.length === 1 ? linhas[0] : linhas.find((x) => x.vProd != null && Math.abs(x.vProd - m.custoTotal) < 0.02)
@@ -153,6 +154,7 @@ async function corrigiveis(db: Db, companyId: string, chave: string, vivas: Mov[
     return {
       movimentoId: m.id, xProd: l?.xProd ?? ci?.xProd ?? '', itemNome: nomePorItem.get(m.itemId) ?? null,
       quantidade: m.quantidade, custoUnitario: m.custoUnitario, unidadeNota: l?.uCom ?? ci?.unidadeNota ?? null,
+      unidadeControle: unidadePorItem.get(m.itemId) ?? null,
       fatorEfetivo: l?.qCom ? Math.round((m.quantidade / l.qCom) * 10_000) / 10_000 : null,
     }
   })
