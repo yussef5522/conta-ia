@@ -113,7 +113,7 @@ describe('o recibo na pele v3', () => {
   })
 
   // 📸 v3.1 — as fotos pro pente do dono (só com RECEBIMENTOS_PNG_DIR): 1280 e 390, claro e escuro
-  const VARIANTES = [1280, 390].flatMap((largura) => [false, true].map((dark) => ({ largura, dark, sufixo: `${largura}-${dark ? 'escuro' : 'claro'}` })))
+  const VARIANTES = [...[1280, 390].flatMap((largura) => [false, true].map((dark) => ({ largura, dark, sufixo: `${largura}-${dark ? 'escuro' : 'claro'}` }))), { largura: 360, dark: false, sufixo: '360-claro' }]
 
   it.skipIf(!process.env.RECEBIMENTOS_PNG_DIR)('📸 fotos do recibo com o corrigir v3.1', async () => {
     for (const v of VARIANTES) {

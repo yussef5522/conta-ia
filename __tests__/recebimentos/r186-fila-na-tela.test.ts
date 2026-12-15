@@ -317,12 +317,12 @@ describe('a fila real de 13/12 na tela', () => {
   })
 
   // 📸 v3.1 — as fotos pro pente do dono (só com RECEBIMENTOS_PNG_DIR): 1280 e 390, claro e escuro
-  const VARIANTES = [1280, 390].flatMap((largura) => [false, true].map((dark) => ({ largura, dark, sufixo: `${largura}-${dark ? 'escuro' : 'claro'}` })))
+  const VARIANTES = [...[1280, 390].flatMap((largura) => [false, true].map((dark) => ({ largura, dark, sufixo: `${largura}-${dark ? 'escuro' : 'claro'}` }))), { largura: 360, dark: false, sufixo: '360-claro' }]
 
   it.skipIf(!process.env.RECEBIMENTOS_PNG_DIR)('📸 fotos da fila v3.1', async () => {
     const dir = process.env.RECEBIMENTOS_PNG_DIR!
     for (const v of VARIANTES) {
-      const p = await abrir({ largura: v.largura, dark: v.dark })
+      const p = await abrir({ largura: v.largura, dark: v.dark, toque: v.largura < 640 })
       await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
       await p.screenshot({ path: join(dir, `fila-fim-${v.sufixo}.png`), fullPage: true })
       for (const aba of ['nao', 'arquivadas', 'recebidas'] as const) {

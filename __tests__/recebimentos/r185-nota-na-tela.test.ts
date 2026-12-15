@@ -256,13 +256,13 @@ describe('a nota aberta na pele v3', () => {
   })
 
   // 📸 v3.1 — as fotos pro pente do dono (só com RECEBIMENTOS_PNG_DIR): 1280 e 390, claro e escuro
-  const VARIANTES = [1280, 390].flatMap((largura) => [false, true].map((dark) => ({ largura, dark, sufixo: `${largura}-${dark ? 'escuro' : 'claro'}` })))
+  const VARIANTES = [...[1280, 390].flatMap((largura) => [false, true].map((dark) => ({ largura, dark, sufixo: `${largura}-${dark ? 'escuro' : 'claro'}` }))), { largura: 360, dark: false, sufixo: '360-claro' }]
 
   it.skipIf(!process.env.RECEBIMENTOS_PNG_DIR)('📸 fotos da nota v3.1 (OESA · PLAST · boletos da nota)', async () => {
     const dir = process.env.RECEBIMENTOS_PNG_DIR!
     for (const v of VARIANTES) {
       for (const [nota, nome] of [['OESA1', 'nota-oesa'], ['PLAST', 'nota-plast'], ['BRAVO', 'boletos-da-nota']] as const) {
-        const { page } = await abrir(nota, { largura: v.largura, dark: v.dark })
+        const { page } = await abrir(nota, { largura: v.largura, dark: v.dark, toque: v.largura < 640 })
         await page.screenshot({ path: join(dir, `${nome}-${v.sufixo}.png`), fullPage: true })
         await page.close()
       }
