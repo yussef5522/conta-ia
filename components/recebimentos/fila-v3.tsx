@@ -119,7 +119,7 @@ export function LinhaDaFila({ n, empresaId, foco, aberta, onFoco, gestos }: {
           <Link href={href} className={`btn sm ${e === 'PRONTA' ? 'go' : 'dark'}`} data-conferir={n.id}>conferir<ArrowRight size={13} /></Link>
         )}
         {!aberta && verCompra && (
-          <Link href={`/empresas/${empresaId}/estoque/recibos/${n.natureza.compraConferenciaId}`} className="btn ghost sm" data-ver-a-compra={n.id}>ver a compra<ArrowRight size={13} /></Link>
+          <Link href={`/empresas/${empresaId}/estoque/recibos/${n.natureza.compraConferenciaId}`} className="btn ghost sm ver-compra" title="ver a compra" aria-label="ver a compra" data-ver-a-compra={n.id}><span className="vc-txt">ver a compra</span><ArrowRight size={13} /></Link>
         )}
         {!aberta && foco && <span className="kbd">↵</span>}
       </span>
@@ -141,6 +141,7 @@ function estadoDaManifestacao(a: NotaArquivada, onDesfazer: () => void): ReactNo
     case 'ENVIADA': return <span className="pill p-ver"><CheckCircle2 size={12} />{ev} · enviada {ddmm(m.em)} {hhmm(m.em)}</span>
     case 'REJEITADA': return <span className="pill p-ros" title={m.motivo}>{ev} · rejeitada: {m.motivo.replace(/^Rejei[cç][aã]o:\s*/i, '').slice(0, 60)}</span>
     case 'CANCELADA': return <span className="pill p-slt">{ev} · desfeita</span>
+    case 'NAO_ENVIADA': return <span className="pill p-slt" title={m.motivo}>{ev} · {m.motivo || 'não enviada'}</span>
   }
 }
 
@@ -199,7 +200,8 @@ export function FerramentasDaFila({ aba, onAba, cont, ordem, onOrdem, busca, onB
         )
       })}
       <span className="sp" />
-      <button type="button" className="ctl" onClick={onOrdem} data-testid="ordem"><ArrowUpDown size={13} />{ROT_ORDEM[ordem]}</button>
+      {/* A4 — a ordem só existe onde ela ordena (arquivadas e recebidas têm a ordem delas) */}
+      {aba !== 'arquivadas' && aba !== 'recebidas' && <button type="button" className="ctl" onClick={onOrdem} data-testid="ordem"><ArrowUpDown size={13} />{ROT_ORDEM[ordem]}</button>}
       <label className="ctl find" style={{ position: 'relative' }}>
         <Search size={13} />
         <input
@@ -239,7 +241,7 @@ export function CabecalhoDaFila({ aba, ordem, onOrdenar }: { aba: Aba; ordem: Or
 
 export function RodapeDaFila({ mostrando, total }: { mostrando: number; total: number }) {
   return (
-    <div className="ffoot num"><span>{mostrando} de {total}</span><span className="sp" /><span className="kbd">J</span><span className="kbd">K</span><span>anda</span><span className="kbd">↵</span><span>abre</span></div>
+    <div className="ffoot num"><span>{mostrando} de {total}</span><span className="sp" /><span className="dicas-teclado"><span className="kbd">J</span><span className="kbd">K</span><span>anda</span><span className="kbd">↵</span><span>abre</span></span></div>
   )
 }
 

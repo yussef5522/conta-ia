@@ -10,6 +10,7 @@
 
 import { exigirNotaNaFila, StatusDaNotaError } from './recebimentos/guarda-status'
 import { perguntasDeEmbalagemPendentes, PerguntaDeEmbalagemError, registrarConferenciaNoCatalogo } from './recebimentos/catalogo-db'
+import { custoPorUnidadeDeEstoque } from './recebimentos/sentinela'
 import { CategoriaObrigatoriaError } from '@/lib/contas-pagar/categoria-na-origem'
 import { bloqueioDaManifestacao } from './sefaz/manifestacao'
 import { autorizacaoDoXml, diaBr, situacaoDoPrazo } from './recebimentos/prazo-sefaz'
@@ -275,6 +276,9 @@ export async function confirmarConferencia(input: ConfirmInput): Promise<Confirm
     })),
   })
   if (pendentes.length) throw new PerguntaDeEmbalagemError(pendentes)
+  // ⭐ B (v3.1 fecho) — o custo que alguém CONFIRMOU ("veio assim") fica gravado: a próxima nota com custo dentro da
+  // tolerância do item em torno dele não pergunta de novo (`sentinelaPergunta`). Toda linha RESPONDIDA conta.
+  const custoAConfirmar = new Set(paraEstoque.filter((i) => i.embalagemRespondida === true && !i.mapeado.novo && i.vUnCom > 0).map((i) => i.nfeItemId))
   /**
    * ⛔⛔ R177 ⑥ + R184 — A CONTA A PAGAR DA NOTA NASCE COM CATEGORIA. Nota que vai gerar cobrança (não é
    * cortesia, tem mercadoria) sem categoria escolhida → recusa COM NOME, e nada é gravado. Sem a exceção
@@ -522,6 +526,9 @@ export async function confirmarConferencia(input: ConfirmInput): Promise<Confirm
         receiptId: conference.id, nfeChave: nfe.chave, nItem: nItemDe.get(it.nfeItemId) ?? null, origem, criadoPorId: userId,
         confirmouResiduo: input.confirmouResiduo,
       })
+      if (custoAConfirmar.has(it.nfeItemId)) {
+        await tx.stockCustoConfirmado.create({ data: { companyId, itemId: itemIdReal.get(it.nfeItemId)!, custo: custoPorUnidadeDeEstoque(it.vUnCom, it.mapeado.fatorConversao || 1), conferenceId: conference.id, nfeItemId: it.nfeItemId, confirmadoPorId: userId } })
+      }
 
       // ⭐⭐ O RASTRO DA CORREÇÃO — só quando houve correção de verdade. A NOTA fica como
       // veio (12 KG, assinada); o que se registra é o que o dono conferiu. E é daqui que

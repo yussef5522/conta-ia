@@ -71,10 +71,14 @@ describe('R179 ① — o molho OESA 103180 no caminho real da confirmação', ()
     expect(rows[0].ultimaConferenciaEm).not.toBeNull()
 
     const n2 = await notaNaFila(2, 40.8)
-    // ⭐ R192 ⑤ (v3.1) — 40,80 ÷ 1,01 = 40,40/KG contra a mediana do item (~5,70): 7× — acende SEMPRE, mesmo com a
-    // embalagem já confirmada; o "veio assim" da nota de antes não alarga a banda. A resposta é o MESMO gesto.
-    await expect(confirmar(n2, 2, 40.8, 1.01)).rejects.toMatchObject({ codigo: 'PERGUNTA_DE_EMBALAGEM', linhas: [{ nfeItemId: n2.nfeItemId, estado: 'SENTINELA' }] })
-    await expect(confirmar(n2, 2, 40.8, 1.01, true)).resolves.toBeTruthy()
+    // ⭐ B (v3.1 fecho) — A SENTINELA PERGUNTA UMA VEZ SÓ: o "veio assim" de antes gravou 39,76/KG; 40,80 ÷ 1,01 =
+    // 40,40/KG está dentro da tolerância do item em torno dele → NÃO trava de novo (a banda segue sem aprender: a
+    // mediana continua ~5,70 e o número âmbar continua aparecendo — isso a tela prova).
+    expect((await prisma.stockCustoConfirmado.findMany({ where: { companyId } })).map((c) => Math.round(c.custo * 100) / 100)).toEqual([39.76])
+    await expect(confirmar(n2, 2, 40.8, 1.01)).resolves.toBeTruthy()
+    // ⛔ volta a travar se o custo FUGIR do último confirmado (o dobro: 80,32 ÷ 1,01 = 79,52/KG)
+    const n4 = await notaNaFila(1, 80.32)
+    await expect(confirmar(n4, 1, 80.32, 1.01)).rejects.toMatchObject({ codigo: 'PERGUNTA_DE_EMBALAGEM', linhas: [{ nfeItemId: n4.nfeItemId, estado: 'SENTINELA' }] })
     // e voltar pra caixa de 12,12 ainda PERGUNTA (está no catálogo, mas a confirmar)
     const n3 = await notaNaFila(1, 90.84)
     await expect(confirmar(n3, 1, 90.84, 12.12)).rejects.toMatchObject({ codigo: 'PERGUNTA_DE_EMBALAGEM' })

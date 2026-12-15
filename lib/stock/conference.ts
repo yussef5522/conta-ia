@@ -4,7 +4,7 @@
 
 import { categoriaPelaRegra, sugestoesPorHistoria, sugestoesDeMeioPorHistoria } from '@/lib/contas-pagar/regra-do-fornecedor'
 import { meioPelaRegra } from '@/lib/contas-pagar/meio'
-import { catalogoDoCodigo, historicoDeCusto } from './recebimentos/catalogo-db'
+import { catalogoDoCodigo, historicoDeCusto, ultimoCustoConfirmado } from './recebimentos/catalogo-db'
 import { provaDaNota, type Embalagem } from './recebimentos/embalagem'
 import { avaliarUnidadeDeEntrada, normalizarUnidade } from './unidade-de-entrada'
 import type { PrismaClient, Prisma } from '@prisma/client'
@@ -53,6 +53,8 @@ export interface ConfItem {
   /** ⭐ R179 ② — custos por unidade de estoque das últimas entradas do item (mais recente primeiro):
    *  a tela roda `sentinelaDeCusto` AO VIVO com o fator que a pessoa escolher (a mesma função pura) */
   historicoDeCusto?: number[]
+  /** ⭐ B — o último custo confirmado fora da banda (a sentinela não pergunta de novo dentro da tolerância dele) */
+  custoConfirmado?: number | null
   /** ⭐ R179 ⑦ — o fator que a própria nota declara (qTrib/uTrib); a tela mostra ao lado do lembrado quando divergem */
   provaDaNota?: number | null
   vUnTrib?: number | null
@@ -210,6 +212,7 @@ export async function buildConferenceView(companyId: string, nfeId: string, db: 
     ci.vUnTrib = raw?.vUnTrib ?? null
     ci.catalogo = cnpj && ci.cProd ? (await catalogoDoCodigo(db, { companyId, supplierCnpj: cnpj, cProd: ci.cProd, itemId: ci.mapeado?.itemId ?? null })).catalogo : []
     ci.historicoDeCusto = ci.mapeado ? await historicoDeCusto(db, companyId, ci.mapeado.itemId) : []
+    ci.custoConfirmado = ci.mapeado ? await ultimoCustoConfirmado(db, companyId, ci.mapeado.itemId) : null
     ci.provaDaNota = ci.mapeado ? provaDaNota({ qCom: raw?.qCom ?? null, uTrib: raw?.uTrib ?? null, qTrib: raw?.qTrib ?? null, unidadeControle: ci.mapeado.unidadeControle }) : null
   }
 

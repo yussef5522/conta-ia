@@ -38,11 +38,14 @@ export function CabecaDaNota({ nome, cnpj, uf, emitida, nItens, valor, notaReal,
         <div className="nh-val num"><div className="kl">VALOR DA NOTA</div><div className="v disp">{brlR(valor)}</div></div>
       </div>
       <div className="steps num">
+        {/* REGRA 12 — o trilho das etapas: no celular uma linha só que rola de lado (o "voltar" ganha linha própria) */}
+        <span className="st-trilho">
         <span className={`st ${itensOk ? 'done' : 'warn'}`} data-testid="etapa-itens">1 · ITENS {itensOk ? <Check size={12} /> : mapeados >= nItens && nItens > 0 ? `· ${embalagens} embalagem` : `${mapeados}/${nItens}`}</span>
         <i className="st-l" />
         <span className={`st ${itensOk && !pagamentoOk ? 'now' : itensOk && pagamentoOk ? 'done' : ''}`}>2 · PAGAMENTO{itensOk && pagamentoOk ? <Check size={12} /> : null}</span>
         <i className="st-l" />
         <span className={`st ${itensOk && pagamentoOk ? 'now' : ''}`}>3 · CONFIRMAR</span>
+        </span>
         <span className="nav">
           <Link href={filaHref} className="volta"><ArrowLeft size={12} />voltar pra fila</Link>
           {anterior ? <Link href={anterior} className="nb" aria-label="nota anterior"><ChevronLeft size={14} /></Link> : <i className="nb" style={{ opacity: .35 }}><ChevronLeft size={14} /></i>}

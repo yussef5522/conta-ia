@@ -2,6 +2,7 @@
 // Só LÊ. A tela diz a hora REAL: "sai às HH:MM · desfazer" → "enviada HH:MM" → "rejeitada: motivo".
 import type { PrismaClient, Prisma } from '@prisma/client'
 import { TP_EVENTO } from './evento'
+import { ondeALinhaPega } from './manifestacao'
 
 type Db = PrismaClient | Prisma.TransactionClient
 const CONCLUSIVOS: string[] = [TP_EVENTO.DESCONHECIMENTO, TP_EVENTO.OP_NAO_REALIZADA, TP_EVENTO.CONFIRMACAO]
@@ -12,6 +13,8 @@ export type EstadoDaManifestacao =
   | { estado: 'ENVIADA'; tpEvento: string; em: string }
   | { estado: 'REJEITADA'; tpEvento: string; cStat: string | null; motivo: string }
   | { estado: 'CANCELADA'; tpEvento: string }
+  /** D — saiu da fila de envio SEM chamar a SEFAZ (ex.: prazo vencido); o motivo diz por quê */
+  | { estado: 'NAO_ENVIADA'; tpEvento: string; motivo: string }
 
 /** O estado da ÚLTIMA manifestação conclusiva de cada chave (a que vale). */
 export async function manifestacoesPorChave(db: Db, companyId: string, chaves: string[]): Promise<Map<string, EstadoDaManifestacao>> {
@@ -27,6 +30,7 @@ export async function manifestacoesPorChave(db: Db, companyId: string, chaves: s
       e.status === 'ENVIADO' ? { estado: 'ENVIADA', tpEvento: e.tpEvento, em: e.atualizadoEm.toISOString() }
       : e.status === 'ENVIANDO' ? { estado: 'ENVIANDO', tpEvento: e.tpEvento }
       : e.status === 'CANCELADO' ? { estado: 'CANCELADA', tpEvento: e.tpEvento }
+      : e.status === 'NAO_ENVIADA' ? { estado: 'NAO_ENVIADA', tpEvento: e.tpEvento, motivo: e.xMotivo ?? '' }
       : e.status === 'ERRO' && e.cStat ? { estado: 'REJEITADA', tpEvento: e.tpEvento, cStat: e.cStat, motivo: e.xMotivo ?? '' }
       : e.status === 'ERRO' && !e.proximoRetry ? { estado: 'REJEITADA', tpEvento: e.tpEvento, cStat: null, motivo: e.xMotivo ?? '' }
       : { estado: 'AGENDADA', tpEvento: e.tpEvento, saiEm: (e.proximoRetry ?? e.atualizadoEm).toISOString() }
@@ -55,7 +59,8 @@ export async function saudeDaSefaz(db: Db, companyId: string, agora: Date): Prom
     db.stockSefazLog.count({ where: { companyId, criadoEm: { gte: desde }, cStat: { not: 'LACUNA' } } }),
     db.stockSefazLog.count({ where: { companyId, criadoEm: { gte: desde }, cStat: '656' } }),
     db.stockSefazLog.count({ where: { companyId, criadoEm: { gte: desde }, cStat: 'LACUNA' } }),
-    db.stockSefazEvent.count({ where: { companyId, tpEvento: { in: CONCLUSIVOS }, status: { in: ['PENDENTE', 'ENVIANDO'] } } }),
+    // ⛔ D (v3.1 fecho) — "aguardando envio" = o que a linha de 5 min VAI pegar (a mesma porta) + o que está saindo agora
+    db.stockSefazEvent.count({ where: { companyId, OR: [ondeALinhaPega(), { status: 'ENVIANDO', tpEvento: { in: CONCLUSIVOS } }] } }),
     db.stockSefazEvent.count({ where: { companyId, tpEvento: { in: CONCLUSIVOS }, status: 'ERRO', cStat: { not: null } } }),
     db.stockSefazEvent.count({ where: { companyId, tpEvento: { in: CONCLUSIVOS }, status: 'ERRO', cStat: null, proximoRetry: null } }),
     db.stockSefazEvent.count({ where: { companyId, tpEvento: TP_EVENTO.CIENCIA, status: 'ERRO', criadoEm: { gte: desde } } }),

@@ -4202,6 +4202,24 @@ model StockNfeNaoEPar {
   @@map("stock_nfe_nao_e_par")
 }
 
+/// ⭐ B (v3.1 fecho, 15/12) — A SENTINELA PERGUNTA UMA VEZ SÓ: o custo que alguém CONFIRMOU ("veio assim") fora da banda.
+/// A nota seguinte com custo dentro da tolerância do item em torno do ÚLTIMO confirmado não trava de novo. A banda em si
+/// continua sem aprender (a história crua não muda). Ledger: nunca se edita; o último por item é o que vale.
+model StockCustoConfirmado {
+  id              String   @id @default(cuid())
+  companyId       String
+  itemId          String
+  /// custo por unidade de controle confirmado (vUnCom ÷ fator)
+  custo           Float
+  conferenceId    String
+  nfeItemId       String
+  confirmadoEm    DateTime @default(now())
+  confirmadoPorId String?
+
+  @@index([companyId, itemId, confirmadoEm])
+  @@map("stock_custo_confirmado")
+}
+
 /// ⭐⭐⭐ R179 ① — O CATÁLOGO DE EMBALAGENS (13/12/2026 · lei docs/recebimentos-referencia-v3.html)
 ///
 /// Por (fornecedor, código) cada embalagem vista — (unidade da nota, fator) — é UMA linha, com a

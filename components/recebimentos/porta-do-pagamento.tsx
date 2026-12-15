@@ -97,6 +97,7 @@ export function PortaDoPagamentoV3({ semDuplicataNoXml, porta, onPorta, parcelas
                   ariaLabel="categoria da conta a pagar desta nota"
                 />
               </span>
+              {sug && !categoria && <i className="quebra" aria-hidden />}
               {sug && !categoria && <span className="sug" data-testid="sugestao-categoria">✨ {sug.nome} · {sug.fonte === 'REGRA' ? 'regra do fornecedor' : 'costuma ser'}</span>}
             </div>
             {categoria && (
@@ -113,6 +114,7 @@ export function PortaDoPagamentoV3({ semDuplicataNoXml, porta, onPorta, parcelas
                   <Ic size={12} />{rot}
                 </button>
               ))}
+              {!meio && sugMeio && <i className="quebra" aria-hidden />}
               {!meio && sugMeio && <span className="sug">✨ {MEIOS.find((m) => m.k === sugMeio.meio)?.rot ?? sugMeio.meio} · {sugMeio.fonte === 'REGRA' ? 'regra' : 'costuma ser'}</span>}
             </div>
           </div>

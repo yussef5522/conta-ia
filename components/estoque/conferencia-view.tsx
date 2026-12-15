@@ -65,7 +65,7 @@ export interface ConfItem {
   sugestao: { nome: string; unidade: Unidade | null; categoria: Categoria }
   uTrib?: string; fatorNota?: number | null // dupla unidade da NF-e (o fator vem da nota)
   /** ⭐ R179 — o catálogo de embalagens do código, a régua da sentinela e a prova da própria nota */
-  catalogo?: Embalagem[]; historicoDeCusto?: number[]; provaDaNota?: number | null; vUnTrib?: number | null
+  catalogo?: Embalagem[]; historicoDeCusto?: number[]; custoConfirmado?: number | null; provaDaNota?: number | null; vUnTrib?: number | null
 }
 export interface Duplicata { nDup: string | null; valor: number; dVenc: string | null; jaEnviada: boolean }
 export interface ConferenciaData {
@@ -276,7 +276,7 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
   const embalagemDe = (it: ConferenciaData['itens'][number]) => {
     const e = estado[it.nfeItemId]
     if (!e?.mapeado || ehEquipamento(e.destino)) return null
-    return embalagemDaLinha({ uCom: it.uCom, vUnCom: it.vUnCom, fator: e.mapeado.fatorConversao || 1, catalogo: it.catalogo ?? [], historicoDeCusto: it.historicoDeCusto ?? [], cProd: it.cProd || null, respondida: !!respondidas[it.nfeItemId] })
+    return embalagemDaLinha({ uCom: it.uCom, vUnCom: it.vUnCom, fator: e.mapeado.fatorConversao || 1, catalogo: it.catalogo ?? [], historicoDeCusto: it.historicoDeCusto ?? [], custoConfirmado: it.custoConfirmado ?? null, cProd: it.cProd || null, respondida: !!respondidas[it.nfeItemId] })
   }
   const perguntasPendentes = data.itens.filter((it) => embalagemDe(it)?.pendente).length
   const provaParcelas = provaDasParcelas(parcelasPapel, data.valorNota)
@@ -508,7 +508,9 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
                       <CampoQuantidade valor={e.qtdRecebida} unidade={e.mapeado.unidadeControle} onChange={(v) => setItem(it.nfeItemId, { qtdRecebida: v })}
                         className={`inp${diverge ? ' need' : ''}`} />
                       {/* ⭐⭐ a unidade de ENTRADA é editável (05/09): a nota fica como veio, a entrada muda com rastro */}
-                      <select value={e.unidadeEntrada ?? it.uCom} onChange={(ev) => setItem(it.nfeItemId, { unidadeEntrada: ev.target.value === it.uCom ? null : ev.target.value })}
+                      {/* A2 (v3.1 fecho) — a quantidade recebida está na unidade do ITEM (qCom × fator): o seletor mostra ESSA unidade
+                          ("1,01 KG ▾" da lei); trocar pra outra é declarar que o item passa a entrar nela (o efeito aparece abaixo) */}
+                      <select value={e.unidadeEntrada ?? e.mapeado.unidadeControle} onChange={(ev) => setItem(it.nfeItemId, { unidadeEntrada: ev.target.value === e.mapeado!.unidadeControle ? null : ev.target.value })}
                         className="inp un" title="a unidade que ENTRA no estoque — a nota continua registrada como veio" style={{ font: 'inherit' }}>
                         {[...new Set([it.uCom, it.uTrib, e.mapeado.unidadeControle, 'UN', 'KG', 'LT'].filter(Boolean))].map((u) => <option key={u} value={u}>{u}</option>)}
                       </select>
@@ -516,7 +518,7 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
                   ) : <span className="nada">—</span>}
                 </span>
                 <span className={`r ${diverge ? '' : 'zero'}`} style={diverge ? { color: 'var(--rcb-amb)', fontWeight: 600 } : undefined}>
-                  {e?.mapeado ? `${diverge && delta > 0 ? '+' : ''}${String(Number(delta.toFixed(3))).replace('.', ',')} ${e.mapeado.unidadeControle}` : <span className="nada">—</span>}
+                  {e?.mapeado ? `${diverge && delta > 0 ? '+' : ''}${delta.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 3 })} ${e.mapeado.unidadeControle}` : <span className="nada">—</span>}
                 </span>
                 <span className="r">
                   {(() => {
@@ -593,11 +595,17 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
                       return (
                         <div className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600" data-embalagem-celular={emb?.pendente ? 'pendente' : 'ok'}>
                           <span>1 {it.uCom} =</span>
-                          <input type="number" inputMode="decimal" value={f} onChange={(ev) => setF(Number(ev.target.value))} className={`w-16 rounded border px-2 py-1 text-right tabular-nums ${emb?.pendente ? 'border-amber-400' : 'border-slate-300'}`} />
+                          <input type="number" inputMode="decimal" value={f} onChange={(ev) => setF(Number(ev.target.value))} data-fator-celular={it.nfeItemId} className={`w-16 rounded border px-2 py-1 text-right tabular-nums ${emb?.pendente ? 'border-amber-400' : 'border-slate-300'}`} />
                           <span>{e.mapeado.unidadeControle}</span>
-                          {emb && <span data-tela="recebimentos" style={{ display: 'contents' }}><ContaDaSentinela e={emb} unidadeControle={e.mapeado.unidadeControle} /></span>}
+                          {emb && <span className="flex basis-full flex-wrap items-center gap-1.5"><ContaDaSentinela e={emb} unidadeControle={e.mapeado.unidadeControle} /></span>}
                           {it.fatorNota && it.fatorNota !== f && <button onClick={() => setF(it.fatorNota!)} className="rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700">nota diz {it.fatorNota}</button>}
-                          {emb?.pendente && <button type="button" onClick={() => setRespondidas((r) => ({ ...r, [it.nfeItemId]: true }))} className="rounded-full border border-amber-400 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-amber-800" data-testid="veio-assim-celular">veio assim</button>}
+                          {/* C6 (v3.1 fecho) — os DOIS gestos são botões, no celular também */}
+                          {emb?.pendente && (
+                            <span className="flex w-full gap-2" data-gestos-embalagem>
+                              <button type="button" onClick={() => setRespondidas((r) => ({ ...r, [it.nfeItemId]: true }))} className="btn amb sm" data-testid="veio-assim-celular">veio assim</button>
+                              <button type="button" onClick={() => { const el = document.querySelector<HTMLInputElement>(`[data-fator-celular="${it.nfeItemId}"]`); el?.focus(); el?.select() }} className="btn ghost sm" data-testid="outra-embalagem-celular">outra embalagem</button>
+                            </span>
+                          )}
                         </div>
                       )
                     })()}
@@ -626,7 +634,7 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
                         valor={e.qtdRecebida} unidade={e.mapeado.unidadeControle}
                         onChange={(v) => setItem(it.nfeItemId, { qtdRecebida: v })}
                         className={`w-32 rounded-lg border px-3 py-2 text-base tabular-nums ${diverge ? 'border-amber-400 bg-amber-50' : 'border-slate-300'}`} />
-                      <span className="text-xs text-slate-400">esperado {esperada}</span>
+                      <span className="text-xs text-slate-400">esperado {String(Number(esperada.toFixed(3))).replace('.', ',')}</span>
                     </div>
                     {diverge && (
                       <div className="mt-3 space-y-2 rounded-lg bg-amber-50 p-3">

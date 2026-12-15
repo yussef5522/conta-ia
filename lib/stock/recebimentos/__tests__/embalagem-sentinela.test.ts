@@ -3,7 +3,7 @@
 // Garoto UN→CX→KG · molho OESA 103180 (12,12 sobrescrito por 1,01 em 28/08) · Coca LT12 (LAT, fator 1).
 import { describe, it, expect } from 'vitest'
 import { vereditoDaEmbalagem, registrarNoCatalogo, catalogoDoLegado, exigePergunta, provaDaNota, type Embalagem } from '../embalagem'
-import { sentinelaDeCusto, custoPorUnidadeDeEstoque, PISO_DA_BANDA, diferencaDaSentinela } from '../sentinela'
+import { sentinelaDeCusto, custoPorUnidadeDeEstoque, PISO_DA_BANDA, diferencaDaSentinela, sentinelaPergunta } from '../sentinela'
 
 const conf = (unidadeNota: string, fator: number, dia = '2026-11-06'): Embalagem => ({ unidadeNota, fator, estado: 'CONFIRMADA', ultimaConferencia: dia, origem: 'CONFERENCIA' })
 
@@ -128,5 +128,15 @@ describe('R179 ⑦ — a prova da própria nota (qTrib/uTrib), ao lado do fator 
     expect(provaDaNota({ qCom: 2, uTrib: 'G', qTrib: 1000, unidadeControle: 'KG' })).toBe(0.5)
     expect(provaDaNota({ qCom: 1, uTrib: 'CX', qTrib: 1, unidadeControle: 'KG' })).toBeNull()
     expect(provaDaNota({ qCom: 1, uTrib: 'UN', qTrib: 1, unidadeControle: 'KG' })).toBeNull()
+  })
+
+  it('⭐ B (v3.1 fecho) — pergunta UMA vez: fora da banda, perto do último confirmado não pergunta; longe dele pergunta; sem confirmação pergunta; dentro da banda nunca', () => {
+    const h = [5.7, 5.7, 7.14]
+    const fora = sentinelaDeCusto(40.4, h)
+    expect(fora.estado).toBe('FORA')
+    expect(sentinelaPergunta(fora, null)).toBe(true) // ninguém confirmou: pergunta
+    expect(sentinelaPergunta(fora, 39.76)).toBe(false) // confirmado 39,76 · 40,40 está dentro da tolerância do item
+    expect(sentinelaPergunta(sentinelaDeCusto(79.52, h), 39.76)).toBe(true) // fugiu do último confirmado
+    expect(sentinelaPergunta(sentinelaDeCusto(5.8, h), null)).toBe(false) // dentro da banda: não pergunta
   })
 })

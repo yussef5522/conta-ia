@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, Plus } from 'lucide-react'
 import { vereditoDaEmbalagem, mesmoFator, type Embalagem } from '@/lib/stock/recebimentos/embalagem'
-import { sentinelaDeCusto, custoPorUnidadeDeEstoque, diferencaDaSentinela, type Sentinela } from '@/lib/stock/recebimentos/sentinela'
+import { sentinelaDeCusto, custoPorUnidadeDeEstoque, diferencaDaSentinela, sentinelaPergunta, type Sentinela } from '@/lib/stock/recebimentos/sentinela'
 import { brlR, ddmm } from './tipos'
 
 const virgula = (n: number) => String(Number(n.toFixed(4))).replace('.', ',')
@@ -20,11 +20,12 @@ const lerNumero = (s: string) => Number(s.includes(',') ? s.replace(/\./g, '').r
 export interface EmbalagemDaLinha { pendente: boolean; sentinela: Sentinela; custo: number }
 
 /** PURO: a linha pede resposta? (sentinela FORA, ou embalagem NOVA / A_CONFIRMAR — e ninguém respondeu ainda) */
-export function embalagemDaLinha(a: { uCom: string; vUnCom: number; fator: number; catalogo: Embalagem[]; historicoDeCusto: number[]; cProd: string | null; respondida: boolean }): EmbalagemDaLinha {
+export function embalagemDaLinha(a: { uCom: string; vUnCom: number; fator: number; catalogo: Embalagem[]; historicoDeCusto: number[]; custoConfirmado?: number | null; cProd: string | null; respondida: boolean }): EmbalagemDaLinha {
   const custo = custoPorUnidadeDeEstoque(a.vUnCom, a.fator)
   const sentinela = sentinelaDeCusto(custo, a.historicoDeCusto)
   const v = a.cProd ? vereditoDaEmbalagem(a.catalogo, a.uCom, a.fator) : null
-  const pendente = !a.respondida && (sentinela.estado === 'FORA' || v?.estado === 'NOVA' || v?.estado === 'A_CONFIRMAR')
+  // ⭐ B — a sentinela PERGUNTA uma vez só (a conta âmbar segue enquanto estiver fora da banda)
+  const pendente = !a.respondida && (sentinelaPergunta(sentinela, a.custoConfirmado) || v?.estado === 'NOVA' || v?.estado === 'A_CONFIRMAR')
   return { pendente, sentinela, custo }
 }
 

@@ -7,7 +7,7 @@
 //    inteiro (com o estado que tinha) + a embalagem conferida — nada se perde, nada se sobrescreve.
 import type { PrismaClient, Prisma } from '@prisma/client'
 import { catalogoDoLegado, chaveDaEmbalagem, mesmoFator, registrarNoCatalogo, type Embalagem } from './embalagem'
-import { sentinelaDeCusto, custoPorUnidadeDeEstoque } from './sentinela'
+import { sentinelaDeCusto, custoPorUnidadeDeEstoque, sentinelaPergunta } from './sentinela'
 import { normalizarUnidade } from '../unidade-de-entrada'
 
 type Db = PrismaClient | Prisma.TransactionClient
@@ -25,6 +25,12 @@ export async function historicoDeCusto(db: Db, companyId: string, itemId: string
     select: { custoUnitario: true },
   })
   return movs.map((m) => m.custoUnitario).filter((c) => c > 0)
+}
+
+/** ⭐ B — o ÚLTIMO custo que alguém confirmou fora da banda pra este item (null = nunca). */
+export async function ultimoCustoConfirmado(db: Db, companyId: string, itemId: string): Promise<number | null> {
+  const r = await db.stockCustoConfirmado.findFirst({ where: { companyId, itemId }, orderBy: [{ confirmadoEm: 'desc' }, { id: 'desc' }], select: { custo: true } })
+  return r?.custo ?? null
 }
 
 /** Os fatores EFETIVOS que a história gravou pra (fornecedor, código): quantidade do movimento ÷ qCom da linha. */
@@ -123,7 +129,7 @@ export async function perguntasDeEmbalagemPendentes(db: Db, a: {
     // ⛔ R192 ③ — fator que a sentinela acusa não confirma calado: pede o MESMO "veio assim" da embalagem nova
     if (l.itemId && l.vUnCom && l.vUnCom > 0) {
       const s = sentinelaDeCusto(custoPorUnidadeDeEstoque(l.vUnCom, l.fator), await historicoDeCusto(db, a.companyId, l.itemId))
-      if (s.estado === 'FORA') { out.push({ nfeItemId: l.nfeItemId, xProd: l.xProd, estado: 'SENTINELA' }); continue }
+      if (sentinelaPergunta(s, await ultimoCustoConfirmado(db, a.companyId, l.itemId))) { out.push({ nfeItemId: l.nfeItemId, xProd: l.xProd, estado: 'SENTINELA' }); continue }
     }
     if (!l.cProd) continue
     const { catalogo } = await catalogoDoCodigo(db, { companyId: a.companyId, supplierCnpj: a.supplierCnpj, cProd: l.cProd, itemId: l.itemId })

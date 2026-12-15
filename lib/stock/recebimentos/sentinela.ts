@@ -63,6 +63,18 @@ export function diferencaDaSentinela(razao: number): string {
   return pct >= 0 ? `+${pct}%` : `−${Math.abs(pct)}%`
 }
 
+/**
+ * ⭐ B (v3.1 fecho) — A SENTINELA PERGUNTA UMA VEZ SÓ. Fora da banda, ela PERGUNTA só se o custo também fugiu do
+ * ÚLTIMO custo que alguém confirmou ("veio assim") para o item — dentro da tolerância do próprio item, não pergunta
+ * de novo. O número âmbar segue aparecendo enquanto estiver fora da banda (quem decide isso é `sentinelaDeCusto`,
+ * que continua sem aprender com entrada que ninguém confirmou).
+ */
+export function sentinelaPergunta(s: Sentinela, ultimoConfirmado: number | null | undefined): boolean {
+  if (s.estado !== 'FORA') return false
+  if (!(ultimoConfirmado && ultimoConfirmado > 0)) return true
+  return Math.abs(s.custo / ultimoConfirmado - 1) > s.tolerancia + 1e-9
+}
+
 /** O custo por unidade de estoque de uma linha da nota com um fator. */
 export function custoPorUnidadeDeEstoque(vUnCom: number, fator: number): number {
   return fator > 0 ? r4(vUnCom / fator) : 0

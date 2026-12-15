@@ -44,11 +44,10 @@ export function BarraDeFechamento({ mapeados, nItens, faltas, grava, provaCentav
         {faltas.length > 0 ? (
           <span className="grp" data-testid="faltas"><span className="gl">falta</span>{faltas.map((f) => <span key={f.chave} className="fx miss">{f.texto}</span>)}</span>
         ) : (
-          <span className="grp">
-            {fecha && <span className="fx ok"><Check size={12} />itens {brlR(provaCentavo!.itens)} = nota {brlR(provaCentavo!.nota)} · fecha ao centavo</span>}
-            <span className="fx ok"><Check size={12} />tudo conferido</span>
-          </span>
+          <span className="grp"><span className="fx ok"><Check size={12} />tudo conferido</span></span>
         )}
+        {/* ⭐ R185 ③ (pino P24) — a prova aparece SEMPRE que a soma fecha, com pendência ou sem (A3, v3.1 fecho) */}
+        {fecha && <span className="grp"><span className="fx ok" data-testid="fecha-ao-centavo"><Check size={12} />itens {brlR(provaCentavo!.itens)} = nota {brlR(provaCentavo!.nota)} · fecha ao centavo</span></span>}
         <span className="grp" data-testid="ao-confirmar"><span className="gl">ao confirmar</span>
           {grava.estoque.length > 0 && <span className="fx"><Package size={12} />estoque <b>{grava.estoque.map((e) => `+${String(Number(e.qtd.toFixed(3))).replace('.', ',')} ${e.unidade}`).join(' · ')}</b></span>}
           {grava.equipamentos > 0 && <span className="fx">{grava.equipamentos} equipamento{grava.equipamentos > 1 ? 's' : ''} (fora do estoque)</span>}

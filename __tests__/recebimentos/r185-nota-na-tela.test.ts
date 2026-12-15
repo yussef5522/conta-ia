@@ -13,6 +13,7 @@ import { chromium, type Browser, type Page } from 'playwright'
 import { empacotarPagina, compilarCssDoApp, htmlDaPagina } from '../_harness/pagina-no-chromium'
 import { filaReal } from './_fila-real'
 import { censoDaProsa } from './_censo-da-prosa'
+import { nadaSeCruza } from './_nada-se-cruza'
 
 const BASE = 'http://tela.test'
 const EMP = 'emp-rcb'
@@ -55,8 +56,8 @@ const CENAS: Record<string, unknown> = {
   },
 }
 
-async function abrir(nota: string, opts: { dark?: boolean; largura?: number } = {}): Promise<{ page: Page; posts: unknown[] }> {
-  const page = await browser.newPage({ viewport: { width: opts.largura ?? 1280, height: 900 } })
+async function abrir(nota: string, opts: { dark?: boolean; largura?: number; toque?: boolean } = {}): Promise<{ page: Page; posts: unknown[] }> {
+  const page = await browser.newPage({ viewport: { width: opts.largura ?? 1280, height: 900 }, ...(opts.toque ? { hasTouch: true, isMobile: true } : {}) })
   const posts: unknown[] = []
   const erros: string[] = []
   page.on('pageerror', (e) => erros.push(String(e)))
@@ -178,6 +179,71 @@ describe('a nota aberta na pele v3', () => {
     expect(await page.$eval('[data-embalagem-celular]', (e) => (e as HTMLElement).innerText)).toContain('costuma R$ 5,70 · 7×')
     await page.click('[data-testid="veio-assim-celular"]')
     expect(await page.$eval('[data-embalagem-celular]', (e) => e.getAttribute('data-embalagem-celular'))).toBe('ok')
+    await page.close()
+  })
+
+  it('⛔⛔ C1 (v3.1 fecho, REGRA 12) — celular 360/390/414: nada se cruza, nada é cortado, nenhuma rolagem lateral (OESA · PLAST · BRAVO · só resumo)', async () => {
+    for (const largura of [360, 390, 414]) {
+      for (const nota of ['OESA1', 'PLAST', 'BRAVO', 'CIA1']) {
+        const { page } = await abrir(nota, { largura, toque: true })
+        const r = await nadaSeCruza(page)
+        expect(r, `${largura}px · ${nota}: ${JSON.stringify(r.slice(0, 6))}`).toEqual([])
+        await page.close()
+      }
+    }
+  }, 300_000)
+
+  it('C2–C5 + C8 (celular) — "voltar" e "N de M" numa linha própria; etapas numa linha só; portas empilhadas; barra: confirmar largura inteira ANTES do recusar; sem dica de teclado no toque', async () => {
+    const { page } = await abrir('OESA1', { largura: 390, toque: true })
+    const top = (sel: string) => page.$eval(sel, (e) => Math.round(e.getBoundingClientRect().top))
+    expect(await top('.steps .nav')).toBeLessThan(await top('[data-testid="etapa-itens"]'))
+    const etapas = await page.$$eval('.st-trilho .st', (els) => [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().top)))].length)
+    expect(etapas).toBe(1)
+    const portas = await page.$$eval('.opt', (els) => els.map((e) => Math.round(e.getBoundingClientRect().top)))
+    expect(new Set(portas).size).toBe(portas.length) // uma por linha
+    const conf = await page.$eval('[data-testid="confirmar-recebimento"]', (e) => { const r = e.getBoundingClientRect(); return { top: r.top, w: r.width, pai: e.parentElement!.getBoundingClientRect().width } })
+    const rec = await page.$eval('.fa .btn.ros', (e) => e.getBoundingClientRect().top)
+    expect(conf.w).toBeGreaterThan(conf.pai - 2)
+    expect(rec).toBeGreaterThan(conf.top)
+    expect(await page.$$eval('.kbd', (els) => els.filter((e) => e.getBoundingClientRect().width > 0).length)).toBe(0)
+    // ⚠️ com pendência o confirmar nem desenha o ⌘↵ — a prova do toque vale com o botão VERDE (o ⌘↵ existe e some)
+    await page.click('[data-testid="veio-assim-celular"]')
+    await page.click('[data-porta="SEM_DATA"]')
+    await page.click('[data-testid="categoria-da-nota"] button')
+    await page.click('text=Matéria-Prima - Alimentos >> nth=-1')
+    await expect.poll(() => page.$eval('[data-testid="confirmar-recebimento"]', (e) => (e as HTMLButtonElement).disabled)).toBe(false)
+    expect(await page.$$eval('[data-testid="confirmar-recebimento"] .kbd', (els) => els.length)).toBe(1)
+    expect(await page.$$eval('.kbd', (els) => els.filter((e) => e.getBoundingClientRect().width > 0).length)).toBe(0)
+    await page.close()
+  })
+
+  it('C6 — no cartão do item (celular) "veio assim" e "outra embalagem" são BOTÕES; vírgula decimal no "esperado"', async () => {
+    const { page } = await abrir('OESA1', { largura: 390, toque: true })
+    expect(await page.$eval('[data-testid="veio-assim-celular"]', (e) => e.tagName)).toBe('BUTTON')
+    expect(await page.$eval('[data-testid="outra-embalagem-celular"]', (e) => e.tagName)).toBe('BUTTON')
+    expect(await page.evaluate(() => document.body.innerText)).toContain('esperado 1,01')
+    await page.click('[data-testid="outra-embalagem-celular"]')
+    expect(await page.evaluate(() => document.activeElement?.getAttribute('data-fator-celular'))).toBe('m1')
+    await page.close()
+  })
+
+  it('⭐ B — com o custo já confirmado (39,50) a sentinela NÃO pergunta de novo, mas o número âmbar continua', async () => {
+    const base = CENAS.OESA1 as { itens: Array<Record<string, unknown>> }
+    CENAS.OESA_CONF = { ...base, nfeId: 'OESA_CONF', itens: [{ ...base.itens[0], custoConfirmado: 39.5, catalogo: [{ unidadeNota: 'UN', fator: 1.01, estado: 'CONFIRMADA', ultimaConferencia: '2026-12-10', origem: 'CONFERENCIA' }] }] }
+    const { page } = await abrir('OESA_CONF')
+    expect(await page.$eval('[data-item="m1"] [data-sentinela="FORA"]', (e) => e.textContent)).toBe('R$ 39,76/KG')
+    expect(await page.$eval('[data-item="m1"] [data-embalagem]', (e) => e.getAttribute('data-embalagem'))).toBe('ok')
+    expect(!!(await page.$('[data-item="m1"] [data-status="embalagem"]'))).toBe(false)
+    expect(await page.$$eval('[data-testid="faltas"] .fx', (els) => els.map((e) => e.textContent))).not.toContain('embalagem')
+    await page.close()
+  })
+
+  it('A2 + A3 (desktop) — QTD RECEBIDA "1,01 KG ▾" e divergência "0,00 KG"; a prova "fecha ao centavo" aparece mesmo com pendência', async () => {
+    const { page } = await abrir('OESA1')
+    expect(await page.$eval('[data-item="m1"] select.inp.un', (e) => (e as HTMLSelectElement).value)).toBe('KG')
+    expect(await page.$eval('[data-item="m1"] .r.zero', (e) => e.textContent)).toBe('0,00 KG')
+    expect(await page.$eval('[data-testid="fecha-ao-centavo"]', (e) => (e as HTMLElement).innerText.replace(/\s+/g, ' ').trim())).toBe('itens R$ 40,16 = nota R$ 40,16 · fecha ao centavo')
+    expect(await page.$$eval('[data-testid="faltas"] .fx', (els) => els.length)).toBeGreaterThan(0)
     await page.close()
   })
 

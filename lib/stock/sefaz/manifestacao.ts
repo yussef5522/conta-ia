@@ -41,6 +41,23 @@ const MOTIVO_DO_EVENTO: Record<string, MotivoQueManifesta[]> = {
 const CONCLUSIVOS = [TP_EVENTO.DESCONHECIMENTO, TP_EVENTO.OP_NAO_REALIZADA]
 
 /**
+ * ⛔⛔ D (v3.1 fecho, 15/12) — A PORTA ÚNICA DO "O QUE A LINHA DE 5 MINUTOS PEGA". O processador, a contagem que acorda
+ * a linha e o "aguardando envio" do cartão leem ESTA função. O caso: a Confirmação de 13/09 (M. Ivan) ficou PENDENTE
+ * sem `proximoRetry` — a linha nunca a pegaria, e o cartão dizia "1 aguardando envio" pra sempre (3 leitores, 3 réguas).
+ * `agora` = o que sai NESTA rodada; sem `agora` = tudo que ainda VAI sair (o que o cartão conta).
+ */
+export function ondeALinhaPega(agora?: Date): Prisma.StockSefazEventWhereInput {
+  return {
+    proximoRetry: agora ? { lte: agora } : { not: null },
+    OR: [
+      { status: 'PENDENTE', tpEvento: { in: CONCLUSIVOS } },
+      // ⭐ 8.3 — a Confirmação (210200) que falhou por REDE (sem cStat) volta, até o teto; rejeição da SEFAZ (com cStat) não
+      { status: 'ERRO', tpEvento: TP_EVENTO.CONFIRMACAO, cStat: null, tentativas: { lt: TETO_TENTATIVAS } },
+    ],
+  }
+}
+
+/**
  * ⭐ O LIMITE OFICIAL DA TROCA (NT 2020.001 v1.50 + Ajuste SINIEF 14/26): cada manifestação CONCLUSIVA
  * pode ser registrada até 2× por NF-e, dentro de 90 dias da autorização — e vale a ÚLTIMA. Passou disso,
  * a SEFAZ rejeita (594 sequência / 596 prazo): o sistema não manda pra apanhar, diz o porquê.
@@ -99,14 +116,7 @@ export async function processarManifestacoes(input: { agora: Date; enviar: Envia
   // ENVIANDO preso (o processo morreu no meio) volta pra fila depois de 15 min
   await db.stockSefazEvent.updateMany({ where: { ...escopo, status: 'ENVIANDO', atualizadoEm: { lt: new Date(input.agora.getTime() - 15 * 60_000) } }, data: { status: 'PENDENTE' } })
   const fila = await db.stockSefazEvent.findMany({
-    where: {
-      ...escopo, proximoRetry: { lte: input.agora },
-      OR: [
-        { status: 'PENDENTE', tpEvento: { in: CONCLUSIVOS } },
-        // ⭐ 8.3 — a Confirmação (210200) que falhou por REDE (sem cStat) volta, até o teto; rejeição da SEFAZ (com cStat) não
-        { status: 'ERRO', tpEvento: TP_EVENTO.CONFIRMACAO, cStat: null, tentativas: { lt: TETO_TENTATIVAS } },
-      ],
-    },
+    where: { ...escopo, ...ondeALinhaPega(input.agora) },
     orderBy: { proximoRetry: 'asc' },
   })
   for (const ev0 of fila) {

@@ -1909,6 +1909,39 @@ background:linear-gradient(105deg,#141A3E,#10425C 42%,#0E5D4A 78%,#12735A);backg
 [data-tela="recebimentos"] .it.sent .eq{flex-wrap:wrap;row-gap:6px}
 [data-tela="recebimentos"] .btn.off .kbd{background:transparent;border-color:var(--rcb-line3);color:var(--rcb-ink4);margin-left:4px}
 [data-tela="recebimentos"] .nw{white-space:nowrap}
+/* ⭐ C (v3.1 fecho, interino até a emenda do celular) — a NOTA no celular para de quebrar: nada se cruza, nada é
+   cortado, nenhuma rolagem lateral em 360/390/414. Guard: __tests__/recebimentos/_nada-se-cruza.ts */
+[data-tela="recebimentos"] .st-trilho{display:contents}
+[data-tela="recebimentos"] .quebra{display:none}
+@media (max-width:640px){
+[data-tela="recebimentos"] .nh-top{flex-wrap:wrap}
+[data-tela="recebimentos"] .steps{flex-direction:column;align-items:stretch;gap:10px}
+[data-tela="recebimentos"] .steps .nav{order:-1;margin-left:0;width:100%;justify-content:space-between}
+[data-tela="recebimentos"] .st-trilho{display:flex;gap:8px;align-items:center;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+[data-tela="recebimentos"] .st-trilho .st{white-space:nowrap;flex:none}
+[data-tela="recebimentos"] .st-trilho .st-l{flex:none}
+[data-tela="recebimentos"] .opts{grid-template-columns:minmax(0,1fr)}
+[data-tela="recebimentos"] .opt b,[data-tela="recebimentos"] .opt small{white-space:normal}
+[data-tela="recebimentos"] .pay-t .pay-q{flex-basis:100%}
+[data-tela="recebimentos"] .pay-g{grid-template-columns:minmax(0,1fr)}
+[data-tela="recebimentos"] .pg-l{padding-right:0}
+[data-tela="recebimentos"] .pg-r{padding-left:0;border-left:0;border-top:1px solid var(--rcb-line);margin-top:14px;padding-top:14px}
+[data-tela="recebimentos"] .fr .fl{flex-basis:100%;width:auto}
+[data-tela="recebimentos"] .quebra{display:block;flex-basis:100%;height:0}
+[data-tela="recebimentos"] .fech{grid-template-columns:minmax(0,1fr);gap:12px;margin-inline:-14px;padding-inline:14px}
+[data-tela="recebimentos"] .fa{grid-template-columns:minmax(0,1fr);justify-items:stretch;gap:10px}
+[data-tela="recebimentos"] .fa .btn.xl{order:1;width:100%;justify-content:center;white-space:normal}
+[data-tela="recebimentos"] .fa .btn.ros{order:2;width:100%;justify-content:center;margin-top:6px}
+[data-tela="recebimentos"] .fa .prox{order:3;min-width:0}
+[data-tela="recebimentos"] .fi .fx{white-space:normal;height:auto;min-height:24px;padding-block:3px}
+[data-tela="recebimentos"] .fa .prox b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-tela="recebimentos"] .par .elo{position:static;transform:none;display:flex;justify-content:center;width:calc(100% - 16px);margin:6px 8px 8px}
+}
+/* C8 — tela de toque: sem dica de teclado e sem o contorno de foco inicial */
+@media (hover:none) and (pointer:coarse){
+[data-tela="recebimentos"] .kbd,[data-tela="recebimentos"] .dicas-teclado{display:none}
+[data-tela="recebimentos"] .row.foco{box-shadow:none}
+}
 /* ⭐ REGRA 12 (14/12, v3.1) — a linha da fila no celular: a grade de 8 colunas esmagava o nome. Nome + valor em cima,
    emissão · itens · espera embaixo, o selo e o gesto em linhas próprias. O cabeçalho some (cada dado diz o que é). */
 @media (max-width:640px){
@@ -1922,7 +1955,12 @@ background:linear-gradient(105deg,#141A3E,#10425C 42%,#0E5D4A 78%,#12735A);backg
 [data-tela="recebimentos"] .sefaz-ver{top:calc(100% + 10px);right:-6px}
 [data-tela="recebimentos"] .inp.sent{border-color:var(--rcb-ambfill);box-shadow:0 0 0 3px var(--rcb-ambbg)}
 [data-tela="recebimentos"] .row[data-abre]{cursor:pointer}
-[data-tela="recebimentos"] .pr .pill[data-selo="par"]{white-space:normal;height:auto;line-height:1.3;padding-block:3px}
+/* ⭐ A1 (v3.1 fecho) — o selo NUNCA quebra em 2 linhas; quando falta largura quem encolhe é o "ver a compra" (fica a seta) */
+[data-tela="recebimentos"] .pr .pill{white-space:nowrap}
+[data-tela="recebimentos"] .card.fila{container-type:inline-size}
+[data-tela="recebimentos"] .ac{justify-content:flex-end}
+@container (max-width:1320px){[data-tela="recebimentos"] .ver-compra .vc-txt{display:none}[data-tela="recebimentos"] .ver-compra{padding-inline:8px}}
+@container (min-width:600px) and (max-width:1320px){[data-tela="recebimentos"] .card.fila .th,[data-tela="recebimentos"] .card.fila .row{grid-template-columns:minmax(0,1.8fr) .45fr .3fr .65fr .8fr minmax(max-content,1.9fr) minmax(40px,auto) 30px}}
 [data-tela="recebimentos"] .selos{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center}
 [data-tela="recebimentos"] .pv{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center}
 [data-tela="recebimentos"] input[type="checkbox"]{accent-color:var(--rcb-indfill)}

@@ -13,6 +13,7 @@ import { chromium, type Browser, type Page } from 'playwright'
 import { empacotarPagina, compilarCssDoApp, htmlDaPagina } from '../_harness/pagina-no-chromium'
 import { filaReal } from './_fila-real'
 import { censoDaProsa, entreKpisELista } from './_censo-da-prosa'
+import { nadaSeCruza } from './_nada-se-cruza'
 import { chaveDoNaoEPar } from '@/lib/stock/recebimentos/natureza'
 
 const BASE = 'http://tela.test'
@@ -25,9 +26,9 @@ let browser: Browser
 
 /** os POSTs que a tela mandou (o gesto se prova pelo CORPO que sai, não pelo botão) */
 let posts: Array<{ path: string; body: Record<string, unknown> }> = []
-async function abrir(opts: { dark?: boolean; largura?: number; naoEPar?: ReadonlySet<string> } = {}): Promise<Page> {
+async function abrir(opts: { dark?: boolean; largura?: number; naoEPar?: ReadonlySet<string>; toque?: boolean } = {}): Promise<Page> {
   posts = []
-  const page = await browser.newPage({ viewport: { width: opts.largura ?? 1280, height: 900 } })
+  const page = await browser.newPage({ viewport: { width: opts.largura ?? 1280, height: 900 }, ...(opts.toque ? { hasTouch: true, isMobile: true } : {}) })
   const erros: string[] = []
   page.on('pageerror', (e) => erros.push(String(e)))
   await page.route('**/*', async (route) => {
@@ -215,6 +216,45 @@ describe('a fila real de 13/12 na tela', () => {
       await p.close()
     }
   })
+
+  it('⛔ A1 (v3.1 fecho) — selo nunca quebra em 2 linhas; com ~1000 px de conteúdo (a barra lateral real) o "ver a compra" vira só a seta, com title', async () => {
+    for (const largura of [1280, 1000]) {
+      const p = await abrir({ largura })
+      await p.click('[data-aba="nao"]')
+      const linhas = await p.$$eval('.row .pr .pill', (els) => els.map((e) => [e.textContent, [...new Set([...e.getClientRects()].map((r) => Math.round(r.top)))].length]).filter(([, n]) => (n as number) > 1))
+      expect(linhas, `${largura}px`).toEqual([])
+      const vc = await p.$eval('[data-ver-a-compra="ODERICH"]', (e) => ({ txt: (e as HTMLElement).innerText.trim(), title: e.getAttribute('title') }))
+      expect(vc.title).toBe('ver a compra')
+      expect(vc.txt).toBe('') // nos dois: com o selo inteiro não sobra largura pro texto
+      const r = await nadaSeCruza(p)
+      expect(r, `${largura}px: ${JSON.stringify(r.slice(0, 6))}`).toEqual([])
+      await p.close()
+    }
+  })
+
+  it('A4 — nas abas arquivadas e recebidas o seletor "prontas primeiro" some', async () => {
+    const p = await abrir()
+    expect(!!(await p.$('[data-testid="ordem"]'))).toBe(true)
+    for (const aba of ['arquivadas', 'recebidas']) { await p.click(`[data-aba="${aba}"]`); expect(!!(await p.$('[data-testid="ordem"]')), aba).toBe(false) }
+    await p.close()
+  })
+
+  it('⛔⛔ C1/C7/C8 (celular 360/390/414, toque) — nada se cruza em nenhuma aba; "arquivar o par" no pé do grupo, largura inteira; sem dica de teclado nem contorno de foco', async () => {
+    for (const largura of [360, 390, 414]) {
+      const p = await abrir({ largura, toque: true })
+      for (const aba of ABAS) {
+        await p.click(`[data-aba="${aba}"]`)
+        const r = await nadaSeCruza(p)
+        expect(r, `${largura}px · ${aba}: ${JSON.stringify(r.slice(0, 6))}`).toEqual([])
+      }
+      await p.click('[data-aba="nao"]')
+      const elo = await p.$eval('[data-arquivar-par="FRIGD"]', (e) => { const r = e.getBoundingClientRect(); const g = e.parentElement!.getBoundingClientRect(); const ultima = [...e.parentElement!.querySelectorAll('.row')].pop()!.getBoundingClientRect(); return { abaixo: r.top >= ultima.bottom - 1, larga: r.width >= g.width - 20 } })
+      expect(elo).toEqual({ abaixo: true, larga: true })
+      expect(await p.$$eval('.kbd, .dicas-teclado', (els) => els.filter((e) => e.getBoundingClientRect().width > 0).length)).toBe(0)
+      expect(await p.$eval('.row.foco', (e) => getComputedStyle(e).boxShadow)).toBe('none')
+      await p.close()
+    }
+  }, 300_000)
 
   it('R189 a busca não pula: filtra 250 ms depois, foco fica no campo, URL sem navegar, a lista não encolhe', async () => {
     const p = await abrir()

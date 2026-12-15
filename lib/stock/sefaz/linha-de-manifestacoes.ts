@@ -6,20 +6,11 @@
 // ⛔ Só em produção (`exigirProducaoParaSefaz`). A trava de instância única é o `flock -n` da linha do
 // crontab; a trava por EVENTO (troca condicional PENDENTE → ENVIANDO) mora no `processarManifestacoes`.
 import type { PrismaClient } from '@prisma/client'
-import { processarManifestacoes, TETO_TENTATIVAS, type Enviador } from './manifestacao'
-import { TP_EVENTO } from './evento'
+import { processarManifestacoes, ondeALinhaPega, type Enviador } from './manifestacao'
 import { exigirProducaoParaSefaz } from './ambiente'
 
 export async function pendenciasDaLinha(db: PrismaClient, agora: Date): Promise<number> {
-  return db.stockSefazEvent.count({
-    where: {
-      proximoRetry: { lte: agora },
-      OR: [
-        { status: 'PENDENTE', tpEvento: { in: [TP_EVENTO.DESCONHECIMENTO, TP_EVENTO.OP_NAO_REALIZADA] } },
-        { status: 'ERRO', tpEvento: TP_EVENTO.CONFIRMACAO, cStat: null, tentativas: { lt: TETO_TENTATIVAS } },
-      ],
-    },
-  })
+  return db.stockSefazEvent.count({ where: ondeALinhaPega(agora) }) // ⛔ D — a MESMA porta do processador
 }
 
 export async function rodarLinhaDeManifestacoes(input: { db: PrismaClient; agora: Date; enviar: Enviador; host?: string }) {
