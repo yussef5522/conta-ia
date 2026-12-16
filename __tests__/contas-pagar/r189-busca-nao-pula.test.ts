@@ -104,6 +104,9 @@ async function descerAteABusca(p: Page) {
   // ⚠️ (16/12, v2) a tipografia da lei (13 px × 1,35) dá alturas fracionárias: 'start' deixava a busca 0,36 px FORA da
   //   tela, e o `page.click` do Playwright rolava 1 px pra vê-la inteira ANTES de digitar. Recuar 8 px deixa a busca
   //   inteira à vista. Medido: digitar não mexe nada. A regra (R189: digitar não pula) é a mesma; só a sonda parou de se enganar.
+  // ⚠️ (16/12, v2) a cascata de entrada da lei (R158: a mesa sobe 12 px) ainda corria quando a sonda rolava — a mesa
+  //   terminava de subir DURANTE o clique e o Playwright rolava de novo atrás dela. Espera o movimento finito acabar.
+  await p.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))))
   await p.evaluate(() => { document.querySelector<HTMLElement>('[data-testid="filter-q"]')!.scrollIntoView({ block: 'start' }); window.scrollBy(0, -8) })
   await p.waitForTimeout(100)
   expect(await scrollY(p)).toBeGreaterThan(50)
