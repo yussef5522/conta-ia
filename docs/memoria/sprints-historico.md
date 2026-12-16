@@ -7210,3 +7210,24 @@ das conciliadas segue com a busca própria; "revisar as N" abre a prévia no top
   Nada consertado nem reprocessado.
 - ⚠️ `deploy.sh` se auto-desacopla no MESMO log: o `EXIT=0` da linha 6 é do lançador, NÃO do gate — ler o último.
 - ⚠️ `npm run lint` morto (Next 16 tirou `next lint`) e `.eslintrc.json` não carrega (config circular).
+
+## CONTAS A PAGAR v2 · A MESA (16/12/2026) · R196 R197 R198 R199 R203 R204 · lei docs/cap-referencia-v2.html (PINOS 27/27)
+- **Pele (R196):** o CSS da tela é GERADO da lei (`__tests__/_harness/pele-da-lei-cap.ts`, bloco entre `CAP2-LEI-INICIO/FIM`
+  no globals.css, ANTES do `.topo {`); tokens = os `--rcb-*` da família (uma paleta). Mecânicas declaradas: escopo
+  `[data-tela="contas-a-pagar"]`, `.dark [data-tela]` proibido → a regra escura da lei vira token na raiz
+  (`--rcb-lote-background/box-shadow`), `.btn.off` em ink3 (L7, como o Recebimentos), keyframes `cap2-*`.
+- **Tela:** `components/contas-pagar/v2/` (Topo · Painel 3 zonas · Varrer · Embaixo · ícones · pele-do-dialogo); a lista é o
+  `lei/ListaDaLei.tsx` reescrito (linha calma, conta aberta, menu da família `components/familia/menu-da-familia.tsx`,
+  usado também pelo Recebimentos). PainelDoDia e painel das vencidas MORRERAM (R197 ④): clique filtra; "ver" = aba
+  vencidas por valor. Varrer dentro da mesa. DDA desligado: nada com `data-dda` se desenha.
+- **R203:** URL grava escopo/meio/mês (`link-da-tela.ts` lê e escreve); mês governa só fluxo (aging?mes, folha);
+  seletor global de empresa (`useEmpresaOpcional`); papel (`usePermissoes` → `escreve`); CSV da seleção por POST no
+  export (todas as marcadas); teclado J K ↵ X /.
+- **Carona:** AVISO_ABERTO da fita sem link (`href: null`) até existir tela; guard de família dos links do painel.
+- **Provas:** `__tests__/contas-pagar/cap2-mesa-na-tela.test.ts` (página real + rotas reais, `_mesa-de-teste.ts`),
+  `cap2-pele-da-lei.test.ts`; v1.7/v5/referência reescritas pela lei nova; REGRA 11 em 14+ reposições.
+- ⚠️ Cicatrizes: o `page.click` do Playwright rola se o alvo está 0,36 px fora ou ainda ANIMANDO (cascata da lei) —
+  esperar `document.getAnimations()` finitas; o `bash -s` remoto via ssh NÃO recebe HUP quando o túnel cai (a ponte
+  ficou viva: matar pelo `timeout` no servidor e conferir `/tmp/ponte-cap` sumido); máscara LGPD por maiúscula deixa
+  passar nome minúsculo ("isabel") — a regra é por palavra, lista de palavras comuns, o resto vira inicial.
+- Não coube: "NF nnn" na linha do varrer (o motor do varrer não traz e era vetado); "N de M" no rodapé do teclado.
