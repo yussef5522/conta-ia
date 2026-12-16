@@ -96,7 +96,9 @@ describe('⭐⭐ a lixeira LÊ a auditoria — nenhuma segunda fonte nasceu', ()
 
 describe('⭐ a tela existe e tem PORTA', () => {
   it('⛔ o link mora no Contas a Pagar e não depende de haver algo removido', () => {
-    const t = fonte('app/(dashboard)/contas-a-pagar/page.tsx')
+    // v2 (16/12): a porta mora no TOPO da tela (`v2/Topo.tsx`, "removidas"), que a página monta sempre
+    const t = fonte('components/contas-pagar/v2/Topo.tsx')
+    expect(fonte('app/(dashboard)/contas-a-pagar/page.tsx'), 'a página monta o topo').toMatch(/<TopoDasContas\b/)
     expect(t, 'porta escondida atrás de contador é a lição de 12/09').toMatch(/\/contas-a-pagar\/removidas/)
     expect(t).not.toMatch(/removidas.*&&.*\/contas-a-pagar\/removidas/)
   })

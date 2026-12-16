@@ -1,35 +1,39 @@
 'use client'
 
 /**
- * ⭐⭐⭐ A LISTA DA LEI v5 (R97 + R98 + placares vivos, `docs/contas-referencia.html`).
+ * ⭐⭐⭐ A MESA v2 (lei `docs/cap-referencia-v2.html`, R197 ⑥ · R198 · R199 · R204 ②, 16/12/2026).
  *
- * R97 — os grupos empilhados VENCIDAS → VENCE HOJE → A VENCER → PAGAS; clicar na faixa abre o grupo
- *       INTEIRO aqui mesmo, por ROLAGEM CONTÍNUA (lotes de 100 chegam sozinhos quando o fim aparece).
- *       ⛔ Não existe botão de página. Cada grupo pede à rota da lista com `escopo` + `ordem=lei`.
- * R98 — a TABELA VELHA MORREU: toda linha, em todo grupo, é `linhaDaLei` (o modelo único).
- * Placar — a faixa do grupo é placar (ícone, nome forte, período, contagem em pílula, total 22px).
+ * R97 (de pé) — os grupos VENCIDAS → VENCE HOJE → A VENCER → PAGAS; cada um pede à rota com `escopo` + `ordem=lei`
+ *   e abre INTEIRO por rolagem contínua (lotes de 100). ⛔ Não existe botão de página.
+ * R198 — A LINHA CALMA: ☐ · favorecido (avatar + nome + origem) · vence (data + relativo) · pagamento · categoria ·
+ *   conta de saída · valor · gestos. O estado é o FILETE; no máximo 1 pílula e só na paga; ZERO aviso na linha
+ *   (célula sem dado é "—" ou o ícone-fantasma que abre o MESMO seletor de hoje); valor sem sinal, rose só na vencida.
+ * R199 — A CONTA ABERTA: o clique na linha abre NOTA · RASTRO e os gestos POR EXTENSO no mesmo anel.
+ * R204 ② — o menu ⋯ é a peça da família (`MenuDaFamilia`), 8 itens, ícone de traço, zero emoji.
  *
- * ⛔ Só casca: os gestos (pagar, editar, declarar, categoria…) sobem pra página, que usa as portas
- * de sempre. Nada aqui grava sozinho.
+ * ⛔ Só casca: os gestos sobem pra página, que grava pelas portas de sempre. Nada aqui grava sozinho.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator,
-} from '@/components/ui/dropdown-menu'
 import { fetchJson } from '@/lib/http/fetch-json'
 import { fetchComTimeout } from '@/lib/http/fetch-com-timeout'
 import {
   LOTE_DA_ROLAGEM, aindaTem, linhaDaLei, placarDoGrupo, paramsDoGrupo,
   type Grupo, type LinhaDaLei as Linha, type LinhaFonte, type ColunaDaLei, type TriadeDasPagas,
 } from '@/lib/contas-pagar/lista-da-lei'
-import { PELE_CONTAS, CHIP_DE_ORIGEM, LINHA, DECLARA, PECAS } from '@/lib/contas-pagar/pele-das-contas'
+import { origemDaConta } from '@/lib/contas-pagar/pele-das-contas'
+import { CLASSE_DO_GRUPO, PILULA_DA_PAGA, iniciais, origemCurta, quandoDaLinha, tomDoAvatar, valorCalmo } from '@/lib/contas-pagar/linha-calma'
+import { diaEmBrasilia } from '@/lib/datas/relogio-de-brasilia'
 import type { EscopoDaLista } from '@/lib/contas-pagar/escopo'
 import type { SelecaoDoFiltro } from '@/lib/contas-pagar/selecao-do-filtro'
 import type { AtoDaHistoria } from '@/lib/contas-pagar/historia'
 import type { PayableRow } from '@/components/contas-pagar/PayableTable'
-import type { Meio } from '@/lib/contas-pagar/meio'
-import { MeioNaLinha, ChipDoMeio } from './MeioDaConta'
+import { MEIOS, ROTULO_DO_MEIO, ehMeio, type Meio } from '@/lib/contas-pagar/meio'
 import { CategoryCombobox } from '@/components/transacoes/category-combobox'
+import { MenuDaFamilia } from '@/components/familia/menu-da-familia'
+import {
+  IcBanco, IcBusca, IcCheck, IcChevB, IcDesmarcar, IcDuplicar, IcEditar, IcEtiqueta, IcExcluir, IcHistorico, IcOrdenar,
+  IcPontos, IcRepetir, IcSeta, IcSemMeio, MEIO_DA_LEI,
+} from '@/components/contas-pagar/v2/icones'
 
 const brl = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
@@ -66,60 +70,62 @@ export interface ListaDaLeiProps extends GestosDaLinha {
   /** as linhas que chegaram (pra exportar a seleção com o retrato de cada uma) */
   onLinhas: (rows: PayableRow[]) => void
   onTotal: (g: Grupo, t: { n: number; v: number } | null) => void
-  /** ⭐ R156 — o PAGAS da mesa diz a tríade (banco ✓ · caixa ✓ · aguardando) */
+  /** ⭐ R197 ③ — a tríade das pagas mora no CARTÃO; o grupo diz só nome · N · R$ */
   pagasMeta: { mes: string; triade: TriadeDasPagas }
   /** ⭐ R152 — o número do grupo ANTES da lista chegar é o do cartão (nunca '…') */
   totaisIniciais?: Partial<Record<Grupo, { n: number; v: number }>>
   categorias: Array<{ id: string; name: string; type?: string | null; dreGroup?: string | null; color?: string | null }>
   contas: Array<{ id: string; name: string }>
-  /** ⭐ R95 — "selecionar todas do filtro" (era o checkbox do cabeçalho da tabela velha) */
+  /** ⭐ R95 — "selecionar todas do filtro" (a caixa do cabeçalho) */
   selecaoDoFiltro: { estado: 'NENHUMA' | 'PARCIAL' | 'TODAS' | 'CARREGANDO'; marcarTodas: () => void; limpar: () => void }
-  /** o histórico pedido pelo menu abre o ACORDEÃO da linha */
+  /** a conta aberta (R199): o histórico pedido pelo menu abre ela */
   abrirLinha: string | null
   onAbrirLinha: (id: string | null) => void
+  /** ⭐ R203 ⑦ — quem só pode ver não enxerga botão de escrita (a trava de verdade segue no servidor) */
+  escreve?: boolean
+  /** ⭐ R203 ③ — a linha com o foco do teclado (J/K) */
+  focoId?: string | null
 }
 
-const CABECALHO: Array<{ c: ColunaDaLei | null; rotulo: string; alinha?: 'center' | 'right' }> = [
-  { c: 'estado', rotulo: 'STATUS' }, { c: 'vence', rotulo: 'VENCEU' }, { c: 'favorecido', rotulo: 'FAVORECIDO · DESCRIÇÃO' },
-  { c: 'pagamento', rotulo: 'PAGAMENTO', alinha: 'center' }, { c: 'categoria', rotulo: 'CATEGORIA' }, { c: 'conta', rotulo: 'CONTA DE SAÍDA' },
-  { c: 'valor', rotulo: 'VALOR', alinha: 'right' }, { c: null, rotulo: '' },
+/** R198 ① — as colunas ordenáveis (o "estado" não é coluna: a ordem da lei JÁ É por estado) */
+const CABECALHO: Array<{ c: ColunaDaLei; rotulo: string; r?: boolean }> = [
+  { c: 'favorecido', rotulo: 'Favorecido' }, { c: 'vence', rotulo: 'Vence' }, { c: 'pagamento', rotulo: 'Pagamento' },
+  { c: 'categoria', rotulo: 'Categoria' }, { c: 'conta', rotulo: 'Conta de saída' }, { c: 'valor', rotulo: 'Valor', r: true },
 ]
+
+/** o tom do cabeçalho do grupo (`.gh.g-*`) */
+const TOM_DO_GRUPO: Record<Grupo, string> = { VENCIDA: 'g-ros', VENCE_HOJE: 'g-amb', A_PAGAR: 'g-ind', PAGA: 'g-ver' }
+/** a letra do estado (o rastro e outras telas ainda leem por ela) */
+export const LETRA_DO_GRUPO: Record<Grupo, 'v' | 'h' | 'a' | 'p'> = { VENCIDA: 'v', VENCE_HOJE: 'h', A_PAGAR: 'a', PAGA: 'p' }
 
 export function ListaDaLei(p: ListaDaLeiProps) {
   const sf = p.selecaoDoFiltro
-  const todas = (
-    <button type="button" role="checkbox" aria-checked={sf.estado === 'TODAS' ? true : sf.estado === 'PARCIAL' ? 'mixed' : false}
-      disabled={sf.estado === 'CARREGANDO'} onClick={() => (sf.estado === 'NENHUMA' ? sf.marcarTodas() : sf.limpar())}
-      className="flex items-center gap-[6px] whitespace-nowrap text-[10.5px] font-extrabold tracking-[.06em]" style={{ color: PELE_CONTAS.ink3 }}
-      data-selecionar-todas-do-filtro aria-label="Selecionar todas do filtro">
-      <span className="flex h-[15px] w-[15px] flex-none items-center justify-center rounded-full text-[10px]"
-        style={sf.estado === 'NENHUMA' ? { border: `1.5px solid ${PECAS.hdot}` } : { background: PELE_CONTAS.ind, color: PECAS.tintaClara }}>
-        {sf.estado === 'CARREGANDO' ? '◌' : sf.estado === 'TODAS' ? '✓' : sf.estado === 'PARCIAL' ? '−' : ''}
-      </span>
-      {sf.estado === 'NENHUMA' ? 'TODAS DO FILTRO' : 'LIMPAR SELEÇÃO'}
-    </button>
-  )
+  const proxima = (c: ColunaDaLei) => {
+    const on = p.coluna?.c === c
+    p.onColuna(on ? (p.coluna!.dir === 'asc' ? { c, dir: 'desc' } : null) : { c, dir: 'asc' })
+  }
   return (
     <div data-lista-da-lei>
-      <div className="mb-1 flex justify-end px-3">{todas}</div>
-      {/* cabeçalho ordenável (R95: ordenar por TODA coluna) — só no telão */}
-      <div className="hidden gap-[11px] border-b px-3 pb-2 pt-1 text-[10.5px] font-extrabold tracking-[.08em] md:grid"
-        style={{ gridTemplateColumns: LINHA.colunas, color: PELE_CONTAS.ink3, borderColor: PELE_CONTAS.line }} data-cabecalho-da-lei>
-        {CABECALHO.map((h, i) => {
-          const on = h.c && p.coluna?.c === h.c
+      {/* R198 ② — o cabeçalho: a caixa = TODAS do filtro; cada coluna ordena asc → desc → a ordem da lei; diz VENCE */}
+      <div className="cth" data-cabecalho-da-lei>
+        <button type="button" role="checkbox" className={`ck${sf.estado === 'TODAS' || sf.estado === 'PARCIAL' ? ' on' : ''}`}
+          aria-checked={sf.estado === 'TODAS' ? true : sf.estado === 'PARCIAL' ? 'mixed' : false} disabled={sf.estado === 'CARREGANDO'}
+          onClick={() => (sf.estado === 'NENHUMA' ? sf.marcarTodas() : sf.limpar())} data-selecionar-todas-do-filtro aria-label="Selecionar todas do filtro" />
+        {CABECALHO.map((h) => {
+          const on = p.coluna?.c === h.c
           return (
-            <button key={i} type="button" disabled={!h.c} className="whitespace-nowrap text-left disabled:cursor-default"
-              style={{ textAlign: h.alinha ?? 'left', color: on ? PELE_CONTAS.ink : undefined }}
-              onClick={() => h.c && p.onColuna(on ? (p.coluna!.dir === 'asc' ? { c: h.c, dir: 'desc' } : null) : { c: h.c, dir: 'asc' })}
-              data-ordenar={h.c ?? undefined}>
-              {h.rotulo} {h.c && <i className="not-italic font-normal" style={{ color: on ? PELE_CONTAS.ind : LINHA.cabecalhoMudo }}>{on ? (p.coluna!.dir === 'asc' ? '↑' : '↓') : '⇅'}</i>}
+            <button key={h.c} type="button" className={`${h.r ? 'r ' : ''}`} onClick={() => proxima(h.c)} data-ordenar={h.c} aria-sort={on ? (p.coluna!.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+              style={on ? { color: 'var(--rcb-ink)' } : undefined}>
+              <span className={h.r ? 'r' : ''}>{h.r && <IcOrdenar />}{h.rotulo}{!h.r && <IcOrdenar />}</span>
             </button>
           )
         })}
+        <span />
       </div>
       {p.coluna && (
-        <div className="px-3 pt-2 text-[11.5px]" style={{ color: PELE_CONTAS.ink2 }}>
-          ordenado pela coluna dentro de cada grupo · <button type="button" className="font-extrabold" style={{ color: PELE_CONTAS.ind }} onClick={() => p.onColuna(null)} data-volta-ordem-da-lei>× volta à ordem da lei</button>
+        <div className="mais num">
+          <span>ordenado por {CABECALHO.find((h) => h.c === p.coluna!.c)?.rotulo.toLowerCase() ?? p.coluna.c} · {p.coluna.dir === 'asc' ? 'crescente' : 'decrescente'}</span>
+          <button type="button" className="lk" onClick={() => p.onColuna(null)} data-volta-ordem-da-lei>voltar à ordem da lei</button>
         </div>
       )}
       {p.grupos.map((g) => <GrupoDaLei key={g} grupo={g} {...p} />)}
@@ -173,8 +179,7 @@ function GrupoDaLei(p: ListaDaLeiProps & { grupo: Grupo }) {
     return () => io.disconnect()
   }, [aberto, temMais, carregando, carregar])
 
-  const placar = placarDoGrupo(g, new Date(), g === 'PAGA' ? p.pagasMeta : undefined)
-  const letra = LETRA_DO_GRUPO[g]
+  const placar = placarDoGrupo(g, new Date())
   const tot = total ?? p.totaisIniciais?.[g] ?? { n: 0, v: 0 }
   const marcadasDoGrupo = linhas.filter((l) => p.selection[l.id]).length
   const [marcando, setMarcando] = useState(false)
@@ -193,39 +198,37 @@ function GrupoDaLei(p: ListaDaLeiProps & { grupo: Grupo }) {
     for (const par of r.data.pares) next[par.id] = true
     p.onSelection(next)
   }
+  // ⭐ R197 ③ — o grupo diz NOME · N · R$ · período; a tríade das pagas mora no cartão (cada fato, uma casa)
+  const sub = g === 'PAGA' ? '' : placar.sub
 
   return (
-    <section className="mt-[10px]" data-grupo={g} id={`grupo-${g}`}>
-      {/* ⭐ PELE v1.1② — o cabeçalho do grupo PINTADO da cor do grupo: nome · N · total · período (zero prosa) */}
-      <div role="button" tabIndex={0} onClick={() => p.onAlternar(g)} onKeyDown={(e) => { if (e.key === 'Enter') p.onAlternar(g) }}
-        className="relative mb-1 flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-[12px] px-3 py-[9px] text-[10.5px] font-extrabold tracking-[.05em] md:text-[11.5px]"
-        style={{ background: `var(--cap-gh-${letra})`, color: `var(--cap-valor-${letra})` }} data-placar={g} data-recolher={g} aria-expanded={aberto}>
-        <button type="button" onClick={(e) => { e.stopPropagation(); void marcarGrupo() }} aria-label={`Selecionar o grupo ${placar.nome}`} data-marcar-grupo={g}
-          className="relative z-[1] h-[17px] w-[17px] flex-none rounded-full text-[10px] font-extrabold"
-          style={marcadasDoGrupo ? { background: 'var(--cap-ind)', color: 'var(--cap-k-hero-kv)' } : { border: '1.5px solid currentColor', opacity: 0.55 }}>
-          {marcando ? '◌' : marcadasDoGrupo ? '✓' : ''}
-        </button>
-        <span className="tabular-nums" data-contagem-do-grupo={g}>{placar.nome} · {tot.n} · <span data-total-do-grupo={g}>{brl(tot.v)}</span></span>
-        {placar.sub && <span className="truncate font-bold tabular-nums opacity-80">· {placar.sub}</span>}
-        <span className="ml-auto text-[13px] font-extrabold">{aberto ? '⌃' : '⌄'}</span>
+    <section data-grupo={g} id={`grupo-${g}`}>
+      <div className={`gh ${TOM_DO_GRUPO[g]} num`} role="button" tabIndex={0} onClick={() => p.onAlternar(g)}
+        onKeyDown={(e) => { if (e.key === 'Enter') p.onAlternar(g) }} data-placar={g} data-recolher={g} aria-expanded={aberto}>
+        <button type="button" role="checkbox" className={`ck${marcadasDoGrupo ? ' on' : ''}`} aria-checked={marcadasDoGrupo > 0} disabled={marcando}
+          onClick={(e) => { e.stopPropagation(); void marcarGrupo() }} aria-label={`Selecionar o grupo ${placar.nome}`} data-marcar-grupo={g} />
+        <i className="gd" />
+        <span className="gl">{placar.nome}</span>
+        <span className="gm" data-contagem-do-grupo={g}>{tot.n} · <span data-total-do-grupo={g}>R$ {brl(tot.v)}</span>{sub ? ` · ${sub}` : ''}</span>
+        <span className="gx" style={aberto ? undefined : { transform: 'rotate(-90deg)' }}><IcChevB s={13} w={2.3} /></span>
       </div>
 
       {aberto && (
-        <div>
+        <>
           {blocosDaNota(linhas).map((b) => (b.irmas.length > 1
             ? <IrmasDaNota key={`nota-${b.chave}`} irmas={b.irmas} {...p} />
             : <LinhaDaLeiView key={b.irmas[0]!.id} row={b.irmas[0]!} {...p} />))}
-          {erro && <div className="px-3 py-2 text-[12.5px]" style={{ color: PELE_CONTAS.ros }}>não consegui ler este grupo · <button type="button" className="font-extrabold underline" onClick={() => void carregar(linhas.length === 0)}>tentar de novo</button></div>}
-          {total && total.n === 0 && !carregando && <div className="px-3 py-3 text-[12.5px] font-bold tabular-nums" style={{ color: 'var(--cap-ink3)' }} data-grupo-vazio={g}>0 contas · R$ 0,00</div>}
+          {erro && <div className="mais"><span className="w-ros">não consegui ler este grupo</span><button type="button" className="lk" onClick={() => void carregar(linhas.length === 0)}>tentar de novo</button></div>}
+          {total && total.n === 0 && !carregando && <div className="mais num" data-grupo-vazio={g}>0 contas · R$ 0,00</div>}
           {temMais && (
-            <div ref={fim} className="px-3 py-[11px] text-[13px] font-bold tabular-nums" style={{ color: PELE_CONTAS.ind }} data-rolagem-continua={g}>
-              <button type="button" onClick={() => void carregar(false)} disabled={carregando}>
-                {carregando ? 'trazendo as próximas…' : `abrir as outras ${total!.n - linhas.length} aqui mesmo ⌄`}
+            <div ref={fim} className="mais num" data-rolagem-continua={g}>
+              <button type="button" className="lk" onClick={() => void carregar(false)} disabled={carregando}>
+                {carregando ? 'trazendo as próximas' : `abrir as outras ${total!.n - linhas.length}`}<IcChevB s={12} w={2.3} />
               </button>
             </div>
           )}
-          {!temMais && carregando && <div className="px-3 py-2 text-[12px]" style={{ color: PELE_CONTAS.ink3 }}>lendo…</div>}
-        </div>
+          {!temMais && carregando && <div className="mais">lendo</div>}
+        </>
       )}
     </section>
   )
@@ -256,175 +259,162 @@ function IrmasDaNota(p: ListaDaLeiProps & { irmas: PayableRow[] }) {
   const r0 = p.irmas[0]!
   const l0 = linhaDaLei(r0 as unknown as LinhaFonte)
   const total = p.irmas.reduce((s, r) => s + Math.round(r.amount * 100), 0) / 100
-  const nota = r0.numeroNota ? ` · nº ${r0.numeroNota}` : ''
+  const nota = r0.numeroNota ? `NF ${r0.numeroNota}` : null
   return (
     <div data-irmas-da-nota={r0.grupoDaNota}>
-      <button type="button" onClick={() => setAberto((x) => !x)} aria-expanded={aberto}
-        className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-[12px] px-3 py-[9px] text-left text-[12.5px] font-bold"
-        style={{ background: LINHA.acordeao, color: PELE_CONTAS.ink }}>
-        <span className="text-[13px] font-extrabold" style={{ color: PELE_CONTAS.ind }}>{aberto ? '⌃' : '⌄'}</span>
-        <span className="truncate">{l0.favorecido}{nota}</span>
-        <span className="inline-flex whitespace-nowrap rounded-full px-[9px] py-[3px] text-[10.5px] font-extrabold" style={{ background: CHIP_DE_ORIGEM.NOTA.fundo, color: CHIP_DE_ORIGEM.NOTA.tinta }} data-irmas-n={p.irmas.length}>
-          {r0.notaAnexo ? '📎 ' : ''}{p.irmas.length} linhas
-        </span>
-        <span className="ml-auto tabular-nums font-extrabold" data-irmas-total>{l0.vence ? `${l0.vence} · ` : ''}− {brl(total)}</span>
-      </button>
+      <div className={`crow ${CLASSE_DO_GRUPO[l0.estado]}`} role="button" tabIndex={0} onClick={() => setAberto((x) => !x)}
+        onKeyDown={(e) => { if (e.key === 'Enter') setAberto((x) => !x) }} aria-expanded={aberto}>
+        <i className="ck0" />
+        <span className="who"><span className={`ava a-${tomDoAvatar(l0.favorecido)}`}>{iniciais(l0.favorecido)}</span>
+          <span className="wn"><b>{l0.favorecido}</b><small className="num">{nota && <span className="nf">{nota}</span>}{nota ? ' · ' : ''}<span data-irmas-n={p.irmas.length}>{p.irmas.length} linhas</span></small></span></span>
+        <span className="vc num dk"><b>{l0.vence ?? '—'}</b></span>
+        <span className="dk trc">—</span><span className="dk trc">—</span><span className="dk trc">—</span>
+        <span className="num r val cv" data-irmas-total>{valorCalmo(total)}</span>
+        <span className="cac"><span className="gx" style={aberto ? undefined : { transform: 'rotate(-90deg)' }}><IcChevB s={13} w={2.3} /></span></span>
+        <span className="mb num">{l0.vence ?? '—'} · {p.irmas.length} linhas</span>
+      </div>
       {aberto && p.irmas.map((r) => <LinhaDaLeiView key={r.id} row={r} {...p} />)}
     </div>
   )
 }
 
-/** ⭐ PELE v1.1② — o status em CHIP CHEIO da cor do estado (`.st.h/.a/.p` da lei; vencida rose) */
-function Pilula({ estado, texto }: { estado: Grupo; texto: string }) {
-  return <span className="inline-block whitespace-nowrap rounded-full px-[10px] py-1 text-[9.5px] font-extrabold tracking-[.04em]" style={{ background: `var(--cap-fio-${LETRA_DO_GRUPO[estado]})`, color: 'var(--cap-k-hero-kv)' }} data-pilula={estado}>{texto}</span>
-}
-
-/** a letra do estado nos tokens da mesa (`--cap-fio-*`, `--cap-zebra-*`, `--cap-valor-*`, `--cap-gh-*`) */
-export const LETRA_DO_GRUPO: Record<Grupo, 'v' | 'h' | 'a' | 'p'> = { VENCIDA: 'v', VENCE_HOJE: 'h', A_PAGAR: 'a', PAGA: 'p' }
-
-function ChipDaLinha({ c }: { c: Linha['chips'][number] }) {
-  const t = CHIP_DE_ORIGEM[c.tipo]
-  const el = <span className="inline-flex items-center gap-[5px] whitespace-nowrap rounded-full px-[9px] py-[3px] text-[10.5px] font-extrabold tracking-[.04em]" style={{ background: t.fundo, color: t.tinta }} data-chip-origem={c.tipo}>{c.texto}</span>
-  return c.href ? <a href={c.href} target={c.tipo === 'NOTA' ? '_blank' : undefined} rel={c.tipo === 'NOTA' ? 'noopener' : undefined} onClick={(e) => e.stopPropagation()} title={c.tipo === 'NOTA' ? 'abrir a nota anexada' : 'ver a nota que gerou esta conta'}>{el}</a> : el
-}
-
-/** ⭐ R98 — a conta de saída: o aviso "⚠ sem banco" mora AQUI e só aqui (uma vez por linha) */
-function ContaDeSaida({ l }: { l: Linha }) {
-  if (l.contaDeSaida.tipo === 'conta') return <span className="whitespace-nowrap text-[12px] tabular-nums" style={{ color: PELE_CONTAS.ink2 }} data-conta-saida>{l.contaDeSaida.nome}{l.contaDeSaida.confere ? ' ✓' : ''}</span>
-  // ⭐ R161 ④ — a PREVISTA: de onde vai sair (sem ✓: nada saiu ainda)
-  if (l.contaDeSaida.tipo === 'prevista') return <span className="whitespace-nowrap text-[12px] tabular-nums" style={{ color: PELE_CONTAS.ink3 }} data-conta-saida="prevista">prevista · {l.contaDeSaida.nome}</span>
-  return <span className="inline-flex whitespace-nowrap rounded-full px-[9px] py-[3px] text-[10.5px] font-extrabold" style={{ background: CHIP_DE_ORIGEM.AVISO.fundo, color: CHIP_DE_ORIGEM.AVISO.tinta }} data-conta-saida="sem-banco" data-testid="selo-sem-banco">⚠ sem banco</span>
+/** R198 ⑤ — célula sem dado NÃO é aviso, é LUGAR: o ícone-fantasma; o <select> de hoje mora por cima, transparente */
+function CelulaDoMeio({ l, r, onMeio, escreve }: { l: Linha; r: PayableRow; onMeio?: ListaDaLeiProps['onMeio']; escreve: boolean }) {
+  const m = l.meio.meio
+  const d = MEIO_DA_LEI[m ?? 'sem']
+  const visual = m
+    ? <span className={`pm ${d.cls}`} data-meio={m} data-meio-fato={l.meio.fato || undefined}><d.Ic />{d.rotulo}{l.meio.fato && <IcCheck s={12} w={2.6} />}</span>
+    : <span className="vz" data-inv="D-meio" data-meio="sem"><IcSemMeio s={14} /></span>
+  // ⛔ o FATO (paga no caixa = dinheiro) não se edita; quem não escreve só vê
+  if (l.meio.fato || !onMeio || !escreve) return <span data-meio-da-linha>{visual}</span>
+  return (
+    <span className="relative inline-flex" data-meio-da-linha onClick={(e) => e.stopPropagation()}>
+      {visual}
+      <select aria-label="como vamos pagar" value={m ?? ''} data-testid={`row-meio-${r.id}`} data-meio-na-linha={m ?? 'sem'}
+        onChange={(e) => { if (ehMeio(e.target.value)) void onMeio(r, e.target.value) }}
+        className="absolute inset-0 h-full w-full cursor-pointer opacity-0">
+        {!m && <option value="">meio</option>}
+        {MEIOS.map((x) => <option key={x} value={x}>{ROTULO_DO_MEIO[x]}</option>)}
+      </select>
+    </span>
+  )
 }
 
 export function LinhaDaLeiView(p: ListaDaLeiProps & { row: PayableRow }) {
   const r = p.row
+  const escreve = p.escreve !== false
   const l = useMemo(() => linhaDaLei(r as unknown as LinhaFonte), [r])
+  const hoje = useMemo(() => diaEmBrasilia(new Date()), [])
+  const q = useMemo(() => quandoDaLinha(r, l.estado, hoje), [r, l.estado, hoje])
+  const o = useMemo(() => origemCurta({ origem: origemDaConta(r), nNF: r.notaOrigem?.nNF, numeroNota: r.numeroNota, description: r.description, installmentNumber: r.installmentNumber, installmentTotal: r.installmentTotal }), [r])
   const aberta = p.abrirLinha === r.id
   const [painel, setPainel] = useState<'categoria' | 'declarar' | null>(null)
+  const [menu, setMenu] = useState(false)
+  const refMenu = useRef<HTMLDivElement | null>(null)
+  const fecharMenu = useCallback(() => setMenu(false), [])
   const [salvando, setSalvando] = useState(false)
   const marcada = !!p.selection[r.id]
   const paga = l.estado === 'PAGA'
-  const letra = LETRA_DO_GRUPO[l.estado]
-  const corDoValor = `var(--cap-valor-${letra})`
   const alternar = () => { const n = { ...p.selection }; if (marcada) delete n[r.id]; else n[r.id] = true; p.onSelection(n) }
   // ⭐ R176 — o catálogo de despesa INTEIRO (a busca, os grupos e o rodapé são do Escolhedor)
   const cats = p.categorias.filter((c) => !c.type || c.type === 'EXPENSE')
   async function escolherCategoria(id: string) { setSalvando(true); try { await p.onCategoria(r, id); setPainel(null) } finally { setSalvando(false) } }
   async function declarar(id: string) { setSalvando(true); try { await p.onDeclarar(r, id); setPainel(null) } finally { setSalvando(false) } }
+  const para = (f: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); f() }
+  const pede = (x: 'categoria' | 'declarar') => para(() => setPainel(painel === x ? null : x))
 
+  // categoria: o nome · sem ela, o fantasma (na conta aberta, "escolher categoria"); o gesto abre o Escolhedor de hoje
   const categoria = l.categoria
-    ? <button type="button" onClick={(e) => { e.stopPropagation(); setPainel(painel === 'categoria' ? null : 'categoria') }} className="inline-block max-w-full truncate whitespace-nowrap rounded-full px-[11px] py-[5px] text-[12px] font-bold" style={{ background: PELE_CONTAS.verbg, color: PELE_CONTAS.ver }} data-categoria>{l.categoria}</button>
-    : <button type="button" onClick={(e) => { e.stopPropagation(); setPainel(painel === 'categoria' ? null : 'categoria') }} className="inline-block whitespace-nowrap rounded-full px-[11px] py-[5px] text-[12px] font-extrabold" style={{ background: PELE_CONTAS.ambbg, color: PELE_CONTAS.amb }} data-dar-nome>dar nome ⌄</button>
-  const declararBtn = l.declarar && (
-    <button type="button" onClick={(e) => { e.stopPropagation(); setPainel(painel === 'declarar' ? null : 'declarar') }} className="whitespace-nowrap rounded-full px-[11px] py-[5px] text-[11.5px] font-extrabold text-white"
-      style={{ background: DECLARA.fundo, boxShadow: DECLARA.sombra }} data-declarar-conta={r.id}>declarar conta de saída</button>
-  )
-  const acoes = (
-    <span className="flex items-center justify-end gap-[7px]" onClick={(e) => e.stopPropagation()}>
-      {declararBtn}
-      <a href={`/conciliacao?conta=${r.id}`} title="Procurar no extrato" aria-label={`Procurar no extrato: ${l.favorecido}`} data-testid={`row-procurar-extrato-${r.id}`}
-        className="flex h-[26px] w-[26px] flex-none items-center justify-center rounded-[8px] text-[13px]" style={{ background: LINHA.mesa, color: PELE_CONTAS.ink2 }}>⌕</a>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button type="button" aria-label="Ações da conta" data-testid={`row-actions-${r.id}`} className="flex h-[26px] w-[26px] flex-none items-center justify-center rounded-[8px] text-[13px]" style={{ background: LINHA.mesa, color: PELE_CONTAS.ink2 }}>⋯</button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-[265px] rounded-[16px] p-2">
-          <DropdownMenuItem onSelect={() => p.onEdit(r)} data-testid="row-action-edit">✎ Editar</DropdownMenuItem>
-          {!paga && <DropdownMenuItem onSelect={() => p.onMarkPaid(r)} data-testid="row-action-mark-paid">✓ Marcar como paga</DropdownMenuItem>}
-          <DropdownMenuItem asChild data-testid="row-action-procurar-extrato"><a href={`/conciliacao?conta=${r.id}`}>⌕ Procurar no extrato…</a></DropdownMenuItem>
-          {paga && <DropdownMenuItem onSelect={() => p.onMarkUnpaid(r)} data-testid="row-action-mark-unpaid">↺ Marcar como não paga</DropdownMenuItem>}
-          {!paga && <DropdownMenuItem onSelect={() => p.onEfetivar(r)} data-testid="row-action-efetivar">🏦 Efetivar com banco…</DropdownMenuItem>}
-          <DropdownMenuItem onSelect={() => p.onAbrirLinha(aberta ? null : r.id)} data-testid="row-action-historico">🕓 Histórico da conta</DropdownMenuItem>
-          {!r.recurringScheduleId && <DropdownMenuItem onSelect={() => p.onAgendarRepeticao(r)} data-testid="row-action-agendar">⟳ Agendar repetição</DropdownMenuItem>}
-          <DropdownMenuItem onSelect={() => p.onDuplicate(r)} data-testid="row-action-duplicate">⧉ Duplicar</DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => p.onDelete(r)} className="text-red-600" data-testid="row-action-delete">🗑 Excluir</DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <button type="button" role="checkbox" aria-checked={marcada} aria-label={`Selecionar ${l.favorecido}`} onClick={alternar} data-selecionar={r.id}
-        className="relative h-[17px] w-[17px] flex-none rounded-full text-[11px] font-extrabold"
-        style={marcada ? { background: PELE_CONTAS.ind, color: PECAS.tintaClara } : { border: `1.5px solid ${PECAS.hdot}` }}>{marcada ? '✓' : ''}</button>
-    </span>
-  )
-  const vence = (
-    <span className="text-[12.5px] tabular-nums">
-      <b className="block text-[15px]">{l.vence ?? 'sem data'}</b>
-      {l.atrasoDias !== null && <span className="mt-[2px] inline-block whitespace-nowrap rounded-full px-[7px] py-px text-[10.5px] font-extrabold" style={{ background: PELE_CONTAS.rosbg, color: PELE_CONTAS.ros }} data-atraso>{l.atrasoDias} {l.atrasoDias === 1 ? 'dia' : 'dias'}</span>}
-    </span>
-  )
-  const quem = (
-    <span className="min-w-0">
-      <b className="block truncate text-[13px] font-extrabold" data-favorecido>{l.favorecido}</b>
-      <span className="mt-px flex flex-wrap items-center gap-[6px] text-[11.5px]" style={{ color: PELE_CONTAS.ink3 }}>
-        {l.chips.map((c, i) => <ChipDaLinha key={i} c={c} />)}
-        {l.descricao && <span className="truncate" data-descricao>{l.descricao}</span>}
-      </span>
-    </span>
-  )
-  const valor = <span className="whitespace-nowrap text-right text-[13.5px] font-extrabold tabular-nums" style={{ color: corDoValor }} data-valor-da-linha>{l.valor}</span>
-  // ⭐ R159 — o meio: sem meio → "meio ⌄" âmbar; com meio → chip (editável); paga no caixa → "dinheiro ✓" (fato)
-  const meio = p.onMeio
-    ? <MeioNaLinha meio={l.meio.meio} fato={l.meio.fato} onEscolher={(m) => void p.onMeio!(r, m)} testid={`row-meio-${r.id}`} />
-    : <ChipDoMeio meio={l.meio.meio} fato={l.meio.fato}>{l.meio.meio ? undefined : 'meio ⌄'}</ChipDoMeio>
+    ? (escreve ? <button type="button" className="cat" onClick={pede('categoria')} data-categoria>{l.categoria}</button> : <span className="cat" data-categoria>{l.categoria}</span>)
+    : !escreve ? <span className="trc">—</span>
+    : aberta ? <button type="button" className="sel inl" onClick={pede('categoria')} data-inv="D-cat" data-dar-nome><IcEtiqueta s={12} />escolher categoria<IcChevB s={11} w={2.3} /></button>
+    : <button type="button" className="vz" onClick={pede('categoria')} data-inv="D-cat0" data-dar-nome aria-label="escolher categoria"><IcEtiqueta /></button>
+  // conta de saída: "—" na aberta (só se declara ao pagar); a paga diz a conta ✓; paga sem conta = "declarar conta"
+  const cs = l.contaDeSaida
+  const conta = cs.tipo === 'conta'
+    ? <span className={`sai${paga ? ' ok' : ''}`} data-conta-saida>{cs.nome}{cs.confere ? ' ✓' : ''}</span>
+    : cs.tipo === 'prevista' ? <span className="sai" data-conta-saida="prevista">prevista · {cs.nome}</span>
+    : l.declarar && escreve ? <button type="button" className="lk" onClick={pede('declarar')} data-declarar-conta={r.id}>declarar conta</button>
+    : <span className="trc" data-conta-saida="vazia">—</span>
+  const valorRose = l.estado === 'VENCIDA'
+  const pilula = paga && l.pagaComo ? PILULA_DA_PAGA[l.pagaComo] : null
+  const cls = ['crow', CLASSE_DO_GRUPO[l.estado], aberta ? 'foco aberta' : p.focoId === r.id ? 'foco' : '', marcada ? 'marcada' : '', menu ? 'com-menu' : ''].filter(Boolean).join(' ')
+  const relTom = q.tom === 'venc' ? 'w-ros' : q.tom === 'hoje' ? 'w-amb' : ''
 
   return (
-    <div data-linha-da-lei={r.id} data-estado={l.estado}>
-      {/* telão: as 8 colunas da lei */}
-      <div onClick={() => p.onAbrirLinha(aberta ? null : r.id)}
-        className="cap-mt-linha relative hidden cursor-pointer items-center gap-[11px] border-b px-3 py-[11px] md:grid"
-        style={{ gridTemplateColumns: LINHA.colunas, borderColor: 'var(--cap-mt-fio)', background: `var(--cap-zebra-${letra})`, borderLeft: `3px solid var(--cap-fio-${letra})` }} data-fio={letra}>
-        <span><Pilula estado={l.estado} texto={l.pill} /></span>
-        {vence}
-        {quem}
-        <span className="flex flex-col items-center gap-[3px] text-center text-[12.5px] tabular-nums" style={{ color: PELE_CONTAS.ink3 }} data-pagamento>
-          <span>{l.pagamento ?? 'aberta'}</span>
-          <span onClick={(e) => e.stopPropagation()} data-meio-da-linha>{meio}</span>
-        </span>
-        <span className="min-w-0" onClick={(e) => e.stopPropagation()}>{categoria}</span>
-        <span className="min-w-0"><ContaDeSaida l={l} /></span>
-        {valor}
-        {acoes}
-      </div>
-      {/* celular: a linha compacta da lei (`.prow`) */}
-      <div onClick={() => p.onAbrirLinha(aberta ? null : r.id)} className="flex items-center gap-[10px] border-b px-2 py-[11px] md:hidden" style={{ borderColor: 'var(--cap-mt-fio)', background: `var(--cap-zebra-${letra})`, borderLeft: `3px solid var(--cap-fio-${letra})` }}>
-        <span className="min-w-0 flex-1">
-          <b className="block truncate text-[13.5px]">{l.favorecido}</b>
-          <span className="mt-px flex flex-wrap items-center gap-[6px] text-[11px] tabular-nums" style={{ color: PELE_CONTAS.ink3 }}>
-            {l.vence ?? 'sem data'}{l.atrasoDias !== null && <> · {l.atrasoDias}d</>}
-            {l.chips.map((c, i) => <ChipDaLinha key={i} c={c} />)}
-            <span onClick={(e) => e.stopPropagation()}>{meio}</span>
-            <ContaDeSaida l={l} />
-          </span>
-        </span>
-        <span className="text-right">
-          <b className="block whitespace-nowrap text-[14.5px] tabular-nums" style={{ color: corDoValor }}>{l.valor}</b>
-          <span className="mt-[3px] inline-block"><Pilula estado={l.estado} texto={l.pill} /></span>
-        </span>
-        {acoes}
-      </div>
+    <div className={cls} data-linha-da-lei={r.id} data-estado={l.estado} onClick={() => p.onAbrirLinha(aberta ? null : r.id)}>
+      <button type="button" role="checkbox" className={`ck${marcada ? ' on' : ''}`} aria-checked={marcada} aria-label={`Selecionar ${l.favorecido}`}
+        onClick={para(alternar)} data-selecionar={r.id} data-inv="D-ck" />
+      <span className="who">
+        <span className={`ava a-${tomDoAvatar(l.favorecido)}`} aria-hidden>{iniciais(l.favorecido)}</span>
+        <span className="wn"><b data-favorecido>{l.favorecido}</b>
+          <small className="num" data-origem>{o.nf && <span className="nf" data-nf>{o.nf}</span>}{o.nf && o.resto ? ' · ' : ''}{o.resto}</small></span>
+      </span>
+      <span className={`vc num dk${q.tom === 'venc' ? ' r-venc' : q.tom === 'hoje' ? ' r-hoje' : ''}`} data-vence><b>{q.dia ?? '—'}</b>{q.rel && <small>{q.rel}</small>}</span>
+      <span className="dk" data-pagamento><CelulaDoMeio l={l} r={r} onMeio={p.onMeio} escreve={escreve} /></span>
+      <span className="dk" onClick={(e) => e.stopPropagation()}>{categoria}</span>
+      <span className="dk" onClick={(e) => e.stopPropagation()}>{conta}</span>
+      <span className={`num r val cv${valorRose ? ' w-ros' : ''}`} data-valor-da-linha>{valorCalmo(l.valorNum)}</span>
+      <span className="cac" onClick={(e) => e.stopPropagation()}>
+        {pilula && <span className={`pill ${pilula.cls}`} data-pilula={l.pagaComo}><IcCheck s={12} w={2.4} />{pilula.texto}</span>}
+        {aberta && !paga && escreve && <button type="button" className="btn go sm" onClick={() => p.onMarkPaid(r)} data-inv="D-paga" data-testid={`row-paga-${r.id}`}><IcCheck s={13} w={2.4} />paga<span className="kbd k-on">↵</span></button>}
+        <a className="ib" href={`/conciliacao?conta=${r.id}`} title="procurar no extrato" aria-label={`Procurar no extrato: ${l.favorecido}`} data-testid={`row-procurar-extrato-${r.id}`} data-inv="D-extrato"><IcBusca /></a>
+        <button type="button" className={`ib${menu ? ' on' : ''}`} aria-label="Ações da conta" aria-expanded={menu} aria-haspopup="menu" onClick={() => setMenu((x) => !x)} data-testid={`row-actions-${r.id}`} data-inv="D-menu"><IcPontos /></button>
+      </span>
+      <span className="mb num"><span className={relTom}>{q.dia ?? '—'}</span>{q.rel && <> · <span className={relTom}>{q.rel}</span></>}
+        {l.meio.meio && <> · <span className={`pm ${MEIO_DA_LEI[l.meio.meio].cls}`}>{MEIO_DA_LEI[l.meio.meio].rotulo}</span></>}
+        {o.nf && <> · <span className="nf">{o.nf}</span></>}</span>
 
-      {/* dar nome / declarar — inline, logo abaixo da linha */}
-      {/* ⭐⭐ R176 ① — "dar nome" (a rede do legado na lista) abre o ESCOLHEDOR, ancorado aqui; ⛔ a lista de botões recriada morreu */}
+      {menu && (
+        <MenuDaFamilia ref={refMenu} onFechar={fecharMenu} pararClique testid={`menu-da-conta-${r.id}`}>
+          <MenuDaConta r={r} paga={paga} aberta={aberta} escreve={escreve} p={p} fechar={fecharMenu} />
+        </MenuDaFamilia>
+      )}
+
+      {/* o Escolhedor de hoje (R176) e o "saiu de qual conta?" — inline, no anel da linha */}
       {painel === 'categoria' && (
-        <div className="mx-1 mb-2 flex flex-wrap items-center gap-2 rounded-[14px] border bg-white p-[10px]" style={{ borderColor: PELE_CONTAS.line, boxShadow: PELE_CONTAS.sh }} data-menu-dar-nome={r.id}>
-          <div className="min-w-[240px] flex-1"><CategoryCombobox value={r.category?.id ?? null} categorias={cats} allowClear={false} disabled={salvando} gatilho="busca"
-            placeholder="buscar categoria…" ariaLabel="categoria da conta" dataTestId="dar-nome-categoria" onChange={(id) => { if (id) void escolherCategoria(id) }} /></div>
+        <div className="det d2" onClick={(e) => e.stopPropagation()} data-menu-dar-nome={r.id}>
+          <div className="dz" style={{ gridColumn: '1/-1' }}>
+            <span className="kl">CATEGORIA</span>
+            <div className="ld" style={{ maxWidth: 420 }}><CategoryCombobox value={r.category?.id ?? null} categorias={cats} allowClear={false} disabled={salvando} gatilho="busca"
+              placeholder="buscar categoria" ariaLabel="categoria da conta" dataTestId="dar-nome-categoria" onChange={(id) => { if (id) void escolherCategoria(id) }} /></div>
+          </div>
         </div>
       )}
       {painel === 'declarar' && (
-        <div className="mx-1 mb-2 flex flex-wrap items-center gap-2 rounded-[14px] border bg-white p-[10px]" style={{ borderColor: PELE_CONTAS.line, boxShadow: PELE_CONTAS.sh }} data-menu-declarar={r.id}>
-          <span className="text-[12px] font-bold" style={{ color: PELE_CONTAS.ink2 }}>saiu de qual conta?</span>
-          {p.contas.map((c) => <button key={c.id} type="button" disabled={salvando} onClick={() => void declarar(c.id)} className="rounded-full px-[13px] py-[7px] text-[12.5px] font-bold" style={{ background: PELE_CONTAS.ambbg, color: PELE_CONTAS.amb }} data-opcao-conta={c.id}>{c.name}</button>)}
+        <div className="det d2" onClick={(e) => e.stopPropagation()} data-menu-declarar={r.id}>
+          <div className="dz" style={{ gridColumn: '1/-1' }}>
+            <span className="kl">SAIU DE QUAL CONTA</span>
+            <div className="ld">{p.contas.map((c) => <button key={c.id} type="button" className="sel inl" disabled={salvando} onClick={() => void declarar(c.id)} data-opcao-conta={c.id}>{c.name}</button>)}</div>
+          </div>
         </div>
       )}
 
-      {/* ⭐ R66/R94 — o acordeão: detalhe + histórico, na própria linha */}
-      {aberta && <Acordeao empresaId={p.empresaId} row={r} l={l} />}
+      {/* ⭐ R199 — a conta aberta: NOTA · RASTRO e os gestos por extenso, no mesmo anel (nada de modal) */}
+      {aberta && <ContaAberta empresaId={p.empresaId} row={r} l={l} nf={o.nf} resto={o.resto} paga={paga} escreve={escreve} p={p} />}
     </div>
   )
 }
 
-function Acordeao({ empresaId, row, l }: { empresaId: string; row: PayableRow; l: Linha }) {
+/** R204 ② — os 8 gestos da aberta, na ordem de hoje; na paga, "marcar como não paga" no lugar de pagar/efetivar */
+function MenuDaConta({ r, paga, aberta, escreve, p, fechar }: { r: PayableRow; paga: boolean; aberta: boolean; escreve: boolean; p: ListaDaLeiProps; fechar: () => void }) {
+  const f = (g: () => void) => () => { fechar(); g() }
+  return (
+    <>
+      {escreve && <button type="button" role="menuitem" className="mi" onClick={f(() => p.onEdit(r))} data-testid="row-action-edit" data-inv="M-editar"><IcEditar />editar</button>}
+      {escreve && !paga && <button type="button" role="menuitem" className="mi" onClick={f(() => p.onMarkPaid(r))} data-testid="row-action-mark-paid" data-inv="M-paga"><IcCheck s={14} />marcar como paga</button>}
+      {escreve && paga && <button type="button" role="menuitem" className="mi" onClick={f(() => p.onMarkUnpaid(r))} data-testid="row-action-mark-unpaid" data-inv="M-nao-paga"><IcDesmarcar />marcar como não paga</button>}
+      <a role="menuitem" className="mi" href={`/conciliacao?conta=${r.id}`} data-testid="row-action-procurar-extrato" data-inv="M-extrato"><IcBusca />procurar no extrato</a>
+      {escreve && !paga && <button type="button" role="menuitem" className="mi" onClick={f(() => p.onEfetivar(r))} data-testid="row-action-efetivar" data-inv="M-efetivar"><IcBanco />efetivar com banco</button>}
+      <button type="button" role="menuitem" className="mi" onClick={f(() => p.onAbrirLinha(aberta ? null : r.id))} data-testid="row-action-historico" data-inv="M-historico"><IcHistorico />histórico da conta</button>
+      {escreve && !r.recurringScheduleId && <button type="button" role="menuitem" className="mi" onClick={f(() => p.onAgendarRepeticao(r))} data-testid="row-action-agendar" data-inv="M-agendar"><IcRepetir />agendar repetição</button>}
+      {escreve && <button type="button" role="menuitem" className="mi" onClick={f(() => p.onDuplicate(r))} data-testid="row-action-duplicate" data-inv="M-duplicar"><IcDuplicar />duplicar</button>}
+      {escreve && <><hr /><button type="button" role="menuitem" className="mi dng" onClick={f(() => p.onDelete(r))} data-testid="row-action-delete" data-inv="M-excluir"><IcExcluir />excluir</button></>}
+    </>
+  )
+}
+
+function ContaAberta({ empresaId, row, l, nf, resto, paga, escreve, p }: { empresaId: string; row: PayableRow; l: Linha; nf: string | null; resto: string | null; paga: boolean; escreve: boolean; p: ListaDaLeiProps }) {
   const [atos, setAtos] = useState<AtoDaHistoria[] | null>(null)
   const [erro, setErro] = useState(false)
   useEffect(() => {
@@ -432,27 +422,34 @@ function Acordeao({ empresaId, row, l }: { empresaId: string; row: PayableRow; l
     void fetchComTimeout<{ atos: AtoDaHistoria[] }>(`/api/empresas/${empresaId}/contas-pagar/${row.id}/historia`).then((r) => { if (vivo) { if (r.ok && r.data) setAtos(r.data.atos); else setErro(true) } })
     return () => { vivo = false }
   }, [empresaId, row.id])
+  const linkDaNota = row.notaAnexo?.href ?? row.notaOrigem?.href ?? null
+  const quando = (iso: string | null) => (iso ? new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '')
   return (
-    <div className="mx-1 mb-2 mt-[2px] rounded-[14px] px-4 py-[13px]" style={{ background: LINHA.acordeao }} data-acordeao={row.id}>
-      <div className="mb-2 text-[12px]" style={{ color: PELE_CONTAS.ink2 }}>
-        <b style={{ color: PELE_CONTAS.ink }}>{row.description}</b>
-        {row.notes ? <> · {row.notes}</> : null}
-        {' · '}valor <b className="tabular-nums" style={{ color: PELE_CONTAS.ink }}>{brl(l.valorNum)}</b>
-        {row.numeroNota ? <> · nº <b className="tabular-nums" style={{ color: PELE_CONTAS.ink }}>{row.numeroNota}</b></> : null}
-        {/* ⭐ R161 ⑪ — a nota mora na conta: abre do histórico */}
-        {row.notaAnexo ? <> · <a href={row.notaAnexo.href} target="_blank" rel="noopener" className="font-extrabold underline" style={{ color: PELE_CONTAS.ind }} data-abrir-nota={row.id}>📎 abrir a nota</a></> : null}
+    <div className="det d2" onClick={(e) => e.stopPropagation()} data-acordeao={row.id} data-inv="D-acordeao">
+      <div className="dz">
+        <span className="kl">NOTA</span>
+        <div className="dn num">{nf ? <><span className="nf">{nf}</span>{resto ? ` · ${resto}` : ''}</> : (resto ?? '—')}</div>
+        {l.descricao && <div className="dm" data-descricao>{l.descricao}</div>}
+        {row.notes && <div className="dm" data-notas>{row.notes}</div>}
+        {linkDaNota && <div className="dm"><a className="lk" href={linkDaNota} target="_blank" rel="noopener" data-abrir-nota={row.id} data-inv="D-nota">abrir a nota<IcSeta s={12} /></a></div>}
       </div>
-      <div className="text-[12px] leading-[1.8]" style={{ color: PELE_CONTAS.ink2 }} data-historia>
-        {erro && <span style={{ color: PELE_CONTAS.ros }}>não consegui ler o rastro</span>}
-        {!atos && !erro && <span style={{ color: PELE_CONTAS.ink3 }}>lendo o rastro…</span>}
-        {atos?.map((a, i) => (
-          <div key={i} className="flex items-baseline gap-2">
-            <span className="inline-block h-[7px] w-[7px] flex-none rounded-full" style={{ background: i === 0 ? PELE_CONTAS.ver : PECAS.hdot }} />
-            <span className="flex-1">{a.ato}</span>
-            <span className="text-[11px] tabular-nums" style={{ color: PELE_CONTAS.ink3 }}>{a.quando ? new Date(a.quando).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''}{a.quem ? ` · ${a.quem}` : ''}</span>
-          </div>
-        ))}
+      <div className="dz" data-historia data-inv="D-historico">
+        <span className="kl">RASTRO</span>
+        {erro && <div className="rt w-ros">não consegui ler o rastro</div>}
+        {!atos && !erro && <div className="rt muted">lendo o rastro</div>}
+        {atos?.map((a, i) => <div key={i} className="rt num"><i className={i === 0 ? '' : 'n'} />{a.ato}{a.quando || a.quem ? <span className="muted"> · {quando(a.quando)}{a.quem ? ` · ${a.quem}` : ''}</span> : null}</div>)}
       </div>
+      {escreve && (
+        <div className="dacts">
+          <button type="button" className="tb2" onClick={() => p.onEdit(row)} data-inv="D-editar" data-gesto="editar"><IcEditar />editar</button>
+          {!paga && <button type="button" className="tb2" onClick={() => p.onEfetivar(row)} data-inv="D-efetivar" data-gesto="efetivar"><IcBanco />efetivar com banco</button>}
+          {paga && <button type="button" className="tb2" onClick={() => p.onMarkUnpaid(row)} data-gesto="nao-paga"><IcDesmarcar />marcar como não paga</button>}
+          {!row.recurringScheduleId && <button type="button" className="tb2" onClick={() => p.onAgendarRepeticao(row)} data-inv="D-agendar" data-gesto="agendar"><IcRepetir />agendar repetição</button>}
+          <button type="button" className="tb2" onClick={() => p.onDuplicate(row)} data-inv="D-duplicar" data-gesto="duplicar"><IcDuplicar />duplicar</button>
+          <span className="sp" />
+          <button type="button" className="tb2 dng" onClick={() => p.onDelete(row)} data-inv="D-excluir" data-gesto="excluir"><IcExcluir />excluir</button>
+        </div>
+      )}
     </div>
   )
 }

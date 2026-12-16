@@ -13,9 +13,7 @@
  * ⛔ Cor só por token `--pm-*`/`--cap-*`; zero prosa (rótulo · número · porta).
  */
 import type { ReactNode } from 'react'
-import { Info } from '@/components/emprestimos/visual'
-import { MEIOS, ROTULO_DO_MEIO, TOM_DO_MEIO, ehMeio, type Meio, type ComoVamosPagar, type FiltroDeMeio } from '@/lib/contas-pagar/meio'
-import { Conta, fmt } from './MesaViva'
+import { MEIOS, ROTULO_DO_MEIO, TOM_DO_MEIO, ehMeio, type Meio } from '@/lib/contas-pagar/meio'
 
 const COR: Record<string, { bg: string; ink: string }> = {
   bol: { bg: 'var(--pm-bol-bg)', ink: 'var(--pm-bol)' },
@@ -26,8 +24,6 @@ const COR: Record<string, { bg: string; ink: string }> = {
 }
 const pm = 'whitespace-nowrap rounded-full px-[9px] py-[3px] text-[9.5px] font-extrabold'
 const corDo = (m: Meio | null) => COR[TOM_DO_MEIO[m ?? 'sem']]
-const contas = (n: number) => `${n} ${n === 1 ? 'conta' : 'contas'}`
-const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 
 export function ChipDoMeio({ meio, fato, children }: { meio: Meio | null; fato?: boolean; children?: ReactNode }) {
   const c = corDo(meio)
@@ -86,51 +82,4 @@ export function EscolhaDoMeio({ valor, onEscolher, sugestao, regra, testid = 'es
     </div>
   )
 }
-
-/** ⭐ R159③ — a faixa COMO VAMOS PAGAR · AS N ABERTAS (logo depois do QUANDO VENCE) */
-export function FaixaComoVamosPagar({ dados, ativo, onDefinir, onMeio }: {
-  dados: ComoVamosPagar
-  ativo: FiltroDeMeio | null
-  /** "definir →" — abre o VARRER nas sem meio */
-  onDefinir: () => void
-  /** clique numa caixa = filtro da mesa por meio */
-  onMeio: (m: FiltroDeMeio) => void
-}) {
-  const sem = dados.caixas.find((c) => c.id === 'sem')!
-  const mes = MES[Number(dados.pagasNoCaixa.mes.slice(5, 7)) - 1] ?? ''
-  return (
-    <section className="cap-vivo rounded-[18px] px-[18px] py-4" style={{ background: 'var(--cap-card)', boxShadow: 'var(--cap-sh)' }} id="como-vamos-pagar" data-como-vamos-pagar>
-      <div className="flex flex-wrap items-center gap-[10px]">
-        <span className="text-[10px] font-extrabold tracking-[.08em]" style={{ color: 'var(--cap-ink3)' }}>COMO VAMOS PAGAR · AS {dados.total.n} ABERTAS</span>
-        <Info titulo="Como vamos pagar"><p>O meio de cada conta em aberto: boleto, pix, dinheiro ou cartão. Clique numa caixa para filtrar a mesa.</p><p>Conta paga no caixa é dinheiro: isso vem do pagamento, não precisa definir.</p></Info>
-        <span className="flex-1" />
-        <span className="inline-flex items-center gap-[5px] rounded-full px-[10px] py-[3px] text-[10.5px] font-extrabold tabular-nums" style={{ background: 'var(--pm-fato-bg)', color: 'var(--pm-fato)' }} data-pagas-no-caixa>
-          <i className="inline-block h-2 w-2 rounded-[2px]" style={{ background: 'var(--pm-fato-ponto)' }} />
-          pagas no caixa {mes} = dinheiro ✓ · {dados.pagasNoCaixa.n} · <Conta v={dados.pagasNoCaixa.v} como="fmt" i={6} />
-        </span>
-      </div>
-      <div className="mt-[11px] grid grid-cols-2 gap-[10px] md:grid-cols-[1.5fr_1fr_1fr_1fr_1fr]">
-        <button type="button" onClick={onDefinir} className="cap-vivo col-span-2 rounded-[13px] px-[13px] py-[10px] text-left md:col-span-1"
-          style={{ background: sem.n ? 'var(--pm-sem-box)' : 'var(--cap-card)', border: `1px solid ${sem.n ? 'var(--pm-sem-box-borda)' : 'var(--pm-box-borda)'}`, outline: ativo === 'sem' ? '2px solid var(--cap-ind)' : undefined }}
-          data-caixa-do-meio="sem" data-testid="meio-definir">
-          <ChipDoMeio meio={null}>{sem.n ? 'sem meio ⚠' : 'sem meio ✓'}</ChipDoMeio>
-          <div className="mt-[2px] text-[17px] font-extrabold tabular-nums" style={{ color: sem.n ? 'var(--pm-sem)' : 'var(--cap-ink)' }}>{sem.n ? <Conta v={sem.v} como="fmt" i={7} /> : 'R$ 0,00'}</div>
-          <div className="text-[10.5px] font-bold" style={{ color: 'var(--cap-ink3)' }}>{contas(sem.n)}{sem.n ? <> · <span className="font-extrabold">definir →</span></> : null}</div>
-        </button>
-        {dados.caixas.filter((c) => c.id !== 'sem').map((c, i) => (
-          <button key={c.id} type="button" onClick={() => onMeio(c.id)} className="cap-vivo rounded-[13px] px-[13px] py-[10px] text-left"
-            style={{ background: 'var(--cap-card)', border: '1px solid var(--pm-box-borda)', outline: ativo === c.id ? '2px solid var(--cap-ind)' : undefined }}
-            data-caixa-do-meio={c.id} aria-pressed={ativo === c.id}>
-            <ChipDoMeio meio={c.id as Meio}>{ROTULO_DO_MEIO[c.id as Meio]}</ChipDoMeio>
-            <div className="mt-[2px] text-[17px] font-extrabold tabular-nums" style={{ color: 'var(--cap-ink)' }}><Conta v={c.v} i={8 + i} /></div>
-            <div className="text-[10.5px] font-bold" style={{ color: 'var(--cap-ink3)' }}>{contas(c.n)}</div>
-          </button>
-        ))}
-      </div>
-      {/* a Σ fecha por construção (montarComoVamosPagar); a trava fala só se não fechar */}
-      {Math.abs(dados.caixas.reduce((s, c) => s + c.v, 0) - dados.total.v) >= 0.02 && (
-        <div className="mt-2 text-[10.5px] font-semibold" style={{ color: 'var(--cap-ros)' }} data-meio-nao-fecha>⛔ a Σ dos meios não fecha com {fmt(dados.total.v)} — me avise</div>
-      )}
-    </section>
-  )
-}
+// ⭐ (16/12, v2) a faixa COMO VAMOS PAGAR mudou de casa: é a zona 3 do painel (`components/contas-pagar/v2/Painel.tsx`).

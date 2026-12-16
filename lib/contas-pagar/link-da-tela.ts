@@ -19,3 +19,23 @@ export function linkDasContasAPagar(empresaId: string, escopo?: EscopoDoLink): s
   if (escopo) q.set('escopo', escopo)
   return `/contas-a-pagar?${q.toString()}`
 }
+
+/**
+ * ⭐ R203 ② (16/12) — a URL GRAVA aba, meio e mês (F5 não perde nada) e LÊ pelas MESMAS listas fechadas.
+ * O recorte das pagas (conciliadas · no caixa · aguardando) grava como a aba PAGA (o recorte é do controle).
+ */
+const MEIOS_DO_LINK = ['boleto', 'pix', 'dinheiro', 'cartao', 'sem'] as const
+export type MeioDoLink = (typeof MEIOS_DO_LINK)[number]
+export function meioDaUrl(v: string | null | undefined): MeioDoLink | undefined {
+  return (MEIOS_DO_LINK as readonly string[]).includes(v ?? '') ? (v as MeioDoLink) : undefined
+}
+/** "AAAA-MM" de verdade (mês 01–12), senão nada */
+export function mesDaUrl(v: string | null | undefined): string | undefined {
+  return v && /^\d{4}-(0[1-9]|1[0-2])$/.test(v) ? v : undefined
+}
+/** o escopo que vai pra URL: a aba (lista fechada); recorte das pagas vira PAGA */
+export function escopoParaUrl(escopo: string | undefined): EscopoDoLink | undefined {
+  if (!escopo) return undefined
+  if (escopo.startsWith('PAGA')) return 'PAGA'
+  return escopoDaUrl(escopo)
+}

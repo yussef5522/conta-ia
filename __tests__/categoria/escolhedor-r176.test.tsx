@@ -130,7 +130,7 @@ const FLUXOS = [
   'components/conciliacao/mesa/pilula-da-categoria.tsx',      // PEDE_CATEGORIA (a rede do legado)
   'components/conciliacao/mesa/mesa-de-dois-livros.tsx',      // edição de regra
   'components/conciliacao/mesa/vista-das-conciliadas.tsx',    // trocar a categoria da conciliada
-  'components/contas-pagar/lei/MesaViva.tsx',                 // VARRER
+  'components/contas-pagar/v2/Varrer.tsx' /* v2: o varrer mudou de casa */,                 // VARRER
   'components/contas-pagar/lei/ListaDaLei.tsx',               // "dar nome" na lista (o legado)
   'components/contas-pagar/lei/PecasDaLei.tsx',               // folha em lote (cria conta)
   'app/(dashboard)/contas-a-pagar/page.tsx',                  // categoria em lote

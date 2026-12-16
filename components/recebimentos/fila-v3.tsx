@@ -4,7 +4,8 @@
 // As abas ARQUIVADAS e RECEBIDAS usam a MESMA lista (Parte 7.1). Zero texto-de-lei no desenho.
 // ⭐ v3.1 (R190–R194): 1 selo por linha (`selosDaLinha`, lista FECHADA); a linha abre com clique ou ↵ (todas);
 // "não é par" e "arquivar" moram no ⋯; cabeçalho diz o que a coluna mostra em cada aba.
-import { forwardRef, useEffect, useRef, useState, type ReactNode } from 'react'
+import { MenuDaFamilia } from '@/components/familia/menu-da-familia'
+import { forwardRef, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import {
   ArrowRight, ArrowUpDown, CalendarClock, CheckCircle2, Clock3, Link2, MoreHorizontal, Search, X,
@@ -68,17 +69,11 @@ export interface GestosDaLinha {
 
 const MenuDaLinha = forwardRef<HTMLDivElement, { n: NotaDaFila; g: GestosDaLinha; onFechar: () => void }>(
   function MenuDaLinha({ n, g, onFechar }, ref) {
-    useEffect(() => {
-      const fora = (e: MouseEvent) => { if (ref && 'current' in ref && ref.current && !ref.current.contains(e.target as Node)) onFechar() }
-      const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onFechar() }
-      document.addEventListener('mousedown', fora); document.addEventListener('keydown', esc)
-      return () => { document.removeEventListener('mousedown', fora); document.removeEventListener('keydown', esc) }
-    }, [onFechar, ref])
     const fecha = (f: () => void) => () => { onFechar(); f() }
     const par = n.natureza.par
     const naoEPar = par && n.natureza.gesto === 'ARQUIVAR_PAR'
     return (
-      <div className="menu" role="menu" ref={ref}>
+      <MenuDaFamilia ref={ref} onFechar={onFechar}>
         <button type="button" role="menuitem" className="mi hot" onClick={fecha(g.onAjustar)}><SlidersHorizontal size={14} />ajustar parcelas</button>
         <button type="button" role="menuitem" className="mi" onClick={fecha(() => g.onAdiar(!n.adiada))}><Clock3 size={14} />{n.adiada ? 'voltar pra fila' : 'pra depois'}</button>
         {naoEPar && <button type="button" role="menuitem" className="mi" data-nao-e-par={n.id} onClick={fecha(() => g.onNaoEPar(n, par!.outraId, true))}><Unlink size={14} />não é par</button>}
@@ -86,7 +81,7 @@ const MenuDaLinha = forwardRef<HTMLDivElement, { n: NotaDaFila; g: GestosDaLinha
         {n.natureza.gesto === 'PROPOR_ESTORNO' && <button type="button" role="menuitem" className="mi" data-arquivar-devolucao={n.id} onClick={fecha(() => g.onArquivarDevolucao(n))}><Archive size={14} />arquivar</button>}
         <hr />
         <button type="button" role="menuitem" className="mi dng" onClick={fecha(g.onRecusar)}><Ban size={14} />recusar nota<small>some da fila · SEFAZ avisada</small></button>
-      </div>
+      </MenuDaFamilia>
     )
   },
 )

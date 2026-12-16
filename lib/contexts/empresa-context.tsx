@@ -207,5 +207,13 @@ export function useEmpresa(): EmpresaContextValue {
   return ctx
 }
 
+/**
+ * ⭐ (16/12, R203 ⑥) — a leitura que NÃO explode fora do provider: a tela que segue o seletor global quando
+ * existe (o layout dá o provider) e segue a própria URL quando não (página montada sozinha).
+ */
+export function useEmpresaOpcional(): EmpresaContextValue | null {
+  return useContext(Ctx)
+}
+
 // Pra testes: extração da regex de path
 export const __test = { PATH_EMPRESA_RE }

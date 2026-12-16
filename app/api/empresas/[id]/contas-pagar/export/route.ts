@@ -7,6 +7,7 @@
 // Filename: contas-pagar-{empresaSlug}-{YYYY-MM-DD}.csv
 
 import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
 import { prisma } from '@/lib/db'
 import { getAuthContext } from '@/lib/auth/rbac'
 import { handleApiError } from '@/lib/api/handle-error'
@@ -33,9 +34,27 @@ export const maxDuration = 60
 const EXPORT_MAX_ROWS = 10_000
 
 export async function GET(request: NextRequest, { params }: Params) {
+  const { id: empresaId } = await params
+  const sp = request.nextUrl.searchParams
+  return exportar(request, empresaId, sp, sp.get('transactionIds')?.split(',').filter(Boolean) ?? [])
+}
+
+/**
+ * ⭐ R203 ⑧ (16/12) — o CSV da SELEÇÃO leva TODAS as marcadas, inclusive as que nunca foram desenhadas na tela.
+ * Os ids vão no CORPO (uma seleção de centenas de ids estoura o limite de URL do GET) e o recorte é só a posse +
+ * o escopo de contas a pagar (`status=TODOS`): a seleção pode cruzar grupos (vencidas + pagas), e o filtro da
+ * página não pode podar o que o dono marcou. Mesmo miolo do GET — uma régua só pro CSV.
+ */
+const corpoDoExport = z.object({ transactionIds: z.array(z.string().min(1)).min(1).max(EXPORT_MAX_ROWS) })
+export async function POST(request: NextRequest, { params }: Params) {
+  const { id: empresaId } = await params
+  const p = corpoDoExport.safeParse(await request.json().catch(() => null))
+  if (!p.success) return NextResponse.json({ erro: 'Dados inválidos.' }, { status: 400 })
+  return exportar(request, empresaId, new URLSearchParams({ status: 'TODOS' }), p.data.transactionIds)
+}
+
+async function exportar(request: NextRequest, empresaId: string, sp: URLSearchParams, explicitIds: string[]) {
   try {
-    const { id: empresaId } = await params
-    const sp = request.nextUrl.searchParams
 
     const ctx = await getAuthContext(request, empresaId)
     ctx.requirePermission('transaction.view')
@@ -67,8 +86,7 @@ export async function GET(request: NextRequest, { params }: Params) {
     const where = buildPayableListWhere(input, new Date())
     const orderBy = buildPayableOrderBy(input)
 
-    // transactionIds parameter: bulk export
-    const explicitIds = sp.get('transactionIds')?.split(',').filter(Boolean) ?? []
+    // transactionIds: bulk export (GET na query · POST no corpo)
     if (explicitIds.length > 0) {
       // Sobrescreve filtros — pega só estas IDs (mas mantém multi-tenant via where.OR)
       ;(where as Record<string, unknown>).id = { in: explicitIds }

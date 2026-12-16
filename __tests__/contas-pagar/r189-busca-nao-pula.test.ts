@@ -101,7 +101,10 @@ const navegacoes = (p: Page) => p.evaluate(() => (window as unknown as { __nav: 
 
 /** desce a página até a busca ficar no meio da tela (rolagem > 0 — senão "não rolou" não prova nada) */
 async function descerAteABusca(p: Page) {
-  await p.evaluate(() => document.querySelector<HTMLElement>('[data-testid="filter-q"]')!.scrollIntoView({ block: 'start' }))
+  // ⚠️ (16/12, v2) a tipografia da lei (13 px × 1,35) dá alturas fracionárias: 'start' deixava a busca 0,36 px FORA da
+  //   tela, e o `page.click` do Playwright rolava 1 px pra vê-la inteira ANTES de digitar. Recuar 8 px deixa a busca
+  //   inteira à vista. Medido: digitar não mexe nada. A regra (R189: digitar não pula) é a mesma; só a sonda parou de se enganar.
+  await p.evaluate(() => { document.querySelector<HTMLElement>('[data-testid="filter-q"]')!.scrollIntoView({ block: 'start' }); window.scrollBy(0, -8) })
   await p.waitForTimeout(100)
   expect(await scrollY(p)).toBeGreaterThan(50)
 }
@@ -151,7 +154,7 @@ describe('⭐ R189 ①②③ — digitar 5 letras NÃO pula (a página real num 
     // a URL guarda a busca (link/voltar), sem navegação
     expect(new URL(page.url()).searchParams.get('q')).toBe('pizza')
     // a lista filtrou NO LUGAR
-    await expect.poll(() => page.locator('[data-grupo="A_PAGAR"] [data-contagem-do-grupo]').innerText()).toContain('· 11 ·')
+    await expect.poll(() => page.locator('[data-grupo="A_PAGAR"] [data-contagem-do-grupo]').innerText()).toMatch(/^11 · R\$ /) // v2: o `.gm` começa no número (o nome é o `.gl`)
     expect(erros).toEqual([])
     await page.close()
   }, 60_000)
@@ -199,7 +202,7 @@ describe('⭐ R189 ③ — a SELEÇÃO não se esconde (o caso do print: 144 mar
     await page.click('[data-grupo="A_PAGAR"] [data-marcar-grupo]')
     await expect.poll(() => page.locator('[data-testid="bulk-actions-bar"]').innerText()).toMatch(/\b144\b/)
     await page.fill('[data-testid="filter-q"]', 'pizza')
-    await expect.poll(() => page.locator('[data-grupo="A_PAGAR"] [data-contagem-do-grupo]').innerText()).toContain('· 11 ·')
+    await expect.poll(() => page.locator('[data-grupo="A_PAGAR"] [data-contagem-do-grupo]').innerText()).toMatch(/^11 · R\$ /) // v2: o `.gm` começa no número (o nome é o `.gl`)
     await expect.poll(() => page.locator('[data-testid="bulk-actions-bar"]').innerText(), { timeout: 5000 }).toMatch(/\b11\b/)
     expect(await page.locator('[data-testid="bulk-actions-bar"]').innerText()).not.toMatch(/\b144\b/)
 

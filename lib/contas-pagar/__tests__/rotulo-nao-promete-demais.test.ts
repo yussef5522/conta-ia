@@ -69,7 +69,8 @@ describe('⛔ o filtro esconde as conciliadas — então o rótulo TEM que dizer
     // o que morde: alguém "melhorar" o texto num lugar e a tela passar a dizer duas coisas
     expect(ler(PAGINA)).not.toMatch(/label="Pagas"/)
     // ⭐ o cartão das pagas diz o RECORTE (o mês), que é o que ele de fato entrega
-    expect(ler(PAGINA), 'o cartão das pagas perdeu o recorte do mês').toContain('Pagas · ')
+    // v2 (16/12): a lei escreve "PAGAS · DEZ" — o cartão segue dizendo o RECORTE (o mês do topo)
+    expect(ler(PAGINA), 'o cartão das pagas perdeu o recorte do mês').toMatch(/rotulo: `PAGAS · \$\{mesCurto\.toUpperCase\(\)\}`/)
   })
 
   it('⭐⭐ a RESSALVA continua dita — é ela que segura a promessa', () => {

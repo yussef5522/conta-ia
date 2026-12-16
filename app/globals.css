@@ -2698,3 +2698,18 @@ background:linear-gradient(105deg,#141A3E,#10425C 42%,#0E5D4A 78%,#12735A);backg
 [data-tela="contas-a-pagar"] .tr[data-on]{background:var(--rcb-indbg)}
 [data-tela="contas-a-pagar"] .dia[data-on] .b{box-shadow:0 0 0 2px var(--rcb-indfill)}
 [data-tela="contas-a-pagar"] .kpi[data-on],[data-tela="contas-a-pagar"] .hero[data-on]{box-shadow:0 0 0 2px var(--rcb-indfill),var(--rcb-sh2)}
+
+/* o que o CORPO da lei pinta inline no herói, como classe (cor fora do TS — R196 ①; o guard confere com o corpo da lei) */
+[data-tela="contas-a-pagar"] .hero .veil.v1{width:300px;height:300px;right:-60px;top:-115px;background:radial-gradient(circle,rgba(45,212,191,.6),transparent 62%);filter:blur(26px);animation:cap2-ntFloatA 12s ease-in-out infinite;animation-delay:-3s}
+[data-tela="contas-a-pagar"] .hero .veil.v2{width:240px;height:240px;left:30%;bottom:-140px;background:radial-gradient(circle,rgba(96,165,250,.3),transparent 62%);filter:blur(30px);animation:cap2-ntFloatB 15s ease-in-out infinite reverse}
+[data-tela="contas-a-pagar"] .hero .seg i.s-venc{background:#FF8FA0}
+[data-tela="contas-a-pagar"] .hero .seg i.s-hoje{background:#F9C36B}
+[data-tela="contas-a-pagar"] .hero .seg i.s-av{background:rgba(255,255,255,.85)}
+/* REGRA 12 — no celular semanas e meios nascem recolhidos com o número-chave no título; o título abre a zona */
+@media (max-width:1023px){
+[data-tela="contas-a-pagar"] .zona.abre[data-zona=semana] .tb,[data-tela="contas-a-pagar"] .zona.abre[data-zona=meio] .tb{display:block}
+[data-tela="contas-a-pagar"] .zona.abre[data-zona=meio] .zf{display:flex}
+}
+@media (max-width:1023px){
+[data-tela="contas-a-pagar"] .tools2.abre .ctl{display:inline-flex}
+}

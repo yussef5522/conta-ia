@@ -70,11 +70,11 @@ export function FolhaEmLote({ empresaId, categorias, aberta, onAberta, onLancou 
   }
 
   return (
-    <div className="mt-[14px] rounded-[16px] px-[15px] py-[13px]" style={{ background: PECAS.folhaFundo }} data-folha-em-lote id="folha-em-lote">
+    <div className="mt-[14px] rounded-[16px] px-[15px] py-[13px]" style={{ background: 'var(--rcb-sf2)', border: '1px solid var(--rcb-line)' }} data-folha-em-lote id="folha-em-lote">
       <div className="flex flex-wrap items-center gap-2">
         <b className="text-[13.5px]">FOLHA EM LOTE</b>
         <span title="repete a folha do mês passado ou cola a lista (nome; valor) — cada conta nasce ligada ao funcionário" className="cursor-help">ⓘ</span>
-        {!aberta && <button type="button" onClick={() => onAberta(true)} className="ml-auto rounded-full bg-white px-[13px] py-[7px] text-[12px] font-extrabold" style={{ color: PECAS.indTinta, boxShadow: PELE_CONTAS.sh }} data-abrir-folha>lançar folha →</button>}
+        {!aberta && <button type="button" onClick={() => onAberta(true)} className="btn ghost sm ml-auto" data-abrir-folha>lançar folha →</button>}
       </div>
       {aberta && (
         <div className="mt-2 flex flex-col gap-2 text-[12.5px]">
@@ -82,22 +82,22 @@ export function FolhaEmLote({ empresaId, categorias, aberta, onAberta, onLancou 
             {/* ⭐ R176 ① / R177 — a folha (lote que CRIA conta) escolhe a categoria no ESCOLHEDOR; ⛔ <select> nativo */}
             <div className="min-w-[220px]"><CategoryCombobox value={categoryId || null} categorias={categorias.filter((c) => !c.type || c.type === 'EXPENSE')} allowClear={false}
               gatilho="busca" placeholder="categoria…" ariaLabel="categoria da folha" dataTestId="folha-categoria" onChange={(id) => setCategoryId(id ?? '')} /></div>
-            <input type="date" value={venc} onChange={(e) => setVenc(e.target.value)} className="h-8 rounded-[10px] border bg-white px-2" aria-label="vencimento" />
-            <button type="button" disabled={!categoryId || ocupado} onClick={() => void verPrevia('mes-anterior')} className="rounded-full bg-white px-[13px] py-[7px] font-extrabold disabled:opacity-50" style={{ color: PECAS.indTinta, boxShadow: PELE_CONTAS.sh }} data-repetir-folha>repetir folha de {mesAnteriorDe(venc).slice(5, 7)}/{mesAnteriorDe(venc).slice(0, 4)} →</button>
-            <button type="button" onClick={() => setFonte('lista')} className="rounded-full bg-white px-[13px] py-[7px] font-extrabold" style={{ color: PECAS.indTinta, boxShadow: PELE_CONTAS.sh }} data-colar-lista>colar lista</button>
-            <button type="button" onClick={() => { onAberta(false); setPrevia(null) }} className="ml-auto text-[12px]" style={{ color: PELE_CONTAS.ink3 }}>× fechar</button>
+            <input type="date" value={venc} onChange={(e) => setVenc(e.target.value)} className="inp" aria-label="vencimento" />
+            <button type="button" disabled={!categoryId || ocupado} onClick={() => void verPrevia('mes-anterior')} className="btn ghost sm disabled:opacity-50" data-repetir-folha>repetir folha de {mesAnteriorDe(venc).slice(5, 7)}/{mesAnteriorDe(venc).slice(0, 4)} →</button>
+            <button type="button" onClick={() => setFonte('lista')} className="btn ghost sm" data-colar-lista>colar lista</button>
+            <button type="button" onClick={() => { onAberta(false); setPrevia(null) }} className="lk ml-auto">× fechar</button>
           </div>
           {fonte === 'lista' && (
             <div className="flex flex-col gap-2">
-              <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={5} placeholder={'nome; valor\nnome; valor'} className="w-full rounded-[10px] border bg-white p-2 font-mono text-[12px]" aria-label="lista da folha" />
-              <button type="button" disabled={!categoryId || !texto.trim() || ocupado} onClick={() => void verPrevia('lista')} className="self-start rounded-full bg-white px-[13px] py-[7px] font-extrabold disabled:opacity-50" style={{ color: PECAS.indTinta, boxShadow: PELE_CONTAS.sh }}>ler a lista →</button>
+              <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={5} placeholder={'nome; valor\nnome; valor'} className="inp w-full font-mono" aria-label="lista da folha" />
+              <button type="button" disabled={!categoryId || !texto.trim() || ocupado} onClick={() => void verPrevia('lista')} className="btn ghost sm self-start disabled:opacity-50">ler a lista →</button>
             </div>
           )}
           {previa && (
-            <div className="rounded-[12px] bg-white p-2" data-previa-folha>
+            <div className="rounded-[12px] p-2" style={{ background: 'var(--rcb-sf)' }} data-previa-folha>
               <div className="max-h-[220px] overflow-y-auto">
                 {previa.itens.map((i) => (
-                  <div key={i.nome} className="flex items-center gap-2 border-b py-1 tabular-nums" style={{ borderColor: PELE_CONTAS.line, opacity: i.jaLancada ? 0.5 : 1 }}>
+                  <div key={i.nome} className="flex items-center gap-2 border-b py-1 tabular-nums" style={{ borderColor: 'var(--rcb-line)', opacity: i.jaLancada ? 0.5 : 1 }}>
                     <span className="min-w-0 flex-1 truncate">{i.nome}</span>
                     {i.novo && <Chip tipo="FOLHA">novo funcionário</Chip>}
                     {i.jaLancada && <Chip tipo="AVISO">já lançada</Chip>}
@@ -106,16 +106,16 @@ export function FolhaEmLote({ empresaId, categorias, aberta, onAberta, onLancou 
                 ))}
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2" data-meio-da-folha>
-                <span className="text-[10px] font-extrabold tracking-[.06em]" style={{ color: PELE_CONTAS.ink3 }}>COMO VAMOS PAGAR O LOTE</span>
+                <span className="kl muted">COMO VAMOS PAGAR O LOTE</span>
                 <EscolhaDoMeio valor={meio} onEscolher={setMeio} testid="meio-da-folha" />
               </div>
               <div className="mt-2 flex items-center gap-2">
                 <b className="tabular-nums">{previa.itens.length - previa.repetidas} contas · R$ {fmt(previa.total)}</b>
-                <button type="button" disabled={ocupado || previa.itens.length === previa.repetidas} onClick={() => void lancar()} className="ml-auto rounded-full px-[15px] py-[8px] text-[12.5px] font-extrabold disabled:opacity-50" style={{ background: BARRA_DA_SELECAO.go, color: BARRA_DA_SELECAO.goTinta }} data-lancar-folha>✓ lançar de uma vez</button>
+                <button type="button" disabled={ocupado || previa.itens.length === previa.repetidas} onClick={() => void lancar()} className="btn go sm ml-auto disabled:opacity-50" data-lancar-folha>✓ lançar de uma vez</button>
               </div>
             </div>
           )}
-          {msg && <div className="text-[12px] font-bold" style={{ color: msg.startsWith('✓') ? PELE_CONTAS.ver : PELE_CONTAS.ros }} data-folha-msg>{msg}</div>}
+          {msg && <div className="text-[12px] font-bold" style={{ color: msg.startsWith('✓') ? 'var(--rcb-ver)' : 'var(--rcb-ros)' }} data-folha-msg>{msg}</div>}
         </div>
       )}
     </div>

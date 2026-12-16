@@ -155,7 +155,8 @@ describe('P1 · A BARRA — contagem, TOTAL gigante, régua do caixa e limpar', 
 
   it('a barra desenha as 4 peças da fatia 1', () => {
     const limpo = semComentarios(BARRA)
-    expect(limpo).toContain('selecionada')
+    // v2 (16/12, R204 ①): a barra diz "N contas · R$ …" (era "N selecionada")
+    expect(limpo).toMatch(/\{selectedCount\} \{selectedCount === 1 \? 'conta' : 'contas'\}/)
     expect(limpo, 'o TOTAL gigante sumiu').toContain('data-testid="bulk-total"')
     expect(limpo, 'a régua do caixa sumiu da barra').toContain('data-testid="regua-do-caixa"')
     expect(limpo).toContain('saldo hoje')
@@ -204,7 +205,8 @@ describe('P1 · A BARRA — contagem, TOTAL gigante, régua do caixa e limpar', 
      * `bulk-actions-bar` (o contêiner) e o `bulk-total` (um número) — ***guard que conta
      * ocorrência de atributo mede o tamanho do arquivo, não a doença.***
      */
-    const gestos = [...limpo.matchAll(/<Button[\s\S]*?data-testid="bulk-([a-z-]+)"/g)]
+    // v2 (16/12, R204 ①): os botões são da FAMÍLIA (`<button class="btn …">`), não mais o `<Button>` do shadcn
+    const gestos = [...limpo.matchAll(/<button[^>]*?data-testid="bulk-([a-z-]+)"/g)]
       .map((m) => m[1])
       .sort()
     /**
@@ -285,20 +287,19 @@ describe('⭐⭐⭐ FATIA 1.1 — UMA FAMÍLIA SÓ DE CARTÕES DO TEMPO', () => 
     expect(barra, 'a barra voltou a ser sticky — na prática ela aparecia NO TOPO')
       .not.toContain('sticky')
     const limpo = semComentarios(BARRA)
-    expect(limpo, 'a barra deixou de ser fixa embaixo').toContain('fixed bottom-0 left-0 right-0')
-    const refBarra = blocoEntre(REF_CSS, '.barra{', '}')
-    expect(refBarra).toContain('position:fixed')
-    expect(refBarra).toContain('bottom:0')
-    // ⭐ o miolo segue o teto da tela (`.barra .in`), com as medidas do arquivo
-    const refIn = blocoEntre(REF_CSS, '.barra .in{', '}')
-    expect(refIn).toContain('max-width:1440px')
-    expect(refIn).toContain('padding:12px 26px')
-    expect(limpo).toContain('max-w-[1440px]')
-    expect(limpo).toContain('px-[26px]')
-    expect(limpo).toContain('py-[12px]')
-    // ⭐ o total GIGANTE é o da referência (27px), não o 24px de antes
-    expect(blocoEntre(REF_CSS, '.barra .tot{', '}')).toContain('font-size:27px')
-    expect(limpo, 'o total deixou de ter o tamanho da referência').toContain('text-[27px]')
+    /**
+     * ⭐ v2 (16/12, R204 ① — lei `docs/cap-referencia-v2.html`): a barra segue FIXA EMBAIXO, agora do tamanho do
+     * conteúdo e flutuando (`.lote` da lei: position:fixed · bottom:18px). Lei velha (referência v2 de 09/2026): faixa
+     * de borda a borda com miolo de 1440px e total de 27px — superada pela lei nova.
+     */
+    expect(limpo, 'a barra deixou de ser a .lote da lei').toMatch(/className="lote\b/)
+    const css = readFileSync(join(process.cwd(), 'app/globals.css'), 'utf8')
+    const lote = blocoEntre(css, '[data-tela="contas-a-pagar"] .lote{', '}')
+    expect(lote, 'a barra deixou de ser fixa embaixo').toContain('position:fixed')
+    expect(lote).toContain('bottom:18px')
+    // v2: o total é o `.lt` da lei (13,5px, em negrito) — o "gigante" de 27px era da referência velha
+    expect(limpo, 'o total deixou de ser o .lt da lei').toMatch(/className="lt"/)
+    expect(css).toContain('[data-tela="contas-a-pagar"] .lote .lt{font-size:13.5px}')
   })
 
   it('⛔ o checkbox «Só vencidas» morreu — mas o link antigo continua funcionando', () => {
@@ -421,7 +422,10 @@ describe('⭐ A CARA NOVA — tokens por PAPEL, zero hex nas peças da fatia', (
   })
 
   it('as peças novas respondem aos DOIS temas', () => {
-    expect(semComentarios(BARRA), 'a régua não tem variante escura').toContain('dark:')
+    // v2 (16/12, R196 ①): o escuro vem dos TOKENS da família + a regra `.dark … .lote` da lei — zero hex na barra
+    const css = readFileSync(join(process.cwd(), 'app/globals.css'), 'utf8')
+    expect(css, 'a barra não tem variante escura').toContain('.dark [data-tela="contas-a-pagar"] .lote{')
+    expect(semComentarios(BARRA), 'a barra voltou a cravar cor').not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(/)
     const selo = blocoEntre(semComentarios(TABELA), 'function SeloSemBanco', '\n}')
     expect(selo, 'o selo pinta por hex/classe fixa — ele lê token da família').toContain('--fam-ambar')
   })
