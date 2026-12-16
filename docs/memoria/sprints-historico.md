@@ -7195,3 +7195,18 @@ das conciliadas segue com a busca própria; "revisar as N" abre a prévia no top
 - 85×81 = 81 NF-e + 4 entradas manuais (régua do cartão era outra); agora a aba RECEBIDAS lista as manuais e `numerosDosCartoes` conta o que a aba lista.
 - Guard do censo da prosa (`__tests__/recebimentos/_censo-da-prosa.ts`): 1ª versão pulava bloco com filho em bloco — pego pela REGRA 11 (D8).
 - 656: 1 amostra pós-deploy com maxNSU=0 → a hipótese "outro consumidor" segue inconclusiva (~/Downloads/recebimentos-v3-telas/v3.1/dados/pericia-656.md).
+
+## MINI "TRÊS PORTAS QUEBRADAS" (16/12/2026) · commit b69f0869
+- **Lixeira:** a lista e o restaurar já eram presos pelo `companyId` do AuditLog. O vazamento era o AVISO DE PARECIDAS
+  (`lixeira.ts:157`, `OR bankAccountId IS NULL`), que mostrava conta viva de OUTRA empresa no quadro amarelo. Cura:
+  `ramosDaEmpresaEmContaAPagar` + porta `ondeARemocaoDaEmpresa` (lista E restaurar); restaurar alheio = 404.
+  Prod: Caçula 18 itens (16 sem banco, 13 sem fornecedor), 0 parecida alheia, 0 restaurada, 0 sem ramo.
+- **Links:** radar "Vencem hoje", fita "conta paga" e 3 da MesaDeOperacoes iam pra `/empresas/:id/contas-a-pagar` (não
+  existe). Porta `linkDasContasAPagar` (`lib/contas-pagar/link-da-tela.ts`); a página lê `?escopo=` (lista fechada).
+  ⛔ O guard da fita (`href.startsWith('/empresas/<id>')`) APROVAVA o 404: agora exige rota real (`rotaExiste`).
+  Achado pendente: `AVISO_ABERTO` → `/empresas/:id/avisos` também não existe (declarada no teste, decisão do dono).
+- **Webhook Asaas:** os 18 ERROR = "Subscription não localizada", todos sandbox, sem dono: 16 sem externalReference
+  (cobranças fora do produto, R$ 5–9) e 2 OVERDUE `fatura:<id>` das PROVA-V3 apagadas (faturas_plataforma = 0 em prod).
+  Nada consertado nem reprocessado.
+- ⚠️ `deploy.sh` se auto-desacopla no MESMO log: o `EXIT=0` da linha 6 é do lançador, NÃO do gate — ler o último.
+- ⚠️ `npm run lint` morto (Next 16 tirou `next lint`) e `.eslintrc.json` não carrega (config circular).
