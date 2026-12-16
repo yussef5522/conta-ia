@@ -334,6 +334,29 @@ describe('R203 — celular, URL, papel e miudezas', () => {
   }, 60_000)
 })
 
+describe('R204 ④ — os diálogos só trocam de PELE (layout e campos 1:1)', () => {
+  it('editar · marcar como paga · efetivar · excluir: abrem pela linha e vestem a pele da família', async () => {
+    const { page } = await abrir()
+    const casos: Array<[string, string]> = [['row-action-edit', 'edit-save'], ['row-action-mark-paid', 'mark-paid-confirm'], ['row-action-efetivar', ''], ['row-action-delete', '']]
+    for (const [gesto, confirma] of casos) {
+      await page.click(`[data-testid="row-actions-${mesa.contas.venc1}"]`)
+      await page.click(`[data-testid="${gesto}"]`)
+      const d = page.locator('[role="dialog"][data-pele-dialogo], [role="alertdialog"][data-pele-dialogo]')
+      await d.waitFor()
+      expect(await d.getAttribute('data-tela')).toBe('contas-a-pagar')
+      const classes = await d.locator('button.btn').evaluateAll((bs) => bs.map((b) => b.className))
+      expect(classes.some((c) => /\bbtn ghost\b/.test(c)), `${gesto}: o cancelar da família`).toBe(true)
+      expect(classes.some((c) => /\bbtn (pri|go|ros)\b/.test(c)), `${gesto}: o confirmar da família`).toBe(true)
+      if (confirma) expect(await d.locator(`[data-testid="${confirma}"]`).getAttribute('class')).toMatch(/\bbtn (pri|go)\b/)
+      const campo = d.locator('input:not([type=file])').first()
+      if (await campo.count()) expect(await campo.evaluate((e) => getComputedStyle(e).borderTopLeftRadius)).toBe('9px')
+      await page.keyboard.press('Escape')
+      await d.waitFor({ state: 'detached' })
+    }
+    await page.close()
+  }, 90_000)
+})
+
 describe('R203 ⑥ — a tela OBEDECE o seletor global de empresa', () => {
   it('trocou no seletor (o contexto, sem trocar a URL) → a mesa vira a da outra empresa, a seleção zera e a URL acompanha', async () => {
     const dir6 = mkdtempSync(join(tmpdir(), 'cap2-seletor-'))

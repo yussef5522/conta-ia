@@ -6,6 +6,7 @@
 // que pede conta bancária + atualiza saldo. Aqui só registra que está paga
 // (paymentDate set + status=RECONCILED) — útil pra pagamentos extra-conta.
 
+import { PELE_DO_DIALOGO, BOTAO_DO_DIALOGO } from '@/components/contas-pagar/v2/pele-do-dialogo'
 import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import {
@@ -91,7 +92,7 @@ export function MarcarPagaDialog({ open, conta, onClose, onDone, bankAccounts = 
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !loading && onClose()}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md" {...PELE_DO_DIALOGO}>
         {conta && (
           <>
             <DialogHeader>
@@ -133,7 +134,7 @@ export function MarcarPagaDialog({ open, conta, onClose, onDone, bankAccounts = 
 
             <DialogFooter className="gap-2">
               <Button
-                variant="outline"
+                variant="outline" className={BOTAO_DO_DIALOGO.cancelar}
                 onClick={onClose}
                 disabled={loading}
                 type="button"
@@ -144,7 +145,7 @@ export function MarcarPagaDialog({ open, conta, onClose, onDone, bankAccounts = 
                 onClick={executar}
                 disabled={loading || !date || (bankAccounts.length > 0 && !contaDeSaida)}
                 type="button"
-                data-testid="mark-paid-confirm"
+                data-testid="mark-paid-confirm" className={BOTAO_DO_DIALOGO.pagar}
               >
                 {loading ? (
                   <>

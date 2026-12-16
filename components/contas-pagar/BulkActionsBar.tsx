@@ -24,14 +24,14 @@ interface Props {
   escreve?: boolean
 }
 
-const brl = (n: number) => Math.abs(n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const fmt = (n: number) => Math.abs(n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 /** o sinal da lei: "− 80.381,95" (o menos tipográfico, separado) */
-const comSinal = (n: number) => (n < 0 ? `− ${brl(n)}` : brl(n))
+const comSinal = (n: number) => (n < 0 ? `− ${fmt(n)}` : fmt(n))
 
 export function BulkActionsBar({ selectedCount, regua, aviso, onMarkPaid, onDelete, onClear, leiV3, escreve = true }: Props) {
   return (
     <div className="lote num" role="region" aria-label="Ações em lote" data-testid="bulk-actions-bar" data-inv="E">
-      <span className="lt" data-inv="E1"><b>{selectedCount} {selectedCount === 1 ? 'conta' : 'contas'}</b> · <span data-testid="bulk-total">R$ {brl(regua.total)}</span></span>
+      <span className="lt" data-inv="E1"><b>{selectedCount} {selectedCount === 1 ? 'conta' : 'contas'}</b> · <span data-testid="bulk-total">R$ {fmt(regua.total)}</span></span>
       <span className="lr" data-testid="regua-do-caixa" data-inv="E2">
         {regua.saldoHoje === null ? <span>{regua.frase}</span> : (
           <>saldo hoje <b>{comSinal(regua.saldoHoje)}</b><IcSeta s={12} />pagando fica <b className={regua.depois !== null && regua.depois < 0 ? 'ng' : ''} data-testid="regua-depois">{comSinal(regua.depois!)}</b></>

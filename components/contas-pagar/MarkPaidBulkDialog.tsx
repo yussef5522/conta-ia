@@ -4,6 +4,7 @@
 // Sprint Caixa: adiciona seletor "Pagar com" (opcional) — bancos + Caixa
 // diferenciado por ícone. Se Caixa, backend valida saldo.
 
+import { PELE_DO_DIALOGO, BOTAO_DO_DIALOGO } from '@/components/contas-pagar/v2/pele-do-dialogo'
 import { useEffect, useMemo, useState } from 'react'
 import { Loader2, AlertCircle, Wallet, Landmark } from 'lucide-react'
 import {
@@ -166,7 +167,7 @@ export function MarkPaidBulkDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !loading && onClose()}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md" {...PELE_DO_DIALOGO}>
         <DialogHeader>
           <DialogTitle data-testid="bulk-pay-titulo">
             Marcar {count} {count === 1 ? 'conta' : 'contas'} como{' '}
@@ -271,7 +272,7 @@ export function MarkPaidBulkDialog({
 
         <DialogFooter className="gap-2">
           <Button
-            variant="outline"
+            variant="outline" className={BOTAO_DO_DIALOGO.cancelar}
             onClick={onClose}
             disabled={loading}
             type="button"
@@ -282,7 +283,7 @@ export function MarkPaidBulkDialog({
             onClick={executar}
             disabled={loading || !date || !bankAccountId}
             type="button"
-            data-testid="bulk-mark-paid-confirm"
+            data-testid="bulk-mark-paid-confirm" className={BOTAO_DO_DIALOGO.pagar}
           >
             {loading ? (
               <>

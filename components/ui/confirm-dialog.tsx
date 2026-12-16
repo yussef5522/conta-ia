@@ -25,6 +25,8 @@ interface Props {
   cancelLabel?: string
   variant?: 'destructive' | 'default'
   onConfirm: () => Promise<void> | void
+  /** a pele de uma tela (ex.: Contas a Pagar v2) — conteúdo e classes dos 2 botões; sem ela, o diálogo fica como sempre */
+  pele?: { conteudo?: Record<string, unknown>; cancelar?: string; confirmar?: string }
 }
 
 export function ConfirmDialog({
@@ -36,6 +38,7 @@ export function ConfirmDialog({
   cancelLabel = 'Cancelar',
   variant = 'destructive',
   onConfirm,
+  pele,
 }: Props) {
   const [loading, setLoading] = useState(false)
 
@@ -51,7 +54,7 @@ export function ConfirmDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !loading && onOpenChange(o)}>
-      <DialogContent role="alertdialog">
+      <DialogContent role="alertdialog" {...(pele?.conteudo ?? {})}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
@@ -59,6 +62,7 @@ export function ConfirmDialog({
         <DialogFooter className="gap-2">
           <Button
             variant="outline"
+            className={pele?.cancelar}
             onClick={() => onOpenChange(false)}
             disabled={loading}
             type="button"
@@ -67,6 +71,7 @@ export function ConfirmDialog({
           </Button>
           <Button
             variant={variant === 'destructive' ? 'destructive' : 'default'}
+            className={pele?.confirmar}
             onClick={handleConfirm}
             disabled={loading}
             type="button"

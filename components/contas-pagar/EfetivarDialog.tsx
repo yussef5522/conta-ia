@@ -3,6 +3,7 @@
 // Sprint 5.0.3.0a — Modal "Efetivar pagamento" extraído da page atual.
 // Reusado em bulk action (Sprint 5.0.3.0b) também.
 
+import { PELE_DO_DIALOGO, BOTAO_DO_DIALOGO } from '@/components/contas-pagar/v2/pele-do-dialogo'
 import { useEffect, useState } from 'react'
 import {
   Dialog,
@@ -112,7 +113,7 @@ export function EfetivarDialog({
         }
       }}
     >
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md" {...PELE_DO_DIALOGO}>
         {conta && (
           <>
             <DialogHeader>
@@ -152,12 +153,12 @@ export function EfetivarDialog({
               </p>
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={onClose} disabled={loading}>
+              <Button variant="outline" className={BOTAO_DO_DIALOGO.cancelar} onClick={onClose} disabled={loading}>
                 Cancelar
               </Button>
               <Button
                 onClick={executar}
-                disabled={!bankId || !date || loading}
+                disabled={!bankId || !date || loading} className={BOTAO_DO_DIALOGO.primario}
               >
                 {loading ? 'Efetivando…' : 'Efetivar'}
               </Button>

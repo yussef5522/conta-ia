@@ -13,6 +13,11 @@
  *  · `@keyframes x` vira `cap2-x` (não colide com a família);
  *  · o que é do DDA (R200–R202, desligado — R200 ⑧) e os estados do ARQUIVO (`#selecao/#menu/#varrer`,
  *    `[data-estado]`, `.so-*`) não entram: na tela os estados são do clique, não do `#`.
+ *  · ⭐ DOIS TEMAS NA RAIZ (guard `dois-temas-na-raiz`): a regra escura da lei (`[data-theme=dark] X{p:v}`) vira
+ *    TOKEN da família — `--rcb-<x>-<p>` com o valor claro em `:root` e o escuro em `.dark` — e a regra clara de X
+ *    passa a ler o token. Nenhum `.dark [data-tela]` nasce; os valores são os da lei.
+ *  · L7 (contraste da casa): `.btn.off` usa `--rcb-ink3` (a tinta `ink4` sobre `sf3` reprova 2,2:1) — o MESMO
+ *    ajuste do Recebimentos v3.
  */
 const ESCOPO = '[data-tela="contas-a-pagar"]'
 
@@ -63,7 +68,27 @@ export function tokensEscurosDaLei(html: string): Map<string, string> {
   return new Map([...dk.corpo.matchAll(/--([\w-]+):([^;]+)/g)].map((m) => [m[1], m[2].trim()]))
 }
 
-function transformar(css: string, tokens: Set<string>): string[] {
+/** as regras escuras da lei viram tokens: { 'lote': { background: [claro, escuro], 'box-shadow': [...] } } */
+function tokensDoEscuro(css: string, tokens: Set<string>): Map<string, Map<string, [string, string]>> {
+  const todos = blocos(css)
+  const out = new Map<string, Map<string, [string, string]>>()
+  for (const b of todos) {
+    if (!b.sel.startsWith('[data-theme=dark] ') || b.sel.includes(',')) continue
+    const alvo = b.sel.slice('[data-theme=dark] '.length)
+    const claro = todos.find((x) => x.sel === alvo)
+    if (!claro) continue
+    const props = new Map<string, [string, string]>()
+    for (const [, k, v] of b.corpo.matchAll(/([a-z-]+):([^;]+)/g)) {
+      const vc = claro.corpo.match(new RegExp(`(?:^|;)${k}:([^;]+)`))?.[1]
+      if (vc) props.set(k!, [trocarTokens(vc.trim(), tokens), trocarTokens(v!.trim(), tokens)])
+    }
+    out.set(alvo, props)
+  }
+  return out
+}
+const nomeDoToken = (sel: string, prop: string) => `--rcb-${sel.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '')}-${prop}`
+
+function transformar(css: string, tokens: Set<string>, escuro: Map<string, Map<string, [string, string]>> = new Map()): string[] {
   const out: string[] = []
   for (const b of blocos(css)) {
     if (b.sel === ':root' || b.sel === '[data-theme=dark]' || b.sel === '*' || b.sel === 'html') continue
@@ -72,13 +97,16 @@ function transformar(css: string, tokens: Set<string>): string[] {
       continue
     }
     if (b.sel.startsWith('@media')) {
-      const dentro = transformar(b.corpo, tokens)
+      const dentro = transformar(b.corpo, tokens, escuro)
       if (dentro.length) out.push(`${b.sel}{\n${dentro.join('\n')}\n}`)
       continue
     }
+    if (b.sel.startsWith('[data-theme=dark] ') && escuro.has(b.sel.slice('[data-theme=dark] '.length))) continue // virou token
     const sel = escopar(b.sel)
     if (!sel) continue
     let corpo = trocarTokens(b.corpo, tokens)
+    for (const [k] of escuro.get(b.sel) ?? []) corpo = corpo.replace(new RegExp(`(^|;)${k}:[^;]+`), `$1${k}:var(${nomeDoToken(b.sel, k)})`)
+    if (b.sel === '.btn.off') corpo = corpo.replace('color:var(--rcb-ink4)', 'color:var(--rcb-ink3)')
     if (b.sel === 'body') corpo = corpo.replace(/padding:[^;]+;?/, '').replace(/max-width:[^;]+;?/, '').replace(/margin:0 auto;?/, '')
     // a fonte é a do app (next/font põe `--font-sans`), como no Recebimentos
     corpo = corpo.replace(/font-family:'Inter Display','Inter',sans-serif/g, 'font-family:var(--font-display,var(--font-sans,Inter)),sans-serif')
@@ -93,7 +121,11 @@ function transformar(css: string, tokens: Set<string>): string[] {
 export function cssDaLeiCap(html: string): string {
   const css = html.slice(html.indexOf('<style>') + 7, html.indexOf('</style>'))
   const tokens = new Set(tokensDaLei(html).keys())
-  return transformar(css, tokens).join('\n')
+  const escuro = tokensDoEscuro(css, tokens)
+  const claro: string[] = [], dark: string[] = []
+  for (const [sel, props] of escuro) for (const [k, [vc, ve]] of props) { claro.push(`${nomeDoToken(sel, k)}:${vc}`); dark.push(`${nomeDoToken(sel, k)}:${ve}`) }
+  const raiz = claro.length ? [`:root{${claro.join(';')}}`, `.dark{${dark.join(';')}}`] : []
+  return [...raiz, ...transformar(css, tokens, escuro)].join('\n')
 }
 
 export const MARCA_INICIO = '/* CAP2-LEI-INICIO — gerado de docs/cap-referencia-v2.html por __tests__/_harness/pele-da-lei-cap.ts; NÃO editar à mão */'

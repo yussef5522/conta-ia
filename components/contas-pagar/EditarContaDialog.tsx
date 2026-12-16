@@ -8,6 +8,7 @@
 // Não permite mudar favorecido/categoria nesta versão (sub-sprint 5.0.3.0c
 // adicionará pickers — aqui o foco é viabilizar edição básica de números/datas).
 
+import { PELE_DO_DIALOGO, BOTAO_DO_DIALOGO } from '@/components/contas-pagar/v2/pele-do-dialogo'
 import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import {
@@ -154,7 +155,7 @@ export function EditarContaDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !loading && onClose()}>
-      <DialogContent className={nota ? 'max-w-5xl' : 'max-w-lg'}>
+      <DialogContent className={nota ? 'max-w-5xl' : 'max-w-lg'} {...PELE_DO_DIALOGO}>
         <DialogHeader>
           <DialogTitle>Editar conta a pagar</DialogTitle>
           <DialogDescription>
@@ -255,7 +256,7 @@ export function EditarContaDialog({
 
         <DialogFooter className="gap-2">
           <Button
-            variant="outline"
+            variant="outline" className={BOTAO_DO_DIALOGO.cancelar}
             onClick={onClose}
             disabled={loading}
             type="button"
@@ -266,7 +267,7 @@ export function EditarContaDialog({
             onClick={salvar}
             disabled={loading || !form.description || !form.amount}
             type="button"
-            data-testid="edit-save"
+            data-testid="edit-save" className={BOTAO_DO_DIALOGO.primario}
           >
             {loading ? (
               <>

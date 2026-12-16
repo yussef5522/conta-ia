@@ -424,7 +424,9 @@ describe('⭐ A CARA NOVA — tokens por PAPEL, zero hex nas peças da fatia', (
   it('as peças novas respondem aos DOIS temas', () => {
     // v2 (16/12, R196 ①): o escuro vem dos TOKENS da família + a regra `.dark … .lote` da lei — zero hex na barra
     const css = readFileSync(join(process.cwd(), 'app/globals.css'), 'utf8')
-    expect(css, 'a barra não tem variante escura').toContain('.dark [data-tela="contas-a-pagar"] .lote{')
+    // v2 + dois-temas-na-raiz: o escuro da barra é TOKEN da família (o valor da lei: #20264A) — nunca `.dark [data-tela]`
+    expect(css, 'a barra não tem variante escura').toContain('.dark{--rcb-lote-background:#20264A')
+    expect(css).toContain('background:var(--rcb-lote-background)')
     expect(semComentarios(BARRA), 'a barra voltou a cravar cor').not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(/)
     const selo = blocoEntre(semComentarios(TABELA), 'function SeloSemBanco', '\n}')
     expect(selo, 'o selo pinta por hex/classe fixa — ele lê token da família').toContain('--fam-ambar')

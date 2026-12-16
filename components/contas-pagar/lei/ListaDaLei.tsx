@@ -35,7 +35,7 @@ import {
   IcPontos, IcRepetir, IcSeta, IcSemMeio, MEIO_DA_LEI,
 } from '@/components/contas-pagar/v2/icones'
 
-const brl = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const fmt = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 export interface GestosDaLinha {
   onEdit: (r: PayableRow) => void
@@ -209,7 +209,7 @@ function GrupoDaLei(p: ListaDaLeiProps & { grupo: Grupo }) {
           onClick={(e) => { e.stopPropagation(); void marcarGrupo() }} aria-label={`Selecionar o grupo ${placar.nome}`} data-marcar-grupo={g} />
         <i className="gd" />
         <span className="gl">{placar.nome}</span>
-        <span className="gm" data-contagem-do-grupo={g}>{tot.n} · <span data-total-do-grupo={g}>R$ {brl(tot.v)}</span>{sub ? ` · ${sub}` : ''}</span>
+        <span className="gm" data-contagem-do-grupo={g}>{tot.n} · <span data-total-do-grupo={g}>R$ {fmt(tot.v)}</span>{sub ? ` · ${sub}` : ''}</span>
         <span className="gx" style={aberto ? undefined : { transform: 'rotate(-90deg)' }}><IcChevB s={13} w={2.3} /></span>
       </div>
 

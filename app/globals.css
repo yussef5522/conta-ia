@@ -1902,246 +1902,10 @@ background:linear-gradient(105deg,#141A3E,#10425C 42%,#0E5D4A 78%,#12735A);backg
 /* ⛔ R188 ① — "o 800/900 morre na tela inteira": <b>/<strong> sem regra própria herdam `bolder`, que de 600 vira 900.
    O teto é 700; as regras da lei (`.who b`, `.fx b`…) são mais específicas e seguem valendo. */
 [data-tela="recebimentos"] :is(b,strong){font-weight:700}
-/* ═══ v3.1 — zero aviso (R190–R195, lei docs/recebimentos-referencia-v3.html) ═══ */
-[data-tela="recebimentos"] .chipm.c-amb{background:var(--rcb-ambbg);color:var(--rcb-amb)}
-[data-tela="recebimentos"] .vs{color:var(--rcb-amb);font-weight:600;white-space:nowrap}
-[data-tela="recebimentos"] .it.sent{border-color:var(--rcb-ambline)}
-[data-tela="recebimentos"] .it.sent .eq{flex-wrap:wrap;row-gap:6px}
-[data-tela="recebimentos"] .btn.off .kbd{background:transparent;border-color:var(--rcb-line3);color:var(--rcb-ink4);margin-left:4px}
-[data-tela="recebimentos"] .nw{white-space:nowrap}
-/* ⭐ C (v3.1 fecho, interino até a emenda do celular) — a NOTA no celular para de quebrar: nada se cruza, nada é
-   cortado, nenhuma rolagem lateral em 360/390/414. Guard: __tests__/recebimentos/_nada-se-cruza.ts */
-[data-tela="recebimentos"] .st-trilho{display:contents}
-[data-tela="recebimentos"] .quebra{display:none}
-@media (max-width:640px){
-[data-tela="recebimentos"] .nh-top{flex-wrap:wrap}
-[data-tela="recebimentos"] .steps{flex-direction:column;align-items:stretch;gap:10px}
-[data-tela="recebimentos"] .steps .nav{order:-1;margin-left:0;width:100%;justify-content:space-between}
-[data-tela="recebimentos"] .st-trilho{display:flex;gap:8px;align-items:center;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
-[data-tela="recebimentos"] .st-trilho .st{white-space:nowrap;flex:none}
-[data-tela="recebimentos"] .st-trilho .st-l{flex:none}
-[data-tela="recebimentos"] .opts{grid-template-columns:minmax(0,1fr)}
-[data-tela="recebimentos"] .opt b,[data-tela="recebimentos"] .opt small{white-space:normal}
-[data-tela="recebimentos"] .pay-t .pay-q{flex-basis:100%}
-[data-tela="recebimentos"] .pay-g{grid-template-columns:minmax(0,1fr)}
-[data-tela="recebimentos"] .pg-l{padding-right:0}
-[data-tela="recebimentos"] .pg-r{padding-left:0;border-left:0;border-top:1px solid var(--rcb-line);margin-top:14px;padding-top:14px}
-[data-tela="recebimentos"] .fr .fl{flex-basis:100%;width:auto}
-[data-tela="recebimentos"] .quebra{display:block;flex-basis:100%;height:0}
-[data-tela="recebimentos"] .fech{grid-template-columns:minmax(0,1fr);gap:12px;margin-inline:-14px;padding-inline:14px}
-[data-tela="recebimentos"] .fa{grid-template-columns:minmax(0,1fr);justify-items:stretch;gap:10px}
-[data-tela="recebimentos"] .fa .btn.xl{order:1;width:100%;justify-content:center;white-space:normal}
-[data-tela="recebimentos"] .fa .btn.ros{order:2;width:100%;justify-content:center;margin-top:6px}
-[data-tela="recebimentos"] .fa .prox{order:3;min-width:0}
-[data-tela="recebimentos"] .fi .fx{white-space:normal;height:auto;min-height:24px;padding-block:3px}
-[data-tela="recebimentos"] .fa .prox b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-[data-tela="recebimentos"] .par .elo{position:static;transform:none;display:flex;justify-content:center;width:calc(100% - 16px);margin:6px 8px 8px}
-}
-/* C8 — tela de toque: sem dica de teclado e sem o contorno de foco inicial */
-@media (hover:none) and (pointer:coarse){
-[data-tela="recebimentos"] .kbd,[data-tela="recebimentos"] .dicas-teclado{display:none}
-[data-tela="recebimentos"] .row.foco{box-shadow:none}
-}
-/* ⭐ REGRA 12 (14/12, v3.1) — a linha da fila no celular: a grade de 8 colunas esmagava o nome. Nome + valor em cima,
-   emissão · itens · espera embaixo, o selo e o gesto em linhas próprias. O cabeçalho some (cada dado diz o que é). */
-@media (max-width:640px){
-[data-tela="recebimentos"] .th{display:none}
-[data-tela="recebimentos"] .row{grid-template-columns:minmax(0,1fr) auto auto auto;grid-template-areas:"who who val dots" "emi itn esp esp" "pr pr pr pr" "ac ac ac ac";row-gap:6px;column-gap:10px}
-[data-tela="recebimentos"] .row>:nth-child(1){grid-area:who}[data-tela="recebimentos"] .row>:nth-child(2){grid-area:emi}[data-tela="recebimentos"] .row>:nth-child(3){grid-area:itn;text-align:left}[data-tela="recebimentos"] .row>:nth-child(3):not(:empty)::before{content:"itens ";color:var(--rcb-ink4)}
-[data-tela="recebimentos"] .row>:nth-child(4){grid-area:val}[data-tela="recebimentos"] .row>:nth-child(5){grid-area:esp}[data-tela="recebimentos"] .row>:nth-child(6){grid-area:pr}[data-tela="recebimentos"] .row>:nth-child(7){grid-area:ac;justify-content:flex-start}[data-tela="recebimentos"] .row>:nth-child(8){grid-area:dots}
-[data-tela="recebimentos"] .row>:nth-child(7):empty{display:none}
-}
-[data-tela="recebimentos"] .kpi:has(.sefaz-ver){overflow:visible;z-index:20}
-[data-tela="recebimentos"] .sefaz-ver{top:calc(100% + 10px);right:-6px}
-[data-tela="recebimentos"] .inp.sent{border-color:var(--rcb-ambfill);box-shadow:0 0 0 3px var(--rcb-ambbg)}
-[data-tela="recebimentos"] .row[data-abre]{cursor:pointer}
-/* ⭐ A1 (v3.1 fecho) — o selo NUNCA quebra em 2 linhas; quando falta largura quem encolhe é o "ver a compra" (fica a seta) */
-[data-tela="recebimentos"] .pr .pill{white-space:nowrap}
-[data-tela="recebimentos"] .card.fila{container-type:inline-size}
-[data-tela="recebimentos"] .ac{justify-content:flex-end}
-@container (max-width:1320px){[data-tela="recebimentos"] .ver-compra .vc-txt{display:none}[data-tela="recebimentos"] .ver-compra{padding-inline:8px}}
-@container (min-width:600px) and (max-width:1320px){[data-tela="recebimentos"] .card.fila .th,[data-tela="recebimentos"] .card.fila .row{grid-template-columns:minmax(0,1.8fr) .45fr .3fr .65fr .8fr minmax(max-content,1.9fr) minmax(40px,auto) 30px}}
-[data-tela="recebimentos"] .selos{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center}
-[data-tela="recebimentos"] .pv{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center}
-[data-tela="recebimentos"] input[type="checkbox"]{accent-color:var(--rcb-indfill)}
-[data-tela="recebimentos"] .sefaz-ver{position:absolute;right:12px;top:calc(100% + 6px);z-index:20;min-width:280px;max-width:360px;background:var(--rcb-sf);border:1px solid var(--rcb-line);border-radius:12px;box-shadow:var(--rcb-pop);padding:10px 12px;display:grid;gap:6px;font-size:12px;color:var(--rcb-ink2)}
-
-
-.topo {
-  height: 56px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0 24px;
-  border-bottom: 1px solid var(--prod-line-strong);
-  background: var(--prod-surface);
-}
-
-/* ⭐ O SELETOR DA EMPRESA — pílula com borda forte, nunca um `<select>` cru: ele é o controle
-   que diz ONDE o dono está, e perder isso de vista é o começo de lançar na empresa errada. */
-.topo .empresa {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 700;
-  font-size: 13.5px;
-  padding: 6px 12px;
-  border: 1px solid var(--prod-line-strong);
-  border-radius: 9px;
-  cursor: pointer;
-  background: var(--prod-surface);
-  color: var(--prod-primary);
-}
-.topo .empresa:hover {
-  border-color: var(--prod-accent);
-}
-
-/* ⚠️ O SELO **PJ/PF** É INFORMAÇÃO, NÃO ENFEITE: as duas casas (empresa e dinheiro pessoal)
-   têm telas de nome parecido, e o selo é o que separa "a Caçula" de "o meu bolso" num olhar. */
-.topo .empresa .pj {
-  font-size: 10px;
-  font-weight: 800;
-  color: var(--prod-accent);
-  background: var(--prod-surface-2);
-  border-radius: 5px;
-  padding: 1px 6px;
-  letter-spacing: 0.02em;
-}
-
-/**
- * ⚠️ O SELO **PF** É EXTENSÃO DECLARADA: a referência só desenha o caso PJ (`.pj` índigo), e
- * esta casa tem DUAS casas — a empresa e o dinheiro pessoal. O verde é o mesmo que o sistema já
- * usa pro workspace pessoal desde a Fatia 1; pintar os dois de índigo apagaria a única coisa
- * que separa *"a Caçula"* de *"o meu bolso"* num olhar, e lançar na casa errada é caro.
- */
-.topo .empresa .pf {
-  color: var(--fam-verde-ink);
-  background: var(--fam-verde-bg);
-}
-
-.topo .acoes {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-/* ⭐ BOTÃO DE ÍCONE 34×34 — o mesmo chassi pro sino, pro tema e pro ☰ do celular. Três tamanhos
-   diferentes no mesmo canto da tela é o que faz um topo parecer remendado. */
-.topo .icbt {
-  position: relative;
-  width: 34px;
-  height: 34px;
-  flex: none;
-  border: 1px solid var(--prod-line-strong);
-  background: var(--prod-surface);
-  border-radius: 9px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--prod-secondary);
-  cursor: pointer;
-}
-.topo .icbt:hover {
-  border-color: var(--prod-accent);
-  color: var(--prod-accent);
-}
-.topo .icbt:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-/**
- * ⛔⛔ O ANEL DA SUPERFÍCIE (`border: 2px solid var(--prod-surface)`) é a lição de 05/10, do
- * pontinho do fiscal: coral encostado no ícone vira mancha, e o sinal que existe pra ser visto
- * deixa de ser visto. O anel é o que o separa do que está embaixo.
- *
- * ⚠️⚠️ **DIVERGÊNCIA DECLARADA DA REFERÊNCIA, e ela é de INFORMAÇÃO, não de gosto:** o arquivo
- * do dono desenha `.ponto` — um disco de 7px que diz *"tem aviso"*. O sininho desta casa já
- * mostra **o NÚMERO** de avisos sem ler desde 04/10, e trocar o número por um disco seria
- * *remoção sem realocação* (a régua de 10/09): o disco não distingue 1 aviso de 9. Então o que
- * se copia da referência é o ANEL e a POSIÇÃO; o conteúdo continua sendo a contagem.
- * ⚠️ E o `title` não substitui isso: tooltip não existe no celular (a cicatriz de 30/08).
- */
-.topo .icbt .sinal {
-  position: absolute;
-  top: -3px;
-  right: -3px;
-  min-width: 17px;
-  height: 17px;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: var(--prod-coral);
-  color: var(--prod-coral-on);
-  border: 2px solid var(--prod-surface);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-/* ⚠️ AVATAR COM INICIAIS, NUNCA FOTO INVENTADA: o sistema não tem foto de ninguém, e um
-   placeholder genérico diria menos que as duas letras do nome de quem está logado. */
-.topo .avatar {
-  width: 34px;
-  height: 34px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--prod-surface-2);
-  color: var(--fam-indigo-ink);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 800;
-  font-size: 12.5px;
-  cursor: pointer;
-}
-
-/* ⚠️ O ☰ SÓ EXISTE NO CELULAR — no desktop o trilho está na tela, e um botão de gaveta ali
-   abriria uma segunda cópia do menu que já está visível.
-   ⭐⭐ E é ELE que faz o topo ser UMA COMPOSIÇÃO SÓ (REGRA 12): antes havia duas barras no DOM
-   (`hidden md:block` + `md:hidden`), que é o jeito de as duas divergirem no 1º ajuste. Agora é
-   a MESMA barra nos dois viewports, e o que muda é um botão aparecer. */
-@media (min-width: 768px) {
-  .topo .menu-m {
-    display: none;
-  }
-}
-
-/**
- * ⚠️ PADDING MENOR NO CELULAR — divergência declarada: a referência não especifica o topo no
- * toque (ela desenha o ☰ e para aí). Com os 24px dela, numa tela de 360px o nome da empresa
- * come o espaço do sino e do avatar. 12px é o mesmo respiro que o resto do app usa no celular.
- */
-@media (max-width: 480px) {
-  .topo {
-    padding: 0 12px;
-    gap: 8px;
-  }
-}
-
-/* ═══════════════════════════════════════════════════════════════════════════
-   A FITA DA MESA DE OPERAÇÕES (15/10/2026)
-
-   ⭐ `@keyframes rolar` é o que a referência (`docs/dashboard-referencia.html`) declara, ao
-   caractere: `@keyframes rolar{to{transform:translateX(-50%)}}`. O `-50%` é metade porque a
-   fita desenha a lista DUAS vezes — ao chegar na metade, o quadro é idêntico ao início e a
-   rolagem não tem buraco no fim.
-
-   ⚠️ A PAUSA NO HOVER e o `prefers-reduced-motion` moram na TELA (`group-hover:` e
-   `motion-reduce:` do Tailwind), não aqui: é lá que o guard os confere, e uma regra CSS global
-   governando a animação de um componente seria a 2ª régua do mesmo gesto.
-   ═══════════════════════════════════════════════════════════════════════════ */
-@keyframes rolar {
-  to {
-    transform: translateX(-50%);
-  }
-}
-
 /* ═══ CONTAS A PAGAR v2 (R196–R204, 16/12/2026) — lei docs/cap-referencia-v2.html ═══ */
 /* CAP2-LEI-INICIO — gerado de docs/cap-referencia-v2.html por __tests__/_harness/pele-da-lei-cap.ts; NÃO editar à mão */
+:root{--rcb-lote-background:#0F1222;--rcb-lote-box-shadow:0 18px 50px rgba(15,18,34,.38),0 2px 6px rgba(15,18,34,.2)}
+.dark{--rcb-lote-background:#20264A;--rcb-lote-box-shadow:0 0 0 1px var(--rcb-line3),0 18px 50px rgba(0,0,0,.6)}
 [data-tela="contas-a-pagar"]{font-family:var(--font-sans,Inter),-apple-system,system-ui,sans-serif;font-size:13px;line-height:1.35;font-weight:500;color:var(--rcb-ink);
 background:linear-gradient(180deg,var(--rcb-bg0) 0,var(--rcb-bg1) 460px);-webkit-font-smoothing:antialiased}
 [data-tela="contas-a-pagar"] .num{font-variant-numeric:tabular-nums}
@@ -2162,7 +1926,7 @@ background:linear-gradient(180deg,var(--rcb-bg0) 0,var(--rcb-bg1) 460px);-webkit
 [data-tela="contas-a-pagar"] .btn.dark{background:var(--rcb-ink);color:var(--rcb-sf)}
 [data-tela="contas-a-pagar"] .btn.amb{background:var(--rcb-sf);border:1px solid var(--rcb-ambline);color:var(--rcb-amb)}
 [data-tela="contas-a-pagar"] .btn.ros{background:var(--rcb-sf);border:1px solid var(--rcb-rosline);color:var(--rcb-ros)}
-[data-tela="contas-a-pagar"] .btn.off{background:var(--rcb-sf3);color:var(--rcb-ink4)}
+[data-tela="contas-a-pagar"] .btn.off{background:var(--rcb-sf3);color:var(--rcb-ink3)}
 [data-tela="contas-a-pagar"] .btn.ask{background:var(--rcb-ambbg);color:var(--rcb-amb)}
 [data-tela="contas-a-pagar"] .btn.sm{padding:7px 11px;font-size:12px;border-radius:9px}
 [data-tela="contas-a-pagar"] .btn.xl{padding:12px 18px;font-size:13.5px;border-radius:12px}
@@ -2615,8 +2379,7 @@ background:linear-gradient(105deg,#141A3E,#10425C 42%,#0E5D4A 78%,#12735A);backg
 [data-tela="contas-a-pagar"] .crow>.menu{right:10px;top:calc(100% - 6px);width:232px}
 [data-tela="contas-a-pagar"] .crow>.menu .mi svg{color:var(--rcb-ink3)}
 [data-tela="contas-a-pagar"] .crow>.menu .mi.dng svg{color:var(--rcb-ros)}
-[data-tela="contas-a-pagar"] .lote{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:30;width:max-content;max-width:calc(100% - 56px);align-items:center;gap:6px;padding:10px 10px 10px 18px;border-radius:16px;background:#0F1222;color:#fff;box-shadow:0 18px 50px rgba(15,18,34,.38),0 2px 6px rgba(15,18,34,.2);font-size:12.5px;white-space:nowrap}
-.dark [data-tela="contas-a-pagar"] .lote{background:#20264A;box-shadow:0 0 0 1px var(--rcb-line3),0 18px 50px rgba(0,0,0,.6)}
+[data-tela="contas-a-pagar"] .lote{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:30;width:max-content;max-width:calc(100% - 56px);align-items:center;gap:6px;padding:10px 10px 10px 18px;border-radius:16px;background:var(--rcb-lote-background);color:#fff;box-shadow:var(--rcb-lote-box-shadow);font-size:12.5px;white-space:nowrap}
 [data-tela="contas-a-pagar"] .lote .lt{font-size:13.5px}
 [data-tela="contas-a-pagar"] .lote .lt b{font-weight:700}
 [data-tela="contas-a-pagar"] .lote .lr{color:#B4BBD4;display:inline-flex;gap:6px;align-items:center;margin-left:10px;padding-left:12px;border-left:1px solid rgba(255,255,255,.16)}
@@ -2712,4 +2475,246 @@ background:linear-gradient(105deg,#141A3E,#10425C 42%,#0E5D4A 78%,#12735A);backg
 }
 @media (max-width:1023px){
 [data-tela="contas-a-pagar"] .tools2.abre .ctl{display:inline-flex}
+}
+
+/* R204 ④ — os DIÁLOGOS da tela trocam só de PELE: os campos do shadcn vestem o campo da família (só tokens) */
+[data-tela="contas-a-pagar"][data-pele-dialogo] input:not([type=file]):not([type=checkbox]):not([type=radio]),[data-tela="contas-a-pagar"][data-pele-dialogo] select,[data-tela="contas-a-pagar"][data-pele-dialogo] textarea{border:1px solid var(--rcb-line3);border-radius:9px;background:var(--rcb-sf);color:var(--rcb-ink);box-shadow:var(--rcb-sh1)}
+[data-tela="contas-a-pagar"][data-pele-dialogo] input:focus-visible,[data-tela="contas-a-pagar"][data-pele-dialogo] select:focus-visible,[data-tela="contas-a-pagar"][data-pele-dialogo] textarea:focus-visible{outline:none;border-color:var(--rcb-indfill);box-shadow:0 0 0 3px var(--rcb-indbg)}
+
+/* ═══ v3.1 — zero aviso (R190–R195, lei docs/recebimentos-referencia-v3.html) ═══ */
+[data-tela="recebimentos"] .chipm.c-amb{background:var(--rcb-ambbg);color:var(--rcb-amb)}
+[data-tela="recebimentos"] .vs{color:var(--rcb-amb);font-weight:600;white-space:nowrap}
+[data-tela="recebimentos"] .it.sent{border-color:var(--rcb-ambline)}
+[data-tela="recebimentos"] .it.sent .eq{flex-wrap:wrap;row-gap:6px}
+[data-tela="recebimentos"] .btn.off .kbd{background:transparent;border-color:var(--rcb-line3);color:var(--rcb-ink4);margin-left:4px}
+[data-tela="recebimentos"] .nw{white-space:nowrap}
+/* ⭐ C (v3.1 fecho, interino até a emenda do celular) — a NOTA no celular para de quebrar: nada se cruza, nada é
+   cortado, nenhuma rolagem lateral em 360/390/414. Guard: __tests__/recebimentos/_nada-se-cruza.ts */
+[data-tela="recebimentos"] .st-trilho{display:contents}
+[data-tela="recebimentos"] .quebra{display:none}
+@media (max-width:640px){
+[data-tela="recebimentos"] .nh-top{flex-wrap:wrap}
+[data-tela="recebimentos"] .steps{flex-direction:column;align-items:stretch;gap:10px}
+[data-tela="recebimentos"] .steps .nav{order:-1;margin-left:0;width:100%;justify-content:space-between}
+[data-tela="recebimentos"] .st-trilho{display:flex;gap:8px;align-items:center;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+[data-tela="recebimentos"] .st-trilho .st{white-space:nowrap;flex:none}
+[data-tela="recebimentos"] .st-trilho .st-l{flex:none}
+[data-tela="recebimentos"] .opts{grid-template-columns:minmax(0,1fr)}
+[data-tela="recebimentos"] .opt b,[data-tela="recebimentos"] .opt small{white-space:normal}
+[data-tela="recebimentos"] .pay-t .pay-q{flex-basis:100%}
+[data-tela="recebimentos"] .pay-g{grid-template-columns:minmax(0,1fr)}
+[data-tela="recebimentos"] .pg-l{padding-right:0}
+[data-tela="recebimentos"] .pg-r{padding-left:0;border-left:0;border-top:1px solid var(--rcb-line);margin-top:14px;padding-top:14px}
+[data-tela="recebimentos"] .fr .fl{flex-basis:100%;width:auto}
+[data-tela="recebimentos"] .quebra{display:block;flex-basis:100%;height:0}
+[data-tela="recebimentos"] .fech{grid-template-columns:minmax(0,1fr);gap:12px;margin-inline:-14px;padding-inline:14px}
+[data-tela="recebimentos"] .fa{grid-template-columns:minmax(0,1fr);justify-items:stretch;gap:10px}
+[data-tela="recebimentos"] .fa .btn.xl{order:1;width:100%;justify-content:center;white-space:normal}
+[data-tela="recebimentos"] .fa .btn.ros{order:2;width:100%;justify-content:center;margin-top:6px}
+[data-tela="recebimentos"] .fa .prox{order:3;min-width:0}
+[data-tela="recebimentos"] .fi .fx{white-space:normal;height:auto;min-height:24px;padding-block:3px}
+[data-tela="recebimentos"] .fa .prox b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-tela="recebimentos"] .par .elo{position:static;transform:none;display:flex;justify-content:center;width:calc(100% - 16px);margin:6px 8px 8px}
+}
+/* C8 — tela de toque: sem dica de teclado e sem o contorno de foco inicial */
+@media (hover:none) and (pointer:coarse){
+[data-tela="recebimentos"] .kbd,[data-tela="recebimentos"] .dicas-teclado{display:none}
+[data-tela="recebimentos"] .row.foco{box-shadow:none}
+}
+/* ⭐ REGRA 12 (14/12, v3.1) — a linha da fila no celular: a grade de 8 colunas esmagava o nome. Nome + valor em cima,
+   emissão · itens · espera embaixo, o selo e o gesto em linhas próprias. O cabeçalho some (cada dado diz o que é). */
+@media (max-width:640px){
+[data-tela="recebimentos"] .th{display:none}
+[data-tela="recebimentos"] .row{grid-template-columns:minmax(0,1fr) auto auto auto;grid-template-areas:"who who val dots" "emi itn esp esp" "pr pr pr pr" "ac ac ac ac";row-gap:6px;column-gap:10px}
+[data-tela="recebimentos"] .row>:nth-child(1){grid-area:who}[data-tela="recebimentos"] .row>:nth-child(2){grid-area:emi}[data-tela="recebimentos"] .row>:nth-child(3){grid-area:itn;text-align:left}[data-tela="recebimentos"] .row>:nth-child(3):not(:empty)::before{content:"itens ";color:var(--rcb-ink4)}
+[data-tela="recebimentos"] .row>:nth-child(4){grid-area:val}[data-tela="recebimentos"] .row>:nth-child(5){grid-area:esp}[data-tela="recebimentos"] .row>:nth-child(6){grid-area:pr}[data-tela="recebimentos"] .row>:nth-child(7){grid-area:ac;justify-content:flex-start}[data-tela="recebimentos"] .row>:nth-child(8){grid-area:dots}
+[data-tela="recebimentos"] .row>:nth-child(7):empty{display:none}
+}
+[data-tela="recebimentos"] .kpi:has(.sefaz-ver){overflow:visible;z-index:20}
+[data-tela="recebimentos"] .sefaz-ver{top:calc(100% + 10px);right:-6px}
+[data-tela="recebimentos"] .inp.sent{border-color:var(--rcb-ambfill);box-shadow:0 0 0 3px var(--rcb-ambbg)}
+[data-tela="recebimentos"] .row[data-abre]{cursor:pointer}
+/* ⭐ A1 (v3.1 fecho) — o selo NUNCA quebra em 2 linhas; quando falta largura quem encolhe é o "ver a compra" (fica a seta) */
+[data-tela="recebimentos"] .pr .pill{white-space:nowrap}
+[data-tela="recebimentos"] .card.fila{container-type:inline-size}
+[data-tela="recebimentos"] .ac{justify-content:flex-end}
+@container (max-width:1320px){[data-tela="recebimentos"] .ver-compra .vc-txt{display:none}[data-tela="recebimentos"] .ver-compra{padding-inline:8px}}
+@container (min-width:600px) and (max-width:1320px){[data-tela="recebimentos"] .card.fila .th,[data-tela="recebimentos"] .card.fila .row{grid-template-columns:minmax(0,1.8fr) .45fr .3fr .65fr .8fr minmax(max-content,1.9fr) minmax(40px,auto) 30px}}
+[data-tela="recebimentos"] .selos{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center}
+[data-tela="recebimentos"] .pv{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center}
+[data-tela="recebimentos"] input[type="checkbox"]{accent-color:var(--rcb-indfill)}
+[data-tela="recebimentos"] .sefaz-ver{position:absolute;right:12px;top:calc(100% + 6px);z-index:20;min-width:280px;max-width:360px;background:var(--rcb-sf);border:1px solid var(--rcb-line);border-radius:12px;box-shadow:var(--rcb-pop);padding:10px 12px;display:grid;gap:6px;font-size:12px;color:var(--rcb-ink2)}
+
+
+.topo {
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--prod-line-strong);
+  background: var(--prod-surface);
+}
+
+/* ⭐ O SELETOR DA EMPRESA — pílula com borda forte, nunca um `<select>` cru: ele é o controle
+   que diz ONDE o dono está, e perder isso de vista é o começo de lançar na empresa errada. */
+.topo .empresa {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 13.5px;
+  padding: 6px 12px;
+  border: 1px solid var(--prod-line-strong);
+  border-radius: 9px;
+  cursor: pointer;
+  background: var(--prod-surface);
+  color: var(--prod-primary);
+}
+.topo .empresa:hover {
+  border-color: var(--prod-accent);
+}
+
+/* ⚠️ O SELO **PJ/PF** É INFORMAÇÃO, NÃO ENFEITE: as duas casas (empresa e dinheiro pessoal)
+   têm telas de nome parecido, e o selo é o que separa "a Caçula" de "o meu bolso" num olhar. */
+.topo .empresa .pj {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--prod-accent);
+  background: var(--prod-surface-2);
+  border-radius: 5px;
+  padding: 1px 6px;
+  letter-spacing: 0.02em;
+}
+
+/**
+ * ⚠️ O SELO **PF** É EXTENSÃO DECLARADA: a referência só desenha o caso PJ (`.pj` índigo), e
+ * esta casa tem DUAS casas — a empresa e o dinheiro pessoal. O verde é o mesmo que o sistema já
+ * usa pro workspace pessoal desde a Fatia 1; pintar os dois de índigo apagaria a única coisa
+ * que separa *"a Caçula"* de *"o meu bolso"* num olhar, e lançar na casa errada é caro.
+ */
+.topo .empresa .pf {
+  color: var(--fam-verde-ink);
+  background: var(--fam-verde-bg);
+}
+
+.topo .acoes {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ⭐ BOTÃO DE ÍCONE 34×34 — o mesmo chassi pro sino, pro tema e pro ☰ do celular. Três tamanhos
+   diferentes no mesmo canto da tela é o que faz um topo parecer remendado. */
+.topo .icbt {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border: 1px solid var(--prod-line-strong);
+  background: var(--prod-surface);
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--prod-secondary);
+  cursor: pointer;
+}
+.topo .icbt:hover {
+  border-color: var(--prod-accent);
+  color: var(--prod-accent);
+}
+.topo .icbt:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/**
+ * ⛔⛔ O ANEL DA SUPERFÍCIE (`border: 2px solid var(--prod-surface)`) é a lição de 05/10, do
+ * pontinho do fiscal: coral encostado no ícone vira mancha, e o sinal que existe pra ser visto
+ * deixa de ser visto. O anel é o que o separa do que está embaixo.
+ *
+ * ⚠️⚠️ **DIVERGÊNCIA DECLARADA DA REFERÊNCIA, e ela é de INFORMAÇÃO, não de gosto:** o arquivo
+ * do dono desenha `.ponto` — um disco de 7px que diz *"tem aviso"*. O sininho desta casa já
+ * mostra **o NÚMERO** de avisos sem ler desde 04/10, e trocar o número por um disco seria
+ * *remoção sem realocação* (a régua de 10/09): o disco não distingue 1 aviso de 9. Então o que
+ * se copia da referência é o ANEL e a POSIÇÃO; o conteúdo continua sendo a contagem.
+ * ⚠️ E o `title` não substitui isso: tooltip não existe no celular (a cicatriz de 30/08).
+ */
+.topo .icbt .sinal {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--prod-coral);
+  color: var(--prod-coral-on);
+  border: 2px solid var(--prod-surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* ⚠️ AVATAR COM INICIAIS, NUNCA FOTO INVENTADA: o sistema não tem foto de ninguém, e um
+   placeholder genérico diria menos que as duas letras do nome de quem está logado. */
+.topo .avatar {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--prod-surface-2);
+  color: var(--fam-indigo-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+/* ⚠️ O ☰ SÓ EXISTE NO CELULAR — no desktop o trilho está na tela, e um botão de gaveta ali
+   abriria uma segunda cópia do menu que já está visível.
+   ⭐⭐ E é ELE que faz o topo ser UMA COMPOSIÇÃO SÓ (REGRA 12): antes havia duas barras no DOM
+   (`hidden md:block` + `md:hidden`), que é o jeito de as duas divergirem no 1º ajuste. Agora é
+   a MESMA barra nos dois viewports, e o que muda é um botão aparecer. */
+@media (min-width: 768px) {
+  .topo .menu-m {
+    display: none;
+  }
+}
+
+/**
+ * ⚠️ PADDING MENOR NO CELULAR — divergência declarada: a referência não especifica o topo no
+ * toque (ela desenha o ☰ e para aí). Com os 24px dela, numa tela de 360px o nome da empresa
+ * come o espaço do sino e do avatar. 12px é o mesmo respiro que o resto do app usa no celular.
+ */
+@media (max-width: 480px) {
+  .topo {
+    padding: 0 12px;
+    gap: 8px;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   A FITA DA MESA DE OPERAÇÕES (15/10/2026)
+
+   ⭐ `@keyframes rolar` é o que a referência (`docs/dashboard-referencia.html`) declara, ao
+   caractere: `@keyframes rolar{to{transform:translateX(-50%)}}`. O `-50%` é metade porque a
+   fita desenha a lista DUAS vezes — ao chegar na metade, o quadro é idêntico ao início e a
+   rolagem não tem buraco no fim.
+
+   ⚠️ A PAUSA NO HOVER e o `prefers-reduced-motion` moram na TELA (`group-hover:` e
+   `motion-reduce:` do Tailwind), não aqui: é lá que o guard os confere, e uma regra CSS global
+   governando a animação de um componente seria a 2ª régua do mesmo gesto.
+   ═══════════════════════════════════════════════════════════════════════════ */
+@keyframes rolar {
+  to {
+    transform: translateX(-50%);
+  }
 }

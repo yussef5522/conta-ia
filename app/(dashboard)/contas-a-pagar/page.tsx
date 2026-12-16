@@ -58,6 +58,7 @@ import { PorFornecedor, OMesQueSeRepete, PonteDoFluxo } from '@/components/conta
 import { useBaixarCsv } from '@/components/contas-pagar/ExportButton'
 import { usePermissoes } from '@/lib/hooks/use-permissoes'
 import { useEmpresaOpcional } from '@/lib/contexts/empresa-context'
+import { PELE_DO_DIALOGO, BOTAO_DO_DIALOGO } from '@/components/contas-pagar/v2/pele-do-dialogo'
 import { diaEmBrasilia } from '@/lib/datas/relogio-de-brasilia'
 import { ROTULO_DO_MEIO, type Meio, type ComoVamosPagar } from '@/lib/contas-pagar/meio'
 import type { Radar } from '@/lib/contas-pagar/radar'
@@ -1669,6 +1670,7 @@ function ContasAPagarInner() {
 
       {/* Sprint 5.0.3.0a-fix — Confirm Excluir */}
       <ConfirmDialog
+        pele={{ conteudo: PELE_DO_DIALOGO, cancelar: BOTAO_DO_DIALOGO.cancelar, confirmar: BOTAO_DO_DIALOGO.perigo }}
         open={!!confirmDelete}
         onOpenChange={(o) => !o && setConfirmDelete(null)}
         title="Excluir conta a pagar"
@@ -1725,6 +1727,7 @@ function ContasAPagarInner() {
 
       {/* Sprint 5.0.3.0b — Bulk delete confirm */}
       <ConfirmDialog
+        pele={{ conteudo: PELE_DO_DIALOGO, cancelar: BOTAO_DO_DIALOGO.cancelar, confirmar: BOTAO_DO_DIALOGO.perigo }}
         open={bulkDeleteOpen}
         onOpenChange={setBulkDeleteOpen}
         /* ⭐ a confirmação em lote DIZ o número E o valor — *"Excluir 81 contas — R$ …?"*
@@ -1775,6 +1778,7 @@ function ContasAPagarInner() {
       />
 
       <ConfirmDialog
+        pele={{ conteudo: PELE_DO_DIALOGO, cancelar: BOTAO_DO_DIALOGO.cancelar, confirmar: BOTAO_DO_DIALOGO.perigo }}
         open={!!confirmDeleteView}
         onOpenChange={(o) => !o && setConfirmDeleteView(null)}
         title="Excluir view?"
