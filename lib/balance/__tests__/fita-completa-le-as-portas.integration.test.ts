@@ -25,6 +25,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { prisma } from '@/lib/db'
 import { lerMesaDeOperacoes } from '../mesa-de-operacoes'
+import { rotaExiste } from '../../../__tests__/_harness/rotas-do-app'
 
 const CNPJ = '51525354000176'
 let companyId: string
@@ -339,7 +340,18 @@ describe('⛔⛔⛔ evento sem porta é proibido — a mesa não FABRICA linha d
     for (const e of mesa.fita) expect(COM_PORTA.has(e.tipo), `tipo sem porta: ${e.tipo}`).toBe(true)
 
     // ⛔ e número morto é proibido: todo evento leva a algum lugar
-    for (const e of mesa.fita) expect(e.href.startsWith(`/empresas/${companyId}`)).toBe(true)
+    // ⭐ (16/12) e esse lugar EXISTE e é DESTA empresa (no caminho ou no `?empresaId=`). O prefixo sozinho
+    //   aprovava `/empresas/:id/contas-a-pagar` — rota que não existe (404 no clique do dono).
+    // ⚠️ PENDENTE DECLARADA (16/12, decisão do dono): `AVISO_ABERTO` aponta pra `/empresas/:id/avisos`, que NÃO
+    //   existe (a central de avisos não é página). Achado por esta régua; o destino é decisão de produto.
+    //   Sai daqui no mesmo commit em que o link ganhar destino — e o teste abaixo grita quando isso acontecer.
+    const PENDENTE_SEM_ROTA = new Set(['AVISO_ABERTO'])
+    for (const e of mesa.fita) {
+      const u = new URL(e.href, 'http://t')
+      if (PENDENTE_SEM_ROTA.has(e.tipo)) expect(rotaExiste(u.pathname), `${e.tipo} ganhou rota: tire-o de PENDENTE_SEM_ROTA`).toBe(false)
+      else expect(rotaExiste(u.pathname), `${e.href} não é rota de tela`).toBe(true)
+      expect(u.pathname.startsWith(`/empresas/${companyId}/`) || u.searchParams.get('empresaId') === companyId, `${e.href} não leva a empresa`).toBe(true)
+    }
   })
 
   it('⛔ dia vazio devolve fita VAZIA — nunca um evento de consolo', async () => {

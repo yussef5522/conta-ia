@@ -10,13 +10,18 @@ import { join } from 'node:path'
 
 const ROOT = process.cwd()
 
-/** empacota `app/(dashboard)/<rota>/page.tsx` num IIFE que monta a página em `#r` */
-export async function empacotarPagina(dir: string, rota: string): Promise<string> {
+/** empacota `app/(dashboard)/<rota>/page.tsx` num IIFE que monta a página em `#r`.
+ *  ⭐ (16/12) `comEmpresa`: monta dentro do `EmpresaProvider` REAL (o que o layout dá em prod) — a página que lê
+ *  `useEmpresa()` explode sem ele. O provider busca `/api/empresas`: o teste responde. */
+export async function empacotarPagina(dir: string, rota: string, opts: { comEmpresa?: boolean } = {}): Promise<string> {
   const { build } = createRequire(join(ROOT, 'package.json'))('esbuild') as typeof import('esbuild')
   const out = join(dir, `${rota.replace(/\W/g, '_')}.js`)
+  const raiz = opts.comEmpresa
+    ? `import {EmpresaProvider} from './lib/contexts/empresa-context';createRoot(document.getElementById('r')).render(React.createElement(EmpresaProvider,null,React.createElement(Page)));`
+    : `createRoot(document.getElementById('r')).render(React.createElement(Page));`
   await build({
     stdin: {
-      contents: `import React from 'react';import {createRoot} from 'react-dom/client';import Page from './app/(dashboard)/${rota}/page';createRoot(document.getElementById('r')).render(React.createElement(Page));`,
+      contents: `import React from 'react';import {createRoot} from 'react-dom/client';import Page from './app/(dashboard)/${rota}/page';${raiz}`,
       resolveDir: ROOT, loader: 'tsx',
     },
     bundle: true, outfile: out, format: 'iife', jsx: 'automatic', loader: { '.css': 'empty' }, logLevel: 'error',

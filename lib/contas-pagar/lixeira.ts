@@ -27,6 +27,7 @@
 
 import type { PrismaClient } from '@prisma/client'
 import { prisma as defaultPrisma } from '@/lib/db'
+import { ramosDaEmpresaEmContaAPagar } from '@/lib/contas-pagar/list-filters'
 
 export interface ContaRemovida {
   auditId: string
@@ -69,6 +70,17 @@ function meta(v: unknown): MetaDoDelete {
   return (v ?? {}) as MetaDoDelete
 }
 
+/**
+ * ⛔⛔ A POSSE DA REMOÇÃO TEM UMA PORTA SÓ (16/12) — a LISTA e o RESTAURAR perguntam AQUI.
+ *
+ * O dono de uma conta apagada é a empresa do REGISTRO da remoção: o DELETE grava o `companyId` resolvido da
+ * própria conta (`resolveCompanyId(tx)`), e a coluna é NOT NULL. O retrato (`metadata`) não decide posse —
+ * remoção antiga guardou só descrição e valor, e ela continua sendo da empresa que a apagou.
+ */
+export function ondeARemocaoDaEmpresa(companyId: string) {
+  return { companyId, action: 'DELETE', entityType: 'Transaction' } as const
+}
+
 const str = (v: unknown) => (typeof v === 'string' ? v : null)
 const dat = (v: unknown) => (typeof v === 'string' && v ? new Date(v) : null)
 
@@ -84,7 +96,7 @@ export async function contasRemovidas(
 ): Promise<ContaRemovida[]> {
   const desde = new Date(Date.now() - dias * 86_400_000)
   const logs = await db.auditLog.findMany({
-    where: { companyId, action: 'DELETE', entityType: 'Transaction', timestamp: { gte: desde } },
+    where: { ...ondeARemocaoDaEmpresa(companyId), timestamp: { gte: desde } },
     orderBy: { timestamp: 'desc' },
     select: { id: true, entityId: true, timestamp: true, userName: true, userEmail: true, metadata: true },
   })
@@ -145,7 +157,11 @@ export interface ContaParecida { id: string; descricao: string; valor: number; v
 export async function parecidasComARemovida(
   companyId: string, r: ContaRemovida, db: PrismaClient = defaultPrisma,
 ): Promise<ContaParecida[]> {
-  const contas = await db.bankAccount.findMany({ where: { companyId }, select: { id: true } })
+  /**
+   * ⛔⛔ (16/12) a posse da parecida é a MESMA régua das contas vivas (`ramosDaEmpresaEmContaAPagar`).
+   * Era `bankAccountId IN (contas da empresa) OR bankAccountId IS NULL` — e conta a pagar aberta nasce SEM banco:
+   * a lixeira de A listava, no quadro amarelo, descrição/valor/vencimento da conta viva de B.
+   */
   const achadas = await db.transaction.findMany({
     where: {
       lifecycle: 'PAYABLE',
@@ -154,7 +170,7 @@ export async function parecidasComARemovida(
       ...(r.vencimento
         ? { dueDate: { gte: new Date(r.vencimento.getTime() - 2 * 86_400_000), lte: new Date(r.vencimento.getTime() + 2 * 86_400_000) } }
         : {}),
-      OR: [{ bankAccountId: { in: contas.map((c) => c.id) } }, { bankAccountId: null }],
+      OR: ramosDaEmpresaEmContaAPagar(companyId),
     },
     select: { id: true, description: true, amount: true, dueDate: true, createdAt: true },
     take: 5,
@@ -163,6 +179,8 @@ export async function parecidasComARemovida(
 }
 
 export class RestaurarError extends Error {}
+/** a remoção não existe NESTA empresa — 404, sem dizer se existe em outra */
+export class RemocaoNaoEncontrada extends RestaurarError {}
 
 /**
  * ⭐⭐ RESTAURAR — recria a conta pela **porta única** (`createContaPendente`).
@@ -184,10 +202,10 @@ export async function restaurarConta(
 ) {
   const { createContaPendente } = await import('@/lib/contas-ap-ar/create')
   const log = await db.auditLog.findFirst({
-    where: { id: input.auditId, companyId: input.companyId, action: 'DELETE', entityType: 'Transaction' },
+    where: { id: input.auditId, ...ondeARemocaoDaEmpresa(input.companyId) },
     select: { metadata: true, entityId: true },
   })
-  if (!log) throw new RestaurarError('Não achei o registro dessa remoção.')
+  if (!log) throw new RemocaoNaoEncontrada('Não achei o registro dessa remoção.')
   const m = meta(log.metadata)
 
   const venc = input.dueDate ?? dat(m.dueDate)

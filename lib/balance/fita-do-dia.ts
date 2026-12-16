@@ -23,6 +23,8 @@
  * ⭐ A UNIÃO FECHADA — cada membro com a PORTA que o produz escrita ao lado.
  * ⛔ Membro novo sem porta = membro que o `switch` do tradutor não compila.
  */
+import { linkDasContasAPagar } from '@/lib/contas-pagar/link-da-tela'
+
 export type TipoDeEvento =
   /** `conclusoesVigentes` — a porta única das concluídas (12/10, a que ignora as estornadas) */
   | 'LOTE_CONCLUIDO'
@@ -104,7 +106,7 @@ export function montarFita(i: MontarFitaInput): EventoDaFita[] {
       quando: c.quando,
       hora: i.hora(c.quando),
       texto: `${c.descricao} — ${brl(c.valor)}`,
-      href: `${base}/contas-a-pagar?escopo=PAGA`,
+      href: linkDasContasAPagar(i.empresaId, 'PAGA'),
     })
   }
 

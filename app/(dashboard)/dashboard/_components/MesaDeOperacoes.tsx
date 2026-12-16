@@ -30,6 +30,7 @@ import { formatBRL } from '@/lib/format/money'
  * diferente — que é exatamente o que a referência existe pra impedir.
  */
 import { Mod, RadarDaMesa, FitaDaMesa, MesaGrid, TOM, ddmm, redondo } from '@/components/mesa/chassi'
+import { linkDasContasAPagar } from '@/lib/contas-pagar/link-da-tela'
 
 export function MesaDeOperacoes({ empresaId }: { empresaId: string }) {
   const [mesa, setMesa] = useState<MesaDeOperacoes | null>(null)
@@ -185,7 +186,7 @@ export function MesaDeOperacoes({ empresaId }: { empresaId: string }) {
       <Mod
         span={12}
         titulo="OS PRÓXIMOS 7 DIAS · O QUE PAGA × O QUE ENTRA"
-        link={{ rotulo: 'contas a pagar', href: `${E}/contas-a-pagar` }}
+        link={{ rotulo: 'contas a pagar', href: linkDasContasAPagar(empresaId) }}
       >
         <div className="px-[16px] pb-[8px]">
           <div className="flex h-[170px] items-end gap-[12px]">
@@ -269,7 +270,7 @@ export function MesaDeOperacoes({ empresaId }: { empresaId: string }) {
       <Mod
         span={4}
         titulo="CONTAS · 7 DIAS"
-        link={{ rotulo: `as ${mesa.contas7Dias.resto || mesa.contas7Dias.topo.length}`, href: `${E}/contas-a-pagar` }}
+        link={{ rotulo: `as ${mesa.contas7Dias.resto || mesa.contas7Dias.topo.length}`, href: linkDasContasAPagar(empresaId) }}
       >
         <div className="px-[6px] pb-[8px] pt-[2px]">
           {mesa.contas7Dias.topo.length === 0 ? (
@@ -280,7 +281,7 @@ export function MesaDeOperacoes({ empresaId }: { empresaId: string }) {
             mesa.contas7Dias.topo.map((c, n) => (
               <Link
                 key={`${c.dia}:${n}`}
-                href={`${E}/contas-a-pagar`}
+                href={linkDasContasAPagar(empresaId)}
                 className="flex items-center gap-[10px] rounded-[9px] px-[10px] py-[9px] text-[13px] font-bold hover:bg-[var(--prod-surface-1)]"
               >
                 <span className="tabular-nums" style={{ color: 'var(--prod-muted)' }}>

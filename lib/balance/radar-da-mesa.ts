@@ -18,6 +18,8 @@
  * quebrou — é a lição da *"fila zerada esconde o trabalho, nunca a ferramenta"* (12/09).
  */
 
+import { linkDasContasAPagar } from '@/lib/contas-pagar/link-da-tela'
+
 export type Gravidade = 'CORAL' | 'AMBAR' | 'VERDE'
 
 export interface LinhaDoRadar {
@@ -94,7 +96,7 @@ export function montarRadar(f: FatosDoRadar): LinhaDoRadar[] {
           ? `${f.venceHoje.quantas} conta(s) — pagar antes do banco fechar`
           : null,
       gravidade: f.venceHoje.quantas > 0 ? 'CORAL' : 'VERDE',
-      href: `${base}/contas-a-pagar?escopo=VENCE_HOJE`,
+      href: linkDasContasAPagar(f.empresaId, 'VENCE_HOJE'),
     },
 
     /**

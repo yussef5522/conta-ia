@@ -92,6 +92,7 @@ import {
   abaDoEscopo, gruposDaAba, contagemDasAbas, corpoDoDeclarar, lerFechados, paramsDoGrupo, CHAVE_DOS_GRUPOS, linhaDaLei,
   type Aba, type Grupo, type ColunaDaLei, type LinhaFonte,
 } from '@/lib/contas-pagar/lista-da-lei'
+import { escopoDaUrl } from '@/lib/contas-pagar/link-da-tela'
 // Sprint 5.0.3.0b — Power features
 import { BulkActionsBar } from '@/components/contas-pagar/BulkActionsBar'
 import { MarkPaidBulkDialog } from '@/components/contas-pagar/MarkPaidBulkDialog'
@@ -263,6 +264,9 @@ function ContasAPagarInner() {
     // tem que cair na lista inteira, não numa tela vazia ("erro disfarçado de vazio").
     faixa: faixaDaUrl(searchParams.get('faixa')),
     vencidasOnly: searchParams.get('vencidasOnly') === 'true',
+    // ⭐ (16/12) a aba vem do link (radar, fita, mesa) — SÓ LER, pela lista fechada de `escopoDaUrl`;
+    //   fora dela abre em Todas. É o mesmo efeito do clique na aba (`escolherAba`).
+    escopo: escopoDaUrl(searchParams.get('escopo')),
   }))
   // Sprint 5.0.3.3 — Sincroniza state local com searchParams.empresaId.
   // Necessário porque WorkspaceSwitcher faz router.replace(?empresaId=X) e
@@ -410,7 +414,13 @@ function ContasAPagarInner() {
   const linhasVistas = useRef(new Map<string, PayableRow>())
   // ⭐ R97 — os grupos LEMBRAM aberto/fechado (por navegador; sem storage, todos abertos)
   useEffect(() => {
-    try { setFechados(lerFechados(window.localStorage.getItem(CHAVE_DOS_GRUPOS))) } catch { /* sem storage: todos abertos */ }
+    let f = new Set<Grupo>()
+    try { f = lerFechados(window.localStorage.getItem(CHAVE_DOS_GRUPOS)) } catch { /* sem storage: todos abertos */ }
+    // ⭐ (16/12) o link que pede uma aba abre o grupo dela, como o clique (sem gravar a preferência)
+    const doLink = escopoDaUrl(searchParams.get('escopo'))
+    if (doLink) f.delete(doLink)
+    setFechados(f)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   const gravarFechados = useCallback((n: Set<Grupo>) => {
     setFechados(n)
