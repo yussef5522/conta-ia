@@ -311,7 +311,7 @@ describe('R203 — celular, URL, papel e miudezas', () => {
     await page.click('[data-testid="bulk-exportar"]')
     await expect.poll(() => posts.filter((p) => p.path.endsWith('/contas-pagar/export')).length).toBe(1)
     const ids = (posts.find((p) => p.path.endsWith('/contas-pagar/export'))!.body as { transactionIds: string[] }).transactionIds
-    expect(new Set(ids)).toEqual(new Set(Object.values(mesa.contas)))
+    expect(new Set(ids)).toEqual(new Set(Object.entries(mesa.contas).filter(([k]) => k !== 'daOutra').map(([, v]) => v))) // as contas DESTA empresa
     await page.close()
   }, 60_000)
 
@@ -332,6 +332,33 @@ describe('R203 — celular, URL, papel e miudezas', () => {
     expect(await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.testid)).toBe('filter-q')
     await page.close()
   }, 60_000)
+})
+
+describe('R203 ⑥ — a tela OBEDECE o seletor global de empresa', () => {
+  it('trocou no seletor (o contexto, sem trocar a URL) → a mesa vira a da outra empresa, a seleção zera e a URL acompanha', async () => {
+    const dir6 = mkdtempSync(join(tmpdir(), 'cap2-seletor-'))
+    const js6 = await empacotarPagina(dir6, 'contas-a-pagar', { seletorDeTeste: true })
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+    const chamadas: URL[] = []
+    await page.clock.setFixedTime(AGORA)
+    await servirMesa(page, js6, css, () => { sessao.userId = mesa.dono }, chamadas)
+    await page.goto(`http://tela.test/contas-a-pagar?empresaId=${mesa.empresa}`)
+    await page.waitForSelector(`[data-linha-da-lei="${mesa.contas.venc1}"]`, { timeout: 30_000 })
+    await page.click(`[data-selecionar="${mesa.contas.venc1}"]`)
+    await page.locator('[data-testid="bulk-actions-bar"]').waitFor()
+    const antes = chamadas.length
+    await page.evaluate((id) => { (window as unknown as { __trocarPara: string }).__trocarPara = id }, mesa.outra)
+    await page.click('#trocar-empresa')
+    await page.waitForSelector(`[data-linha-da-lei="${mesa.contas.daOutra}"]`, { timeout: 30_000 })
+    expect(await page.locator(`[data-linha-da-lei="${mesa.contas.venc1}"]`).count(), 'a mesa ficou na empresa velha').toBe(0)
+    expect(await page.locator('[data-testid="bulk-actions-bar"]').count(), 'a seleção não zerou').toBe(0)
+    const depois = chamadas.slice(antes).filter((u) => u.pathname === '/api/contas-a-pagar')
+    expect(depois.length).toBeGreaterThan(0)
+    expect(new Set(depois.map((u) => u.searchParams.get('empresaId')))).toEqual(new Set([mesa.outra]))
+    await expect.poll(() => page.evaluate(() => new URLSearchParams(location.search).get('empresaId'))).toBe(mesa.outra)
+    await page.close()
+    rmSync(dir6, { recursive: true, force: true })
+  }, 90_000)
 })
 
 /** a cor computada do token rose (o navegador devolve rgb) */

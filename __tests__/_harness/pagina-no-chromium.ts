@@ -13,10 +13,15 @@ const ROOT = process.cwd()
 /** empacota `app/(dashboard)/<rota>/page.tsx` num IIFE que monta a página em `#r`.
  *  ⭐ (16/12) `comEmpresa`: monta dentro do `EmpresaProvider` REAL (o que o layout dá em prod) — a página que lê
  *  `useEmpresa()` explode sem ele. O provider busca `/api/empresas`: o teste responde. */
-export async function empacotarPagina(dir: string, rota: string, opts: { comEmpresa?: boolean } = {}): Promise<string> {
+export async function empacotarPagina(dir: string, rota: string, opts: { comEmpresa?: boolean; seletorDeTeste?: boolean } = {}): Promise<string> {
   const { build } = createRequire(join(ROOT, 'package.json'))('esbuild') as typeof import('esbuild')
   const out = join(dir, `${rota.replace(/\W/g, '_')}.js`)
-  const raiz = opts.comEmpresa
+  // ⭐ (16/12, R203 ⑥) `seletorDeTeste`: um botão `#trocar-empresa` que faz o MESMO gesto do seletor global
+  //   (`setCurrentEmpresa(window.__trocarPara)`) — troca o contexto sem trocar a URL.
+  const seletor = `function Seletor(){const e=useEmpresa();return React.createElement('button',{id:'trocar-empresa',onClick:()=>e.setCurrentEmpresa(window.__trocarPara)},'trocar')}`
+  const raiz = opts.seletorDeTeste
+    ? `import {EmpresaProvider,useEmpresa} from './lib/contexts/empresa-context';${seletor};createRoot(document.getElementById('r')).render(React.createElement(EmpresaProvider,null,React.createElement(Seletor),React.createElement(Page)));`
+    : opts.comEmpresa
     ? `import {EmpresaProvider} from './lib/contexts/empresa-context';createRoot(document.getElementById('r')).render(React.createElement(EmpresaProvider,null,React.createElement(Page)));`
     : `createRoot(document.getElementById('r')).render(React.createElement(Page));`
   await build({
@@ -33,7 +38,9 @@ export async function empacotarPagina(dir: string, rota: string, opts: { comEmpr
         b.onLoad({ filter: /.*/, namespace: 'duble' }, (a) => ({
           loader: 'tsx', resolveDir: ROOT,
           contents: ({
-            'next/navigation': `export const useSearchParams=()=>new URLSearchParams(window.location.search);export const usePathname=()=>window.location.pathname;export const useParams=()=>(window.__params||{});export const useRouter=()=>({push:(u)=>window.__nav.push(['push',u]),replace:(u)=>window.__nav.push(['replace',u]),refresh:()=>window.__nav.push(['refresh']),back(){},forward(){},prefetch(){}});export const redirect=()=>{};export const notFound=()=>{};`,
+            // ⭐ (16/12) o useSearchParams é ESTÁVEL enquanto a URL não muda (como no Next): um objeto novo a cada
+            //   render fazia efeito com [searchParams] rodar sempre — comportamento que o app real não tem
+            'next/navigation': `let __s=null,__sp=null;export const useSearchParams=()=>{if(window.location.search!==__s){__s=window.location.search;__sp=new URLSearchParams(__s)}return __sp};export const usePathname=()=>window.location.pathname;export const useParams=()=>(window.__params||{});export const useRouter=()=>({push:(u)=>window.__nav.push(['push',u]),replace:(u)=>window.__nav.push(['replace',u]),refresh:()=>window.__nav.push(['refresh']),back(){},forward(){},prefetch(){}});export const redirect=()=>{};export const notFound=()=>{};`,
             'next/link': `import React from 'react';export default React.forwardRef(function L({href,children,prefetch,scroll,replace,...p},r){return React.createElement('a',{href:typeof href==='string'?href:'#',ref:r,...p},children)})`,
             'next/dynamic': `import React from 'react';export default function d(f){const C=React.lazy(()=>f().then(m=>({default:m.default??m})));return (p)=>React.createElement(React.Suspense,{fallback:null},React.createElement(C,p))}`,
             'next/image': `import React from 'react';export default (p)=>React.createElement('img',p)`,

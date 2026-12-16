@@ -45,8 +45,12 @@ export interface EventoDaFita {
   /** "14:32" — ⚠️ formatado pela ROTA no fuso do Brasil, nunca aqui (módulo puro) */
   hora: string
   texto: string
-  /** pra onde o clique leva — número morto é proibido */
-  href: string
+  /**
+   * pra onde o clique leva — número morto é proibido. ⭐ (16/12) `null` = o fato existe mas ainda não há TELA pra ele
+   * (o aviso aberto: `/empresas/:id/avisos` nunca existiu — o clique dava 404). Sem link até a tela existir; link
+   * pra rota inexistente é a porta que não abre (o guard de família em `link-do-painel.test.ts` cobre).
+   */
+  href: string | null
 }
 
 /** o que cada porta entrega, na forma mínima que a fita precisa */
@@ -128,7 +132,8 @@ export function montarFita(i: MontarFitaInput): EventoDaFita[] {
       quando: a.quando,
       hora: i.hora(a.quando),
       texto: a.titulo,
-      href: `${base}/avisos`,
+      // ⛔ (16/12) sem tela de avisos ainda: SEM link (era `${base}/avisos` → 404)
+      href: null,
     })
   }
 

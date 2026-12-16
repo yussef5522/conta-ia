@@ -162,6 +162,24 @@ describe('PASSO 2.3 — guard de família', () => {
     expect(todos.filter((l) => /\/contas-a-pagar\b/.test(l) && !l.includes('/api/')).length).toBeGreaterThan(5)
   })
 
+  it('⛔ (16/12, carona do sprint v2) os links do PAINEL — fita e radar — só apontam pra rota de tela que existe', () => {
+    // `${base}` = `/empresas/${id}` nesses montadores: cada `${base}/…` vira `/empresas/:p/…` e tem que cair numa page.tsx
+    const ruins: string[] = []
+    let vistos = 0
+    for (const f of ['lib/balance/fita-do-dia.ts', 'lib/balance/radar-da-mesa.ts']) {
+      const src = semComentario(readFileSync(f, 'utf8'))
+      expect(src, `${f}: o base mudou — o guard precisa reler`).toMatch(/const base = `\/empresas\/\$\{[a-z]\.empresaId\}`/)
+      // só o que o montador compõe a partir do `base` (`${base}/…`) — a data `${dia}/${mes}` não é link
+      for (const m of src.matchAll(/`\$\{base\}(\/[^`]*)`/g)) {
+        vistos++
+        const caminho = `/empresas/x${m[1]!.split('?')[0]!.replace(/\$\{[^}]*\}/g, 'x')}`
+        if (!rotaExiste(caminho)) ruins.push(`${f}: ${m[0]}`)
+      }
+    }
+    expect(vistos, 'sanidade: a varredura achou os links do painel').toBeGreaterThan(3)
+    expect(ruins, 'link do painel pra rota que não existe = 404 no clique do dono').toEqual([])
+  })
+
   it('⛔ todo href pra Contas a Pagar é absoluto e cai numa page.tsx real', () => {
     const ruins: string[] = []
     for (const f of ARQS) {

@@ -180,7 +180,8 @@ export function RadarDaMesa({
 
 export interface EventoDaFitaUI {
   id: string
-  href: string
+  /** null = o fato não tem tela ainda (o texto aparece sem link — nunca link pra 404) */
+  href: string | null
   hora: string
   texto: string
 }
@@ -223,14 +224,21 @@ export function FitaDaMesa({
               truque do `innerHTML += innerHTML` que a referência declara no `<script>`. */}
           {[0, 1].map((volta) =>
             eventos.map((e) => (
-              <Link
-                key={`${volta}:${e.id}`}
-                href={e.href}
-                className="mx-[14px] text-[12.5px] font-bold hover:underline"
-              >
-                <span style={{ color: 'var(--prod-muted)' }}>{e.hora}</span>{' '}
-                <span>{e.texto}</span>
-              </Link>
+              e.href ? (
+                <Link
+                  key={`${volta}:${e.id}`}
+                  href={e.href}
+                  className="mx-[14px] text-[12.5px] font-bold hover:underline"
+                >
+                  <span style={{ color: 'var(--prod-muted)' }}>{e.hora}</span>{' '}
+                  <span>{e.texto}</span>
+                </Link>
+              ) : (
+                <span key={`${volta}:${e.id}`} className="mx-[14px] text-[12.5px] font-bold" data-sem-link>
+                  <span style={{ color: 'var(--prod-muted)' }}>{e.hora}</span>{' '}
+                  <span>{e.texto}</span>
+                </span>
+              )
             )),
           )}
         </div>

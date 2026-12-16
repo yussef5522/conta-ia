@@ -108,6 +108,7 @@ export function CartoesDasContas({ medidas, totalEmAberto, escopoAtivo, onEscolh
   // ⭐ R197 ② — EM ABERTO é a SOMA dos 3 escopos que a tela já tem
   const emAberto = { n: venc.contagem + hoje.contagem + av.contagem, v: Math.round((venc.total + hoje.total + av.total) * 100) / 100 }
   const fecha = Math.abs(emAberto.v - totalEmAberto) < 0.02
+  const vitoria = venc.contagem === 0
   const clica = (e: EscopoEmAberto) => () => onEscolherEscopo(escopoAtivo === e ? undefined : e)
   const tecla = (f: () => void) => (ev: React.KeyboardEvent) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); f() } }
   const pagasT = pagas.triade.conciliadas + pagas.triade.noCaixa + pagas.triade.aguardando
@@ -128,11 +129,13 @@ export function CartoesDasContas({ medidas, totalEmAberto, escopoAtivo, onEscolh
         {!fecha && <div className="km" data-soma-nao-fecha>⛔ a Σ não fecha com o total em aberto · R$ {totalEmAberto.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>}
       </div>
 
-      <div className="kpi num" style={{ ['--glow' as string]: 'var(--rcb-rosbg)' }} role="button" tabIndex={0} onClick={clica('VENCIDA')} onKeyDown={tecla(clica('VENCIDA'))}
-        aria-pressed={escopoAtivo === 'VENCIDA'} data-on={escopoAtivo === 'VENCIDA' || undefined} data-card="VENCIDAS" data-inv="B1a" data-testid="cartao-escopo-VENCIDA">
-        <div className="kh"><span className="kl" style={{ color: 'var(--rcb-ros)' }}>VENCIDAS</span><span className="sp" /><span className="tile" style={{ background: 'var(--rcb-rosbg)', color: 'var(--rcb-ros)' }}><IcAlerta /></span></div>
+      {/* ⛔ R152 ② (de pé na v2) — VENCIDAS ZERADA é VITÓRIA: verde-calmo, "R$ 0,00" · "0 contas ✓"; nunca rose, nunca palavra */}
+      <div className="kpi num" style={{ ['--glow' as string]: vitoria ? 'var(--rcb-verbg)' : 'var(--rcb-rosbg)' }} role="button" tabIndex={0} onClick={clica('VENCIDA')} onKeyDown={tecla(clica('VENCIDA'))}
+        aria-pressed={escopoAtivo === 'VENCIDA'} data-on={escopoAtivo === 'VENCIDA' || undefined} data-card="VENCIDAS" data-inv="B1a" data-testid="cartao-escopo-VENCIDA" data-tom={vitoria ? 'verde' : 'ros'}>
+        <div className="kh"><span className="kl" style={{ color: vitoria ? 'var(--rcb-ver)' : 'var(--rcb-ros)' }}>VENCIDAS</span><span className="sp" />
+          <span className="tile" style={vitoria ? { background: 'var(--rcb-verbg)', color: 'var(--rcb-ver)' } : { background: 'var(--rcb-rosbg)', color: 'var(--rcb-ros)' }}>{vitoria ? <IcCheck /> : <IcAlerta />}</span></div>
         <div className="kn disp" data-valor-do-hero><Conta v={venc.total} i={1} /></div>
-        <div className="km">{contas(venc.contagem)}{venc.contagem > 0 && <> · <button type="button" className="lk" onClick={(e) => { e.stopPropagation(); onVerVencidas() }} data-testid="vencidas-ver">ver</button></>}</div>
+        <div className="km">{vitoria ? <>0 contas ✓</> : <>{contas(venc.contagem)} · <button type="button" className="lk" onClick={(e) => { e.stopPropagation(); onVerVencidas() }} data-testid="vencidas-ver">ver</button></>}</div>
         <div className="bar"><i style={{ width: pct(venc.total, emAberto.v), background: 'var(--rcb-rosfill)' }} /></div>
       </div>
 

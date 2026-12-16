@@ -60,7 +60,7 @@ const propsDaLinha = { empresaId: 'e', grupos: [], paramsBase: () => new URLSear
 const renderLinha = (a: LinhaFonte) => renderToStaticMarkup(<LinhaDaLeiView {...propsDaLinha} row={a as never} />)
 const LINHA_RENDER = renderLinha(AMOSTRAS[0])
 /** o bloco do TELÃO de uma linha renderizada (a linha tem o telão e o celular) */
-const telao = (html: string) => html.slice(html.indexOf('md:grid'), html.indexOf('md:hidden'))
+const telao = (html: string) => html.slice(0, html.indexOf('<span class="mb')) // v2 (16/12): uma marcação; o .mb é só do celular
 
 const MOTIVO: Record<string, 'JUROS' | 'MULTA' | 'DESCONTO'> = { juros: 'JUROS', multa: 'MULTA', 'juros+multa': 'JUROS', desconto: 'DESCONTO' }
 
@@ -124,7 +124,8 @@ describe('⭐ os 32 pinos da lei contra a LIB REAL', () => {
       const ll = get<{ avisoSemBancoPorLinha: number; favorecidoDuplicadoNaDescricao: boolean; valorQuebraLinha: boolean; linhaPagaMostra: string[] }>('LINHA_DA_LEI')
       ll.avisoSemBancoPorLinha = Math.max(...ls.map((l) => l.avisosSemBanco))
       ll.favorecidoDuplicadoNaDescricao = ls.some((l) => !!l.descricao && l.descricao.toLowerCase().includes(l.favorecido.toLowerCase()))
-      ll.valorQuebraLinha = !/data-valor-da-linha/.test(LINHA_RENDER) || !/class="whitespace-nowrap[^"]*"[^>]*data-valor-da-linha/.test(LINHA_RENDER)
+      // v2 (16/12, R198 ③): o valor perdeu o sinal ("− 259,92" → "259,92") — sem espaço, não há onde quebrar
+      ll.valorQuebraLinha = !/data-valor-da-linha/.test(LINHA_RENDER) || /data-valor-da-linha="true">[^<]*\s[^<]*</.test(LINHA_RENDER)
       const cofre = ls[3]
       ll.linhaPagaMostra = [cofre.pagamento ? 'data de pagamento' : '', cofre.contaDeSaida.tipo === 'conta' && cofre.contaDeSaida.confere ? 'conta de saída (cofre incluso)' : ''].filter(Boolean)
     })
@@ -197,32 +198,35 @@ describe('⭐ v5 — placares vivos, pílulas, chips, linha e hero por VALOR (pe
 })
 
 describe('⭐⭐⭐ R96 + R98 renderizados (a mesa da tabela e a linha da lei)', () => {
-  const mesa = renderToStaticMarkup(<FiltroDaMesa aba="TODAS" contagens={{ TODAS: null, VENCIDA: 44, VENCE_HOJE: 31, A_PAGAR: 72, PAGA: 357 }} onAba={NADA} q="" onQ={NADA}
+  const mesa = renderToStaticMarkup(<FiltroDaMesa aba="TODAS" contagens={{ TODAS: null, VENCIDA: 44, VENCE_HOJE: 31, A_PAGAR: 72, PAGA: 357 }} onAba={NADA} mesCurto="nov" q="" onQ={NADA}
     dataDe="2026-11-01" dataAte="2026-11-30" onPeriodo={NADA} status="PENDING" onStatus={NADA} onRecorte={NADA} onMeio={NADA} visoes={[]} visaoAtiva={null} onVisao={NADA}
     onNovaVisao={NADA} onRenomearVisao={NADA} onDuplicarVisao={NADA} onApagarVisao={NADA} ativo={false} onLimpar={NADA} todosRecolhidos={false} onRecolher={NADA} total={{ n: 147, v: 184971.84 }} />)
   it('R96 — UMA faixa: abas com a conta da régua, busca, período de→até com atalhos, status, mais ⌄, recolher, total do filtro', () => {
     expect(ABAS.map((a) => a.rotulo)).toEqual(['Todas', 'Vencidas', 'Hoje', 'A vencer', 'Pagas no mês'])
-    for (const [k, n] of [['VENCIDA', 44], ['VENCE_HOJE', 31], ['A_PAGAR', 72]] as const) expect(mesa).toContain(`data-conta-da-aba="${k}">${n}</b>`)
+    // v2 (16/12, lei docs/cap-referencia-v2.html C1–C9): a mesma faixa, na pele da família
+    for (const [k, n] of [['VENCIDA', 44], ['VENCE_HOJE', 31], ['A_PAGAR', 72]] as const) expect(mesa).toContain(`data-conta-da-aba="${k}">${n}</span>`)
     expect(mesa).toContain('data-testid="filter-q"')
     expect(mesa).toContain('01/11 → 30/11')
-    expect(mesa).toContain('hoje · 7d')
-    expect(mesa).toContain('Pendentes')
+    expect(mesa, 'o período (os atalhos hoje · 7 dias · mês moram no popover)').toContain('data-periodo')
+    expect(mesa).toContain('pendentes')
     expect(mesa).toContain('data-mais-filtros')
-    expect(mesa).toContain('− recolher grupos')
-    expect(mesa).toContain('AS CONTAS · 147 · R$ 184.971,84')
+    expect(mesa).toContain('data-recolher-grupos')
+    expect(mesa.replace(/<[^>]+>/g, '')).toContain('AS CONTAS · 147 · R$ 184.971,84')
     expect(mesa).not.toContain('+ Nova') // ⛔ a duplicata morreu (a função vive no "+ Nova conta")
   })
   it('R98 — "⚠ sem banco" UMA vez por linha (por viewport); o valor nunca quebra (nowrap); vencimento 15px + atraso em pílula', () => {
     for (const a of AMOSTRAS) {
       const t = telao(renderLinha(a))
-      expect((t.replace(/<[^>]+>/g, ' ').match(/⚠ sem banco/g) ?? []).length, a.id).toBeLessThanOrEqual(1)
-      expect(t, a.id).toMatch(/class="whitespace-nowrap[^"]*"[^>]*data-valor-da-linha/)
+      // v2 (16/12, R196 ③): ZERO aviso na linha — o "⚠ sem banco" morreu (conta de saída vazia é "—")
+      expect((t.replace(/<[^>]+>/g, ' ').match(/⚠ sem banco/g) ?? []).length, a.id).toBe(0)
+      // v2 (R198 ③): o valor é um bloco só (sem sinal, sem espaço) — não quebra
+      expect(t, a.id).toMatch(/data-valor-da-linha="true">[^<\s]+</)
     }
-    expect((telao(LINHA_RENDER).match(/⚠ sem banco/g) ?? []).length).toBe(1)
-    expect(LINHA_RENDER).toContain('text-[15px]')
+    expect(LINHA_RENDER, 'a conta de saída vazia é "—"').toContain('data-conta-saida="vazia">—')
+    expect(LINHA_RENDER, 'o vencimento em cima, o atraso embaixo (R198 ④)').toMatch(/data-vence="true"><b>/)
     // ⛔ o relógio nunca decide (10/12): o "12 dias" cravado ficou vermelho em 01/12 (a linha mede contra o dia REAL);
     // a prova é que a pílula diz o atraso que a LIB calcula no mesmo instante
-    expect(LINHA_RENDER).toMatch(new RegExp(`data-atraso="true">${linhaDaLei(AMOSTRAS[0]).atrasoDias} dias`))
+    expect(LINHA_RENDER).toMatch(new RegExp(`data-vence="true"><b>[^<]+</b><small>${linhaDaLei(AMOSTRAS[0]).atrasoDias} dias</small>`))
   })
   it('R98 — o favorecido NÃO se repete na descrição (CASPER/CASPER → só o chip da nota)', () => {
     const l = linhaDaLei(AMOSTRAS[1], AGORA)
@@ -230,17 +234,18 @@ describe('⭐⭐⭐ R96 + R98 renderizados (a mesa da tabela e a linha da lei)',
     const t = telao(renderLinha(AMOSTRAS[1]))
     // o TEXTO visível (aria-label de lupa/seleção não é tela)
     expect((t.replace(/<[^>]+>/g, ' ').match(/CASPER ALIMENTOS/g) ?? []).length).toBe(1)
-    expect(t).toContain('NF 48112 ✓')
+    expect(t).toContain('NF 48112') // v2 (R196 ②): a nota é "NF nnn" UMA vez, sem selo
     expect(linhaDaLei({ ...AMOSTRAS[1], description: 'CEEE EQUATORIAL — energia', supplier: { razaoSocial: 'CEEE EQUATORIAL', nomeFantasia: null } }, AGORA).descricao).toBe('energia')
   })
   it('R98 — PAGA mostra pagamento e a conta de saída de verdade (cofre ✓); paga SEM conta ganha o botão âmbar "declarar"', () => {
     const cofre = telao(renderLinha(AMOSTRAS[3]))
     expect(cofre).toContain('caixa loja/cofre ✓')
-    // ⭐ v1.5 (R159) — a célula PAGAMENTO empilha a data e o chip do meio
-    expect(cofre).toMatch(/data-pagamento="true"><span>28\/11/)
+    // v2 (R198 ④): a data do pagamento mora no VENCE ("pago 28/11"); a célula PAGAMENTO é o meio (paga no cofre = dinheiro ✓)
+    expect(cofre).toContain('pago 28/11')
+    expect(cofre).toMatch(/data-pagamento="true"><span data-meio-da-linha="true"><span class="pm din"/)
     const torta = telao(renderLinha(AMOSTRAS[2]))
     expect(torta).toContain('data-declarar-conta="a3"')
-    expect(torta).toContain('declarar conta de saída')
+    expect(torta).toContain('declarar conta') // v2 (R198 ⑤): "declarar conta" na própria célula
     expect(cofre).not.toContain('data-declarar-conta')
   })
 })
@@ -253,14 +258,17 @@ describe('a tela no USO (sem comentário)', () => {
   const LISTA = ler('components/contas-pagar/lei/ListaDaLei.tsx')
   const MESA = ler('components/contas-pagar/lei/FiltroDaMesa.tsx')
   const BARRA = ler('components/contas-pagar/BulkActionsBar.tsx')
+  const TOPO = ler('components/contas-pagar/v2/Topo.tsx')
   it('⭐ R95 — o topo de hoje atravessa: removidas · exportar CSV · imprimir · importar Excel · nova (+ folha em lote + recorrente)', () => {
-    expect(PAGINA).toContain('href="/contas-a-pagar/removidas"')
-    expect(PAGINA).toMatch(/<ExportButton\b/)
-    expect(PAGINA).toMatch(/<PrintButton\b/)
-    expect(PAGINA).toContain('/contas-pagar/import')
-    expect(PAGINA).toContain('data-testid="nova-avulsa"')
-    expect(PAGINA).toContain('data-testid="nova-folha"')
-    expect(PAGINA).toContain('data-testid="nova-recorrente"')
+    // v2 (16/12): o topo mora em `v2/Topo.tsx`, montado SEMPRE pela página
+    expect(PAGINA).toMatch(/<TopoDasContas\b/)
+    expect(TOPO).toContain('href="/contas-a-pagar/removidas"')
+    expect(TOPO).toMatch(/<ExportButton\b/)
+    expect(TOPO).toContain('window.print()')
+    expect(TOPO).toContain('/contas-pagar/import')
+    expect(TOPO).toContain('data-testid="nova-avulsa"')
+    expect(TOPO).toContain('data-testid="nova-folha"')
+    expect(TOPO).toContain('data-testid="nova-recorrente"')
   })
   it('⭐ R95/R96 — filtros NA MESA da tabela (abas · busca · período · status · visões salvas + custom · recolher · total), os diálogos de hoje', () => {
     expect(PAGINA).toMatch(/<FiltroDaMesa\b[\s\S]*?visoes=\{savedViewsApi\.views\}[\s\S]*?onNovaVisao=\{[\s\S]*?onRecolher=\{recolherOuAbrir\}[\s\S]*?total=\{totalDoFiltro \?\? totalDosCartoes\}/)
@@ -287,22 +295,25 @@ describe('a tela no USO (sem comentário)', () => {
     expect(LISTA).toMatch(/new IntersectionObserver\(/)
   })
   it('⭐ R95 — a barra de seleção: marcar pagas (entra no DRE) · excluir · limpar · simulação do saldo + declarar conta · mudar categoria · exportar', () => {
-    expect(BARRA).toContain("'marcar pagas — entra no DRE'")
+    expect(BARRA).toContain('marcar pagas<i className="x3">entra no DRE</i>') // v2 (R204 ①)
     for (const t of ['bulk-mark-paid', 'bulk-delete', 'bulk-clear', 'regua-do-caixa', 'bulk-declarar-conta', 'bulk-mudar-categoria', 'bulk-exportar']) expect(BARRA, t).toContain(`data-testid="${t}"`)
     expect(PAGINA).toMatch(/leiV3=\{\{ onDeclararConta:/)
   })
   it('⭐ herdado dos cartões do tempo (agora nos CARTÕES da mesa viva): o cartão É o filtro, rótulo do servidor, VENCE HOJE no total, PAGAS por último com a tríade', () => {
-    const MV = ler('components/contas-pagar/lei/MesaViva.tsx')
+    // v2 (16/12): os cartões moram em `v2/Topo.tsx` (CartoesDasContas)
+    const MV = TOPO
     expect(MV).toContain("medidas[e] ?? { contagem: 0, total: 0, rotulo: '' }")
-    expect(MV).toContain("onEscolherEscopo(escopoAtivo === 'VENCIDA' ? undefined : 'VENCIDA')")
-    expect(MV.indexOf("id: 'cartao-pagas'")).toBeGreaterThan(MV.indexOf("id: 'cartao-escopo-A_PAGAR'"))
+    expect(MV).toContain('onEscolherEscopo(escopoAtivo === e ? undefined : e)')
+    expect(MV.indexOf('data-testid="cartao-pagas"')).toBeGreaterThan(MV.indexOf('data-testid="cartao-escopo-A_PAGAR"'))
     expect(PAGINA).toContain('const totalEmAberto = kpis.totalVenceHoje + kpis.totalPendente + kpis.totalVencido')
     expect(PAGINA).toContain('const triade = { conciliadas: kpis.countPagasConciliadas, noCaixa: kpis.countPagasNoCaixa, aguardando: kpis.countPagasAguardando }')
-    expect(PAGINA).toContain('label: `Pagas · ${rotuloDoMes(mes)}`')
+    expect(PAGINA).toContain('rotulo: `PAGAS · ${mesCurto.toUpperCase()}`') // v2: "PAGAS · DEZ"
     expect(PAGINA).not.toContain('StickyFooter')
   })
   it('⭐ a tela nova monta as peças da lei (v1.3): cartões, radar, quando vence, varrer, de outras telas, por fornecedor, recorrência/folha, histórico', () => {
-    for (const c of ['CartoesDoTopo', 'RadarDasContas', 'QuandoVenceCard', 'BannerVarrer', 'PainelVarrer', 'PorFornecedorCard', 'RecorrenciaEFolha', 'FolhaEmLote', 'HistoricoDaConta']) expect(PAGINA, c).toMatch(new RegExp(`<${c}\\b`))
+    // v2 (16/12, R197): as peças da lei v2 — o radar, as semanas e os meios moram no PAINEL; o banner virou a pílula
+    // do varrer (dentro da mesa); o PainelDoDia morreu (R197 ④)
+    for (const c of ['TopoDasContas', 'CartoesDasContas', 'PainelDasContas', 'VarrerNaMesa', 'PorFornecedor', 'OMesQueSeRepete', 'FolhaEmLote', 'HistoricoDaConta', 'PonteDoFluxo']) expect(PAGINA, c).toMatch(new RegExp(`<${c}\\b`))
     expect(PAGINA).toContain('/contas-pagar/radar`')
   })
   it('⭐ R90 — as TRÊS portas de pagar (individual · lote · efetivar) passam pela MESMA função', () => {

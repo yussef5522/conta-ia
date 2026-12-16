@@ -342,14 +342,14 @@ describe('⛔⛔⛔ evento sem porta é proibido — a mesa não FABRICA linha d
     // ⛔ e número morto é proibido: todo evento leva a algum lugar
     // ⭐ (16/12) e esse lugar EXISTE e é DESTA empresa (no caminho ou no `?empresaId=`). O prefixo sozinho
     //   aprovava `/empresas/:id/contas-a-pagar` — rota que não existe (404 no clique do dono).
-    // ⚠️ PENDENTE DECLARADA (16/12, decisão do dono): `AVISO_ABERTO` aponta pra `/empresas/:id/avisos`, que NÃO
-    //   existe (a central de avisos não é página). Achado por esta régua; o destino é decisão de produto.
-    //   Sai daqui no mesmo commit em que o link ganhar destino — e o teste abaixo grita quando isso acontecer.
-    const PENDENTE_SEM_ROTA = new Set(['AVISO_ABERTO'])
+    // ⭐ (16/12, sprint v2 · carona) o AVISO ABERTO fica SEM link até existir tela de avisos (era /empresas/:id/avisos →
+    //   404). Link presente = rota de tela REAL desta empresa; link ausente só no tipo declarado.
+    const SEM_TELA = new Set(['AVISO_ABERTO'])
     for (const e of mesa.fita) {
-      const u = new URL(e.href, 'http://t')
-      if (PENDENTE_SEM_ROTA.has(e.tipo)) expect(rotaExiste(u.pathname), `${e.tipo} ganhou rota: tire-o de PENDENTE_SEM_ROTA`).toBe(false)
-      else expect(rotaExiste(u.pathname), `${e.href} não é rota de tela`).toBe(true)
+      if (SEM_TELA.has(e.tipo)) { expect(e.href, `${e.tipo} ganhou link: só quando a tela existir (e tire-o de SEM_TELA)`).toBeNull(); continue }
+      expect(e.href, `${e.tipo} sem destino`).not.toBeNull()
+      const u = new URL(e.href!, 'http://t')
+      expect(rotaExiste(u.pathname), `${e.href} não é rota de tela`).toBe(true)
       expect(u.pathname.startsWith(`/empresas/${companyId}/`) || u.searchParams.get('empresaId') === companyId, `${e.href} não leva a empresa`).toBe(true)
     }
   })

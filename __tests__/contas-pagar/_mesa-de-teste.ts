@@ -25,15 +25,20 @@ import { htmlDaPagina } from '../_harness/pagina-no-chromium'
 
 export const AGORA = new Date('2026-12-15T15:00:00.000Z') // terça 15/12/2026 12:00 BRT
 export const CNPJ_MESA = '16122026000303' // ⚠️ exclusivo deste harness
+export const CNPJ_OUTRA = '16122026000404' // a 2ª empresa do MESMO dono (R203 ⑥: o seletor global)
 export const EMAIL_DONO = `mesa-v2-dono-${CNPJ_MESA}@teste.local`
 export const EMAIL_VE = `mesa-v2-ve-${CNPJ_MESA}@teste.local`
 
-export interface Mesa { empresa: string; dono: string; so_ve: string; contas: Record<string, string> }
+export interface Mesa { empresa: string; outra: string; dono: string; so_ve: string; contas: Record<string, string> }
 
 const d = (iso: string) => new Date(`${iso}T12:00:00.000Z`)
 
 export async function limparMesa() {
-  const co = await prisma.company.findFirst({ where: { cnpj: CNPJ_MESA }, select: { id: true } })
+  for (const cnpj of [CNPJ_MESA, CNPJ_OUTRA]) await limparEmpresa(cnpj)
+  await prisma.user.deleteMany({ where: { email: { in: [EMAIL_DONO, EMAIL_VE] } } })
+}
+async function limparEmpresa(cnpj: string) {
+  const co = await prisma.company.findFirst({ where: { cnpj }, select: { id: true } })
   if (co) {
     const bancos = (await prisma.bankAccount.findMany({ where: { companyId: co.id }, select: { id: true } })).map((b) => b.id)
     const ramos = { OR: [{ supplier: { companyId: co.id } }, { category: { companyId: co.id } }, { bankAccountId: { in: bancos } }] }
@@ -50,7 +55,6 @@ export async function limparMesa() {
     await prisma.userCompany.deleteMany({ where: { companyId: co.id } })
     await prisma.company.delete({ where: { id: co.id } })
   }
-  await prisma.user.deleteMany({ where: { email: { in: [EMAIL_DONO, EMAIL_VE] } } })
 }
 
 async function permissao(key: string) {
@@ -116,7 +120,18 @@ export async function semearMesa(): Promise<Mesa> {
     select: { id: true },
   })).id
   await prisma.transaction.update({ where: { id: contas.paga2 }, data: { reconciledWithId: extrato } })
-  return { empresa, dono, so_ve, contas }
+  // ⭐ R203 ⑥ — a 2ª empresa do MESMO dono, com uma conta que só existe nela
+  const outra = (await prisma.company.create({ data: { name: 'MESA V2 OUTRA', cnpj: CNPJ_OUTRA }, select: { id: true } })).id
+  await prisma.userCompany.create({ data: { userId: dono, companyId: outra, role: 'OWNER' } })
+  const roleOutra = (await prisma.role.create({ data: { companyId: outra, name: 'dono' }, select: { id: true } })).id
+  await prisma.rolePermission.create({ data: { roleId: roleOutra, permissionId: (await permissao('*')).id } })
+  await prisma.userCompanyRole.create({ data: { companyId: outra, userId: dono, roleId: roleOutra } })
+  const fornOutra = (await prisma.supplier.create({ data: { companyId: outra, razaoSocial: 'FORNECEDOR DA OUTRA LTDA' }, select: { id: true } })).id
+  contas.daOutra = (await prisma.transaction.create({
+    data: { type: 'DEBIT', lifecycle: 'PAYABLE', status: 'PENDING', origin: 'MANUAL', amount: 99.9, description: 'CONTA DA OUTRA', date: d('2026-12-20'), dueDate: d('2026-12-20'), supplierId: fornOutra },
+    select: { id: true },
+  })).id
+  return { empresa, outra, dono, so_ve, contas }
 }
 
 type H = (req: NextRequest, ctx: { params: Promise<Record<string, string>> }) => Promise<Response>
