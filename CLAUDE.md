@@ -151,9 +151,8 @@ paga pela porta única (`pagarContasEm`, mesma transação); trava = categoria O
 — ⛔ NUNCA em `bankAccountId` de conta aberta (o cofre é SUM_TODAS: baixaria o saldo). `categoriaPelaRegra` devolve o rastro
 (`categoriaRegraId`). Nota anexada = bytea em `anexos_de_conta` (10 MB, tipo pelos bytes). Caso: `sprints-historico.md` (11/12).
 
-**CAP v2.1 (R196 ⑤ · R197 ⑦, 16/12)** — lei `docs/cap-referencia-v2.1.html`. Reset/normalizador escopado mora DENTRO do `:where`
-(peso zero) e zera só `border-width` — escopo fora do `:where` ganha das utilitárias (o "Usar" pelado do Recebimentos). Prova de
-"o texto cabe" roda com a Inter (`vestirInter`) e fonte montada por partes (`.font` computado volta vazio).
+**CAP v2.1 (16/12)** — lei `docs/cap-referencia-v2.1.html`. Reset escopado = `:where(escopo)`, só `border-width` (senão ganha das
+utilitárias). Medir texto: `vestirInter` + fonte por partes.
 
 **VENDAS 1 (R142–R146, 08/12)** — lei `docs/vendas-referencia-v1.html`; dona única `VendaDiaria` (PDV por `venda-do-pdv.ts`, leitura `lerDiasDeVenda`,
 meio por `lib/vendas/meio.ts`). Caso e fichados: `sprints-historico.md` (08/12).
