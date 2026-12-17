@@ -1,7 +1,7 @@
 /**
  * ⭐⭐ R196 — A PELE DE CONTAS A PAGAR v2 SAI DA LEI POR TRANSFORMAÇÃO MECÂNICA (16/12/2026).
  *
- * Lê o <style> de `docs/cap-referencia-v2.html` e devolve o CSS que mora em `app/globals.css` entre os marcadores
+ * Lê o <style> de `docs/cap-referencia-v2.1.html` (v2 fica em docs/ como história) e devolve o CSS que mora em `app/globals.css` entre os marcadores
  * `CAP2-LEI-INICIO` / `CAP2-LEI-FIM`. O guard (`__tests__/contas-pagar/cap2-pele-da-lei.test.ts`) roda ESTA função
  * de novo e exige o bloco idêntico — o CSS não tem como divergir da lei sem a suíte acusar.
  *
@@ -10,6 +10,7 @@
  *    `var(--x)` vira `var(--rcb-x)` para todo token do `:root` da lei (variáveis locais `--glow`/`--i` ficam);
  *  · cada seletor ganha o escopo `[data-tela="contas-a-pagar"]`; `[data-theme=dark] X` vira `.dark <escopo> X`;
  *  · o `body` vira a raiz da tela, SEM padding/max-width (S24 — a largura é a do shell); reset e `html` saem;
+ *  · `@media` e `@container` (v2.1: as zonas POR SEMANA e COMO VAMOS PAGAR medem a si mesmas) entram com o miolo escopado;
  *  · `@keyframes x` vira `cap2-x` (não colide com a família);
  *  · o que é do DDA (R200–R202, desligado — R200 ⑧) e os estados do ARQUIVO (`#selecao/#menu/#varrer`,
  *    `[data-estado]`, `.so-*`) não entram: na tela os estados são do clique, não do `#`.
@@ -39,12 +40,28 @@ function blocos(css: string): Array<{ sel: string; corpo: string }> {
 const EH_DDA = /\.dda\b|t-dda|\.tab \.dot|data-dda/
 const EH_ESTADO_DO_ARQUIVO = /data-estado|\.so-(selecao|menu|varrer)/
 
+/** separa a lista de seletores SÓ nas vírgulas de fora — a de dentro de `:where(a,b)` é do argumento (v2.1) */
+function virgulasDeFora(sel: string): string[] {
+  const out: string[] = []
+  let d = 0, i0 = 0
+  for (let i = 0; i < sel.length; i++) {
+    if (sel[i] === '(') d++
+    else if (sel[i] === ')') d--
+    else if (sel[i] === ',' && d === 0) { out.push(sel.slice(i0, i)); i0 = i + 1 }
+  }
+  out.push(sel.slice(i0))
+  return out
+}
+
 function escopar(sel: string): string | null {
-  const partes = sel.split(',').map((s) => s.trim()).filter(Boolean)
+  const partes = virgulasDeFora(sel).map((s) => s.trim()).filter(Boolean)
   const vivas = partes.filter((s) => !EH_DDA.test(s) && !EH_ESTADO_DO_ARQUIVO.test(s))
   if (!vivas.length) return null
   return vivas.map((s) => {
     if (s === 'body') return ESCOPO
+    // R196 ⑤ (v2.1): o normalizador da lei tem especificidade ZERO e assim fica — o escopo entra DENTRO do :where,
+    // senão o atributo dá peso (0,1,0) e o normalizador passa a ganhar das utilitárias de um <button> da tela
+    if (s.startsWith(':where(')) return `:where(${ESCOPO}) ${s}`
     if (s.startsWith('[data-theme=dark]')) return `.dark ${ESCOPO}${s.slice('[data-theme=dark]'.length)}`
     return `${ESCOPO} ${s}`
   }).join(',')
@@ -96,7 +113,7 @@ function transformar(css: string, tokens: Set<string>, escuro: Map<string, Map<s
       out.push(`${b.sel.replace(/@keyframes\s+(\w+)/, '@keyframes cap2-$1')}{${trocarTokens(b.corpo, tokens)}}`)
       continue
     }
-    if (b.sel.startsWith('@media')) {
+    if (b.sel.startsWith('@media') || b.sel.startsWith('@container')) {
       const dentro = transformar(b.corpo, tokens, escuro)
       if (dentro.length) out.push(`${b.sel}{\n${dentro.join('\n')}\n}`)
       continue
@@ -128,5 +145,5 @@ export function cssDaLeiCap(html: string): string {
   return [...raiz, ...transformar(css, tokens, escuro)].join('\n')
 }
 
-export const MARCA_INICIO = '/* CAP2-LEI-INICIO — gerado de docs/cap-referencia-v2.html por __tests__/_harness/pele-da-lei-cap.ts; NÃO editar à mão */'
+export const MARCA_INICIO = '/* CAP2-LEI-INICIO — gerado de docs/cap-referencia-v2.1.html por __tests__/_harness/pele-da-lei-cap.ts; NÃO editar à mão */'
 export const MARCA_FIM = '/* CAP2-LEI-FIM */'

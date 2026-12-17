@@ -20,8 +20,9 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium, type Browser, type Page } from 'playwright'
-import { empacotarPagina, compilarCssDoApp } from '../_harness/pagina-no-chromium'
+import { empacotarPagina, compilarCssDoApp, vestirInter } from '../_harness/pagina-no-chromium'
 import { AGORA, semearMesa, limparMesa, servirMesa, type Mesa } from './_mesa-de-teste'
+import { prisma } from '@/lib/db'
 
 let mesa: Mesa
 let dir = ''
@@ -389,3 +390,166 @@ function getRose(hex: string): string {
   const h = hex.replace('#', '')
   return `rgb(${parseInt(h.slice(0, 2), 16)}, ${parseInt(h.slice(2, 4), 16)}, ${parseInt(h.slice(4, 6), 16)})`
 }
+
+/* ═══ EMENDA v2.1 (16/12/2026 · lei docs/cap-referencia-v2.1.html) — R197 ⑦ o gráfico limpo · R196 ⑤ a lei veste a tag ═══ */
+const brl = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+describe('v2.1 — R197 ⑦ o gráfico limpo (E1)', () => {
+  for (const [w, h, dark] of [[1440, 900, false], [1440, 900, true], [390, 844, false], [390, 844, true]] as const) {
+    it(`E1 ${w} ${dark ? 'escuro' : 'claro'}: 16 colunas só com valor · barra · dia; a contagem mora na dica e fecha com o herói`, async () => {
+      const { page, erros } = await abrir({ largura: w, altura: h, dark })
+      const cols = await page.$$eval('[data-zona="dia"] .dias > .dia', (els) => els.map((e) => ({
+        dia: e.getAttribute('data-dia')!, n: Number(e.getAttribute('data-n')), v: Number(e.getAttribute('data-v')),
+        title: e.getAttribute('title'), aria: e.getAttribute('aria-label'),
+        filhos: [...e.children].map((c) => c.className), q: e.querySelectorAll('.q').length,
+      })))
+      expect(cols.length).toBe(16)
+      for (const c of cols) {
+        expect(c.q, `${c.dia} ainda escreve a contagem embaixo da data`).toBe(0)
+        expect(c.filhos, `${c.dia}: a coluna é valor · barra · dia, e só`).toEqual(['v num', 'col', 'd'])
+        expect(c.aria, `${c.dia}: aria-label = title`).toBe(c.title)
+        const conta = `${c.n} ${c.n === 1 ? 'conta' : 'contas'}`
+        const rot = c.dia === 'vencidas' ? /^vencidas até \d{2}\/\d{2}$/ : c.dia === 'alem' ? /^de \d{2}\/\d{2} em diante$/ : /^(seg|ter|qua|qui|sex|sáb|dom) \d{2}\/(12|01)$/
+        const [r, q, v] = c.title!.split(' · ')
+        expect(r, c.title!).toMatch(rot)
+        expect(q, c.title!).toBe(conta)
+        expect(v, c.title!).toBe(`R$ ${brl(c.v)}`)
+      }
+      expect(cols[0]!.title).toBe(`vencidas até 14/12 · ${cols[0]!.n} contas · R$ ${brl(cols[0]!.v)}`)
+      expect(cols[2]!.title, 'o dia de amanhã com o dia da semana do calendário').toBe(`qua 16/12 · ${cols[2]!.n} ${cols[2]!.n === 1 ? 'conta' : 'contas'} · R$ ${brl(cols[2]!.v)}`)
+      // a soma das 16 = as contas em aberto do herói
+      expect(cols.reduce((s, c) => s + c.n, 0)).toBe(num((await texto(page, '[data-card="EM ABERTO"] .km')).split(' ')[0]!))
+      expect(erros).toEqual([])
+      await page.close()
+    }, 60_000)
+  }
+})
+
+describe('v2.1 — R196 ⑤ a lei veste a tag de verdade (E2–E5)', () => {
+  for (const w of [1440, 1280, 1100]) {
+    it(`E2 ${w}: cabeçalho MAIÚSCULO, encostado na esquerda da coluna; VALOR na direita`, async () => {
+      const { page } = await abrir({ largura: w })
+      const m = await page.evaluate(() => {
+        const cth = document.querySelector('[data-cabecalho-da-lei]') as HTMLElement
+        const row = document.querySelector('[data-linha-da-lei]') as HTMLElement
+        const caixa = (n: Node) => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect() }
+        const texto = (el: Element) => { const t = [...el.childNodes].find((n) => n.nodeType === 3 && n.textContent!.trim())!; return caixa(t) }
+        return [...cth.children].map((h, i) => {
+          if (!h.classList.contains('ch')) return null
+          const cel = row.children[i] as HTMLElement
+          return { rot: h.textContent, tt: getComputedStyle(h).textTransform, r: h.classList.contains('r'), hEsq: texto(h).left, hDir: texto(h).right, cEsq: caixa(cel).left, cDir: caixa(cel).right }
+        }).filter(Boolean) as Array<{ rot: string; tt: string; r: boolean; hEsq: number; hDir: number; cEsq: number; cDir: number }>
+      })
+      expect(m.length, 'as 6 portas do cabeçalho vestem .ch').toBe(6)
+      for (const c of m) {
+        expect(c.tt, `${c.rot} não está em MAIÚSCULO`).toBe('uppercase')
+        if (c.r) expect(Math.abs(c.hDir - c.cDir), `${c.rot}: direita do rótulo × direita do valor`).toBeLessThanOrEqual(1)
+        else expect(Math.abs(c.hEsq - c.cEsq), `${c.rot}: esquerda do rótulo × esquerda do conteúdo`).toBeLessThanOrEqual(1)
+      }
+      await page.close()
+    }, 60_000)
+
+    it(`E4 ${w}: a busca mostra o texto-guia inteiro (com a Inter de verdade)`, async () => {
+      const { page } = await abrir({ largura: w })
+      await vestirInter(page)
+      const m = await page.$eval('[data-testid="filter-q"]', (el) => {
+        const i = el as HTMLInputElement, s = getComputedStyle(i)
+        const ctx = document.createElement('canvas').getContext('2d')!
+        // ⚠️ o atalho `s.font` volta VAZIO no Chromium e o canvas mediria na letra padrão (10px) — monta pelas partes
+        ctx.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`
+        if (!ctx.font.includes(s.fontSize)) throw new Error(`o canvas recusou a letra do campo: ${ctx.font}`)
+        ;(ctx as unknown as { letterSpacing: string }).letterSpacing = s.letterSpacing
+        return { guia: ctx.measureText(i.placeholder).width, util: i.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight), ph: i.placeholder }
+      })
+      expect(m.ph).toBe('nome, valor, vencimento, nº da nota')
+      expect(m.guia, `texto-guia ${m.guia.toFixed(1)} px > campo ${m.util.toFixed(1)} px`).toBeLessThanOrEqual(m.util)
+      await page.close()
+    }, 60_000)
+  }
+
+  for (const w of [1181, 1280, 1366, 1440]) {
+    it(`E3 ${w}: POR SEMANA — linhas com a largura da zona, valor na mesma direita, rótulo nunca cruza a contagem (como COMO VAMOS PAGAR)`, async () => {
+      const { page } = await abrir({ largura: w })
+      for (const zona of ['semana', 'meio']) {
+        const m = await page.$$eval(`[data-zona="${zona}"] .tb > .tr`, (els) => els.map((e) => {
+          const tb = e.parentElement!, s = getComputedStyle(tb)
+          const r = (q: string) => e.querySelector(q)!.getBoundingClientRect()
+          return { w: e.getBoundingClientRect().width, util: tb.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight), mDir: r('.m').right, nDir: r('.n').right, cEsq: r('.c').left }
+        }))
+        expect(m.length, zona).toBeGreaterThanOrEqual(5)
+        for (const l of m) {
+          expect(Math.abs(l.w - l.util), `${zona}: linha ${l.w} × zona ${l.util}`).toBeLessThanOrEqual(0.5)
+          expect(Math.abs(l.mDir - m[0]!.mDir), `${zona}: a direita do valor`).toBeLessThanOrEqual(0.5)
+          expect(l.nDir, `${zona}: o rótulo cruza a contagem`).toBeLessThanOrEqual(l.cEsq + 0.5)
+        }
+      }
+      await page.close()
+    }, 60_000)
+  }
+
+  it('cuidado (a): o normalizador não ganha peso nem alcança botão de fora — <button> com utilitárias mantém padding e fundo', async () => {
+    const { page } = await abrir()
+    const m = await page.evaluate(() => {
+      const tela = document.querySelector('[data-tela="contas-a-pagar"]')!
+      const mk = (cls: string) => { const b = document.createElement('button'); b.className = cls; b.textContent = 'x'; tela.appendChild(b); const s = getComputedStyle(b); const r = { pl: s.paddingLeft, bg: s.backgroundColor, tt: s.textTransform }; b.remove(); return r }
+      return { daLei: mk('ch px-4 bg-white'), solto: mk('px-4 bg-white'), soLei: mk('ch') }
+    })
+    expect(m.daLei, 'porta da lei com utilitária: a utilitária ganha do normalizador').toEqual({ pl: '16px', bg: 'rgb(255, 255, 255)', tt: m.daLei.tt })
+    expect(m.solto, 'botão de fora da lei não é tocado').toEqual({ pl: '16px', bg: 'rgb(255, 255, 255)', tt: m.solto.tt })
+    expect(m.soLei.tt).toBe('uppercase')
+    await page.close()
+  }, 60_000)
+
+  it('cuidado (b): nada com position:fixed mora dentro das zonas que viraram contêiner (POR SEMANA · COMO VAMOS PAGAR)', async () => {
+    for (const w of [1440, 390]) {
+      const { page } = await abrir({ largura: w })
+      const tipo = await page.$$eval('[data-zona="semana"], [data-zona="meio"]', (zs) => zs.map((z) => getComputedStyle(z).containerType))
+      expect(tipo).toEqual(['inline-size', 'inline-size'])
+      expect(await page.$$eval('[data-zona="semana"] *, [data-zona="meio"] *', (els) => els.filter((e) => getComputedStyle(e).position === 'fixed').length)).toBe(0)
+      await page.close()
+    }
+  }, 60_000)
+
+  it('E5: o cabeçalho do grupo e cada item do menu ⋯ ocupam a linha inteira (a área de clique é a linha)', async () => {
+    const { page } = await abrir()
+    const gh = await page.$$eval('.gh', (els) => els.map((e) => { const p = e.parentElement!, s = getComputedStyle(p); return { w: e.getBoundingClientRect().width, util: p.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) } }))
+    expect(gh.length).toBeGreaterThan(0)
+    for (const g of gh) expect(Math.abs(g.w - g.util)).toBeLessThanOrEqual(0.5)
+    await page.click(`[data-testid="row-actions-${mesa.contas.venc2}"]`)
+    const menu = page.locator(`[data-testid="menu-da-conta-${mesa.contas.venc2}"]`)
+    await menu.waitFor()
+    const mi = await menu.evaluate((m) => { const s = getComputedStyle(m); const util = m.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight); return [...m.querySelectorAll('.mi')].map((e) => ({ t: e.textContent, w: e.getBoundingClientRect().width, util })) })
+    expect(mi.length).toBe(8)
+    for (const i of mi) expect(Math.abs(i.w - i.util), `${i.t}: ${i.w} × ${i.util}`).toBeLessThanOrEqual(0.5)
+    await page.close()
+  }, 60_000)
+})
+
+describe('v2.1 — E6 "NF nnn · parcela nnn" no varrer', () => {
+  it('duas contas do MESMO fornecedor e MESMO valor deixam de ser linhas iguais', async () => {
+    const box = (await prisma.transaction.findUnique({ where: { id: mesa.contas.hoje1 }, select: { supplierId: true } }))!.supplierId!
+    const gemeas: string[] = []
+    try {
+      for (const [nota, parc] of [['9001', '001'], ['9002', '002']]) {
+        gemeas.push((await prisma.transaction.create({
+          data: { type: 'DEBIT', lifecycle: 'PAYABLE', status: 'PENDING', origin: 'MANUAL', amount: 55.5, description: `BOX PAPER — NF ${nota} (parcela ${parc})`, date: new Date('2026-12-21T12:00:00.000Z'), dueDate: new Date('2026-12-21T12:00:00.000Z'), supplierId: box, numeroNota: nota },
+          select: { id: true },
+        })).id)
+      }
+      const { page } = await abrir()
+      await page.locator('[data-banner-sem-categoria]').click()
+      const v = page.locator('[data-painel-varrer]')
+      await v.waitFor()
+      const abrirTodas = v.locator('[data-inv="V-mais"]')
+      if (await abrirTodas.count()) await abrirTodas.click()
+      const origem = async (id: string) => (await v.locator(`[data-linha-varrer="${id}"] [data-origem]`).innerText()).trim()
+      const [a, b] = [await origem(gemeas[0]!), await origem(gemeas[1]!)]
+      expect(a).toBe('NF 9001 · parcela 001')
+      expect(b).toBe('NF 9002 · parcela 002')
+      expect(a).not.toBe(b)
+      await page.close()
+    } finally {
+      await prisma.transaction.deleteMany({ where: { id: { in: gemeas } } })
+    }
+  }, 90_000)
+})

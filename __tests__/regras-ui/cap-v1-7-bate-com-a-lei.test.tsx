@@ -273,10 +273,12 @@ describe('5 · R152 — número onde cabe número', () => {
     expect(cartoes(medidas(500), OURO.abertas.total + 500, pagas)).toContain('data-tom="ros"')
   })
   it('zero no radar, nas semanas e nos fornecedores é número ("0" e "0,00"), e a empresa zerada diz "0 contas · R$ 0,00"', () => {
-    // v2 (R197 ④): o radar e as semanas moram no PAINEL; zero é número em cima de cada dia e na contagem embaixo
+    // v2 (R197 ④): o radar e as semanas moram no PAINEL; zero é número em cima de cada dia
+    // v2.1 (R197 ⑦, o gráfico limpo): a contagem SAIU de baixo da data e mora na dica — "· 0 contas · R$ 0,00"
     const r = painel({ radar: montarRadar([], '2026-12-09') })
     expect(r).not.toMatch(/—/)
-    expect(r.match(/class="q num">0</g)?.length).toBeGreaterThanOrEqual(14)
+    expect(r).not.toMatch(/class="q[ "]/)
+    expect(r.match(/title="[^"]* · 0 contas · R\$ 0,00"/g)?.length).toBeGreaterThanOrEqual(14)
     expect(r.match(/class="v num">0</g)?.length).toBeGreaterThanOrEqual(14)
     const q = painel({ q: montarQuandoVence([], '2026-12-09') })
     expect(q.match(/class="c">0</g)?.length).toBe(montarQuandoVence([], '2026-12-09').caixas.length)
@@ -292,7 +294,10 @@ describe('R153 — o radar renderizado', () => {
   const html = painel({ radar: r })
   it('14 dias clicáveis com tooltip nome-do-dia · valor; HOJE marcado (o único que pulsa)', () => {
     expect(html.match(/data-dia-radar=/g)).toHaveLength(14)
-    expect(html).toContain('title="quarta 09/12 · R$ 1.202,98"')
+    // v2.1 (R197 ⑦): a dica leva a contagem — "qua 09/12 · N contas · R$ X" (N do motor)
+    const n09 = r.dias.find((d) => d.dia === '2026-12-09')!.n
+    expect(n09).toBeGreaterThan(1)
+    expect(html).toContain(`title="qua 09/12 · ${n09} contas · R$ 1.202,98"`)
     expect(html).toMatch(/class="dia hoje[^"]*"[^>]*data-dia-radar="2026-12-09"/)
     // v2 (R197 ④): "esta semana" deixou de ser legenda do radar — a semana civil mora na zona POR SEMANA (prova no P20)
     expect(r.semana).toMatchObject({ de: '2026-12-07', ate: '2026-12-13', n: 18, v: 25902.53 })
@@ -300,7 +305,8 @@ describe('R153 — o radar renderizado', () => {
   it('VENCIDAS listrada só quando há; ALÉM agregado com número, tracejado, no teto FORA da régua e o "soma de N dias"', () => {
     expect(html).toContain('data-coluna-vencidas')
     expect(painel({ radar: montarRadar(abertasDoDossie(), '2026-12-09') })).not.toContain('data-coluna-vencidas')
-    expect(html).toContain('title="além · soma de 1 dia · R$ 116.697,92"')
+    // v2.1 (R197 ⑦): "de DD/MM em diante · N contas · R$ X"
+    expect(html).toContain(`title="de ${r.alem.de.slice(8, 10)}/${r.alem.de.slice(5, 7)} em diante · ${r.alem.n} ${r.alem.n === 1 ? 'conta' : 'contas'} · R$ 116.697,92"`)
     expect(html).toMatch(/class="dia alem"/)
     // ⛔ R153⑤ — VENCIDAS na MESMA régua dos dias (v2: teto 128 px, piso 3): 400 ao lado do maior dia (13.879,05) =
     //   alturaDaBarra(400, 13879,05) = 4; o além (116 mil) NÃO puxa a régua e fica no teto do poço (100%)
@@ -672,7 +678,8 @@ describe('9 · R160 + PELE ⑤ — a semana do CALENDÁRIO e os cards SOBERANOS 
     expect(html.match(/data-caixa="/g)).toHaveLength(6)
     expect(html).not.toMatch(/data-caixa="[^"]*"[^>]*disabled/)
     expect(html).toContain('POR SEMANA · SEG → DOM')
-    expect(html).toContain('seg 07 – dom 13 · hoje')
+    // v2.1 (R196 ⑤): o "· hoje" é <span class="hj"> — a zona apertada o tira sem o rótulo cruzar o número
+    expect(html).toContain('seg 07 – dom 13<span class="hj"> · hoje</span>')
     expect(r2(q.caixas.reduce((t, c) => t + c.v, 0))).toBe(W.sigma.v)
   })
 
@@ -681,7 +688,7 @@ describe('9 · R160 + PELE ⑤ — a semana do CALENDÁRIO e os cards SOBERANOS 
     expect(r.semana).toEqual({ de: '2026-12-07', ate: '2026-12-13', ...W.semCivil0713 })
     expect(LEI).toContain('esta semana · seg 07 – dom 13 · 15 · 24.220,93')
     const html = painel({ q: montarQuandoVence(abertasDoPrint(), '2026-12-10') })
-    const hoje = html.slice(html.indexOf('seg 07 – dom 13 · hoje'))
+    const hoje = html.slice(html.indexOf('seg 07 – dom 13<span class="hj"> · hoje</span>'))
     expect(hoje.slice(0, 200)).toMatch(/class="c">15<[\s\S]*24\.220,93/)
     for (const f of ['components/contas-pagar/v2/Painel.tsx', 'lib/contas-pagar/radar.ts']) expect(ler(f), f).not.toMatch(/slice\(1, 7\)|semana \{resto/)
   })

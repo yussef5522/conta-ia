@@ -19,6 +19,9 @@ import type { AuthContext } from '@/lib/auth/rbac'
 import { logAudit } from '@/lib/audit'
 import { whereDasAbertasDosCards } from './quando-vence'
 import { ehMeio, MEIOS, PAGA_NO_CAIXA, type Meio } from './meio'
+import { origemDaConta } from './pele-das-contas'
+import { origemCurta } from './linha-calma'
+import { notasDeOrigem, type NotaDeOrigem } from '@/lib/stock/ponte/nota-de-origem'
 
 type Db = PrismaClient | Prisma.TransactionClient
 
@@ -150,6 +153,9 @@ export async function sugestoesPorHistoria(db: Db, companyId: string, supplierId
 export interface LinhaDoVarrer {
   id: string
   nome: string
+  /** ⭐ E6 (v2.1) — SÓ LEITURA: "NF nnn" e "parcela nnn" pela MESMA porta da mesa (`origemCurta`). Não entra em regra,
+   *  ordem, sugestão nem total — distingue duas contas do mesmo fornecedor e valor. */
+  origem: { nf: string | null; resto: string | null }
   semDono: boolean
   supplierId: string | null
   vencimento: string | null
@@ -175,9 +181,17 @@ export async function lerVarrer(db: PrismaClient, companyId: string): Promise<Va
   // ⭐ R159 — as linhas do VARRER: abertas SEM categoria OU SEM meio (a tela filtra pelo foco: nome / meio)
   const rows = await db.transaction.findMany({
     where: { AND: [whereDasAbertasDosCards(companyId), { OR: [{ categoryId: null }, { meioPlanejado: null }] }] },
-    select: { id: true, amount: true, dueDate: true, description: true, supplierId: true, employeeId: true, categoryId: true, meioPlanejado: true, supplier: { select: { razaoSocial: true } }, employee: { select: { nome: true } } },
+    select: { id: true, amount: true, dueDate: true, description: true, supplierId: true, employeeId: true, categoryId: true, meioPlanejado: true, supplier: { select: { razaoSocial: true } }, employee: { select: { nome: true } },
+      // E6 — campos de LEITURA da origem (a mesma régua da mesa)
+      origin: true, notes: true, recurringScheduleId: true, numeroNota: true, installmentNumber: true, installmentTotal: true },
     orderBy: [{ amount: 'desc' }, { id: 'asc' }],
   })
+  // a NF do vínculo do estoque — FAIL-SOFT como na lista: estoque fora do ar não derruba o varrer (sai sem o número)
+  let notas = new Map<string, NotaDeOrigem>()
+  try {
+    const doEstoque = rows.filter((r) => r.origin === 'ESTOQUE_NF').map((r) => r.id)
+    if (doEstoque.length) notas = await notasDeOrigem(companyId, doEstoque, db)
+  } catch { /* sem o número da nota; o resto do varrer segue igual */ }
   const semNome = new Map<string, number>()
   const semMeio = new Map<string, number>()
   for (const r of rows) {
@@ -195,6 +209,7 @@ export async function lerVarrer(db: PrismaClient, companyId: string): Promise<Va
   return {
     linhas: rows.map((r) => ({
       id: r.id, nome: r.supplier?.razaoSocial?.trim() || r.employee?.nome?.trim() || r.description.trim(),
+      origem: origemCurta({ origem: origemDaConta(r), nNF: notas.get(r.id)?.nNF ?? null, numeroNota: r.numeroNota, description: r.description, installmentNumber: r.installmentNumber, installmentTotal: r.installmentTotal }),
       semDono: !r.supplierId && !r.employeeId, supplierId: r.supplierId,
       vencimento: r.dueDate ? r.dueDate.toISOString().slice(0, 10) : null, valor: r2(r.amount),
       outras: r.supplierId && !r.categoryId ? (semNome.get(r.supplierId) ?? 1) - 1 : 0,

@@ -169,7 +169,8 @@ export function VarrerNaMesa({ empresaId, categorias, foco, onFoco, onMudou, onF
 function QuemDoVarrer({ l }: { l: LinhaDoVarrer }) {
   return (
     <span className="who"><span className={`ava a-${tomDoAvatar(l.nome)}`} aria-hidden>{iniciais(l.nome)}</span>
-      <span className="wn"><b>{l.nome}</b>{l.semDono && <small>sem fornecedor</small>}</span></span>
+      {/* E6 (v2.1): a origem da conta — "NF nnn · parcela nnn" pela MESMA porta da mesa; duas do mesmo fornecedor e valor não são mais linhas iguais */}
+      <span className="wn"><b>{l.nome}</b><small className="num" data-origem>{l.origem?.nf && <span className="nf" data-nf>{l.origem.nf}</span>}{l.origem?.nf && l.origem?.resto ? ' · ' : ''}{l.origem?.resto}{l.semDono && <>{l.origem?.nf || l.origem?.resto ? ' · ' : ''}sem fornecedor</>}</small></span></span>
   )
 }
 function PmDoVarrer({ meio }: { meio: Meio }) {

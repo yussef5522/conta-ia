@@ -1,0 +1,1586 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CONTAS A PAGAR (a mesa e o boleto) — referência v2.1 APROVADA</title>
+<!--
+═══════════════════════════════════════════════════════════════════
+CONTAS A PAGAR — ARQUIVO-LEI v2.1 · A MESA E O BOLETO · 16/12/2026
+(emenda sobre a v1.7 APROVADA de 10/12; o que a v1.7 mandou e esta
+lei não toca CONTINUA DE PÉ — lista no fim.)
+v2 APROVADA pelo dono em 15/12/2026 23:17 ("ok vamos fazer"), sobre
+as fotos da tela (computador · celular · escuro · movimento). Os 3
+estados da R204 e a prévia sem DDA foram mostrados em 16/12 00h; o
+pente deles acontece na tela real.
+EMENDA v2.1 — 16/12/2026 17:34, com a tela no ar (commit 082ce68b).
+PENTE DO DONO sobre a tela real: "no gráfico tem muitos números aí —
+data de dia legal e nome de dia legal, mas esse 32 e 7 e 8, esses
+números embaixo da data não ajudam em nada, podemos tirar, fica
+mais limpo, mais bonito." → R197 ⑦. E a conferência das fotos reais
+contra esta lei achou 3 diferenças de acabamento (cabeçalho das
+colunas · POR SEMANA · busca) com UMA causa, que era DESTA LEI: o
+CSS vestia peça pela tag, e a tela real, que está certa, usa
+<button> e <input> → R196 ⑤. Nas telas aprovadas em 15/12 (1440 e
+390) só mudam a contagem, que sai, e a busca, 12 px mais larga pra
+o texto caber no campo de verdade.
+CARIMBO v2.1: a retirada da contagem foi pedida pelo dono com as
+próprias palavras (acima) — o pedido é a aprovação. A R196 ⑤ não
+muda o desenho: trocar a tag de TODA porta por <button> (159
+peças · 390 a 1440 px · os 3 estados · claro e escuro · com e sem
+o reset do Tailwind) não move 1 pixel nem 1 caixa.
+PEDIDO DO DONO 15/12 01:28: "nosso tela de contas a pagar tá fraca
+demais, a gente tentou várias vezes trocar e mudar mas visual
+fraco, cara de foi feito pelo ia e isso dá sinal ruim, sistema
+fraco — precisamos ter cara de sistemas gigantes; e aproveita, como
+vamos mexer agora de dda, vamos fazer isso também."
+CONDIÇÃO DO DONO 15/12 01:20: "maioria das nossas contas vem de
+parte de recebimentos — chegam as notas lá, a gente aceita, chega
+já com os boletos; na hora que clica recebido os boletos já entram
+no contas a pagar. Não podemos estragar nada disso, precisamos só
+melhorar." DECISÃO 15/12 01:28: "foco total dda"; pagar várias
+contas juntas pelo banco fica pra depois.
+BASE REAL: dossiê só-leitura de 15/12/2026 22:06 (Caçula, prod
+0985d274) — números ao centavo no spec (RETRATO).
+LÍDERES ESTUDADOS (citados no chat): Kamino (caixa de entrada: DDA
++ e-mail + SEFAZ, mesclar, regras), Omie e Conta Azul (DDA só com a
+conta deles; boleto vira rascunho/"cadastrar · vincular · ocultar"),
+Qive (boleto × nota em níveis de confiança), Ramp e Mercury (a
+régua de beleza: uma tabela calma, estado por aba, detalhe ao abrir).
+
+AUDITORIA DA TELA REAL (fotos do dossiê, 15/12):
+ B1 Antes da lista: 4 cartões em 4 cores cheias + radar + 6 caixas
+    de semana + 5 caixas de meio + faixa âmbar. A lista — "a parte
+    mais importante" (pente de 09/12) — só começa depois de uns
+    800 px.
+ B2 Cada linha empilha até 6 selos (VENCIDA · 1 dia · NF ✓ ·
+    aberta · meio ⌄ · categoria) e 3 avisos âmbar que se repetem em
+    quase todas ("meio ⌄" · "dar nome ⌄" · "⚠ sem banco").
+ B3 O número da nota aparece 2× na mesma linha.
+ B4 Peso 800 em quase tudo; duas réguas de cor convivendo (hex em
+    TS × tokens); diálogos em shadcn cru; ícone-emoji no menu.
+ B5 "boleto" é só intenção declarada: não existe campo de linha
+    digitável nem de código de barras — ninguém sabe se o boleto
+    EXISTE.
+ B6 A URL não grava aba, meio nem mês (F5 perde); os links do
+    painel pra cá dão 404; o cabeçalho diz "VENCEU" pra conta que
+    ainda vai vencer.
+
+R196 — UMA PELE SÓ (a família do Recebimentos v3.1).
+ ① Mesmos tokens, mesmos valores: Inter 13/1.35 peso 500, títulos
+   600–700 (800 morre), fundo claro sem band escuro, cartão
+   branco, herói vivo. Cor SÓ por token; hex solto em TS morre; o
+   escuro redefine os mesmos tokens (prova nos 2 temas).
+ ② O que era selo vira tinta: o estado é o filete de 3 px + a cor
+   do rótulo do grupo; o meio é ícone + palavra na cor do meio; a
+   nota é "NF nnn" UMA vez; "aberta" morre (o grupo já diz).
+ ③ ZERO AVISO NA LINHA (irmã da R190): "meio ⌄", "dar nome ⌄" e
+   "⚠ sem banco" morrem como selo âmbar repetido. Célula sem dado
+   = "—". O gesto mora na própria célula (hover/foco/toque) e nas
+   duas portas de volume: "sem meio N · definir" e "N sem
+   categoria · varrer".
+ ④ Menu ⋯ sem emoji (ícone de traço). Diálogos e barra de seleção
+   vestem a mesma pele (ver FALTA DESENHAR).
+ ⑤ A LEI VESTE A TAG DE VERDADE (emenda v2.1). O que se clica é
+   <button> e o que se digita é <input>, no desenho e na tela.
+   Nenhuma regra desta lei depende da letra, do alinhamento nem do
+   tamanho NATURAL da tag: a peça leva tudo na própria classe.
+   Cabeçalho ordenável = .ch (MAIÚSCULO, encostado na esquerda da
+   coluna; o do valor, na direita). Linha da semana e do meio =
+   .tr com a largura inteira da zona (contagem e valor em coluna,
+   trilho e realce de ponta a ponta). Busca = campo com largura
+   própria (272 px no computador, a linha inteira no celular) e o
+   texto-guia inteiro. Cabeçalho do grupo (.gh) e item do menu ⋯
+   (.mi) ocupam a linha inteira: a área de clique é a linha, não
+   só a palavra. A mesa não balança: a coluna nunca depende do
+   texto, então cabeçalho e TODAS as linhas têm as mesmas colunas
+   em qualquer largura. As zonas POR SEMANA e COMO VAMOS PAGAR
+   medem a si mesmas: apertou, o "· hoje" sai e a linha fecha os
+   espaços — o rótulo nunca passa por cima do número. Na faixa
+   apertada do computador (1181–1320 px) o cabeçalho abre mão da
+   setinha de ordenar. O normalizador que abre o CSS só alcança as
+   portas DESTA lei e não tem peso (:where): não ganha de classe
+   nenhuma e não encosta em botão de fora (diálogo, menu do
+   sistema). Prova: trocar a tag de TODA porta por <button> não
+   move 1 pixel do desenho.
+
+R197 — A TELA EM 4 ANDARES (recompõe; nada some).
+ ① Topo → EM ABERTO + 4 cartões → PAINEL → A MESA → por
+   fornecedor | o mês que se repete → ponte do fluxo.
+ ② EM ABERTO (herói) = vencidas + hoje + a vencer, com a barra de
+   3 segmentos na proporção. É o Σ que hoje mora num chip das
+   semanas; a trava ⛔ (R152 ③ · R160 ④) passa a acusar AQUI.
+ ③ Os 4 cartões seguem a PELE ⑤ (rótulo + número + 1 linha) e
+   continuam soberanos (R160 ③) e clicáveis; PAGAS mantém a
+   tríade banco · caixa · aguard. (exceção ③ da PELE ⑤) e por
+   isso ela SAI do cabeçalho do grupo — cada fato uma casa só.
+ ④ PAINEL = radar 14 dias (R153 inteira) + semanas (R160 ①) +
+   como vamos pagar (R159 ③) num cartão de 3 zonas. Clique no
+   dia, na semana ou no meio FILTRA A MESA (liga/desliga). O
+   PainelDoDia morre: era uma segunda lista das mesmas contas —
+   todos os gestos dele moram na linha (R198 · R199). O painel das
+   vencidas tem o mesmo destino: "ver" e a coluna VENCIDAS do
+   gráfico abrem a aba vencidas já ordenada por valor, maior
+   primeiro (R153 ⑤).
+ ⑤ A faixa "sem categoria" vira pílula-porta na barra da mesa
+   (N · R$ · varrer); some quando zera. O VARRER (R157) atravessa
+   1:1.
+ ⑥ A mesa sobe: em 1440×900 a primeira dobra já mostra os boletos
+   novos e as vencidas.
+ ⑦ O GRÁFICO LIMPO (emenda v2.1, pente de 16/12 17:34): a coluna é
+   valor em cima · barra · dia da semana · dia do mês, e só. A
+   contagem de contas NÃO se escreve embaixo da data. Ela segue
+   na dica da coluna ("qui 17/12 · 8 contas · R$ 16.031,70") e no
+   cabeçalho do grupo quando o dia filtra a mesa. A régua não
+   muda (R153): mesmas alturas, mesmas cores.
+
+R198 — A LINHA CALMA (lista densa, 1 linha por conta).
+ ① Colunas: ☐ · favorecido (avatar + nome + origem) · vence (data
+   + relativo) · pagamento · categoria · conta de saída · valor ·
+   gestos. No máximo 1 pílula por linha, e só nas pagas
+   (conciliada · no caixa · aguard. extrato — R156).
+ ② ⌕ e ⋯ sempre à vista; "paga ↵" no foco. A caixa de marcar vai
+   pra ESQUERDA (linha · grupo · cabeçalho = todas do filtro).
+ ③ Valor em tinta neutra, sem sinal de menos; só a vencida em
+   rose. Vida vem do filete, da lavagem suave do grupo e do
+   avatar — não de selo.
+ ④ Cabeçalho ordenável como hoje (asc → desc → ordem da lei) e
+   com o nome certo: VENCE.
+ ⑤ CÉLULA SEM DADO NÃO É AVISO, É LUGAR: sem meio e sem categoria
+   mostram só o ícone-fantasma tracejado (toque/clique abre o
+   mesmo seletor de hoje, na linha). Conta de saída vazia é "—"
+   (só se declara ao pagar); paga sem conta mostra "declarar
+   conta" na própria célula, como hoje.
+
+R199 — A CONTA ABERTA (o acordeão cresce).
+ Clique na linha abre, dentro do mesmo anel: BOLETO (quando há) ·
+ NOTA · RASTRO, e os gestos POR EXTENSO — editar · efetivar com
+ banco · agendar repetição · duplicar · EXCLUIR (sempre existe).
+ O ⋯ continua com todos; gesto que só mora no ⋯ é gesto que não
+ existe. Nada de modal pra ver detalhe.
+
+R200 — O BOLETO GRUDA NA CONTA (o DDA ajuda; a nota continua dona).
+ ① IDENTIDADE do boleto = o código de barras. O mesmo boleto nunca
+   entra 2×, venha de onde vier.
+ ② GRUDA SOZINHO só com chave exata e candidata ÚNICA: CNPJ do
+   beneficiário = CNPJ do fornecedor · valor igual ao centavo ·
+   vencimento igual ou a até 3 dias. Medido em 15/12: 119 chaves
+   com CNPJ, 0 colisão; 0 pares a ±3 dias. Grudar NÃO é pagar nem
+   conciliar: só guarda o código na conta e o meio vira boleto
+   (fato, como "dinheiro ✓" do caixa).
+ ③ NADA MUDA SEM CLIQUE: valor e vencimento da conta ficam como
+   estão. Diferença vira fato na linha ("boleto 18/12") + 1 gesto
+   ("usar 18/12").
+ ④ NA DÚVIDA NÃO GRUDA: 2 ou mais candidatas (são 14 grupos · 37
+   linhas com o mesmo CNPJ + valor em datas diferentes), valor
+   diferente, fora da janela ou CNPJ desconhecido → BOLETOS NOVOS.
+ ⑤ Nota ainda na fila do Recebimentos: o boleto ESPERA DENTRO DA
+   NOTA e não aparece aqui; quando a nota vira conta, gruda. O
+   Recebimentos segue sendo a porta das contas de mercadoria.
+ ⑥ Desgrudar existe ("não é desta conta") e fica gravado: aquele
+   par não regruda sozinho.
+ ⑦ DDA NÃO É PROVA DE PAGAMENTO: "liquidado/baixado" no DDA vira
+   sugestão de 1 clique, nunca baixa sozinha. Conciliar continua
+   sendo com o extrato.
+ ⑧ DDA DESLIGADO (é como a tela NASCE no primeiro sprint, antes do
+   contrato com o fornecedor): a pílula do topo, a aba e o grupo
+   BOLETOS NOVOS, o ⧉, o bloco BOLETO da conta aberta e a tecla C
+   NÃO aparecem — porta sem maçaneta não se desenha (R191 ④). Os
+   meios voltam ao retrato real (sem meio 102 · boleto 11). Nada
+   na tela depende do DDA pra funcionar.
+ ⑨ As 38 avulsas sem CNPJ (42.445,77) nunca casam pela chave: o
+   boleto delas cai em BOLETOS NOVOS → "já tem conta" → o clique
+   ensina o CNPJ pras próximas (mesma mecânica da R157 ③).
+
+R201 — BOLETOS NOVOS (a caixa de entrada mora na mesa).
+ ① Grupo no topo da aba "todas" + aba própria com contador (zero
+   também é número; com 0 o grupo some e a aba fica).
+ ② 1 linha por boleto, mesma gramática da conta, 2 gestos à
+   vista: "criar conta" · "já tem conta". No ⋯: ver o boleto · não
+   é meu (descarta com rastro e desfazer).
+ ③ O sistema só afirma o que o passado prova ("3 meses · dia 1"
+   — R155); categoria só sugerida com história (R157 ④).
+ ④ Boleto novo NÃO soma nos cartões nem no EM ABERTO enquanto não
+   virar conta: o grupo mostra o próprio subtotal.
+
+R202 — O CÓDIGO À MÃO.
+ ① Conta com boleto grudado mostra ⧉ ao lado do meio: 1 clique
+   copia a linha digitável. Na conta aberta: o código inteiro +
+   "copiar código". Tecla C.
+ ② Pagar pelo sistema (lote no banco) NÃO é desta campanha.
+
+R203 — CELULAR, URL E MIUDEZAS QUE ENTRAM JUNTO.
+ ① REGRA 12: a mesma tela, os mesmos objetos. Cartões 2×2 ·
+   gráfico rola de lado · semanas e meios recolhidos com o
+   número-chave no título · linha em 2 andares (nome · valor /
+   data · meio · nota · ⋯ · ☐) · conta aberta empilha, com o ⌕
+   dentro dela. Nenhum gesto depende de hover.
+ ② A URL passa a GRAVAR aba, meio e mês; F5 não perde nada. (LER o
+   ?escopo= e consertar os 5 links do painel já entrou no mini de
+   16/12, commit b69f0869.)
+ ③ Teclado: J K anda · ↵ paga · C copia · X marca · / busca.
+ ④ O mês do topo governa só o que é FLUXO (pagas · por fornecedor
+   · folha). O que está em aberto nunca recorta por mês.
+ ⑤ Movimento = R158 inteira (cascata · número que conta · barra
+   que cresce · só o HOJE pulsa · reduced-motion corta).
+ ⑥ EMPRESA: a tela obedece o seletor global. Hoje ele troca o
+   contexto sem trocar a URL e a tela continua na empresa velha —
+   trocou lá, troca aqui (e zera seleção e página, como já faz).
+ ⑦ PAPEL: quem só pode ver não vê botão de escrita (hoje o VIEWER
+   vê todos). A trava de verdade continua no servidor.
+ ⑧ O CSV da seleção leva TODAS as marcadas, inclusive as que nunca
+   foram desenhadas na tela (hoje ficam de fora).
+
+R204 — OS TRÊS ESTADOS DA MESA (emenda de 15/12 23:17, depois do
+"ok vamos fazer" do dono). O arquivo abre cada um pelo # da URL:
+#selecao · #menu · #varrer.
+ ① SELEÇÃO EM MASSA: a barra escura flutua embaixo, do tamanho do
+   conteúdo. Diz quantas e quanto, a régua do caixa (saldo hoje →
+   pagando fica) e os 6 gestos de hoje, nenhum a menos: marcar
+   pagas (entra no DRE) · conta de saída · categoria · exportar ·
+   excluir · limpar. No celular vira folha de baixo, com "marcar
+   pagas" em largura inteira. Linha marcada ganha lavagem índigo.
+ ② MENU ⋯: a mesma peça do Recebimentos, ícone de traço (zero
+   emoji), 8 itens na aberta — editar · marcar como paga · procurar
+   no extrato · efetivar com banco · histórico da conta · agendar
+   repetição · duplicar · EXCLUIR (rose, separado). Na paga troca
+   "marcar como paga"/"efetivar" por "marcar como não paga".
+   "histórico" abre a conta (R199). Conta que já repete não mostra
+   "agendar repetição".
+ ③ VARRER (R157 1:1 na função, pele nova, SEM caixa âmbar): abre
+   dentro da mesa, acima da lista; a pílula-porta some enquanto
+   ele está aberto. Cabeçalho com os 2 focos e o contador vivo
+   (sem categoria N · sem meio N · R$). 1 linha por conta. A
+   categoria vem em 3 estados: SUGESTÃO só com história do
+   fornecedor (campo já posicionado + "aceitar ↵") · LIVRE
+   ("escolher categoria") · FEITA (✓ + "aplicar às outras N" +
+   "lembrar pras próximas" + "desfazer"). O meio na mesma passada
+   (R159 ③); boleto que veio do DDA aparece como fato.
+ ④ DIÁLOGOS (editar · marcar paga · efetivar · folha): neste
+   sprint só trocam de pele (tokens, botão e campo da família);
+   layout e campos ficam 1:1. Redesenho é emenda futura.
+
+FICA DE PÉ, SEM MUDANÇA: R152 (número onde cabe número) · R153
+(radar: mesma régua, vencidas na régua, além fora dela) · R154 ②
+(por fornecedor, "fgts" pede dono) · R155 (recorrência com prova,
+nunca liga sozinha) · R156 (3 estados do pagamento) · R157 (varrer,
+regra por fornecedor) · R158 (movimento) · R159 (o meio) · R160
+(semana seg→dom, cartões soberanos) · R161 (a porta rápida /nova) ·
+R95 (nada some — o inventário A–I do dossiê vira checklist do
+sprint, item por item).
+
+ESTADO DE EXEMPLO (declarado — o DDA ainda NÃO está ligado): o mock
+simula 4 boletos já grudados em contas REAIS do retrato (LAMANA
+849,79 · FRIGORIFICO SILVA 1.157,21 · BOX PAPER 5.975,71 · SPAL
+2.644,97, este com data 18/12 ≠ 16/12) e 1 boleto novo sem nota
+(BBBAG DIGITAL 1.314,50, fornecedor que o motor da R155 já vê em 3
+meses, dia 1). Por isso "como vamos pagar" mostra sem meio 98 · 157.642,74 e
+boleto 15 · 38.793,10 — o retrato real é 102 · 168.270,42 e 11 ·
+28.165,42. Linha digitável, datas de chegada e o "lido 22:00" são
+de exemplo. TODO o resto é o retrato ao centavo.
+
+ESTADO DE EXEMPLO DA R204: seleção = o grupo VENCE HOJE inteiro (6
+· 11.432,98); a régua usa o saldo da foto real de 15/12 (− 80.381,95,
+a mesma que com as 312 marcadas dava − 492.761,70) → pagando fica
+− 91.814,93. Varrer = 1 gesto já feito (NF 1214 da CIA DA FRUTA,
+177,00): 82 − 1 = 81 · 147.478,23 − 177,00 = 147.301,23; as "outras
+3" são as 3 da mesma casa entre as 12 primeiras vencidas do retrato
+(NF 1216 · 1210 · 1211) — o número real sai do motor. As 2 sugestões
+têm história no retrato: CIA DA FRUTA já tem NF 1218 em
+Matéria-Prima – Alimentos; BOX PAPER já tem NF 6902 em Embalagens –
+Delivery.
+
+ORDEM DE ENTREGA: o PRIMEIRO SPRINT é a tela com o DDA DESLIGADO —
+R196 · R197 · R198 · R199 · R203 · R204. As leis R200 · R201 · R202
+só nascem no sprint do DDA, com fornecedor contratado; até lá, tudo
+que no corpo deste arquivo leva a marca data-dda NÃO se desenha
+(R200 ⑧). A prévia cap-sem-dda-previa.html mostra a tela como ela
+nasce; ela NÃO é lei, é foto.
+A EMENDA v2.1 entra na tela que já está no ar: o CSS da tela é
+gerado DESTE arquivo de novo, e cada diferença fecha com prova na
+tela (1440 e 390, claro e escuro).
+
+FALTA DESENHAR (emendas depois deste sprint): redesenho dos
+diálogos · /nova e /removidas na pele · a porta de LIGAR o DDA
+(termo de adesão gravado + cadastro da empresa completo) e o
+popover da pílula DDA · BOLETOS NOVOS com 2 casos reais do dono · o
+boleto dentro da nota, no Recebimentos · o palpite da conciliação
+com o código de barras.
+FORA DESTA CAMPANHA (fichado): extrato automático · pagamento em
+lote · juros do atraso vindos do DDA.
+═══════════════════════════════════════════════════════════════════
+-->
+<script>(function(){var h=(location.hash||"").slice(1);if(/^(selecao|menu|varrer)$/.test(h))document.documentElement.setAttribute("data-estado",h)})()</script>
+<style>
+:root{
+--bg0:#ECEFF7;--bg1:#F8F9FC;
+--sf:#FFFFFF;--sf2:#F6F7FB;--sf3:#ECEEF5;
+--line:#E3E6EF;--line3:#D5D9E6;
+--ink:#0F1222;--ink2:#343A4E;--ink3:#626980;--ink4:#9BA2B7;
+--ind:#4A42DB;--indfill:#4F46E5;--indbg:#EEEFFF;--indline:#C7CAFA;
+--ver:#07794F;--verfill:#10A674;--verbg:#E1F5EC;--verline:#B9E6D3;--versoft:#F1FAF6;
+--amb:#92450A;--ambfill:#F0A236;--ambbg:#FCF0DC;--ambline:#EFD4A1;--ambsoft:#FDF8EE;
+--ros:#B0123A;--rosfill:#E5484D;--rosbg:#FCEBEF;--rosline:#F3C6D1;
+--teal:#0D6B64;--tealbg:#DCF4F1;
+--azul:#1A5CA3;--azulbg:#E7F1FC;
+--slt:#535A6E;--sltbg:#EEF0F6;--sltfill:#A7AFC6;
+--pm-boleto:#4A42DB;--pm-pix:#0D6B64;--pm-din:#07794F;--pm-cartao:#7A3BD1;
+--sh1:0 1px 2px rgba(15,18,34,.05);
+--sh2:0 1px 2px rgba(15,18,34,.04),0 14px 36px rgba(34,38,84,.07);
+--pop:0 2px 6px rgba(15,18,34,.07),0 26px 60px rgba(15,18,34,.2)}
+[data-theme=dark]{
+--bg0:#0A0C16;--bg1:#0C0F1B;
+--sf:#141827;--sf2:#191E30;--sf3:#222840;
+--line:#262D45;--line3:#333B58;
+--ink:#EEF0F8;--ink2:#C7CCDD;--ink3:#959DB6;--ink4:#5F6783;
+--ind:#A9A5FF;--indfill:#6E66F5;--indbg:#1F2150;--indline:#3A3C86;
+--ver:#52DDA6;--verfill:#17B581;--verbg:#0F2E25;--verline:#1C4A3B;--versoft:#111F23;
+--amb:#F3BC64;--ambfill:#E79A2E;--ambbg:#33260F;--ambline:#57401A;--ambsoft:#1C1A1C;
+--ros:#FF8BA2;--rosfill:#F0596B;--rosbg:#36141F;--rosline:#5A2333;
+--teal:#62E3D3;--tealbg:#0E2C2D;
+--azul:#8FC4FF;--azulbg:#10243F;
+--slt:#AAB1C9;--sltbg:#1E2437;--sltfill:#59627F;
+--pm-boleto:#A9A5FF;--pm-pix:#62E3D3;--pm-din:#52DDA6;--pm-cartao:#C9A5FF;
+--sh1:0 1px 2px rgba(0,0,0,.4);
+--sh2:0 1px 2px rgba(0,0,0,.35),0 16px 40px rgba(0,0,0,.35);
+--pop:0 2px 6px rgba(0,0,0,.5),0 26px 60px rgba(0,0,0,.6)}
+*{margin:0;padding:0;box-sizing:border-box}
+html{background:var(--bg1)}
+body{font-family:'Inter',-apple-system,system-ui,sans-serif;font-size:13px;line-height:1.35;font-weight:500;color:var(--ink);
+background:linear-gradient(180deg,var(--bg0) 0,var(--bg1) 460px);padding:30px 32px 44px;max-width:1560px;margin:0 auto;-webkit-font-smoothing:antialiased}
+.num{font-variant-numeric:tabular-nums}
+.disp{font-family:'Inter Display','Inter',sans-serif;letter-spacing:-.022em}
+.sp{flex:1}.r{text-align:right;justify-content:flex-end}
+.ic{flex:none;display:inline-block;vertical-align:-2px}
+.kl{font-size:10.5px;font-weight:600;letter-spacing:.09em;text-transform:uppercase}
+
+/* topo */
+.top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ttl{font-size:16px;font-weight:700;letter-spacing:.07em}
+.mes{display:inline-flex;gap:9px;align-items:center;background:var(--sf);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-weight:600;font-size:12.5px;box-shadow:var(--sh1)}
+.mes i{display:inline-flex;color:var(--ink3)}
+.inf{width:18px;height:18px;border-radius:99px;border:1.3px solid var(--ink4);color:var(--ink3);font-size:10.5px;font-weight:700;font-style:italic;font-family:Georgia,serif;display:inline-flex;align-items:center;justify-content:center}
+.btn{display:inline-flex;gap:6px;align-items:center;border-radius:10px;padding:8px 13px;font-size:12.5px;font-weight:600;line-height:1.1;white-space:nowrap}
+.btn.ghost{background:var(--sf);border:1px solid var(--line);box-shadow:var(--sh1)}
+.btn.pri{background:linear-gradient(135deg,#4F46E5,#7C6AFF);color:#fff;box-shadow:0 8px 20px rgba(79,70,229,.32)}
+.btn.go{background:linear-gradient(135deg,#19B683,#0A8A5F);color:#fff;box-shadow:0 6px 16px rgba(10,138,95,.28)}
+.btn.dark{background:var(--ink);color:var(--sf)}
+.btn.amb{background:var(--sf);border:1px solid var(--ambline);color:var(--amb)}
+.btn.ros{background:var(--sf);border:1px solid var(--rosline);color:var(--ros)}
+.btn.off{background:var(--sf3);color:var(--ink4)}
+.btn.ask{background:var(--ambbg);color:var(--amb)}
+.btn.sm{padding:7px 11px;font-size:12px;border-radius:9px}
+.btn.xl{padding:12px 18px;font-size:13.5px;border-radius:12px}
+.kbd{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;border-radius:6px;border:1px solid var(--line3);background:var(--sf2);font-size:10.5px;font-weight:600;color:var(--ink3);line-height:1}
+.kbd.k-on{border-color:rgba(255,255,255,.35);background:rgba(255,255,255,.16);color:#fff}
+
+/* KPIs */
+.kpis{display:grid;grid-template-columns:1.32fr 1fr 1fr 1fr 1fr;gap:14px;margin-top:16px}
+.hero{position:relative;overflow:hidden;border-radius:18px;padding:17px 19px 16px;color:#fff;
+background:linear-gradient(105deg,#141A3E,#10425C 38%,#0E5D4A 70%,#12735A);background-size:150% 150%;animation:ntGrad 18s ease infinite;box-shadow:0 14px 34px rgba(13,42,52,.36)}
+.veil{position:absolute;border-radius:999px;pointer-events:none}
+.hero .kl{position:relative;color:#A9CFE0}
+.hero .kn{position:relative;font-size:33px;font-weight:700;margin-top:8px;line-height:1.05}
+.hero .km{position:relative;margin-top:7px;font-size:12px;color:#C8E0EA}
+.bar{position:relative;height:5px;border-radius:99px;margin-top:12px;background:var(--sf3)}
+.bar>i{display:block;height:100%;border-radius:99px}
+.hero .bar{background:rgba(255,255,255,.17)}.hero .bar>i{background:#fff}
+.kpi{position:relative;overflow:hidden;background:var(--sf);border:1px solid var(--line);border-radius:18px;padding:15px 17px;box-shadow:var(--sh2)}
+.kpi::before{content:"";position:absolute;right:-46px;top:-56px;width:170px;height:170px;border-radius:999px;background:radial-gradient(circle,var(--glow),transparent 68%);opacity:.75;pointer-events:none}
+.kpi>*{position:relative}
+.kh{display:flex;align-items:center;gap:8px;min-height:30px}
+.tile{width:30px;height:30px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;flex:none;box-shadow:inset 0 0 0 1px rgba(15,18,34,.04)}
+.tile.sm{width:28px;height:28px;border-radius:8px}
+.kpi .kn{font-size:25px;font-weight:700;margin-top:5px;line-height:1.1;display:flex;gap:7px;align-items:center}
+.kpi .km{margin-top:6px;font-size:12px;color:var(--ink3)}
+.vivo-dot{display:inline-block;width:7px;height:7px;border-radius:99px;background:var(--verfill);box-shadow:0 0 0 3px var(--verbg);margin-right:7px;vertical-align:1px;animation:pulso 2.4s ease-in-out infinite}
+
+/* fila */
+.card{background:var(--sf);border:1px solid var(--line);border-radius:20px;box-shadow:var(--sh2)}
+.fila{margin-top:16px;padding:14px 14px 8px}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:0 4px 13px;border-bottom:1px solid var(--line)}
+.tab{display:inline-flex;gap:7px;align-items:center;border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:600;color:var(--ink2);background:var(--sf2)}
+.tab .n{font-weight:700;font-variant-numeric:tabular-nums}
+.tab.on{background:var(--ink);color:var(--sf)}
+.tab.t-amb{background:var(--ambbg);color:var(--amb)}
+.ctl{display:inline-flex;gap:7px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:7px 11px;font-size:12.5px;font-weight:600;color:var(--ink2);background:var(--sf)}
+.ctl.find{min-width:210px;color:var(--ink3);font-weight:500;background:var(--sf2);border-color:transparent}
+.th,.row{display:grid;grid-template-columns:minmax(0,2.1fr) .5fr .36fr .72fr 1.02fr minmax(0,1.62fr) 128px 30px;gap:12px;align-items:center}
+.th{padding:12px 12px 6px 20px;font-size:10.5px;font-weight:600;letter-spacing:.09em;color:var(--ink3);text-transform:uppercase}
+.row{position:relative;padding:10px 12px 10px 20px;border-radius:13px;font-size:13px}
+.row+.row,.row+.par,.par+.row{margin-top:2px}
+.row::before{content:"";position:absolute;left:7px;top:11px;bottom:11px;width:3px;border-radius:3px}
+.row.ok::before{background:var(--verfill)}.row.novo::before,.row.nao::before{background:var(--ambfill)}.row.aberta::before{background:var(--indfill)}
+.row.ok{background:linear-gradient(90deg,var(--versoft),transparent 62%)}
+.row.nao{background:var(--ambsoft)}
+.row.aberta{background:linear-gradient(90deg,var(--indbg),transparent 70%)}
+.row.foco{box-shadow:inset 0 0 0 1.5px var(--indfill)}
+.who{display:flex;gap:11px;align-items:center;min-width:0}
+.wn{min-width:0}
+.who b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who small{display:block;font-size:11.5px;color:var(--ink3);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ava{width:32px;height:32px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700;flex:none;letter-spacing:.02em}
+.a-ver{background:linear-gradient(135deg,#34D399,#0E9F6E)}.a-ros{background:linear-gradient(135deg,#F472B6,#DB2777)}
+.a-amb{background:linear-gradient(135deg,#FBBF24,#D97706)}.a-ind{background:linear-gradient(135deg,#818CF8,#4F46E5)}
+.a-slt{background:linear-gradient(135deg,#7C8AA5,#3D4860)}.a-red{background:linear-gradient(135deg,#F87171,#DC2626)}
+.muted{color:var(--ink3)}.val{font-weight:600}
+.esp{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.esp b{font-weight:600}.w-amb{color:var(--amb)}.w-ros{color:var(--ros)}
+.prz{display:inline-flex;gap:4px;align-items:center;font-size:10.5px;font-weight:600;color:var(--ros);background:var(--rosbg);border-radius:999px;padding:2px 7px;white-space:nowrap}
+.pr{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ac{display:flex;gap:7px;align-items:center;justify-content:flex-end}
+.pill{display:inline-flex;gap:5px;align-items:center;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:600;white-space:nowrap;line-height:1.2}
+.p-ver{background:var(--verbg);color:var(--ver)}.p-amb{background:var(--ambbg);color:var(--amb)}.p-ros{background:var(--rosbg);color:var(--ros)}
+.p-ind{background:var(--indbg);color:var(--ind)}.p-slt{background:var(--sltbg);color:var(--slt)}
+.dots{width:28px;height:28px;border-radius:9px;border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;color:var(--ink3);background:var(--sf)}
+.par{position:relative;border:1px dashed var(--ambline);border-radius:15px;background:var(--ambsoft);padding:1px}
+.par .row{background:transparent}
+.par .elo{position:absolute;right:54px;top:50%;transform:translateY(-50%);box-shadow:var(--sh1)}
+.menu{position:absolute;right:8px;top:calc(100% - 3px);z-index:9;width:292px;background:var(--sf);border:1px solid var(--line);border-radius:13px;box-shadow:var(--pop);padding:6px}
+.mi{display:flex;gap:9px;align-items:center;padding:7px 10px;border-radius:8px;font-size:12.5px;font-weight:500}
+.mi small{margin-left:auto;color:var(--ink3);font-size:11px}
+.mi.hot{background:var(--sf2)}.mi.dng{color:var(--ros)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 4px}
+.ffoot{display:flex;gap:8px;align-items:center;padding:11px 12px 6px 20px;font-size:12px;color:var(--ink3)}
+.lk{color:var(--ind);font-weight:600;display:inline-flex;gap:5px;align-items:center}
+
+/* nota aberta */
+.nota{margin-top:16px;overflow:hidden}
+.nhead{position:relative;overflow:hidden;padding:17px 20px 15px;color:#fff;
+background:linear-gradient(105deg,#141A3E,#10425C 42%,#0E5D4A 78%,#12735A);background-size:220% 220%;animation:ntGrad 16s ease infinite}
+.nh-top{position:relative;display:flex;gap:14px;align-items:flex-start}
+.nh-name{font-size:15.5px;font-weight:700;display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.hchip{display:inline-flex;gap:5px;align-items:center;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:600;background:rgba(255,255,255,.16);color:#fff;white-space:nowrap}
+.hchip.amb{background:#FCF0DC;color:#92450A}.hchip.hot{background:#F0A236;color:#2C1E03}
+.hchip.btnh{background:#fff;color:#0C3C52}
+.nh-meta{margin-top:6px;font-size:11px;font-weight:600;letter-spacing:.09em;color:#A9CFE0}
+.nh-val{text-align:right;white-space:nowrap}.nh-val .kl{color:#A9CFE0}
+.nh-val .v{font-size:28px;font-weight:700;margin-top:2px;line-height:1.1}
+.steps{position:relative;display:flex;gap:8px;align-items:center;margin-top:14px;font-size:11px;font-weight:600}
+.st{display:inline-flex;gap:5px;align-items:center;border-radius:999px;padding:4px 11px;background:rgba(255,255,255,.13);color:#D4E6EF}
+.st.done{background:rgba(255,255,255,.24);color:#fff}.st.now{background:#fff;color:#0C3C52}.st.warn{background:#F0A236;color:#2C1E03}
+.st-l{width:22px;height:2px;border-radius:2px;background:rgba(255,255,255,.3)}
+.nav{margin-left:auto;display:inline-flex;gap:8px;align-items:center;color:#D4E6EF;font-weight:600}
+.volta{display:inline-flex;gap:5px;align-items:center;border-radius:999px;padding:4px 10px;background:rgba(255,255,255,.13);color:#fff;font-weight:600;margin-right:6px}
+.nb{width:24px;height:24px;border-radius:8px;background:rgba(255,255,255,.15);display:inline-flex;align-items:center;justify-content:center;color:#fff}
+.nbody{padding:16px 20px 0}
+.ith,.it{display:grid;grid-template-columns:minmax(0,2.35fr) .46fr minmax(0,1.75fr) .92fr .6fr .56fr;gap:12px;align-items:center}
+.ith{font-size:10.5px;font-weight:600;letter-spacing:.09em;color:var(--ink3);text-transform:uppercase;padding:0 15px}
+.it{position:relative;background:var(--sf);border:1px solid var(--line);border-radius:14px;padding:12px 15px;margin-top:8px;box-shadow:var(--sh1)}
+.chipm{background:var(--indbg);color:var(--ind);border-radius:6px;padding:1px 6px;font-weight:600}
+.dst{position:relative;min-width:0}
+.dst>b{color:var(--ver);font-weight:600;display:flex;gap:5px;align-items:center}
+.eq{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--ink2);margin-top:5px}
+.inp{display:inline-flex;gap:8px;align-items:center;justify-content:space-between;border:1px solid var(--line3);border-radius:9px;padding:5px 10px;background:var(--sf);font-weight:600;box-shadow:var(--sh1)}
+.inp.foc{border-color:var(--indfill);box-shadow:0 0 0 3px var(--indbg)}
+.inp.un{color:var(--ink2);padding:5px 8px}
+.inp.need{border-color:var(--ambfill);box-shadow:0 0 0 3px var(--ambbg)}
+.inp.ph0{color:var(--ink4);font-weight:500}
+.inp.rgt{justify-content:flex-end}
+.zero{color:var(--ink3);font-weight:600}.nada{color:var(--ink4)}
+.dotv{width:6px;height:6px;border-radius:99px;background:var(--verfill);box-shadow:0 0 0 3px rgba(16,166,116,.18)}
+.dd{position:absolute;left:118px;top:calc(100% + 9px);z-index:6;width:318px;display:block;background:var(--sf);border:1px solid var(--line);border-radius:13px;box-shadow:var(--pop);padding:6px}
+.dd .o{display:flex;gap:8px;align-items:center;padding:9px 10px;border-radius:8px;font-size:12.5px;font-weight:600}
+.dd .o small{margin-left:auto;display:inline-flex;gap:4px;align-items:center;font-size:11.5px;font-weight:600;color:var(--ver)}
+.dd .o.on{background:var(--indbg);box-shadow:inset 0 0 0 1px var(--indline)}
+.dd .o.add{color:var(--ind)}.dd .o.add small{color:var(--ink3);font-weight:500}
+.dica{background:var(--azulbg);color:var(--azul);border-radius:11px;padding:9px 14px;margin-top:8px;font-size:12.5px;font-weight:600}
+.busca{display:flex;gap:8px;align-items:center;border:1.5px solid var(--indfill);border-radius:10px;padding:7px 11px;background:var(--sf);box-shadow:0 0 0 3px var(--indbg);font-size:12.5px;color:var(--ink3);max-width:380px}
+.cur{margin-left:auto;width:2px;height:15px;border-radius:2px;background:var(--indfill)}
+
+/* pagamento */
+.pay{margin-top:14px;border:1px solid var(--line);border-radius:16px;background:var(--sf2);padding:15px 16px 16px}
+.pay-t{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.pay-t b{font-size:13.5px;font-weight:700}.pay-t span{font-size:12px;color:var(--ink3)}
+.pay-t .pay-q{font-size:12.5px;font-weight:600;color:var(--ink2)}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:11px}
+.opt{display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--sf)}
+.opt.on{border-color:var(--indfill);box-shadow:0 0 0 3px var(--indbg)}
+.rad{width:16px;height:16px;border-radius:99px;border:1.5px solid var(--ink4);flex:none;background:var(--sf)}
+.opt.on .rad{border:5px solid var(--indfill)}
+.opt b{font-size:12.5px;font-weight:600;white-space:nowrap}.opt small{margin-left:auto;font-size:11.5px;color:var(--ink3);white-space:nowrap}
+.pay-g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
+.pg-l{padding-right:18px}.pg-r{padding-left:18px;border-left:1px solid var(--line)}
+.fr{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.fr+.fr{margin-top:11px}
+.fl{width:86px;flex:none;font-size:10.5px;font-weight:600;letter-spacing:.09em;color:var(--ink3);text-transform:uppercase}
+.sel{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line3);border-radius:10px;padding:7px 11px;background:var(--sf);font-size:12.5px;font-weight:600;box-shadow:var(--sh1)}
+.sel.need{border-color:var(--ambfill);box-shadow:0 0 0 3px var(--ambbg);color:var(--ink3);font-weight:500}
+.sel .dot{width:8px;height:8px;border-radius:99px;background:#D23B4E}
+.sug{display:inline-flex;gap:4px;align-items:center;color:var(--ind);font-size:11px;font-weight:600;background:var(--indbg);border-radius:999px;padding:2px 7px}
+.chk{display:inline-flex;gap:7px;align-items:center;font-size:12px;color:var(--ink2)}
+.cbx{width:15px;height:15px;border-radius:5px;border:1.5px solid var(--ink4);background:var(--sf)}
+.meio{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:600;color:var(--ink2);background:var(--sf)}
+.meio.on{color:#fff;border-color:transparent}
+.meio.m-boleto{background:var(--indfill)}
+.ph,.prw{display:grid;grid-template-columns:64px 196px 176px 28px;gap:9px;align-items:center}
+.ph{font-size:10.5px;font-weight:600;letter-spacing:.09em;color:var(--ink3);text-transform:uppercase}
+.ph .r{text-align:right}
+.prw{margin-top:7px}
+.pn{font-weight:600;color:var(--ink3)}
+.rm{width:26px;height:26px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;color:var(--ros);background:var(--rosbg)}
+.pf{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:11px;font-size:12.5px}
+.prova{color:var(--ver);font-weight:600;display:inline-flex;gap:5px;align-items:center}
+
+/* barra de fechamento */
+.fech{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:center;margin:16px -20px 0;padding:13px 20px;border-top:1px solid var(--line);background:var(--sf2)}
+.fi{display:flex;gap:10px 12px;align-items:center;flex-wrap:wrap}
+.fa{display:grid;grid-template-columns:auto auto;gap:6px 10px;align-items:center;justify-items:end}
+.cnt{font-size:14px;font-weight:700}
+.grp{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
+.gl{font-size:10.5px;font-weight:600;letter-spacing:.09em;color:var(--ink3);text-transform:uppercase;margin-right:1px}
+.fx{display:inline-flex;gap:6px;align-items:center;border-radius:9px;padding:6px 9px;font-size:12px;font-weight:500;background:var(--sf);border:1px solid var(--line);color:var(--ink2);white-space:nowrap}
+.fx b{font-weight:700;color:var(--ink)}
+.fx.ok{color:var(--ver);border-color:var(--verline);background:var(--verbg);font-weight:600}
+.fx.miss{color:var(--amb);border-color:var(--ambline);background:var(--ambbg);font-weight:600}
+.prox{grid-column:1/-1;display:flex;gap:6px;align-items:center;font-size:11.5px;color:var(--ink3)}
+.prox b{color:var(--ink2);font-weight:600}
+
+@keyframes ntGrad{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+@keyframes ntFloatA{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-44px,28px) scale(1.14)}}
+@keyframes ntFloatB{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(52px,-22px) scale(1.08)}}
+@keyframes pulso{0%,100%{box-shadow:0 0 0 3px var(--verbg)}50%{box-shadow:0 0 0 6px transparent}}
+@media (prefers-reduced-motion:reduce){.vivo,.vivo *,.vivo-dot{animation:none!important}}
+
+.it .who b,.it .who small{white-space:normal;overflow:visible}
+
+/* ═══ v3.1 — zero aviso (R190–R195) ═══ */
+.chipm.c-amb{background:var(--ambbg);color:var(--amb)}
+.vs{color:var(--amb);font-weight:600;white-space:nowrap}
+.it.sent{border-color:var(--ambline)}
+.it.sent .eq{flex-wrap:wrap;row-gap:6px}
+.btn.off .kbd{background:transparent;border-color:var(--line3);color:var(--ink4);margin-left:4px}
+.nw{white-space:nowrap}
+
+/* ═══ CONTAS A PAGAR v2 — a mesma pele do Recebimentos v3.1 (R196–R203) ═══ */
+/* R196 ⑤ — A LEI VESTE A TAG DE VERDADE: porta é <button>, busca é <input>. Nada aqui depende da letra, do alinhamento nem do tamanho natural da tag.
+   O normalizador só alcança as portas DESTA lei e não tem peso (:where = especificidade zero): não ganha de classe nenhuma e não encosta em botão de fora */
+:where(.dia,.tr,.ch,.gh,.mi,.tab,.ctl,.btn,.ib,.sel,.tb2,.vz,.cp,.lk,.chipv,.kpi):where(button){font:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0;background:none;border:0;text-align:inherit;cursor:pointer;-webkit-appearance:none;appearance:none}
+.top .dda{display:inline-flex;gap:7px;align-items:center;background:var(--sf);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-weight:600;font-size:12.5px;box-shadow:var(--sh1);color:var(--teal)}
+.top .dda b{color:var(--ink2);font-weight:600}
+.top .dda .vivo-dot{margin-right:0}
+.kpis.cap{grid-template-columns:1.32fr 1fr 1fr 1fr 1fr}
+.hero .seg{position:relative;display:flex;gap:3px;height:6px;margin-top:12px}
+.hero .seg i{display:block;height:100%;border-radius:99px}
+.bar .duo2{display:flex;gap:2px;height:100%}
+.bar .duo2 i{display:block;height:100%;border-radius:99px}
+.kpi .kn,.hero .kn{white-space:nowrap}
+.kpis.cap .kpi{display:flex;flex-direction:column}
+.kpis.cap .kpi .km{margin-bottom:12px;font-size:11.5px}
+.kpis.cap .kpi .bar{margin-top:auto}
+@media (min-width:1181px){.kpis.cap .kpi .kn{font-size:clamp(23px,1.95vw,30px)}.kpis.cap .hero .kn{font-size:clamp(30px,2.5vw,38px)}}
+
+/* o painel: por dia · por semana · como vamos pagar */
+.painel{margin-top:14px;display:grid;grid-template-columns:2fr 1.08fr 1.08fr;padding:0}
+.zona{padding:15px 18px 13px;min-width:0}
+.zona+.zona{border-left:1px solid var(--line)}
+.zh{display:flex;gap:8px;align-items:center;color:var(--ink3);min-height:20px}
+.zh .mob{display:none}
+.zona[data-zona=dia]{display:flex;flex-direction:column}
+.dias{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:4px;align-items:end;margin-top:auto;padding-top:7px}
+.dia{display:flex;flex-direction:column;align-items:center;min-width:0}
+.dia .v{font-size:9.5px;font-weight:600;color:var(--ink2);line-height:1.2;white-space:nowrap;letter-spacing:-.02em}
+.dia .col{height:144px;width:100%;display:flex;align-items:flex-end;justify-content:center;margin-top:3px}
+.dia .b{width:100%;max-width:26px;border-radius:6px 6px 2px 2px;background:var(--indfill);opacity:.9}
+.dia.hoje .b{background:var(--ambfill);opacity:1}
+.dia.venc .b{background:repeating-linear-gradient(135deg,var(--rosfill) 0 4px,#F2848A 4px 8px)}
+.dia.alem .b{background:transparent;border:1.5px dashed var(--indline)}
+.dia .d{margin-top:6px;font-size:9.5px;font-weight:600;letter-spacing:.06em;color:var(--ink3);text-transform:uppercase;line-height:1.15;text-align:center;white-space:nowrap}
+.dia .d b{display:block;font-size:11px;letter-spacing:0;color:var(--ink2);font-weight:600}
+.dia.hoje .d,.dia.hoje .d b{color:var(--amb)}
+.dia.venc .d,.dia.venc .d b,.dia.venc .v{color:var(--ros)}
+.dia.fds .d,.dia.fds .d b{color:var(--ink4)}
+.sep-sem{box-shadow:-3px 0 0 -2px var(--line3)}
+.tb{margin-top:8px}
+.tr{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 24px 80px;gap:8px;align-items:center;width:100%;box-sizing:border-box;padding:6px 9px 9px;border-radius:9px;font-size:12.5px;text-align:left}
+.tr+.tr{margin-top:2px}
+.tr .mbar{position:absolute;left:9px;right:9px;bottom:3px;height:3px;border-radius:3px;background:var(--sf3);overflow:hidden}
+.tr .mbar i{display:block;height:100%;border-radius:3px;background:var(--indfill);opacity:.82}
+.tr.on{background:var(--ambsoft)}
+.tr.on .mbar i,.tr .mbar.sem i{background:var(--ambfill);opacity:1}
+.tr .mbar.pix i{background:var(--pm-pix)}
+.tr .n{color:var(--ink2);font-weight:600;white-space:nowrap;display:flex;gap:6px;align-items:center;min-width:0}
+.tr .c{color:var(--ink3);text-align:right}
+.tr .m{text-align:right;font-weight:600}
+.tr.z .n,.tr.z .m,.tr.z .c,.tr.z .pm{color:var(--ink4);font-weight:500}
+.tr.on .n,.tr.on .m,.tr.on .c{color:var(--amb)}
+.tr .n .lk{font-size:11.5px;margin-left:2px}
+.tr .n{overflow:hidden}
+.zona[data-zona=semana],.zona[data-zona=meio]{container-type:inline-size}
+@container (max-width:277px){.tr .hj{display:none}}
+@container (max-width:262px){.tr{grid-template-columns:minmax(0,1fr) 22px 74px;gap:6px;padding-left:7px;padding-right:7px}.tr .mbar{left:7px;right:7px}.tr .n{gap:4px}}
+@container (max-width:249px){.tr,.tr .pm{font-size:12px}.tr .n .lk{font-size:11px;margin-left:0}}
+.pm{display:inline-flex;gap:5px;align-items:center;font-weight:600;font-size:12.5px;white-space:nowrap}
+.pm.bol{color:var(--pm-boleto)}.pm.pix{color:var(--pm-pix)}.pm.din{color:var(--pm-din)}.pm.car{color:var(--pm-cartao)}.pm.sem{color:var(--amb)}
+.pm .cp{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:6px;color:var(--ink3);background:var(--sf);border:1px solid var(--line);margin-left:3px}
+.zf{margin-top:7px;padding:8px 9px 0;border-top:1px solid var(--line);font-size:11.5px;color:var(--ink3);display:flex;gap:6px;align-items:center}
+
+/* a mesa */
+.mesa{margin-top:14px;padding:14px 14px 8px}
+.tabs{display:contents}
+.tab .dot{width:6px;height:6px;border-radius:99px;background:var(--teal)}
+.tab.t-dda{background:var(--tealbg);color:var(--teal)}
+.tools .find{flex:0 1 272px;box-sizing:border-box}
+.find .fi,.find input{flex:1 1 auto;width:100%;min-width:0;margin:0;font:inherit;letter-spacing:inherit;color:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:none;border:0;outline:0;padding:0;-webkit-appearance:none;appearance:none}
+.find .fi::placeholder,.find input::placeholder{color:inherit;opacity:1}
+.find input::-webkit-search-cancel-button,.find input::-webkit-search-decoration{-webkit-appearance:none}
+.tools2{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:11px 6px 2px 8px;font-size:12px;color:var(--ink3)}
+.tools2 .tot{display:inline-flex;gap:4px;align-items:center;white-space:nowrap}
+.tools2 b{color:var(--ink);font-weight:700}
+.okk{display:inline-flex;color:var(--verfill);margin-left:2px}
+.tools2 .ctl{padding:6px 10px;font-size:12px}
+.tools2 .mob{display:none}
+.ctl.q{border-color:var(--ambline);color:var(--amb);background:var(--ambsoft);border-radius:999px;padding:5px 11px;margin-left:6px;white-space:nowrap}
+.ctl.q b{color:var(--amb)}
+.cth,.crow{display:grid;grid-template-columns:22px minmax(0,1.85fr) minmax(0,.62fr) minmax(0,.74fr) minmax(0,1.32fr) minmax(0,.82fr) minmax(0,.62fr) 244px;gap:12px;align-items:center}
+.cth{padding:10px 12px 6px 16px;font-size:10.5px;font-weight:600;letter-spacing:.09em;color:var(--ink3);text-transform:uppercase}
+.gh{display:flex;gap:9px;align-items:center;width:100%;text-align:left;padding:13px 14px 6px 16px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);white-space:nowrap}
+.gh .ck,.gh .ck0{margin-right:9px}
+.gh .gd{width:8px;height:8px;border-radius:99px;flex:none;background:currentColor}
+.gh .gl{color:inherit}
+.g-teal .gd,.g-teal .gl{color:var(--teal)}.g-ros .gd{color:var(--rosfill)}.g-ros .gl{color:var(--ros)}.g-amb .gd{color:var(--ambfill)}.g-amb .gl{color:var(--amb)}
+.g-ind .gd{color:var(--indfill)}.g-ind .gl{color:var(--ind)}.g-ver .gd{color:var(--verfill)}.g-ver .gl{color:var(--ver)}
+.gh .gm{font-weight:600;letter-spacing:0;text-transform:none;color:var(--ink3);font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.gh .gt{font-weight:600;letter-spacing:0;text-transform:none;color:var(--ink3);font-size:12px;margin-left:-5px}
+.gh .gt::before{content:"· "}
+.gh .gx{margin-left:auto;display:inline-flex;align-items:center;color:var(--ink4);flex:none}
+.ch{display:flex;gap:4px;align-items:center;justify-content:flex-start;width:100%;white-space:nowrap;text-transform:uppercase;text-align:left}
+.ch.r{justify-content:flex-end}
+.ch svg{color:var(--ink4);opacity:.8}
+.crow{position:relative;padding:9px 12px 9px 16px;border-radius:13px;font-size:13px}
+.crow+.crow{margin-top:1px}
+.crow::before{content:"";position:absolute;left:5px;top:11px;bottom:11px;width:3px;border-radius:3px;background:transparent}
+.crow.venc::before{background:var(--rosfill)}.crow.hoje::before{background:var(--ambfill)}.crow.paga::before{background:var(--verfill)}.crow.av::before{background:var(--indline)}.crow.novo::before{background:var(--teal)}
+.crow.venc{background:linear-gradient(90deg,var(--rosbg),transparent 34%)}
+.crow.novo{background:linear-gradient(90deg,var(--tealbg),transparent 46%)}
+.crow.hoje{background:linear-gradient(90deg,var(--ambsoft),transparent 30%)}
+.crow.paga{background:linear-gradient(90deg,var(--versoft),transparent 30%)}
+.crow.foco{box-shadow:inset 0 0 0 1.5px var(--indfill),0 12px 30px rgba(34,38,84,.09);background:linear-gradient(180deg,var(--indbg) 0,var(--sf) 54px);margin:3px 0}
+.ck{width:16px;height:16px;border-radius:5px;border:1.5px solid var(--line3);display:inline-block;background:var(--sf);flex:none}
+.ck0{width:16px;height:16px;display:inline-block;flex:none}
+.vc b{display:block;font-weight:600}
+.vc small{display:block;font-size:11.5px;color:var(--ink3);margin-top:1px;white-space:nowrap}
+.vc.r-venc small{color:var(--ros);font-weight:600}.vc.r-hoje small{color:var(--amb);font-weight:600}
+.vc small.bl{color:var(--amb);font-weight:600;display:flex;gap:4px;align-items:center}
+.who small .nf,.mb .nf,.dn .nf{color:var(--ind);font-weight:600}
+.cat{color:var(--ink2);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trc{color:var(--ink4)}
+.vz{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:8px;color:var(--ink4);border:1px dashed var(--line3);opacity:.9}
+.sai{color:var(--ink3);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sai.ok{color:var(--ink2)}
+.cac{display:flex;gap:6px;align-items:center;justify-content:flex-end;min-width:0}
+.ib{width:28px;height:28px;border-radius:9px;border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;color:var(--ink3);background:var(--sf);flex:none}
+.sel.inl{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line3);border-radius:9px;padding:6px 9px;font-size:12px;font-weight:600;color:var(--ink2);background:var(--sf);box-shadow:var(--sh1);white-space:nowrap}
+.btn.cria{color:var(--ind)}
+.mais{display:flex;gap:8px;align-items:center;padding:8px 12px 4px 50px;font-size:12px;color:var(--ink3)}
+.mb{display:none}
+
+/* a conta aberta: o boleto, a nota, o rastro, os gestos */
+.det{grid-column:1/-1;margin:5px 0 0 34px;padding:11px 0 1px;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1.95fr) minmax(0,.62fr) minmax(0,1.05fr);column-gap:28px;row-gap:11px}
+.dz{min-width:0}
+.det.d2{grid-template-columns:minmax(0,.62fr) minmax(0,2fr)}
+.dz .kl{color:var(--ink3);display:flex;gap:6px;align-items:center;height:14px}
+.ld{display:flex;gap:8px;align-items:center;margin-top:6px;min-width:0}
+.cod{font-family:ui-monospace,'SF Mono','JetBrains Mono',Menlo,Consolas,monospace;font-size:12.5px;font-weight:600;letter-spacing:.02em;color:var(--ink);background:var(--sf2);border:1px solid var(--line);border-radius:9px;padding:7px 11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.dn{margin-top:8px;font-size:13px;font-weight:600}
+.dm{margin-top:7px;font-size:12px;color:var(--ink3)}
+.rt{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--ink2);margin-top:8px;white-space:nowrap}
+.rt i{width:7px;height:7px;border-radius:99px;background:var(--teal);flex:none}
+.rt i.n{background:var(--indfill)}
+.dacts{grid-column:1/-1;display:flex;gap:2px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:6px;margin-left:-9px}
+.tb2{display:inline-flex;gap:6px;align-items:center;padding:6px 9px;border-radius:8px;font-size:12px;font-weight:600;color:var(--ink2);white-space:nowrap}
+.tb2 svg{color:var(--ink3)}
+.tb2.dng,.tb2.dng svg{color:var(--ros)}
+
+/* embaixo */
+.duo{display:grid;grid-template-columns:1.25fr 1fr;gap:14px;margin-top:14px}
+.bx{padding:15px 18px 14px}
+.fr2{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.3fr) 84px;gap:12px;align-items:center;padding:5px 0;font-size:12.5px}
+.fr2 .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fr2 .tot{text-align:right;font-weight:600}
+.duplo{display:flex;height:7px;border-radius:99px;overflow:hidden;background:var(--sf3)}
+.duplo i{display:block;height:100%}
+.leg{display:inline-flex;gap:5px;align-items:center;font-size:11.5px;color:var(--ink3);font-weight:600}
+.leg i{width:8px;height:8px;border-radius:3px;display:inline-block}
+.rr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:3px 0;font-size:12.5px}
+.rr .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rr small{color:var(--ink3);font-size:11.5px;white-space:nowrap}
+.rr .sel.inl{padding:4px 9px}
+.pe{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px;font-size:12px;color:var(--ink3)}
+
+/* movimento (R189 segue: cascata, barra que cresce, hoje que pulsa) */
+@keyframes capIn{from{opacity:0;transform:translateY(12px)}}
+@keyframes capUp{from{transform:scaleY(0)}}
+@keyframes capW{from{transform:scaleX(0)}}
+@keyframes capHoje{0%,100%{box-shadow:0 0 0 0 rgba(240,162,54,.45)}55%{box-shadow:0 0 0 7px rgba(240,162,54,0)}}
+@media (prefers-reduced-motion:no-preference){
+.kpis.cap>*,.painel,.mesa,.duo>*{animation:capIn .5s cubic-bezier(.2,.8,.2,1) both}
+.kpis.cap>*:nth-child(2){animation-delay:50ms}.kpis.cap>*:nth-child(3){animation-delay:100ms}.kpis.cap>*:nth-child(4){animation-delay:150ms}.kpis.cap>*:nth-child(5){animation-delay:200ms}
+.painel{animation-delay:240ms}.mesa{animation-delay:300ms}.duo>*{animation-delay:360ms}
+.dia .b{transform-origin:bottom;animation:capUp .7s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(320ms + var(--i) * 34ms)}
+.dia.hoje .b{animation:capUp .7s cubic-bezier(.2,.8,.2,1) both,capHoje 2.6s ease-out infinite;animation-delay:354ms,1.4s}
+.tr .mbar i,.duplo,.bar>i,.bar .duo2,.hero .seg{transform-origin:left;animation:capW .8s cubic-bezier(.2,.8,.2,1) .45s both}
+.crow,.ib,.btn,.tab,.ctl,.sel,.tb2,.kpi{transition:background-color .15s,box-shadow .15s,transform .15s}
+.kpi:hover{transform:translateY(-2px)}
+}
+
+/* faixa apertada do computador (1181–1320): o cabeçalho abre mão da setinha de ordenar, como já faz na faixa do meio */
+@media (min-width:1181px) and (max-width:1320px){.ch svg{display:none}}
+@media (min-width:1024px) and (max-width:1320px){.vc small.bl svg{display:none}}
+
+/* celular (REGRA 12): a mesma tela, os mesmos objetos, compostos pra 390 */
+@media (min-width:1024px) and (max-width:1180px){
+.x,.x2{display:none}
+.kpi .kn{font-size:21px}.hero .kn{font-size:27px}
+.painel{grid-template-columns:1fr 1fr}
+.zona[data-zona=dia]{grid-column:1/-1;border-bottom:1px solid var(--line)}
+.zona[data-zona=semana]{border-left:0}
+.cth,.crow{grid-template-columns:22px minmax(0,1.8fr) minmax(0,.62fr) minmax(0,.78fr) minmax(0,1.16fr) minmax(0,.92fr) minmax(0,.62fr) 222px;gap:10px}
+.cth{font-size:10px;letter-spacing:.06em}
+.ch svg{display:none}
+.crow.novo .btn.sm,.crow.novo .sel.inl{padding:6px 8px;font-size:11.5px}
+.top .btn.ghost{padding:8px 10px}
+}
+@media (max-width:1023px){
+body{padding:16px 14px 40px}
+.top{gap:8px}
+.top .inf,.top .sp{display:none}
+.top .btn.ghost span{display:none}
+.top .btn.ghost{padding:8px 10px;order:6}
+.top .btn.pri{order:5;flex:1;justify-content:center}
+.top .dda{order:9;width:100%;justify-content:center;padding:5px 12px}
+.x{display:none}
+.kpis.cap{grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.kpis.cap .hero{grid-column:1/-1}
+.kpi{padding:12px 13px}.kpi .kn{font-size:19px}.kpi .km{font-size:11.5px}
+.kpi .kl{font-size:9.5px}.tile{width:26px;height:26px}
+.painel{display:block}
+.zona{padding:13px 14px}
+.zona+.zona{border-left:0;border-top:1px solid var(--line)}
+.zona[data-zona=semana] .tb,.zona[data-zona=meio] .tb,.zona[data-zona=meio] .zf{display:none}
+.zh .mob{display:inline-flex;gap:5px;align-items:center;margin-left:auto;color:var(--ink3);font-size:12px;font-weight:600}
+.zh .mob b{color:var(--ink)}
+.mesa{padding:12px 8px 6px}
+.tools{gap:8px;padding:0 2px 11px}
+.tabs{display:flex;gap:7px;overflow-x:auto;flex:0 0 100%;padding-bottom:1px;scrollbar-width:none}
+.tab{flex:none;white-space:nowrap}
+.tools .sp{display:none}
+.tools .find{min-width:0;flex:1 1 100%}
+.tools2{padding:10px 4px 2px;row-gap:8px}
+.tools2 .ctl{display:none}
+.tools2 .ctl.mob,.tools2 .ctl.q{display:inline-flex}
+.tools2 .sp{order:2}.tools2 .ctl.mob{order:3}
+.tools2 .ctl.q{order:5;margin-left:0}
+.cth{display:none}
+.crow{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:4px;padding:9px 10px 9px 15px}
+.crow>.dk,.crow>.ck0{display:none}
+.crow>.ck{position:absolute;right:10px;top:45px;width:18px;height:18px;border-radius:6px}
+.crow.foco>.ck,.crow.pede>.ck{top:39px}
+.crow>.who{order:1;flex:1 1 55%;gap:9px}
+.crow>.cv{order:2;flex:none}
+.who small{display:none}
+.ava{width:28px;height:28px;border-radius:9px;font-size:10px}
+.crow>.mb{order:3;flex:1 1 50%;display:block;font-size:11.5px;color:var(--ink3);padding-left:37px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crow>.mb .pm{display:inline-flex;vertical-align:-2px;font-size:11.5px}
+.crow>.cac{order:4;flex:none;gap:5px;margin-right:26px}
+.crow>.cac .ib{width:26px;height:26px;border-radius:8px}
+.crow>.cac .ib[data-inv=D-extrato]{display:none}
+.crow>.cac .pill{font-size:10.5px;padding:3px 8px}
+.crow.foco>.mb,.crow.pede>.mb{flex-basis:100%;padding-right:26px}
+.crow.foco>.cac,.crow.pede>.cac{flex:1 1 100%;justify-content:flex-start;padding:3px 0 2px 37px;flex-wrap:wrap;margin-right:0}
+.crow.foco>.cac .ib[data-inv=D-extrato]{display:inline-flex}
+.crow.foco>.cac .kbd{display:none}
+.crow>.det{order:5;flex:1 1 100%}
+.det{grid-template-columns:minmax(0,1fr);margin-left:0;column-gap:0}
+.ld{flex-wrap:wrap}
+.cod{white-space:normal;word-break:break-all;font-size:12px}
+.rt{white-space:normal}
+.gh{padding:13px 10px 6px 15px}
+.gh .ck,.gh .ck0{display:none}
+.gh .gt{order:9;flex-basis:100%;margin-left:17px}
+.gh .gt::before{content:none}
+.mais{padding-left:15px}
+.duo{grid-template-columns:1fr}
+.fr2{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 78px}
+.bx .zh{flex-wrap:wrap}
+.rr{grid-template-columns:minmax(0,1fr) auto;row-gap:1px}
+.rr small{grid-column:1;grid-row:2}
+.rr .sel{grid-column:2;grid-row:1/3}
+.ffoot .kbd,.ffoot .kh2{display:none}
+}
+@media (max-width:640px){
+.zona[data-zona=dia]{overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 84%,transparent);mask-image:linear-gradient(90deg,#000 84%,transparent)}
+.zona[data-zona=dia] .zh{position:sticky;left:0}
+.dias{min-width:596px}
+.dia .col{height:118px}
+}
+
+/* ═══ estados do arquivo-lei (R204): #selecao · #menu · #varrer ═══ */
+.so-selecao,.so-menu,.so-varrer{display:none}
+[data-estado=selecao] .so-selecao{display:flex}
+[data-estado=menu] .so-menu{display:block}
+[data-estado=varrer] .so-varrer{display:block}
+[data-estado=varrer] .ctl.q{display:none}
+[data-estado=selecao] body{padding-bottom:110px}
+[data-estado=selecao] .crow.hoje>.ck,[data-estado=selecao] .g-amb>.ck{background:var(--indfill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/11px no-repeat;border-color:var(--indfill)}
+[data-estado=selecao] .crow.hoje:not(.foco){background:linear-gradient(90deg,var(--indbg),transparent 72%)}
+[data-estado=menu] .crow.venc:first-of-type .ib[data-inv=D-menu],[data-estado=menu] .crow:has(>.menu) .ib[data-inv=D-menu]{background:var(--sf3);border-color:var(--line3);color:var(--ink)}
+[data-estado=menu] .crow:has(>.menu){z-index:8}
+
+/* o menu ⋯ (mesma peça do Recebimentos, sem emoji) */
+.crow>.menu{right:10px;top:calc(100% - 6px);width:232px}
+.crow>.menu .mi svg{color:var(--ink3)}
+.crow>.menu .mi.dng svg{color:var(--ros)}
+.mi{width:100%;text-align:left}
+
+/* a barra da seleção */
+.lote{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:30;width:max-content;max-width:calc(100% - 56px);align-items:center;gap:6px;padding:10px 10px 10px 18px;border-radius:16px;background:#0F1222;color:#fff;box-shadow:0 18px 50px rgba(15,18,34,.38),0 2px 6px rgba(15,18,34,.2);font-size:12.5px;white-space:nowrap}
+[data-theme=dark] .lote{background:#20264A;box-shadow:0 0 0 1px var(--line3),0 18px 50px rgba(0,0,0,.6)}
+.lote .lt{font-size:13.5px}.lote .lt b{font-weight:700}
+.lote .lr{color:#B4BBD4;display:inline-flex;gap:6px;align-items:center;margin-left:10px;padding-left:12px;border-left:1px solid rgba(255,255,255,.16)}
+.lote .lr b{color:#fff;font-weight:600}.lote .lr b.ng{color:#FF9DAF}
+.btn.lb{background:rgba(255,255,255,.1);color:#fff}
+.lote .btn.sm{padding:7px 10px}
+@media (max-width:1380px){.lote .x3{display:none}}
+.btn.lb.dng{color:#FF9DAF}
+.lote .btn.go i{font-style:normal;font-weight:500;opacity:.82;margin-left:5px;padding-left:7px;border-left:1px solid rgba(255,255,255,.3)}
+
+/* o varrer */
+.varrer{margin:12px 2px 6px;border:1px solid var(--line);background:var(--sf2);border-radius:16px;padding:12px 12px 6px}
+.vh{display:flex;gap:8px;align-items:center;padding:0 4px 10px;border-bottom:1px solid var(--line)}
+.vh .kl{color:var(--amb);margin-right:4px}
+.vh .tab{background:var(--sf)}.vh .tab.on{background:var(--ink);color:var(--sf)}
+.vh .vt{font-size:12.5px;font-weight:600;color:var(--ink2);margin-left:6px}
+.vrow{display:grid;grid-template-columns:minmax(0,1.3fr) .46fr .46fr minmax(0,2.05fr) .48fr minmax(0,2.2fr);gap:12px;align-items:center;padding:8px 6px;border-radius:12px;font-size:13px}
+.vrow+.vrow{border-top:1px solid var(--line)}
+.vrow .vc b{font-weight:600}
+.vcc,.vd{display:flex;gap:6px;align-items:center;min-width:0;flex-wrap:nowrap}
+.vd{justify-content:flex-end}
+.vcat{display:inline-flex;gap:6px;align-items:center;font-weight:600;font-size:12.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vcat.ok svg{color:var(--verfill)}
+.sel.inl.vsg{border-color:var(--indline);min-width:0}
+.sel.inl.vsg .vsn{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.sel.inl.vsg i{font-style:normal;font-size:10.5px;font-weight:600;color:var(--ind);background:var(--indbg);border-radius:999px;padding:1px 7px;flex:none}
+.sel.inl svg,.vcc .btn{flex:none}
+.btn.ac{background:var(--indfill);color:#fff;box-shadow:0 6px 16px rgba(79,70,229,.26)}
+.chipv{display:inline-flex;gap:5px;align-items:center;border:1px dashed var(--indline);border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:600;color:var(--ind);background:var(--sf);white-space:nowrap}
+.vd .lk{font-size:11.5px;margin-left:2px}
+.vf{display:flex;gap:8px;align-items:center;padding:9px 6px 4px;font-size:12px;color:var(--ink3);border-top:1px solid var(--line)}
+
+@media (min-width:1024px) and (max-width:1180px){
+.vrow{grid-template-columns:minmax(0,1.3fr) .5fr .5fr minmax(0,1.7fr) .56fr minmax(0,1.5fr);gap:8px}
+.vd{flex-wrap:wrap;justify-content:flex-start}
+.lote .lr{display:none}
+}
+@media (max-width:1023px){
+.crow>.menu{left:37px;right:10px;width:auto;top:calc(100% - 4px)}
+.lote{left:10px;right:10px;bottom:10px;transform:none;width:auto;max-width:none;flex-wrap:wrap;row-gap:8px;padding:12px 12px 10px 14px;white-space:normal}
+.lote .lr{margin-left:0;padding-left:0;border-left:0;flex-basis:100%;order:2;font-size:12px}
+.lote .sp{display:none}
+.lote .btn{order:3}
+.lote .btn.go{flex:1 1 100%;justify-content:center}
+.lote .btn.lb{flex:1 1 30%;justify-content:center;padding:8px 6px}
+.varrer{margin:10px 0 6px;padding:10px 8px 4px}
+.vh{flex-wrap:wrap;row-gap:8px}
+.vh .vt{margin-left:0}
+.vrow{display:flex;flex-wrap:wrap;column-gap:8px;row-gap:6px;padding:10px 4px}
+.vrow>.who{flex:1 1 55%;order:1}
+.vrow>.val{order:2;flex:none}
+.vrow>.vc{order:3;flex:none;font-size:11.5px;color:var(--ink3);padding-left:37px}
+.vrow>.vc b{font-weight:500}
+.vrow>.vm{order:4;flex:none}
+.vrow>.vcc{order:5;flex:1 1 100%;padding-left:37px;flex-wrap:wrap}
+.vrow>.vd{order:6;flex:1 1 100%;padding-left:37px;justify-content:flex-start;flex-wrap:wrap}
+.vrow>.vd:empty{display:none}
+.vf .kbd,.vf .kh2{display:none}
+}
+
+</style></head><body>
+
+<header class="top" data-inv="A">
+  <h1 class="ttl">CONTAS A PAGAR</h1>
+  <span class="mes num" data-inv="G1"><i><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></i>dezembro<i><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></i></span>
+  <span class="inf">i</span>
+<span class="dda num" data-dda="pill"><i class="vivo-dot"></i>DDA <b>· 5<span class="x2"> boletos · lido 22:00</span></b></span>
+  <span class="sp"></span>
+  <span class="btn ghost" data-inv="A3"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v4H3zM5 9v10h14V9M10 13h4"/></svg><span>removidas</span></span>
+  <span class="btn ghost" data-inv="A4"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>CSV</span></span>
+  <span class="btn ghost" data-inv="A5"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V4h10v5M7 17H4.5v-6a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v6H17M7 14h10v6H7z"/></svg><span>imprimir</span></span>
+  <span class="btn ghost" data-inv="A6"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V5M7 9l5-5 5 5M5 20h14"/></svg><span>importar</span></span>
+  <span class="btn pri" data-inv="A7"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>nova conta<svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
+</header>
+
+<section class="kpis cap">
+  <div class="hero vivo num" data-card="EM ABERTO" data-inv="B1">
+    <i class="veil" style="width:300px;height:300px;right:-60px;top:-115px;background:radial-gradient(circle,rgba(45,212,191,.6),transparent 62%);filter:blur(26px);animation:ntFloatA 12s ease-in-out infinite;animation-delay:-3s"></i><i class="veil" style="width:240px;height:240px;left:30%;bottom:-140px;background:radial-gradient(circle,rgba(96,165,250,.3),transparent 62%);filter:blur(30px);animation:ntFloatB 15s ease-in-out infinite reverse"></i>
+    <div class="kl">EM ABERTO</div>
+    <div class="kn disp">R$ 215.948,49</div>
+    <div class="km">139 contas</div>
+    <div class="seg"><i style="width:10.8%;background:#FF8FA0"></i><i style="width:5.3%;background:#F9C36B"></i><i style="width:83.9%;background:rgba(255,255,255,.85)"></i></div>
+  </div>
+  <div class="kpi num" style="--glow:var(--rosbg)" data-inv="B1a" data-card="VENCIDAS">
+    <div class="kh"><span class="kl" style="color:var(--ros)">VENCIDAS</span><span class="sp"></span><span class="tile" style="background:var(--rosbg);color:var(--ros)"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l9 16H3z"/><path d="M12 10v4.5M12 17.3v.1"/></svg></span></div>
+    <div class="kn disp">R$ 23.318,15</div>
+    <div class="km">26 contas<span class="x"> · até 14/12</span> · <span class="lk">ver</span></div>
+    <div class="bar"><i style="width:10.8%;background:var(--rosfill)"></i></div>
+  </div>
+  <div class="kpi num" style="--glow:var(--ambbg)" data-inv="B1b" data-card="VENCE HOJE">
+    <div class="kh"><span class="kl" style="color:var(--amb)">VENCE HOJE<span class="x"> · TER 15</span></span><span class="sp"></span><span class="tile" style="background:var(--ambbg);color:var(--amb)"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span></div>
+    <div class="kn disp">R$ 11.432,98</div>
+    <div class="km">6 contas · <span class="lk">ver</span></div>
+    <div class="bar"><i style="width:5.3%;background:var(--ambfill)"></i></div>
+  </div>
+  <div class="kpi num" style="--glow:var(--indbg)" data-inv="B1c" data-card="A VENCER">
+    <div class="kh"><span class="kl" style="color:var(--ind)">A VENCER</span><span class="sp"></span><span class="tile" style="background:var(--indbg);color:var(--ind)"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span></div>
+    <div class="kn disp">R$ 181.197,36</div>
+    <div class="km">107 contas · <span class="lk">ver</span></div>
+    <div class="bar"><i style="width:83.9%;background:var(--indfill)"></i></div>
+  </div>
+  <div class="kpi num" style="--glow:var(--verbg)" data-inv="B1d" data-card="PAGAS">
+    <div class="kh"><span class="kl" style="color:var(--ver)">PAGAS · DEZ</span><span class="sp"></span><span class="tile" style="background:var(--verbg);color:var(--ver)"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg></span></div>
+    <div class="kn disp">R$ 196.431,26</div>
+    <div class="km"><span class="nw">banco 138 ·</span> <span class="nw">caixa 35 ·</span> <span class="nw">aguard. 0</span></div>
+    <div class="bar"><span class="duo2"><i style="width:79.8%;background:var(--verfill)"></i><i style="width:20.2%;background:var(--verline)"></i></span></div>
+  </div>
+</section>
+
+<section class="card painel" data-inv="B2-B3">
+  <div class="zona" data-zona="dia">
+    <div class="zh"><span class="kl">QUANDO VENCE · POR DIA</span><span class="inf">i</span></div>
+    <div class="dias"><div class="dia venc" data-dia="vencidas" data-v="23318.15" data-h="74" data-n="26" title="vencidas até 14/12 · 26 contas · R$ 23.318,15" style="--i:0"><span class="v num">23.318</span><span class="col"><i class="b" style="height:51.39%"></i></span><span class="d">venc.<b class="num">≤ 14</b></span></div><div class="dia hoje" data-dia="2026-12-15" data-v="11432.98" data-h="36" data-n="6" title="ter 15/12 · 6 contas · R$ 11.432,98" style="--i:1"><span class="v num">11.433</span><span class="col"><i class="b" style="height:25.00%"></i></span><span class="d">ter<b class="num">15</b></span></div><div class="dia " data-dia="2026-12-16" data-v="17213.74" data-h="55" data-n="7" title="qua 16/12 · 7 contas · R$ 17.213,74" style="--i:2"><span class="v num">17.214</span><span class="col"><i class="b" style="height:38.19%"></i></span><span class="d">qua<b class="num">16</b></span></div><div class="dia " data-dia="2026-12-17" data-v="16031.70" data-h="51" data-n="8" title="qui 17/12 · 8 contas · R$ 16.031,70" style="--i:3"><span class="v num">16.032</span><span class="col"><i class="b" style="height:35.42%"></i></span><span class="d">qui<b class="num">17</b></span></div><div class="dia " data-dia="2026-12-18" data-v="40353.76" data-h="128" data-n="30" title="sex 18/12 · 30 contas · R$ 40.353,76" style="--i:4"><span class="v num">40.354</span><span class="col"><i class="b" style="height:88.89%"></i></span><span class="d">sex<b class="num">18</b></span></div><div class="dia fds" data-dia="2026-12-19" data-v="1013.57" data-h="3" data-n="1" title="sáb 19/12 · 1 conta · R$ 1.013,57" style="--i:5"><span class="v num">1.014</span><span class="col"><i class="b" style="height:2.08%"></i></span><span class="d">sáb<b class="num">19</b></span></div><div class="dia fds" data-dia="2026-12-20" data-v="1189.05" data-h="4" data-n="1" title="dom 20/12 · 1 conta · R$ 1.189,05" style="--i:6"><span class="v num">1.189</span><span class="col"><i class="b" style="height:2.78%"></i></span><span class="d">dom<b class="num">20</b></span></div><div class="dia sep-sem" data-dia="2026-12-21" data-v="9164.84" data-h="29" data-n="9" title="seg 21/12 · 9 contas · R$ 9.164,84" style="--i:7"><span class="v num">9.165</span><span class="col"><i class="b" style="height:20.14%"></i></span><span class="d">seg<b class="num">21</b></span></div><div class="dia " data-dia="2026-12-22" data-v="2006.99" data-h="6" data-n="2" title="ter 22/12 · 2 contas · R$ 2.006,99" style="--i:8"><span class="v num">2.007</span><span class="col"><i class="b" style="height:4.17%"></i></span><span class="d">ter<b class="num">22</b></span></div><div class="dia " data-dia="2026-12-23" data-v="11171.60" data-h="35" data-n="6" title="qua 23/12 · 6 contas · R$ 11.171,60" style="--i:9"><span class="v num">11.172</span><span class="col"><i class="b" style="height:24.31%"></i></span><span class="d">qua<b class="num">23</b></span></div><div class="dia " data-dia="2026-12-24" data-v="10665.02" data-h="34" data-n="6" title="qui 24/12 · 6 contas · R$ 10.665,02" style="--i:10"><span class="v num">10.665</span><span class="col"><i class="b" style="height:23.61%"></i></span><span class="d">qui<b class="num">24</b></span></div><div class="dia " data-dia="2026-12-25" data-v="5504.09" data-h="17" data-n="2" title="sex 25/12 · 2 contas · R$ 5.504,09" style="--i:11"><span class="v num">5.504</span><span class="col"><i class="b" style="height:11.81%"></i></span><span class="d">sex<b class="num">25</b></span></div><div class="dia fds" data-dia="2026-12-26" data-v="0.00" data-h="0" data-n="0" title="sáb 26/12 · 0 contas · R$ 0,00" style="--i:12"><span class="v num">0</span><span class="col"><i class="b" style="height:0.00%"></i></span><span class="d">sáb<b class="num">26</b></span></div><div class="dia fds" data-dia="2026-12-27" data-v="0.00" data-h="0" data-n="0" title="dom 27/12 · 0 contas · R$ 0,00" style="--i:13"><span class="v num">0</span><span class="col"><i class="b" style="height:0.00%"></i></span><span class="d">dom<b class="num">27</b></span></div><div class="dia sep-sem" data-dia="2026-12-28" data-v="1248.21" data-h="4" data-n="1" title="seg 28/12 · 1 conta · R$ 1.248,21" style="--i:14"><span class="v num">1.248</span><span class="col"><i class="b" style="height:2.78%"></i></span><span class="d">seg<b class="num">28</b></span></div><div class="dia alem" data-dia="alem" data-n="34" title="de 29/12 em diante · 34 contas · R$ 65.634,79" style="--i:15"><span class="v num">65.635</span><span class="col"><i class="b" style="height:100.00%"></i></span><span class="d">29/12<b class="num">→</b></span></div></div>
+  </div>
+  <div class="zona" data-zona="semana">
+    <div class="zh"><span class="kl">POR SEMANA · SEG → DOM</span><span class="mob num"><b>79</b> · 110.552,95<svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></div>
+    <div class="tb"><button type="button" class="tr num z" data-semana="ter 01 – dom 06"><span class="n">ter 01 – dom 06</span><span class="c">0</span><span class="m">0,00</span><i class="mbar"><i style="width:0.00%"></i></i></button><button type="button" class="tr num z" data-semana="seg 07 – dom 13"><span class="n">seg 07 – dom 13</span><span class="c">0</span><span class="m">0,00</span><i class="mbar"><i style="width:0.00%"></i></i></button><button type="button" class="tr num on" data-semana="seg 14 – dom 20"><span class="n">seg 14 – dom 20<span class="hj"> · hoje</span></span><span class="c">79</span><span class="m">110.552,95</span><i class="mbar"><i style="width:100.00%"></i></i></button><button type="button" class="tr num" data-semana="seg 21 – dom 27"><span class="n">seg 21 – dom 27</span><span class="c">25</span><span class="m">38.512,54</span><i class="mbar"><i style="width:34.84%"></i></i></button><button type="button" class="tr num" data-semana="seg 28 – qui 31"><span class="n">seg 28 – qui 31</span><span class="c">11</span><span class="m">22.297,93</span><i class="mbar"><i style="width:20.17%"></i></i></button><button type="button" class="tr num" data-semana="janeiro →"><span class="n">janeiro →</span><span class="c">24</span><span class="m">44.585,07</span><i class="mbar"><i style="width:40.33%"></i></i></button></div>
+  </div>
+  <div class="zona" data-zona="meio">
+    <div class="zh"><span class="kl">COMO VAMOS PAGAR</span><span class="mob num">sem meio <b>98</b><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></div>
+    <div class="tb">
+<div class="tr num" data-meio="sem"><span class="n"><span class="pm sem"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></svg>sem meio</span> <span class="lk" data-inv="B3b">definir</span></span><span class="c">98</span><span class="m">157.642,74</span><i class="mbar sem"><i style="width:100.00%"></i></i></div>
+<div class="tr num" data-meio="boleto"><span class="n"><span class="pm bol"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6v12M7.5 6v12M10 6v12M13.5 6v12M16 6v12M20 6v12"/></svg>boleto</span></span><span class="c">15</span><span class="m">38.793,10</span><i class="mbar bol"><i style="width:24.61%"></i></i></div>
+<div class="tr num" data-meio="pix"><span class="n"><span class="pm pix"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l8.5 8.5-8.5 8.5L3.5 12z"/><path d="M8 12h8"/></svg>pix</span></span><span class="c">26</span><span class="m">19.512,65</span><i class="mbar pix"><i style="width:12.38%"></i></i></div>
+<div class="tr num z" data-meio="dinheiro"><span class="n"><span class="pm din"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="2"/><circle cx="12" cy="12" r="2.4"/></svg>dinheiro</span></span><span class="c">0</span><span class="m">0,00</span><i class="mbar din"><i style="width:0.00%"></i></i></div>
+<div class="tr num z" data-meio="cartao"><span class="n"><span class="pm car"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M3 10.5h18M7 15h3"/></svg>cartão</span></span><span class="c">0</span><span class="m">0,00</span><i class="mbar car"><i style="width:0.00%"></i></i></div>
+    </div>
+    <div class="zf num" data-inv="B3c"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>no caixa em dez · 35 · 29.578,60</div>
+  </div>
+</section>
+
+<section class="card mesa" id="mesa" data-inv="B5">
+  <div class="tools" data-inv="C">
+    <span class="tabs" data-inv="C1"><span class="tab on" data-aba="todas">todas</span>
+    <span class="tab" data-aba="vencidas">vencidas <span class="n">26</span></span>
+    <span class="tab" data-aba="hoje">hoje <span class="n">6</span></span>
+    <span class="tab" data-aba="a vencer">a vencer <span class="n">107</span></span>
+    <span class="tab" data-aba="pagas">pagas · dez <span class="n">173</span></span>
+    <span class="tab t-dda" data-aba="boletos novos" data-dda="aba"><i class="dot"></i>boletos novos <span class="n">1</span></span></span>
+    <span class="sp"></span>
+    <span class="ctl find" data-inv="C2"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input class="fi" type="search" placeholder="nome, valor, vencimento, nº da nota" aria-label="buscar"></span>
+  </div>
+  <div class="tools2 num">
+    <span class="tot" data-inv="C8">AS CONTAS · <b>312</b> · <b>R$ 412.379,75</b><i class="okk" data-inv="C9"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg></i></span>
+    <span class="ctl q num" data-inv="B4"><b>82</b> sem categoria<span class="x"> · 147.478,23</span> · varrer<svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+    <span class="sp"></span>
+    <span class="ctl mob"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>filtros</span>
+    <span class="ctl" data-inv="C3"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>todas as datas<svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
+    <span class="ctl" data-inv="C4">meio<svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
+    <span class="ctl" data-inv="C5">pendentes<svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
+    <span class="ctl" data-inv="C6"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>visões<svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
+    <span class="ctl ico" data-inv="C7"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9l5-4 5 4M7 15l5 4 5-4"/></svg>recolher</span>
+  </div>
+  <div class="varrer so-varrer" id="painel-varrer" data-inv="B4a">
+    <div class="vh num">
+      <span class="kl">VARRER</span>
+      <span class="tab on" data-foco="nome">sem categoria <span class="n">81</span></span>
+      <span class="tab" data-foco="meio">sem meio <span class="n">98</span></span>
+      <span class="vt">R$ 147.301,23</span>
+      <span class="sp"></span>
+      <span class="lk" data-inv="V-fechar">fechar<svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></span>
+    </div>
+    <div class="vrow v-feita" data-varrer="feita">
+      <span class="who"><span class="ava a-slt">CD</span><span class="wn"><b>CIA DA FRUTA COMERCIO DE FRUTAS E VERDURAS EIRELI</b><small class="num"><span class="nf">NF 1214</span></small></span></span>
+      <span class="vc num"><b>seg 14/12</b></span>
+      <span class="num r val">177,00</span>
+      <span class="vcc"><span class="vcat ok"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>Matéria-Prima – Alimentos</span></span>
+      <span class="vm"><span class="sel inl" data-inv="V-meio">meio<svg class="ic" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></span>
+      <span class="vd"><span class="chipv" data-inv="V-aplicar"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>aplicar às outras 3</span><span class="chipv" data-inv="V-lembrar"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>lembrar pras próximas</span><span class="lk" data-inv="V-desfazer"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7L4 11l4 4M4 11h10a5 5 0 0 1 0 10h-3"/></svg>desfazer</span></span>
+    </div>
+    <div class="vrow v-sug" data-varrer="sug">
+      <span class="who"><span class="ava a-slt">CD</span><span class="wn"><b>CIA DA FRUTA COMERCIO DE FRUTAS E VERDURAS EIRELI</b><small class="num"><span class="nf">NF 1216</span></small></span></span>
+      <span class="vc num"><b>seg 14/12</b></span>
+      <span class="num r val">680,24</span>
+      <span class="vcc"><span class="sel inl vsg" data-inv="V-sugestao"><span class="vsn">Matéria-Prima – Alimentos</span><i>sugestão</i><svg class="ic" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span><span class="btn ac sm" data-inv="V-aceitar">aceitar<span class="kbd k-on">↵</span></span></span>
+      <span class="vm"><span class="sel inl" data-inv="V-meio">meio<svg class="ic" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></span>
+      <span class="vd"></span>
+    </div>
+    <div class="vrow v-sug" data-varrer="sug">
+      <span class="who"><span class="ava a-ver">BP</span><span class="wn"><b>BOX PAPER EMBALAGENS LTDA</b><small class="num"><span class="nf">NF 7146</span></small></span></span>
+      <span class="vc num"><b>ter 15/12</b></span>
+      <span class="num r val">5.975,71</span>
+      <span class="vcc"><span class="sel inl vsg" data-inv="V-sugestao"><span class="vsn">Embalagens – Delivery</span><i>sugestão</i><svg class="ic" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span><span class="btn ac sm" data-inv="V-aceitar">aceitar<span class="kbd k-on">↵</span></span></span>
+      <span class="vm"><span class="pm bol"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6v12M7.5 6v12M10 6v12M13.5 6v12M16 6v12M20 6v12"/></svg>boleto</span></span>
+      <span class="vd"></span>
+    </div>
+    <div class="vrow v-livre" data-varrer="livre">
+      <span class="who"><span class="ava a-ros">AS</span><span class="wn"><b>A.S.D.S.</b><small class="num"><span class="nf">NF 2058</span></small></span></span>
+      <span class="vc num"><b>seg 14/12</b></span>
+      <span class="num r val">83,78</span>
+      <span class="vcc"><span class="sel inl" data-inv="V-escolher"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.6" cy="8.6" r="1.2"/></svg>escolher categoria<svg class="ic" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></span>
+      <span class="vm"><span class="sel inl" data-inv="V-meio">meio<svg class="ic" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></span>
+      <span class="vd"></span>
+    </div>
+    <div class="vrow v-livre" data-varrer="livre">
+      <span class="who"><span class="ava a-ver">MI</span><span class="wn"><b>M. IVAN LUNARDI OURIQUE LTDA</b><small class="num"><span class="nf">NF 130</span></small></span></span>
+      <span class="vc num"><b>seg 14/12</b></span>
+      <span class="num r val">624,00</span>
+      <span class="vcc"><span class="sel inl" data-inv="V-escolher"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.6" cy="8.6" r="1.2"/></svg>escolher categoria<svg class="ic" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></span>
+      <span class="vm"><span class="sel inl" data-inv="V-meio">meio<svg class="ic" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></span>
+      <span class="vd"></span>
+    </div>
+    <div class="vf num"><span>5 de 81</span><span class="lk" data-inv="V-mais">abrir as outras 76<svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span><span class="sp"></span><span class="kbd">↵</span><span class="kh2">aceita</span><span class="kbd">↓</span><span class="kh2">próxima</span></div>
+  </div>
+  <div class="cth" data-inv="D2"><i class="ck" data-inv="D1"></i><button type="button" class="ch" data-ordenar="favorecido">Favorecido<svg class="ic" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14M3.5 15.5L7 19l3.5-3.5M14 7h7M14 12h5M14 17h3"/></svg></button><button type="button" class="ch" data-ordenar="vence">Vence<svg class="ic" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14M3.5 15.5L7 19l3.5-3.5M14 7h7M14 12h5M14 17h3"/></svg></button><button type="button" class="ch" data-ordenar="pagamento">Pagamento<svg class="ic" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14M3.5 15.5L7 19l3.5-3.5M14 7h7M14 12h5M14 17h3"/></svg></button><button type="button" class="ch" data-ordenar="categoria">Categoria<svg class="ic" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14M3.5 15.5L7 19l3.5-3.5M14 7h7M14 12h5M14 17h3"/></svg></button><button type="button" class="ch" data-ordenar="conta">Conta de saída<svg class="ic" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14M3.5 15.5L7 19l3.5-3.5M14 7h7M14 12h5M14 17h3"/></svg></button><button type="button" class="ch r" data-ordenar="valor"><svg class="ic" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14M3.5 15.5L7 19l3.5-3.5M14 7h7M14 12h5M14 17h3"/></svg>Valor</button><span></span></div>
+
+  <div class="gh g-teal num" data-grupo="BOLETOS NOVOS" data-inv="D-novos"><i class="ck0"></i><i class="gd"></i><span class="gl">BOLETOS NOVOS</span><span class="gm">1 · R$ 1.314,50 · sem nota</span><span class="gx"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></div>
+  <div class="crow novo pede" data-linha="novo">
+    <i class="ck0"></i>
+    <span class="who"><span class="ava a-ver">BD</span><span class="wn"><b>BBBAG DIGITAL LTDA</b><small class="num">boleto sem nota · 3 meses · dia 1</small></span></span>
+    <span class="vc num dk"><b>sex 01/01</b><small>17 dias</small></span>
+    <span class="dk"><span class="pm bol" data-dda="boleto-novo"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6v12M7.5 6v12M10 6v12M13.5 6v12M16 6v12M20 6v12"/></svg>boleto<i class="cp" data-dda="copiar"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M15.5 8.5V6.2A2.2 2.2 0 0 0 13.3 4H6.2A2.2 2.2 0 0 0 4 6.2v7.1a2.2 2.2 0 0 0 2.2 2.2h2.3"/></svg></i></span></span>
+    <span class="dk"><span class="vz" data-inv="D-cat0"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.6" cy="8.6" r="1.2"/></svg></span></span>
+    <span class="dk trc">—</span>
+    <span class="num r val cv">1.314,50</span>
+    <span class="cac"><span class="btn ghost sm cria" data-dda="criar-conta">criar conta</span><span class="sel inl" data-dda="ja-tem-conta">já tem conta<svg class="ic" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span><span class="ib" data-inv="D-menu"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></span></span>
+    <span class="mb num"><span class="">sex 01/01</span> · 17 dias · <span class="pm bol"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6v12M7.5 6v12M10 6v12M13.5 6v12M16 6v12M20 6v12"/></svg>boleto</span></span>
+  </div>
+
+  <div class="gh g-ros num" data-grupo="VENCIDAS" data-inv="D-grupo"><i class="ck" data-inv="D-marcar-grupo"></i><i class="gd"></i><span class="gl">VENCIDAS</span><span class="gm">26 · R$ 23.318,15 · até 14/12</span><span class="gx"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></div>
+  <div class="crow venc" data-linha="venc">
+    <i class="ck" data-inv="D-ck"></i>
+    <span class="who"><span class="ava a-amb">CD</span><span class="wn"><b>C.D.M.F. extra</b><small class="num">avulsa</small></span></span>
+    <span class="vc r-venc num dk"><b>seg 14/12</b><small>1 dia</small></span>
+    <span class="dk"><span class="pm pix"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l8.5 8.5-8.5 8.5L3.5 12z"/><path d="M8 12h8"/></svg>pix</span></span>
+    <span class="dk cat">Salários</span>
+    <span class="dk sai">prevista · Stone</span>
+    <span class="num r val cv w-ros">100,00</span>
+    <span class="cac"><span class="ib" data-inv="D-extrato"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span><span class="ib" data-inv="D-menu"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></span></span>
+    <span class="mb num"><span class="w-ros">seg 14/12</span> · <span class="w-ros">1 dia</span> · <span class="pm pix"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l8.5 8.5-8.5 8.5L3.5 12z"/><path d="M8 12h8"/></svg>pix</span></span>
+    <div class="menu so-menu" data-inv="D-menu-aberto">
+      <div class="mi" data-inv="M-editar"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4.2L19.4 8.8a2 2 0 0 0 0-2.8l-1.4-1.4a2 2 0 0 0-2.8 0L4 15.8zM13.5 6.5l4 4"/></svg>editar</div><div class="mi" data-inv="M-paga"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>marcar como paga</div><div class="mi" data-inv="M-extrato"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>procurar no extrato</div><div class="mi" data-inv="M-efetivar"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5L12 4.5l8.5 5M5.5 10v7M10 10v7M14 10v7M18.5 10v7M3.5 19.5h17"/></svg>efetivar com banco</div>
+      <div class="mi" data-inv="M-historico"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.5V12l3 2"/></svg>histórico da conta</div><div class="mi" data-inv="M-agendar"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3l3.5 3.5L17 10M3.5 11V9.5a3 3 0 0 1 3-3h14M7 21l-3.5-3.5L7 14M20.5 13v1.5a3 3 0 0 1-3 3h-14"/></svg>agendar repetição</div><div class="mi" data-inv="M-duplicar"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M15.5 8.5V6.2A2.2 2.2 0 0 0 13.3 4H6.2A2.2 2.2 0 0 0 4 6.2v7.1a2.2 2.2 0 0 0 2.2 2.2h2.3"/></svg>duplicar</div>
+      <hr><div class="mi dng" data-inv="M-excluir"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/></svg>excluir</div>
+    </div>
+  </div>
+  <div class="crow venc" data-linha="venc">
+    <i class="ck" data-inv="D-ck"></i>
+    <span class="who"><span class="ava a-slt">CD</span><span class="wn"><b>CIA DA FRUTA COMERCIO DE FRUTAS E VERDURAS EIRELI</b><small class="num"><span class="nf">NF 1218</span></small></span></span>
+    <span class="vc r-venc num dk"><b>seg 14/12</b><small>1 dia</small></span>
+    <span class="dk"><span class="pm pix"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l8.5 8.5-8.5 8.5L3.5 12z"/><path d="M8 12h8"/></svg>pix</span></span>
+    <span class="dk cat">Matéria-Prima – Alimentos</span>
+    <span class="dk trc">—</span>
+    <span class="num r val cv w-ros">207,00</span>
+    <span class="cac"><span class="ib" data-inv="D-extrato"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span><span class="ib" data-inv="D-menu"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></span></span>
+    <span class="mb num"><span class="w-ros">seg 14/12</span> · <span class="w-ros">1 dia</span> · <span class="pm pix"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l8.5 8.5-8.5 8.5L3.5 12z"/><path d="M8 12h8"/></svg>pix</span> · <span class="nf">NF 1218</span></span>
+  </div>
+  <div class="crow venc" data-linha="venc">
+    <i class="ck" data-inv="D-ck"></i>
+    <span class="who"><span class="ava a-ros">AS</span><span class="wn"><b>A.S.D.S.</b><small class="num"><span class="nf">NF 2058</span> · parcela R01</small></span></span>
+    <span class="vc r-venc num dk"><b>seg 14/12</b><small>1 dia</small></span>
+    <span class="dk"><span class="vz" data-inv="D-meio"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></svg></span></span>
+    <span class="dk"><span class="vz" data-inv="D-cat0"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.6" cy="8.6" r="1.2"/></svg></span></span>
+    <span class="dk trc">—</span>
+    <span class="num r val cv w-ros">83,78</span>
+    <span class="cac"><span class="ib" data-inv="D-extrato"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span><span class="ib" data-inv="D-menu"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></span></span>
+    <span class="mb num"><span class="w-ros">seg 14/12</span> · <span class="w-ros">1 dia</span> · <span class="nf">NF 2058</span></span>
+  </div>
+  <div class="mais num"><span class="lk" data-inv="D-rolagem">abrir as outras 23<svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></div>
+
+  <div class="gh g-amb num" data-grupo="VENCE HOJE" data-inv="D-grupo"><i class="ck" data-inv="D-marcar-grupo"></i><i class="gd"></i><span class="gl">VENCE HOJE</span><span class="gm">6 · R$ 11.432,98 · terça · 15/12</span><span class="gx"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></div>
+  <div class="crow hoje" data-linha="hoje">
+    <i class="ck" data-inv="D-ck"></i>
+    <span class="who"><span class="ava a-ind">DD</span><span class="wn"><b>DISTRIB. DE PROD. ALIMENT. LAMANA LTDA</b><small class="num"><span class="nf">NF 325006</span> · parcela 001</small></span></span>
+    <span class="vc r-hoje num dk"><b>ter 15/12</b><small>hoje</small></span>
+    <span class="dk"><span class="pm bol" data-dda="grudado"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6v12M7.5 6v12M10 6v12M13.5 6v12M16 6v12M20 6v12"/></svg>boleto<i class="cp" data-dda="copiar"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M15.5 8.5V6.2A2.2 2.2 0 0 0 13.3 4H6.2A2.2 2.2 0 0 0 4 6.2v7.1a2.2 2.2 0 0 0 2.2 2.2h2.3"/></svg></i></span></span>
+    <span class="dk"><span class="vz" data-inv="D-cat0"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.6" cy="8.6" r="1.2"/></svg></span></span>
+    <span class="dk trc">—</span>
+    <span class="num r val cv">849,79</span>
+    <span class="cac"><span class="ib" data-inv="D-extrato"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span><span class="ib" data-inv="D-menu"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></span></span>
+    <span class="mb num"><span class="w-amb">ter 15/12</span> · <span class="pm bol"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6v12M7.5 6v12M10 6v12M13.5 6v12M16 6v12M20 6v12"/></svg>boleto</span> · <span class="nf">NF 325006</span></span>
+  </div>
+  <div class="crow hoje" data-linha="hoje">
+    <i class="ck" data-inv="D-ck"></i>
+    <span class="who"><span class="ava a-amb">FS</span><span class="wn"><b>FRIGORIFICO SILVA INDUSTRIA E COMERCIO LTDA</b><small class="num"><span class="nf">NF 2485865</span> · parcela 001</small></span></span>
+    <span class="vc r-hoje num dk"><b>ter 15/12</b><small>hoje</small></span>
+    <span class="dk"><span class="pm bol" data-dda="grudado"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6v12M7.5 6v12M10 6v12M13.5 6v12M16 6v12M20 6v12"/></svg>boleto<i class="cp" data-dda="copiar"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M15.5 8.5V6.2A2.2 2.2 0 0 0 13.3 4H6.2A2.2 2.2 0 0 0 4 6.2v7.1a2.2 2.2 0 0 0 2.2 2.2h2.3"/></svg></i></span></span>
+    <span class="dk"><span class="vz" data-inv="D-cat0"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.6" cy="8.6" r="1.2"/></svg></span></span>
+    <span class="dk trc">—</span>
+    <span class="num r val cv">1.157,21</span>
+    <span class="cac"><span class="ib" data-inv="D-extrato"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span><span class="ib" data-inv="D-menu"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></span></span>
+    <span class="mb num"><span class="w-amb">ter 15/12</span> · <span class="pm bol"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6v12M7.5 6v12M10 6v12M13.5 6v12M16 6v12M20 6v12"/></svg>boleto</span> · <span class="nf">NF 2485865</span></span>
+  </div>
+  <div class="crow hoje" data-linha="hoje">
+    <i class="ck" data-inv="D-ck"></i>
+    <span class="who"><span class="ava a-ind">TR</span><span class="wn"><b>T. · rescisão</b><small class="num">avulsa</small></span></span>
+    <span class="vc r-hoje num dk"><b>ter 15/12</b><small>hoje</small></span>
+    <span class="dk"><span class="vz" data-inv="D-meio"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></svg></span></span>
+    <span class="dk cat">rescisão</span>
+    <span class="dk trc">—</span>
+    <span class="num r val cv">2.569,32</span>
+    <span class="cac"><span class="ib" data-inv="D-extrato"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span><span class="ib" data-inv="D-menu"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></span></span>
+    <span class="mb num"><span class="w-amb">ter 15/12</span></span>
+  </div>
+  <div class="crow hoje foco aberta" data-linha="hoje">
+    <i class="ck" data-inv="D-ck"></i>
+    <span class="who"><span class="ava a-ver">BP</span><span class="wn"><b>BOX PAPER EMBALAGENS LTDA</b><small class="num"><span class="nf">NF 7146</span> · parcela 001</small></span></span>
+    <span class="vc r-hoje num dk"><b>ter 15/12</b><small>hoje</small></span>
+    <span class="dk"><span class="pm bol" data-dda="grudado"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6v12M7.5 6v12M10 6v12M13.5 6v12M16 6v12M20 6v12"/></svg>boleto<i class="cp" data-dda="copiar"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M15.5 8.5V6.2A2.2 2.2 0 0 0 13.3 4H6.2A2.2 2.2 0 0 0 4 6.2v7.1a2.2 2.2 0 0 0 2.2 2.2h2.3"/></svg></i></span></span>
+    <span class="dk"><span class="sel inl" data-inv="D-cat"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.6" cy="8.6" r="1.2"/></svg>escolher categoria<svg class="ic" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></span>
+    <span class="dk trc">—</span>
+    <span class="num r val cv">5.975,71</span>
+    <span class="cac"><span class="btn go sm" data-inv="D-paga"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>paga<span class="kbd k-on">↵</span></span><span class="ib" data-inv="D-extrato"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span><span class="ib" data-inv="D-menu"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></span></span>
+    <span class="mb num"><span class="w-amb">ter 15/12</span> · <span class="pm bol"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6v12M7.5 6v12M10 6v12M13.5 6v12M16 6v12M20 6v12"/></svg>boleto</span> · <span class="nf">NF 7146</span></span>
+    <div class="det" data-inv="D-acordeao">
+      <div class="dz" data-dda="boleto-na-conta">
+        <span class="kl"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6v12M7.5 6v12M10 6v12M13.5 6v12M16 6v12M20 6v12"/></svg>BOLETO · DDA</span>
+        <div class="ld"><span class="cod num">74891.12511 00614.205128 03153.351030 1 16610000597571</span><span class="btn ghost sm" data-dda="copiar-codigo"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M15.5 8.5V6.2A2.2 2.2 0 0 0 13.3 4H6.2A2.2 2.2 0 0 0 4 6.2v7.1a2.2 2.2 0 0 0 2.2 2.2h2.3"/></svg>copiar código</span></div>
+        <div class="dm num">vence ter 15/12 · R$ 5.975,71 · chegou seg 14/12 · <span class="lk" data-dda="desgrudar">não é desta conta</span></div>
+      </div>
+      <div class="dz">
+        <span class="kl">NOTA</span>
+        <div class="dn num"><span class="nf">NF 7146</span> · parcela 001</div>
+        <div class="dm"><span class="lk" data-inv="D-nota">abrir a nota<svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></div>
+      </div>
+      <div class="dz" data-inv="D-historico">
+        <span class="kl">RASTRO</span>
+        <div class="rt num"><i></i>seg 14/12 · boleto chegou e grudou</div>
+        <div class="rt num"><i class="n"></i>nasceu da NF 7146 · Recebimentos</div>
+      </div>
+      <div class="dacts">
+        <span class="tb2" data-inv="D-editar"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4.2L19.4 8.8a2 2 0 0 0 0-2.8l-1.4-1.4a2 2 0 0 0-2.8 0L4 15.8zM13.5 6.5l4 4"/></svg>editar</span><span class="tb2" data-inv="D-efetivar"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5L12 4.5l8.5 5M5.5 10v7M10 10v7M14 10v7M18.5 10v7M3.5 19.5h17"/></svg>efetivar com banco</span><span class="tb2" data-inv="D-agendar"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3l3.5 3.5L17 10M3.5 11V9.5a3 3 0 0 1 3-3h14M7 21l-3.5-3.5L7 14M20.5 13v1.5a3 3 0 0 1-3 3h-14"/></svg>agendar repetição</span><span class="tb2" data-inv="D-duplicar"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M15.5 8.5V6.2A2.2 2.2 0 0 0 13.3 4H6.2A2.2 2.2 0 0 0 4 6.2v7.1a2.2 2.2 0 0 0 2.2 2.2h2.3"/></svg>duplicar</span>
+        <span class="sp"></span><span class="tb2 dng" data-inv="D-excluir"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/></svg>excluir</span>
+      </div>
+    </div>
+  </div>
+  <div class="crow hoje" data-linha="hoje">
+    <i class="ck" data-inv="D-ck"></i>
+    <span class="who"><span class="ava a-ver">CC</span><span class="wn"><b>COPAPEL COMÉRCIO E REPRESENTAÇÕES DE PAPEL LTDA.</b><small class="num"><span class="nf">NF 58991</span> · parcela 003</small></span></span>
+    <span class="vc r-hoje num dk"><b>ter 15/12</b><small>hoje</small></span>
+    <span class="dk"><span class="vz" data-inv="D-meio"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></svg></span></span>
+    <span class="dk"><span class="vz" data-inv="D-cat0"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.6" cy="8.6" r="1.2"/></svg></span></span>
+    <span class="dk trc">—</span>
+    <span class="num r val cv">463,95</span>
+    <span class="cac"><span class="ib" data-inv="D-extrato"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span><span class="ib" data-inv="D-menu"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></span></span>
+    <span class="mb num"><span class="w-amb">ter 15/12</span> · <span class="nf">NF 58991</span></span>
+  </div>
+  <div class="crow hoje" data-linha="hoje">
+    <i class="ck" data-inv="D-ck"></i>
+    <span class="who"><span class="ava a-ind">IA</span><span class="wn"><b>I.A.L.F.</b><small class="num">avulsa</small></span></span>
+    <span class="vc r-hoje num dk"><b>ter 15/12</b><small>hoje</small></span>
+    <span class="dk"><span class="vz" data-inv="D-meio"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></svg></span></span>
+    <span class="dk cat">MANUTENCAO EQUIPAMENTOS</span>
+    <span class="dk trc">—</span>
+    <span class="num r val cv">417,00</span>
+    <span class="cac"><span class="ib" data-inv="D-extrato"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span><span class="ib" data-inv="D-menu"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></span></span>
+    <span class="mb num"><span class="w-amb">ter 15/12</span></span>
+  </div>
+
+  <div class="gh g-ind num" data-grupo="A VENCER" data-inv="D-grupo"><i class="ck" data-inv="D-marcar-grupo"></i><i class="gd"></i><span class="gl">A VENCER</span><span class="gm">107 · R$ 181.197,36 · a partir de 16/12</span><span class="gx"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></div>
+  <div class="crow av" data-linha="av">
+    <i class="ck" data-inv="D-ck"></i>
+    <span class="who"><span class="ava a-red">AG</span><span class="wn"><b>ABATEDOURO GALLAS LTDA</b><small class="num"><span class="nf">NF 293187</span> · parcela 001</small></span></span>
+    <span class="vc num dk"><b>qua 16/12</b><small>amanhã</small></span>
+    <span class="dk"><span class="vz" data-inv="D-meio"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></svg></span></span>
+    <span class="dk"><span class="vz" data-inv="D-cat0"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.6" cy="8.6" r="1.2"/></svg></span></span>
+    <span class="dk trc">—</span>
+    <span class="num r val cv">3.867,89</span>
+    <span class="cac"><span class="ib" data-inv="D-extrato"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span><span class="ib" data-inv="D-menu"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></span></span>
+    <span class="mb num"><span class="">qua 16/12</span> · <span class="nf">NF 293187</span></span>
+  </div>
+  <div class="crow av pede" data-linha="av">
+    <i class="ck" data-inv="D-ck"></i>
+    <span class="who"><span class="ava a-red">SI</span><span class="wn"><b>SPAL INDUSTRIA BRASILEIRA DE BEBIDAS S/A</b><small class="num"><span class="nf">NF 2562273</span> · parcela 001</small></span></span>
+    <span class="vc num dk"><b>qua 16/12</b><small class="bl" data-dda="data-diferente"><svg class="ic" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6v12M7.5 6v12M10 6v12M13.5 6v12M16 6v12M20 6v12"/></svg>boleto 18/12</small></span>
+    <span class="dk"><span class="pm bol" data-dda="grudado"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6v12M7.5 6v12M10 6v12M13.5 6v12M16 6v12M20 6v12"/></svg>boleto<i class="cp" data-dda="copiar"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M15.5 8.5V6.2A2.2 2.2 0 0 0 13.3 4H6.2A2.2 2.2 0 0 0 4 6.2v7.1a2.2 2.2 0 0 0 2.2 2.2h2.3"/></svg></i></span></span>
+    <span class="dk"><span class="vz" data-inv="D-cat0"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.6" cy="8.6" r="1.2"/></svg></span></span>
+    <span class="dk trc">—</span>
+    <span class="num r val cv">2.644,97</span>
+    <span class="cac"><span class="btn ghost sm" data-dda="usar-data">usar 18/12</span><span class="ib" data-inv="D-extrato"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span><span class="ib" data-inv="D-menu"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></span></span>
+    <span class="mb num"><span class="">qua 16/12</span> · <span class="pm sem"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6v12M7.5 6v12M10 6v12M13.5 6v12M16 6v12M20 6v12"/></svg>boleto 18/12</span> · <span class="nf">NF 2562273</span></span>
+  </div>
+  <div class="crow av" data-linha="av">
+    <i class="ck" data-inv="D-ck"></i>
+    <span class="who"><span class="ava a-red">AG</span><span class="wn"><b>ABATEDOURO GALLAS LTDA</b><small class="num"><span class="nf">NF 292624</span> · parcela 002</small></span></span>
+    <span class="vc num dk"><b>qua 16/12</b><small>amanhã</small></span>
+    <span class="dk"><span class="vz" data-inv="D-meio"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></svg></span></span>
+    <span class="dk"><span class="vz" data-inv="D-cat0"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.6" cy="8.6" r="1.2"/></svg></span></span>
+    <span class="dk trc">—</span>
+    <span class="num r val cv">2.271,02</span>
+    <span class="cac"><span class="ib" data-inv="D-extrato"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span><span class="ib" data-inv="D-menu"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></span></span>
+    <span class="mb num"><span class="">qua 16/12</span> · <span class="nf">NF 292624</span></span>
+  </div>
+  <div class="crow av" data-linha="av">
+    <i class="ck" data-inv="D-ck"></i>
+    <span class="who"><span class="ava a-slt">DA</span><span class="wn"><b>DIVINE ALIMENTOS LTDA.</b><small class="num"><span class="nf">NF 174110</span> · parcela 002</small></span></span>
+    <span class="vc num dk"><b>qua 16/12</b><small>amanhã</small></span>
+    <span class="dk"><span class="vz" data-inv="D-meio"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></svg></span></span>
+    <span class="dk"><span class="vz" data-inv="D-cat0"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.6" cy="8.6" r="1.2"/></svg></span></span>
+    <span class="dk trc">—</span>
+    <span class="num r val cv">1.024,00</span>
+    <span class="cac"><span class="ib" data-inv="D-extrato"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span><span class="ib" data-inv="D-menu"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></span></span>
+    <span class="mb num"><span class="">qua 16/12</span> · <span class="nf">NF 174110</span></span>
+  </div>
+  <div class="mais num"><span class="lk" data-inv="D-rolagem">abrir as outras 103<svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></div>
+
+  <div class="gh g-ver num" data-grupo="PAGAS · DEZEMBRO" data-inv="D-grupo"><i class="ck" data-inv="D-marcar-grupo"></i><i class="gd"></i><span class="gl">PAGAS · DEZEMBRO</span><span class="gm">173 · R$ 196.431,26</span><span class="gx"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></div>
+  <div class="crow paga" data-linha="paga">
+    <i class="ck" data-inv="D-ck"></i>
+    <span class="who"><span class="ava a-red">ED</span><span class="wn"><b>entregadores delivery</b><small class="num">avulsa</small></span></span>
+    <span class="vc num dk"><b>ter 15/12</b><small>pago 15/12</small></span>
+    <span class="dk"><span class="pm din"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="2"/><circle cx="12" cy="12" r="2.4"/></svg>dinheiro <svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg></span></span>
+    <span class="dk cat">ENTREGADOR DELIVERY</span>
+    <span class="dk sai ok">caixa loja/cofre ✓</span>
+    <span class="num r val cv">511,00</span>
+    <span class="cac"><span class="pill p-ver"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>no caixa</span><span class="ib" data-inv="D-extrato"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span><span class="ib" data-inv="D-menu"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></span></span>
+    <span class="mb num"><span class="">pago 15/12</span></span>
+  </div>
+  <div class="crow paga" data-linha="paga">
+    <i class="ck" data-inv="D-ck"></i>
+    <span class="who"><span class="ava a-amb">AC</span><span class="wn"><b>aluguel caçula</b><small class="num">avulsa</small></span></span>
+    <span class="vc num dk"><b>qui 10/12</b><small>pago 15/12</small></span>
+    <span class="dk"><span class="pm din"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="2"/><circle cx="12" cy="12" r="2.4"/></svg>dinheiro <svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg></span></span>
+    <span class="dk cat">Aluguel</span>
+    <span class="dk sai ok">caixa loja/cofre ✓</span>
+    <span class="num r val cv">5.234,00</span>
+    <span class="cac"><span class="pill p-ver"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>no caixa</span><span class="ib" data-inv="D-extrato"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span><span class="ib" data-inv="D-menu"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></span></span>
+    <span class="mb num"><span class="">pago 15/12</span></span>
+  </div>
+  <div class="crow paga" data-linha="paga">
+    <i class="ck" data-inv="D-ck"></i>
+    <span class="who"><span class="ava a-slt">BC</span><span class="wn"><b>BAMBERG COMERCIO E REPRESENTACOES LTDA</b><small class="num"><span class="nf">NF 1761446</span> · parcela 001</small></span></span>
+    <span class="vc num dk"><b>seg 14/12</b><small>pago 14/12</small></span>
+    <span class="dk"><span class="vz" data-inv="D-meio"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></svg></span></span>
+    <span class="dk cat">Matéria-Prima – Alimentos</span>
+    <span class="dk sai ok">Stone ✓</span>
+    <span class="num r val cv">3.017,46</span>
+    <span class="cac"><span class="pill p-ver"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>conciliada</span><span class="ib" data-inv="D-extrato"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span><span class="ib" data-inv="D-menu"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></span></span>
+    <span class="mb num"><span class="">pago 14/12</span> · <span class="nf">NF 1761446</span></span>
+  </div>
+  <div class="mais num"><span class="lk" data-inv="D-rolagem">abrir as outras 170<svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></div>
+
+  <div class="ffoot num"><span>16 de 312</span><span class="sp"></span><span class="kbd">J</span><span class="kbd">K</span><span class="kh2">anda</span><span class="kbd">↵</span><span class="kh2">paga</span><span class="kbd">C</span><span class="kh2">copia o código</span><span class="kbd">X</span><span class="kh2">marca</span><span class="kbd">/</span><span class="kh2">busca</span></div>
+</section>
+
+<section class="duo">
+  <div class="card bx" data-inv="B6">
+    <div class="zh"><span class="kl">POR FORNECEDOR · DEZEMBRO</span><span class="sp"></span><span class="leg"><i style="background:var(--verfill)"></i>pago</span><span class="leg"><i style="background:var(--indfill)"></i>a pagar</span></div>
+    <div class="tb"><div class="fr2 num" data-forn><span class="nm">CASPER DISTRIB. DE PROD. ALIMENT. LTD</span><span class="duplo" style="width:100.0%"><i style="width:52.6%;background:var(--verfill)"></i><i style="width:47.4%;background:var(--indfill)"></i></span><span class="tot">29.503,57</span></div><div class="fr2 num" data-forn><span class="nm">DOCEOLI ALIMENTOS LTDA</span><span class="duplo" style="width:84.2%"><i style="width:41.3%;background:var(--verfill)"></i><i style="width:58.7%;background:var(--indfill)"></i></span><span class="tot">24.828,85</span></div><div class="fr2 num" data-forn><span class="nm">ABATEDOURO GALLAS LTDA</span><span class="duplo" style="width:63.6%"><i style="width:46.7%;background:var(--verfill)"></i><i style="width:53.3%;background:var(--indfill)"></i></span><span class="tot">18.768,72</span></div><div class="fr2 num" data-forn><span class="nm">FRIGORIFICO SILVA IND. E COM. LTDA</span><span class="duplo" style="width:54.6%"><i style="width:60.6%;background:var(--verfill)"></i><i style="width:39.4%;background:var(--indfill)"></i></span><span class="tot">16.110,25</span></div><div class="fr2 num" data-forn><span class="nm">BOX PAPER EMBALAGENS LTDA</span><span class="duplo" style="width:51.8%"><i style="width:21.8%;background:var(--verfill)"></i><i style="width:78.2%;background:var(--indfill)"></i></span><span class="tot">15.281,12</span></div><div class="fr2 num" data-forn><span class="nm">LATICINIOS SANTO CRISTO LTDA</span><span class="duplo" style="width:45.8%"><i style="width:53.9%;background:var(--verfill)"></i><i style="width:46.1%;background:var(--indfill)"></i></span><span class="tot">13.510,32</span></div><div class="fr2 num" data-forn><span class="nm">SPAL IND. BRASILEIRA DE BEBIDAS S/A</span><span class="duplo" style="width:38.9%"><i style="width:31.6%;background:var(--verfill)"></i><i style="width:68.4%;background:var(--indfill)"></i></span><span class="tot">11.475,15</span></div><div class="fr2 num" data-forn><span class="nm">fgts <span class="lk" data-inv="B6b">dar fornecedor</span></span><span class="duplo" style="width:34.4%"><i style="width:0.0%;background:var(--verfill)"></i><i style="width:100.0%;background:var(--indfill)"></i></span><span class="tot">10.156,55</span></div></div>
+  </div>
+  <div class="card bx" data-inv="B7">
+    <div class="zh"><span class="kl">O MÊS QUE SE REPETE</span><span class="sp"></span><span class="leg num">45 detectadas · 17 certeiras · 0 ligadas</span></div>
+    <div class="tb">
+      <div class="rr num" data-rec><span class="nm">FRIGORIFICO SILVA IND. E COM. LTDA</span><small>~ 3.327,46 · 6 meses · dia 1</small><span class="sel inl" data-inv="B7a"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3l3.5 3.5L17 10M3.5 11V9.5a3 3 0 0 1 3-3h14M7 21l-3.5-3.5L7 14M20.5 13v1.5a3 3 0 0 1-3 3h-14"/></svg>ligar<svg class="ic" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></div><div class="rr num" data-rec><span class="nm">REE MAQ EQUIP PARA ALIMENTACAO LTDA ME</span><small>2.248,27 · 6 meses · dia 12</small><span class="sel inl" data-inv="B7a"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3l3.5 3.5L17 10M3.5 11V9.5a3 3 0 0 1 3-3h14M7 21l-3.5-3.5L7 14M20.5 13v1.5a3 3 0 0 1-3 3h-14"/></svg>ligar<svg class="ic" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></div><div class="rr num" data-rec><span class="nm">MENON COMERCIO E REPRESENTACOES LTDA</span><small>~ 953,68 · 6 meses · dia 5</small><span class="sel inl" data-inv="B7a"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3l3.5 3.5L17 10M3.5 11V9.5a3 3 0 0 1 3-3h14M7 21l-3.5-3.5L7 14M20.5 13v1.5a3 3 0 0 1-3 3h-14"/></svg>ligar<svg class="ic" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></div><div class="rr num" data-rec><span class="nm">BOX PAPER EMBALAGENS LTDA</span><small>~ 2.988,32 · 5 meses · dia 10</small><span class="sel inl" data-inv="B7a"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3l3.5 3.5L17 10M3.5 11V9.5a3 3 0 0 1 3-3h14M7 21l-3.5-3.5L7 14M20.5 13v1.5a3 3 0 0 1-3 3h-14"/></svg>ligar<svg class="ic" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></div><div class="rr num" data-rec><span class="nm">DOCEOLI ALIMENTOS LTDA</span><small>~ 2.897,47 · 5 meses · dia 16</small><span class="sel inl" data-inv="B7a"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3l3.5 3.5L17 10M3.5 11V9.5a3 3 0 0 1 3-3h14M7 21l-3.5-3.5L7 14M20.5 13v1.5a3 3 0 0 1-3 3h-14"/></svg>ligar<svg class="ic" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></div>
+    </div>
+    <div class="zf num"><span class="lk">ver as 45</span><span class="sp"></span><span data-inv="B7b"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3 19.5c0-3.2 2.7-5.3 6-5.3s6 2.1 6 5.3M16 5.6a3.2 3.2 0 0 1 0 5.8M17.5 14.6c2.1.6 3.5 2.4 3.5 4.9"/></svg> folha em lote · dez 0 folhas · <span class="lk">abrir</span></span></div>
+  </div>
+</section>
+<div class="pe num" data-inv="B8"><span class="lk">tudo que vence (faturas + empréstimos) no fluxo de caixa<svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></div>
+
+<div class="lote so-selecao num" data-inv="E">
+  <span class="lt" data-inv="E1"><b>6 contas</b> · R$ 11.432,98</span>
+  <span class="lr" data-inv="E2">saldo hoje <b>− 80.381,95</b><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>pagando fica <b class="ng">− 91.814,93</b></span>
+  <span class="sp"></span>
+  <span class="btn go sm" data-inv="E3"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>marcar pagas<i class="x3">entra no DRE</i></span>
+  <span class="btn lb sm" data-inv="E4">conta de saída<svg class="ic" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
+  <span class="btn lb sm" data-inv="E5">categoria<svg class="ic" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
+  <span class="btn lb sm" data-inv="E6"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>exportar</span>
+  <span class="btn lb sm dng" data-inv="E7"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/></svg>excluir</span>
+  <span class="btn lb sm" data-inv="E8"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>limpar</span>
+</div>
+
+<script>
+/* R158 ② — os números contam (parte da lei; roda só no navegador) */
+if (typeof document!=='undefined' && typeof matchMedia!=='undefined'
+    && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+  document.querySelectorAll('.kn,.tr .m,.fr2 .tot').forEach(function(el,i){
+    var txt=el.textContent, m=txt.match(/(\d{1,3}(?:\.\d{3})*,\d{2})/); if(!m) return;
+    var num=parseFloat(m[1].replace(/\./g,'').replace(',','.')); if(!num) return;
+    var pre=txt.slice(0,m.index), pos=txt.slice(m.index+m[1].length);
+    var dur=700+i*18, t0=null;
+    function fmt(v){return v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}
+    function tick(t){ if(!t0) t0=t; var p=Math.min(1,(t-t0)/dur), e=1-Math.pow(1-p,3);
+      el.textContent=pre+fmt(num*e)+pos; if(p<1) requestAnimationFrame(tick); else el.textContent=txt; }
+    requestAnimationFrame(tick);
+  });
+}
+</script>
+
+<script>
+/* ═══ CONTAS A PAGAR v2 — spec (pinos). No terminal: node <este.js> [caminho/cap-referencia.html] ═══ */
+const P=[];const ok=(n,c)=>P.push((c?'✓ ':'✗ FALHOU ')+n);
+const cent=v=>Math.round(v*100);
+const soma=a=>a.reduce((x,y)=>x+y,0);
+const br=v=>{const s=(Math.round(v*100)/100).toFixed(2).split('.');return s[0].replace(/\B(?=(\d{3})+(?!\d))/g,'.')+','+s[1]};
+const br0=v=>String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+
+/* RETRATO — dossiê só-leitura de 15/12/2026 22:06 (Caçula, prod 0985d274), ao centavo */
+const RETRATO={
+ venc:[26,23318.15], hoje:[6,11432.98], avencer:[107,181197.36], pagas:[173,196431.26], banco:138, caixa:35, aguard:0,
+ dias:[[15,6,11432.98],[16,7,17213.74],[17,8,16031.70],[18,30,40353.76],[19,1,1013.57],[20,1,1189.05],[21,9,9164.84],
+       [22,2,2006.99],[23,6,11171.60],[24,6,10665.02],[25,2,5504.09],[26,0,0],[27,0,0],[28,1,1248.21]],
+ alem:[34,65634.79],
+ semanas:[['ter 01 – dom 06',0,0],['seg 07 – dom 13',0,0],['seg 14 – dom 20',79,110552.95],['seg 21 – dom 27',25,38512.54],['seg 28 – qui 31',11,22297.93],['janeiro →',24,44585.07]],
+ meio:{sem:[102,168270.42],boleto:[11,28165.42],pix:[26,19512.65],dinheiro:[0,0],cartao:[0,0]},
+ noCaixa:[35,29578.60], semCategoria:[82,147478.23],
+ portas:{nfe:[101,173502.72],avulsa:[38,42445.77]},
+ forn:[['CASPER',15524.22,13979.35,29503.57],['DOCEOLI',10248.37,14580.48,24828.85],['ABATEDOURO GALLAS',8761.91,10006.81,18768.72],
+       ['FRIGORIFICO SILVA',9764.10,6346.15,16110.25],['BOX PAPER',3329.70,11951.42,15281.12],['LATICINIOS SANTO CRISTO',7280.64,6229.68,13510.32],
+       ['SPAL',3620.59,7854.56,11475.15],['fgts',0,10156.55,10156.55]],
+ recorrencia:{detectadas:45,certeiras:17,ligadas:0},
+ hojeLinhas:[849.79,1157.21,2569.32,5975.71,463.95,417.00],
+ chaveDDA:{comCnpj:119,parcelasNaFila:18,colisoes:0,semCnpj:38,paresA3dias:0,mesmoCnpjValor:[14,37]},
+ boletoHoje:{campoDeCodigo:false,extrato60d:{stone:303,banrisul:3,sicredi:0}}};
+/* ESTADO DE EXEMPLO do DDA (o DDA ainda não está ligado — R200/R201; a lei declara) */
+const DDA_EXEMPLO={grudados:[['LAMANA',849.79],['FRIGORIFICO SILVA',1157.21],['BOX PAPER',5975.71],['SPAL',2644.97]],novos:[['BBBAG DIGITAL LTDA',1314.50]],
+ janelaDias:3, linha:'74891.12511 00614.205128 03153.351030 1 16610000597571'};
+
+const R=RETRATO, abertasN=R.venc[0]+R.hoje[0]+R.avencer[0], abertasV=cent(R.venc[1])+cent(R.hoje[1])+cent(R.avencer[1]);
+ok('P1 R197 ② EM ABERTO é a soma dos 3 estados, ao centavo: 26 + 6 + 107 = 139 · 23.318,15 + 11.432,98 + 181.197,36 = 215.948,49; com as pagas do mês a mesa dá 312 · 412.379,75',
+ abertasN===139 && abertasV===21594849 && abertasN+R.pagas[0]===312 && abertasV+cent(R.pagas[1])===41237975);
+
+const diasN=soma(R.dias.map(d=>d[1])), diasV=soma(R.dias.map(d=>cent(d[2])));
+ok('P2 R153 o radar fecha com os cartões: os 14 dias somam 79 · 126.995,55; + além 34 · 65.634,79 + vencidas 26 · 23.318,15 = 139 · 215.948,49; a 1ª coluna dos dias (ter 15) é o cartão VENCE HOJE',
+ diasN===79 && diasV===12699555 && diasN+R.alem[0]+R.venc[0]===abertasN && diasV+cent(R.alem[1])+cent(R.venc[1])===abertasV
+ && R.dias[0][0]===15 && R.dias[0][1]===R.hoje[0] && cent(R.dias[0][2])===cent(R.hoje[1]));
+
+const wd=(a,m,d)=>new Date(Date.UTC(a,m-1,d)).getUTCDay();   /* 0 dom … 6 sáb */
+const diaDe=(i,f)=>soma(R.dias.filter(d=>d[0]>=i&&d[0]<=f).map(d=>cent(d[2]))), qtdDe=(i,f)=>soma(R.dias.filter(d=>d[0]>=i&&d[0]<=f).map(d=>d[1]));
+ok('P3 R160 ① a semana é do calendário: 01/12/2026 cai numa terça, então as caixas são ter 01–dom 06 · seg 07–dom 13 · seg 14–dom 20 · seg 21–dom 27 · seg 28–qui 31 · janeiro; a soma delas é 139 · 215.948,49; e cada semana fecha com os dias do radar (14–20 = vencidas de 14/12 + dias 15–20; 21–27 = dias 21–27; 28–31 + janeiro = dia 28 + além)',
+ wd(2026,12,1)===2 && wd(2026,12,6)===0 && wd(2026,12,7)===1 && wd(2026,12,13)===0 && wd(2026,12,14)===1 && wd(2026,12,20)===0 && wd(2026,12,21)===1 && wd(2026,12,27)===0 && wd(2026,12,28)===1 && wd(2026,12,31)===4
+ && soma(R.semanas.map(s=>s[1]))===abertasN && soma(R.semanas.map(s=>cent(s[2])))===abertasV
+ && cent(R.semanas[2][2])===cent(R.venc[1])+diaDe(15,20) && R.semanas[2][1]===R.venc[0]+qtdDe(15,20)
+ && cent(R.semanas[3][2])===diaDe(21,27) && R.semanas[3][1]===qtdDe(21,27)
+ && cent(R.semanas[4][2])+cent(R.semanas[5][2])===diaDe(28,28)+cent(R.alem[1]) && R.semanas[4][1]+R.semanas[5][1]===qtdDe(28,28)+R.alem[0]);
+
+const M=R.meio, gN=DDA_EXEMPLO.grudados.length, gV=soma(DDA_EXEMPLO.grudados.map(g=>cent(g[1])));
+const semEx=[M.sem[0]-gN,cent(M.sem[1])-gV], bolEx=[M.boleto[0]+gN,cent(M.boleto[1])+gV];
+ok('P4 R159 + R200 ② como vamos pagar: o retrato real fecha (sem 102 + boleto 11 + pix 26 = 139 · 215.948,49) e o estado de exemplo só MOVE 4 contas de "sem meio" pra "boleto" (98 · 157.642,74 e 15 · 38.793,10) — a soma não muda; grudar não cria nem apaga conta',
+ M.sem[0]+M.boleto[0]+M.pix[0]+M.dinheiro[0]+M.cartao[0]===abertasN && cent(M.sem[1])+cent(M.boleto[1])+cent(M.pix[1])===abertasV
+ && gN===4 && gV===1062768 && semEx[0]===98 && semEx[1]===15764274 && bolEx[0]===15 && bolEx[1]===3879310
+ && semEx[0]+bolEx[0]+M.pix[0]===abertasN && semEx[1]+bolEx[1]+cent(M.pix[1])===abertasV);
+
+ok('P5 R156 as pagas de dezembro: banco 138 + caixa 35 + aguardando 0 = 173; as 35 do caixa são 29.578,60 (dinheiro, fato); a barra do cartão reparte 79,8% banco · 20,2% caixa',
+ R.banco+R.caixa+R.aguard===R.pagas[0] && R.noCaixa[0]===R.caixa && cent(R.noCaixa[1])===2957860
+ && Math.round(R.banco/R.pagas[0]*1000)/10===79.8 && Math.round(R.caixa/R.pagas[0]*1000)/10===20.2);
+
+ok('P6 R154 ② por fornecedor: em cada um dos 8, pago + a pagar = total, ao centavo; "fgts" (10.156,55) segue sem dono e por isso pede fornecedor',
+ R.forn.length===8 && R.forn.every(f=>cent(f[1])+cent(f[2])===cent(f[3])) && R.forn[7][0]==='fgts' && cent(R.forn[7][1])===0 && cent(R.forn[7][3])===1015655);
+
+const TETO=Math.max(...R.dias.map(d=>d[2]),R.venc[1]), ALT=128, ALT_ALEM=144;
+const altura=v=>v===0?0:Math.max(3,Math.round(ALT*v/TETO));
+ok('P7 R153 ④⑤ o gráfico anda com o número: a régua é uma só (teto = sex 18 · 40.353,76 = 128 px); vencidas 23.318,15 entra NA régua (74 px) e fica mais baixa que a sexta; valor maior nunca fica mais baixo que valor menor; dia de R$ 0 não tem barra; "além" é agregado fora da régua (teto fixo 144 px, tracejado)',
+ TETO===40353.76 && altura(40353.76)===128 && altura(R.venc[1])===74 && altura(0)===0 && altura(1013.57)===3 && ALT_ALEM>ALT
+ && R.dias.every(a=>R.dias.every(b=>a[2]<=b[2]||altura(a[2])>=altura(b[2]))));
+
+const fator=Math.round((Date.UTC(2026,11,15)-Date.UTC(2025,1,22))/864e5)+1000, ult=DDA_EXEMPLO.linha.replace(/\D/g,'').slice(-14);
+ok('P8 R202 o código carrega a data e o valor: os 14 últimos dígitos da linha de exemplo são o fator de vencimento 1661 (15/12/2026, contando de 22/02/2025 = 1000) + o valor em centavos 0000597571 (R$ 5.975,71, a conta da BOX PAPER); a linha tem 47 dígitos',
+ fator===1661 && ult===String(fator)+'0000597571' && DDA_EXEMPLO.linha.replace(/\D/g,'').length===47 && cent(5975.71)===597571);
+
+const dias=(a,b)=>Math.round((b-a)/864e5), HOJE=Date.UTC(2026,11,15);
+ok('P9 o relógio da tela: 15/12/2026 é terça · 14/12 segunda (1 dia de atraso) · 16/12 quarta (amanhã) · 10/12 quinta · 18/12 sexta · 01/01/2027 sexta, a 17 dias; e 18/12 está a 2 dias de 16/12 (dentro da janela de 3 da R200 ②)',
+ wd(2026,12,15)===2 && wd(2026,12,14)===1 && wd(2026,12,16)===3 && wd(2026,12,10)===4 && wd(2026,12,18)===5 && wd(2027,1,1)===5
+ && dias(HOJE,Date.UTC(2027,0,1))===17 && dias(Date.UTC(2026,11,14),HOJE)===1 && dias(Date.UTC(2026,11,16),Date.UTC(2026,11,18))<=DDA_EXEMPLO.janelaDias);
+
+ok('P10 R200 ②④⑨ a chave do DDA foi medida no retrato: 119 chaves com CNPJ (101 contas de nota + 18 parcelas de notas ainda na fila) e 0 colisão; 0 pares a ±3 dias; 14 grupos · 37 linhas com mesmo CNPJ + valor em datas diferentes (por isso na dúvida não gruda); as 38 avulsas sem CNPJ somam 42.445,77 e são exatamente as contas que não nasceram de nota (101 + 38 = 139); hoje não existe campo de código de barras',
+ R.chaveDDA.comCnpj===119 && R.chaveDDA.colisoes===0 && R.chaveDDA.paresA3dias===0 && R.chaveDDA.mesmoCnpjValor[0]===14 && R.chaveDDA.mesmoCnpjValor[1]===37
+ && R.chaveDDA.semCnpj===R.portas.avulsa[0] && R.portas.nfe[0]+R.portas.avulsa[0]===abertasN && cent(R.portas.nfe[1])+cent(R.portas.avulsa[1])===abertasV
+ && R.chaveDDA.comCnpj===R.portas.nfe[0]+R.chaveDDA.parcelasNaFila && R.chaveDDA.parcelasNaFila===18 && R.boletoHoje.campoDeCodigo===false);
+
+/* ── daqui pra baixo os pinos leem o próprio HTML (só no terminal) ── */
+if(typeof require==='function'&&typeof document==='undefined'){
+const fs=require('fs'),path=require('path'),os=require('os');
+const NOME='cap-referencia';
+function achar(){
+  const c=[process.argv[2],process.env.CAP_HTML,
+    path.join(__dirname,'..',NOME+'.html'),path.join(__dirname,NOME+'.html'),
+    path.join(process.cwd(),NOME+'.html'),path.join(process.cwd(),'docs',NOME+'-v2.1.html')].filter(Boolean);
+  for(const p of c){try{if(fs.statSync(p).isFile())return p}catch(e){}}
+  try{const d=path.join(os.homedir(),'Downloads');
+    const a=fs.readdirSync(d).filter(f=>f.startsWith(NOME)&&f.endsWith('.html')).map(f=>path.join(d,f))
+      .sort((x,y)=>fs.statSync(y).mtimeMs-fs.statSync(x).mtimeMs);
+    if(a[0])return a[0]}catch(e){}
+  return null}
+const HP=achar();
+if(!HP){console.log('FALTA O HTML — rode: node <spec.js> <caminho/'+NOME+'.html>');process.exit(2)}
+const html=fs.readFileSync(HP,'utf8');
+const titulo=(html.match(new RegExp('<ti'+'tle>([^<]*)</ti'+'tle>'))||[])[1]||'';
+const leiTxt=html.slice(html.indexOf('<!'+'--'),html.indexOf('--'+'>'));
+const css=html.slice(html.indexOf('<sty'+'le>'),html.indexOf('</sty'+'le>'));
+const iB=html.indexOf('<bo'+'dy'), iS1=html.indexOf('<scr'+'ipt>',iB), iS2=html.lastIndexOf('<scr'+'ipt>');
+const corpo=html.slice(iB,iS1), mov=html.slice(iS1,iS2);
+const tem=(...t)=>t.every(x=>corpo.includes(x));
+const conta=re=>(corpo.match(re)||[]).length;
+const txt=s=>s.replace(/<svg[\s\S]*?<\/svg>/g,'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+const pedaco=(marca,n)=>{const i=corpo.indexOf(marca);return i<0?'':txt(corpo.slice(i,i+(n||900)))};
+const linhas=corpo.split('<div class="crow ').slice(1).map(x=>x.slice(0,x.indexOf('\n  </div>')));
+const doEstado=e=>linhas.filter(l=>l.includes('data-linha="'+e+'"'));
+const valorDa=l=>{const m=l.match(/class="num r val cv[^"]*">([\d.,]+)</);return m?Math.round(parseFloat(m[1].replace(/\./g,'').replace(',','.'))*100):NaN};
+const cab=corpo.split('class="gh ').slice(1).map(x=>txt('<'+x.slice(0,x.indexOf('</div>'))));
+
+ok('P11 o arquivo certo: o spec achou o próprio HTML sozinho e o título é desta referência v2.1; a mesa mostra 17 linhas (1 boleto novo + 16 contas)',
+ titulo.startsWith('CONTAS A PAGAR (a mesa e o boleto) — referência v2.1') && corpo.length>30000 && linhas.length===17 && leiTxt.length>6000);
+
+const cartao=n=>pedaco('data-card="'+n+'"',1500);
+ok('P12 R197 ②③ os 5 números do topo são os do retrato e o cartão é só rótulo + número + 1 linha: EM ABERTO 215.948,49 · 139 contas | VENCIDAS 23.318,15 · 26 | VENCE HOJE 11.432,98 · 6 | A VENCER 181.197,36 · 107 | PAGAS 196.431,26 com a tríade banco 138 · caixa 35 · aguard. 0; a barra do herói reparte 10,8% · 5,3% · 83,9%',
+ cartao('EM ABERTO').includes('R$ '+br(abertasV/100)+' '+abertasN+' contas') && cartao('VENCIDAS').includes('R$ '+br(R.venc[1])+' '+R.venc[0]+' contas')
+ && cartao('VENCE HOJE').includes('R$ '+br(R.hoje[1])+' '+R.hoje[0]+' contas') && cartao('A VENCER').includes('R$ '+br(R.avencer[1])+' '+R.avencer[0]+' contas')
+ && /R\$ 196\.431,26 banco 138 · caixa 35 · aguard\. 0/.test(cartao('PAGAS')) && conta(/data-card="/g)===5
+ && tem('width:10.8%;background:#FF8FA0','width:5.3%;background:#F9C36B','width:83.9%;background:rgba(255,255,255,.85)','width:79.8%;background:var(--verfill)','width:20.2%;background:var(--verline)'));
+
+const aba=n=>{const m=corpo.match(new RegExp('data-aba="'+n+'"[^>]*>(?:<i class="dot"></i>)?[^<]*<span class="n">(\\d+)</span>'));return m?+m[1]:NaN};
+ok('P13 R194 herdada: o número da aba é o número do cartão e do grupo que ela abre — vencidas 26 · hoje 6 · a vencer 107 · pagas 173 · boletos novos 1; "todas" não leva número; o título da mesa é 312 · R$ 412.379,75 com o ✓ do Σ; a porta do varrer diz 82 · 147.478,23',
+ aba('vencidas')===R.venc[0] && aba('hoje')===R.hoje[0] && aba('a vencer')===R.avencer[0] && aba('pagas')===R.pagas[0] && aba('boletos novos')===DDA_EXEMPLO.novos.length
+ && /data-aba="todas">todas<\/span>/.test(corpo) && conta(/data-aba="/g)===6
+ && pedaco('data-inv="C8"',400).includes('AS CONTAS · '+(abertasN+R.pagas[0])+' · R$ '+br((abertasV+cent(R.pagas[1]))/100))
+ && corpo.includes('data-inv="C9"') && pedaco('data-inv="B4"',300).includes(R.semCategoria[0]+' sem categoria · '+br(R.semCategoria[1])+' · varrer'));
+
+const cols=[...corpo.matchAll(/data-dia="([^"]+)"(?: data-v="([\d.]+)" data-h="(\d+)")? data-n="\d+" title="[^"]*" style="--i:(\d+)"><span class="v num">([^<]*)<\/span><span class="col"><i class="b" style="height:([\d.]+)%">/g)];
+ok('P14 R153 no corpo: 16 colunas (vencidas · 14 dias · além), cada dia com o valor do retrato em cima e a altura da régua única (px gravado = régua do P7; a barra desenha % do teto de 144 px); vencidas na régua; além no teto; zero sem barra',
+ cols.length===16 && cols[0][1]==='vencidas' && cols[15][1]==='alem' && cols[15][6]==='100.00'
+ && cols[0][5]===br0(R.venc[1]) && +cols[0][3]===altura(R.venc[1])
+ && R.dias.every((d,i)=>{const c=cols[i+1];return c[1]==='2026-12-'+d[0] && cent(+c[2])===cent(d[2]) && +c[3]===altura(d[2]) && c[5]===br0(d[2]) && Math.abs(+c[6]-altura(d[2])/ALT_ALEM*100)<0.01})
+ && cols[15][5]===br0(R.alem[1]) && cols.filter(c=>c[6]==='0.00').length===2);
+
+const linhaTr=(attr,k)=>{const i=corpo.indexOf(attr+'="'+k+'"');if(i<0)return '';const a=corpo.indexOf('</button>',i),b=corpo.indexOf('</div>',i);return corpo.slice(i,Math.min(a<0?1e9:a,b<0?1e9:b))};
+const mxS=Math.max(...R.semanas.map(s=>s[2])), mxM=semEx[1]/100;
+ok('P15 R160 + R159 no corpo: as 6 semanas e os 5 meios aparecem com contagem + valor (zero também é número) e a barra de cada linha é proporcional ao maior da sua tabela (semana do dia 14 = 100%; sem meio = 100%); a semana de hoje vem marcada; "sem meio" tem a porta definir; pagas no caixa 35 · 29.578,60',
+ R.semanas.every(s=>{const t=linhaTr('data-semana',s[0]);return txt('<i '+t).includes(s[1]+' '+br(s[2])) && t.includes('width:'+(s[2]/mxS*100).toFixed(2)+'%')})
+ && linhaTr('data-semana','seg 14 – dom 20').includes('· hoje') && conta(/data-semana="/g)===6 && conta(/class="tr num[^"]* on"/g)===1
+ && [['sem',semEx[0],semEx[1]/100],['boleto',bolEx[0],bolEx[1]/100],['pix',M.pix[0],M.pix[1]],['dinheiro',0,0],['cartao',0,0]].every(m=>{const t=linhaTr('data-meio',m[0]);return txt('<i '+t).includes(m[1]+' '+br(m[2])) && t.includes('width:'+(m[2]/mxM*100).toFixed(2)+'%')})
+ && linhaTr('data-meio','sem').includes('data-inv="B3b">definir') && pedaco('data-inv="B3c"',900).includes('no caixa em dez · '+R.noCaixa[0]+' · '+br(R.noCaixa[1])));
+
+const nGrupo={novo:1,venc:3,hoje:6,av:4,paga:3};
+ok('P16 R198 a mesa: 5 grupos na ordem BOLETOS NOVOS · VENCIDAS · VENCE HOJE · A VENCER · PAGAS, cada cabeçalho com a contagem e o R$ do retrato; a tríade das pagas NÃO se repete no cabeçalho do grupo (mora no cartão); as 6 linhas de hoje são as 6 do retrato e somam o cartão (11.432,98); "abrir as outras" = total − mostradas (23 · 103 · 170); rodapé 16 de 312',
+ cab.length===5 && cab[0].startsWith('BOLETOS NOVOS 1 · R$ 1.314,50 · sem nota') && cab[1].startsWith('VENCIDAS 26 · R$ 23.318,15 · até 14/12')
+ && cab[2].startsWith('VENCE HOJE 6 · R$ 11.432,98 · terça · 15/12') && cab[3].startsWith('A VENCER 107 · R$ 181.197,36 · a partir de 16/12') && cab[4]==='PAGAS · DEZEMBRO 173 · R$ 196.431,26'
+ && Object.keys(nGrupo).every(e=>doEstado(e).length===nGrupo[e])
+ && doEstado('hoje').map(valorDa).join()===R.hojeLinhas.map(cent).join() && soma(doEstado('hoje').map(valorDa))===cent(R.hoje[1])
+ && tem('abrir as outras '+(R.venc[0]-3),'abrir as outras '+(R.avencer[0]-4),'abrir as outras '+(R.pagas[0]-3),'>16 de 312<'));
+
+const pesos=[...css.slice(css.indexOf('CONTAS A PAGAR v2')).matchAll(/font-weight:(\d+)/g)].map(m=>+m[1]);
+ok('P17 R196 ②③ + R198 ①③ a linha calma: nenhum selo de aviso sobrou ("meio ⌄" · "dar nome" · "sem banco" · "aberta" não existem no corpo); no máximo 1 pílula por linha e só nas pagas; a nota aparece 1× no cabeçalho da linha; valor em rose só nas vencidas; nenhum sinal de menos antes de valor; peso 800 não existe no CSS da tela',
+ !/meio ⌄|dar nome|sem banco|>aberta<|VENCEU/.test(corpo) && linhas.every(l=>(l.match(/class="pill /g)||[]).length<=1)
+ && linhas.filter(l=>l.includes('class="pill ')).length===3 && doEstado('paga').every(l=>l.includes('class="pill p-ver"'))
+ && linhas.every(l=>{const h=l.slice(0,l.indexOf('class="vc'));return (h.match(/class="nf"/g)||[]).length<=1})
+ && linhas.filter(l=>l.includes('val cv w-ros')).length===3 && doEstado('venc').every(l=>l.includes('val cv w-ros'))
+ && linhas.every(l=>!/[−-] ?\d{1,3}(\.\d{3})*,\d{2}</.test(l)) && pesos.length>10 && Math.max(...pesos)<=700);
+
+const INV=['A','G1','A3','A4','A5','A6','A7','B1','B1a','B1b','B1c','B1d','B2-B3','B3b','B3c','B4','B5','B6','B6b','B7','B7a','B7b','B8',
+ 'C','C1','C2','C3','C4','C5','C6','C7','C8','C9','D1','D2','D-novos','D-grupo','D-marcar-grupo','D-rolagem','D-ck','D-cat','D-cat0','D-meio','D-extrato','D-menu','D-paga',
+ 'D-acordeao','D-nota','D-historico','D-editar','D-efetivar','D-agendar','D-duplicar','D-excluir'];
+ok('P18 R95 nada some: as 54 portas do inventário A–D do dossiê estão no desenho, cada uma com a sua marca (cabeçalho · cartões · painel · varrer · filtros · ordenar · grupos · linha · conta aberta com EXCLUIR por extenso); as 6 colunas seguem ordenáveis (a 7ª de hoje, "status", virou o grupo: a ordem por estado É a ordem da lei)',
+ INV.every(k=>corpo.includes('data-inv="'+k+'"')) && INV.length===54 && conta(/data-ordenar="/g)===6 && ['favorecido','vence','pagamento','categoria','conta','valor'].every(k=>corpo.includes('data-ordenar="'+k+'"')));
+
+const aberta=linhas.find(l=>l.includes('foco aberta'))||'';
+ok('P19 R199 + R202 a conta aberta (BOX PAPER 5.975,71, vence hoje): o código inteiro + "copiar código" · vencimento e valor do boleto batendo com a conta · "não é desta conta" · a nota NF 7146 com "abrir a nota" · o rastro em 2 fatos · e os gestos por extenso: editar · efetivar com banco · agendar repetição · duplicar · EXCLUIR; "paga ↵", ⌕ e ⋯ seguem na linha',
+ aberta.includes('BOX PAPER EMBALAGENS LTDA') && valorDa(aberta)===597571 && aberta.includes(DDA_EXEMPLO.linha) && aberta.includes('data-dda="copiar-codigo"')
+ && txt(aberta).includes('vence ter 15/12 · R$ 5.975,71 · chegou seg 14/12 · não é desta conta') && aberta.includes('data-dda="desgrudar"')
+ && txt(aberta).includes('NF 7146 · parcela 001 abrir a nota') && (aberta.match(/class="rt num"/g)||[]).length===2
+ && ['D-editar','D-efetivar','D-agendar','D-duplicar','D-excluir','D-paga','D-extrato','D-menu','D-cat'].every(k=>aberta.includes('data-inv="'+k+'"'))
+ && /class="tb2 dng" data-inv="D-excluir">/.test(aberta) && conta(/foco aberta/g)===1);
+
+const grud=linhas.filter(l=>l.includes('data-dda="grudado"')), novo=doEstado('novo')[0]||'';
+ok('P20 R200 + R201 o DDA no desenho (estado de exemplo): 4 contas com boleto grudado e ⧉ de copiar, exatamente as 4 do exemplo (849,79 · 1.157,21 · 5.975,71 · 2.644,97); 1 delas com data diferente ("boleto 18/12" + "usar 18/12") sem mexer no vencimento da conta (qua 16/12); 1 boleto novo (BBBAG 1.314,50, "3 meses · dia 1") com os 2 gestos à vista e SEM caixa de marcar; o boleto novo não entra no EM ABERTO nem nas 312; a pílula do topo diz 5 boletos',
+ grud.length===4 && conta(/data-dda="grudado"/g)===4 && conta(/data-dda="copiar"/g)===5 && conta(/data-dda="boleto-novo"/g)===1 && !novo.includes('data-dda="grudado"') && grud.map(valorDa).sort((a,b)=>a-b).join()===DDA_EXEMPLO.grudados.map(g=>cent(g[1])).sort((a,b)=>a-b).join() && grud.every(l=>l.includes('data-dda="copiar"'))
+ && conta(/data-dda="data-diferente"/g)===1 && conta(/data-dda="usar-data">usar 18\/12</g)===1 && (linhas.find(l=>l.includes('usar-data'))||'').includes('<b>qua 16/12</b>')
+ && novo.includes('BBBAG DIGITAL LTDA') && valorDa(novo)===131450 && txt(novo).includes('boleto sem nota · 3 meses · dia 1') && novo.includes('data-dda="criar-conta"') && novo.includes('data-dda="ja-tem-conta"')
+ && novo.includes('class="ck0"') && !novo.includes('D-ck') && cartao('EM ABERTO').includes('215.948,49') && !cartao('EM ABERTO').includes('217.262,99')
+ && pedaco('data-dda="pill"',200).includes('DDA · 5 boletos · lido 22:00') && DDA_EXEMPLO.grudados.length+DDA_EXEMPLO.novos.length===5);
+
+ok('P21 a lei está escrita: pedido e condição do dono em citação · auditoria B1–B6 · R196 a R204 com título · o que fica de pé (R152–R161 + R95) · o ESTADO DE EXEMPLO declarado (o DDA não está ligado) · o que FALTA DESENHAR e o que fica FORA desta campanha (extrato automático · pagamento em lote)',
+ ['B1','B2','B3','B4','B5','B6'].every(b=>leiTxt.includes(' '+b+' '))
+ && ['R196 — UMA PELE SÓ','R197 — A TELA EM 4 ANDARES','R198 — A LINHA CALMA','R199 — A CONTA ABERTA','R200 — O BOLETO GRUDA NA CONTA','R201 — BOLETOS NOVOS','R202 — O CÓDIGO À MÃO','R203 — CELULAR, URL E MIUDEZAS','R204 — OS TRÊS ESTADOS DA MESA'].every(t=>leiTxt.includes(t))
+ && ['R152','R153','R154','R155','R156','R157','R158','R159','R160','R161','R95'].every(r=>leiTxt.slice(leiTxt.indexOf('FICA DE PÉ')).includes(r))
+ && leiTxt.includes('cara de sistemas gigantes') && leiTxt.includes('Não podemos estragar nada disso') && leiTxt.includes('ESTADO DE EXEMPLO (declarado — o DDA ainda NÃO está ligado)')
+ && leiTxt.includes('FALTA DESENHAR') && leiTxt.includes('FORA DESTA CAMPANHA') && leiTxt.includes('DDA NÃO É PROVA DE PAGAMENTO') && leiTxt.includes('NA DÚVIDA NÃO GRUDA'));
+
+const iM=css.indexOf('@media (max-width:1023px){'), blocoM=iM<0?'':css.slice(iM,css.indexOf('@media (max-width:640px){'));
+ok('P22 R203 ① (REGRA 12) uma tela, dois tamanhos, os mesmos objetos: o CSS traz a composição de celular (até 1023 px) e a faixa do meio (1024–1180 px); cada gesto existe 1× por linha no HTML (⋯ = 17 · ⌕ = 16 · caixa de marcar = 16) — o celular recompõe, não duplica; no celular o gesto não depende de hover (a linha em foco e a que pede clique mostram os botões)',
+ blocoM.includes('.crow{display:flex;flex-wrap:wrap') && blocoM.includes('.kpis.cap{grid-template-columns:1fr 1fr') && blocoM.includes('.cth{display:none}') && css.includes('@media (min-width:1024px) and (max-width:1180px){') && css.includes('@media (max-width:640px){')
+ && conta(/data-inv="D-menu"/g)===17 && conta(/data-inv="D-extrato"/g)===16 && conta(/data-inv="D-ck"/g)===16
+ && css.includes('.crow.foco>.cac,.crow.pede>.cac{flex:1 1 100%;') && linhas.filter(l=>/^[a-z ]*\bpede\b/.test(l)).length===2);
+
+const nos=corpo.replace(/<svg[\s\S]*?<\/svg>/g,'').split(/<[^>]+>/).map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean);
+const palavras=s=>s.split(' ').filter(w=>/[A-Za-zÀ-ú]{2,}/.test(w)).length;
+const longos=nos.filter(s=>palavras(s)>7&&s!==s.toUpperCase());
+ok('P23 R190 herdada: zero prosa na tela — nenhum texto corrido passa de 7 palavras (a única frase é a ponte do fluxo de caixa, que é porta); razão social, categoria e o texto da busca são dado',
+ longos.length===1 && longos[0].startsWith('tudo que vence') && nos.length>200);
+
+ok('P24 R158 o movimento é parte da lei: cascata, barra que cresce e o HOJE que pulsa no CSS, tudo dentro de prefers-reduced-motion: no-preference; o script dos números que contam vem ANTES do spec, respeita o reduced-motion e devolve o texto exato no fim',
+ ['@keyframes capIn','@keyframes capUp','@keyframes capW','@keyframes capHoje','@media (prefers-reduced-motion:no-preference){'].every(k=>css.includes(k))
+ && css.indexOf('animation:capIn')>css.indexOf('@media (prefers-reduced-motion:no-preference){')
+ && mov.includes("matchMedia('(prefers-reduced-motion: reduce)').matches") && mov.includes('el.textContent=txt') && iS1<iS2);
+
+const SALDO_HOJE=-80381.95, FOTO_312=-492761.70;
+const lote=pedaco('data-inv="E"',5200);
+ok('P25 R204 ① seleção em massa (#selecao): a barra diz 6 contas · R$ 11.432,98 (o grupo VENCE HOJE inteiro) e a régua do caixa faz a conta certa — saldo hoje − 80.381,95 → pagando fica − 91.814,93 (o mesmo saldo que, com as 312 marcadas, dava − 492.761,70 na foto real); os 6 gestos de hoje seguem, com EXCLUIR; a barra nasce escondida e só o # liga',
+ cent(SALDO_HOJE)-cent(R.hoje[1])===-9181493 && cent(SALDO_HOJE)-(abertasV+cent(R.pagas[1]))===cent(FOTO_312)
+ && lote.includes(R.hoje[0]+' contas · R$ '+br(R.hoje[1])) && lote.includes('saldo hoje − 80.381,95') && lote.includes('pagando fica − 91.814,93')
+ && ['E','E1','E2','E3','E4','E5','E6','E7','E8'].every(k=>corpo.includes('data-inv="'+k+'"')) && /class="btn lb sm dng" data-inv="E7">/.test(corpo)
+ && corpo.includes('class="lote so-selecao num"') && css.includes('.so-selecao,.so-menu,.so-varrer{display:none}') && css.includes('[data-estado=selecao] .so-selecao{display:flex}')
+ && html.slice(0,iB).includes('/^(selecao|menu|varrer)$/.test(h)'));
+
+const menu=corpo.slice(corpo.indexOf('data-inv="D-menu-aberto"'),corpo.indexOf('</div>\n    </div>',corpo.indexOf('data-inv="D-menu-aberto"')));
+ok('P26 R204 ② o menu ⋯ (#menu): os 8 gestos da conta aberta na ordem de hoje — editar · marcar como paga · procurar no extrato · efetivar com banco · histórico da conta · agendar repetição · duplicar · EXCLUIR (separado e em rose) — cada um com ícone de traço; zero emoji no corpo inteiro',
+ ['M-editar','M-paga','M-extrato','M-efetivar','M-historico','M-agendar','M-duplicar','M-excluir'].every((k,i,a)=>menu.includes('data-inv="'+k+'"') && (i===0||menu.indexOf('data-inv="'+a[i-1]+'"')<menu.indexOf('data-inv="'+k+'"')))
+ && (menu.match(/class="mi/g)||[]).length===8 && (menu.match(/<svg/g)||[]).length===8 && /<hr><div class="mi dng" data-inv="M-excluir">/.test(menu)
+ && txt(menu).endsWith('duplicar excluir') && !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(corpo.replace(/[✓⧉⌕⌄↵→]/g,'')) && conta(/data-inv="D-menu-aberto"/g)===1);
+
+const varrer=corpo.slice(corpo.indexOf('id="painel-varrer"'),corpo.indexOf('<div class="cth"')), vr=varrer.split('<div class="vrow ').slice(1);
+ok('P27 R204 ③ + R157 o varrer (#varrer): contador vivo depois de 1 gesto — 82 − 1 = 81 · 147.478,23 − 177,00 = 147.301,23; foco "sem meio" com os 98 do painel; 5 linhas nos 3 estados (1 feita com os 3 gestos de depois · 2 sugestões, só onde o retrato tem história · 2 livres); o meio na mesma linha (boleto do DDA como fato); "5 de 81 · abrir as outras 76"; sem caixa âmbar; a pílula-porta some com ele aberto',
+ R.semCategoria[0]-1===81 && cent(R.semCategoria[1])-17700===14730123
+ && txt(varrer).includes('VARRER sem categoria 81 sem meio '+semEx[0]+' R$ 147.301,23') && vr.length===5
+ && vr.filter(v=>v.startsWith('v-feita')).length===1 && vr.filter(v=>v.startsWith('v-sug')).length===2 && vr.filter(v=>v.startsWith('v-livre')).length===2
+ && ['V-aplicar','V-lembrar','V-desfazer'].every(k=>vr[0].includes('data-inv="'+k+'"')) && txt(vr[0]).includes('177,00 Matéria-Prima – Alimentos') && vr[0].includes('aplicar às outras 3')
+ && vr.filter(v=>v.includes('data-inv="V-aceitar"')).length===2 && txt(vr[1]).includes('680,24 Matéria-Prima – Alimentos sugestão aceitar') && txt(vr[2]).includes('5.975,71 Embalagens – Delivery sugestão aceitar')
+ && corpo.includes('NF 1218</span></small>') && doEstado('venc')[1].includes('Matéria-Prima – Alimentos')
+ && vr.filter(v=>v.includes('data-inv="V-meio"')).length===4 && vr[2].includes('class="pm bol"') && !vr[2].includes('V-meio')
+ && txt(varrer).includes('5 de 81 abrir as outras 76') && varrer.includes('data-inv="V-fechar"')
+ && css.includes('[data-estado=varrer] .ctl.q{display:none}') && /\.varrer\{[^}]*background:var\(--sf2\)/.test(css) && leiTxt.includes('R204 — OS TRÊS ESTADOS DA MESA'));
+
+/* ── emenda v2.1 (16/12/2026) ── */
+const DSEM=['dom','seg','ter','qua','qui','sex','sáb'], zDia=corpo.slice(corpo.indexOf('data-zona="dia"'),corpo.indexOf('data-zona="semana"'));
+const colsN=[...zDia.matchAll(/<div class="dia[^"]*" data-dia="([^"]+)"(?: data-v="[\d.]+" data-h="\d+")? data-n="(\d+)" title="([^"]*)" style="--i:\d+"><span class="v num">[^<]*<\/span><span class="col"><i class="b" style="height:[\d.]+%"><\/i><\/span><span class="d">([^<]*)<b class="num">([^<]*)<\/b><\/span><\/div>/g)];
+const dicaDe=(rot,n,v)=>rot+' · '+n+' conta'+(n===1?'':'s')+' · R$ '+br(v);
+ok('P28 R197 ⑦ (pente do dono, 16/12 17:34) o gráfico limpo: cada uma das 16 colunas é só valor · barra · dia da semana · dia do mês — NENHUMA escreve a contagem de contas embaixo da data; o dia da semana é o do calendário; a contagem do retrato segue na dica da coluna (26 · 6 · 7 · 8 · 30 · 1 · 1 · 9 · 2 · 6 · 6 · 2 · 0 · 0 · 1 · 34 = 139) com o valor ao centavo',
+ colsN.length===16 && (zDia.match(/<div class="dia[ "]/g)||[]).length===16 && !/class="q[ "]/.test(zDia) && !css.includes('.dia .q')
+ && colsN[0][1]==='vencidas' && +colsN[0][2]===R.venc[0] && colsN[0][3]===dicaDe('vencidas até 14/12',R.venc[0],R.venc[1])
+ && R.dias.every((d,i)=>{const c=colsN[i+1], ds=DSEM[wd(2026,12,d[0])];return c[1]==='2026-12-'+d[0] && +c[2]===d[1] && c[3]===dicaDe(ds+' '+d[0]+'/12',d[1],d[2]) && c[4]===ds && c[5]===String(d[0])})
+ && colsN[15][1]==='alem' && +colsN[15][2]===R.alem[0] && colsN[15][3]===dicaDe('de 29/12 em diante',R.alem[0],R.alem[1])
+ && soma(colsN.map(c=>+c[2]))===abertasN && leiTxt.includes('O GRÁFICO LIMPO') && leiTxt.includes('não ajudam em nada, podemos tirar'));
+
+const sCap=css.slice(css.indexOf('CONTAS A PAGAR v2'));
+const regra=sel=>{const i=sCap.indexOf('\n'+sel+'{');return i<0?'':sCap.slice(i+1,sCap.indexOf('}',i))};
+ok('P29 R196 ⑤ a lei veste a tag de verdade: as 6 colunas ordenáveis são <button class="ch"> e a própria classe carrega MAIÚSCULO + esquerda (a do valor, direita); as 6 semanas são <button class="tr"> com a largura inteira da zona; a busca é <input> com largura própria (272 px) e o texto-guia inteiro; o normalizador abre o CSS da tela, só alcança as portas desta lei e tem especificidade zero (nenhuma regra solta de button/input/* no CSS da tela); o cabeçalho do grupo e o item do menu ⋯ ocupam a linha inteira (a área de clique é a linha, não só a palavra); nenhuma regra veste porta pela tag (.cth span e .find span não existem mais)',
+ conta(/<button type="button" class="ch[^"]*" data-ordenar="/g)===6 && conta(/<button type="button" class="ch r" data-ordenar="valor">/g)===1 && conta(/<span[^>]*data-ordenar=/g)===0
+ && /text-transform:uppercase/.test(regra('.ch')) && /text-align:left/.test(regra('.ch')) && /width:100%/.test(regra('.ch')) && /justify-content:flex-end/.test(regra('.ch.r'))
+ && conta(/<button type="button" class="tr num[^"]*" data-semana="/g)===6 && conta(/<div class="tr num[^"]*" data-semana="/g)===0 && /width:100%/.test(regra('.tr')) && /text-align:left/.test(regra('.tr'))
+ && /<span class="ctl find" data-inv="C2"><svg[\s\S]*?<\/svg><input class="fi" type="search" placeholder="nome, valor, vencimento, nº da nota"/.test(corpo)
+ && /flex:0 1 272px/.test(regra('.tools .find')) && sCap.includes('.find .fi,.find input{') && sCap.includes('::placeholder{color:inherit;opacity:1}')
+ && sCap.includes(':where(.dia,.tr,.ch,.gh,.mi,.tab,.ctl,.btn,.ib,.sel,.tb2,.vz,.cp,.lk,.chipv,.kpi):where(button){font:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0;background:none;border:0;text-align:inherit;')
+ && !/(^|[\n},])\s*(button|input|select|textarea|\*)\s*[{,]/.test(sCap) && !/:where\(button/.test(sCap.replace(/\):where\(button\)/g,''))
+ && /width:100%/.test(regra('.gh')) && /text-align:left/.test(regra('.gh')) && sCap.includes('\n.mi{width:100%;text-align:left}')
+ && !/\.cth span|\.find span/.test(css) && leiTxt.includes('A LEI VESTE A TAG DE VERDADE') && leiTxt.includes('EMENDA v2.1'));
+
+const grades=[...css.matchAll(/\.cth,\.crow\{[^}]*grid-template-columns:([^;}]+)/g)].map(m=>m[1]);
+ok('P30 R196 ⑤ a mesa não balança e a zona não esmaga: nas 2 grades (computador e faixa do meio) toda coluna flexível do cabeçalho e das linhas é minmax(0, fr) — a coluna nunca depende do texto, então o cabeçalho e TODAS as linhas têm as mesmas 6 colunas em qualquer largura; as zonas POR SEMANA e COMO VAMOS PAGAR medem a si mesmas (contêiner) e, quando apertam, o "· hoje" sai e a linha fecha os espaços — o rótulo nunca passa por cima do número',
+ grades.length===2 && grades.every(g=>!/fr/.test(g.replace(/minmax\(0,[\d.]+fr\)/g,'')) && (g.match(/minmax\(0,[\d.]+fr\)/g)||[]).length===6 && /^22px /.test(g) && /(244|222)px$/.test(g))
+ && conta(/<span class="hj"> · hoje<\/span>/g)===1 && /seg 14 – dom 20<span class="hj"> · hoje<\/span><\/span><span class="c">79</.test(corpo)
+ && sCap.includes('.zona[data-zona=semana],.zona[data-zona=meio]{container-type:inline-size}')
+ && sCap.includes('@container (max-width:277px){.tr .hj{display:none}}') && /@container \(max-width:262px\)\{\.tr\{grid-template-columns:minmax\(0,1fr\) 22px 74px/.test(sCap)
+ && sCap.includes('\n.tr .n{overflow:hidden}') && leiTxt.includes('medem a si mesmas'));
+
+const falhas=P.filter(p=>p.startsWith('✗'));
+P.forEach(p=>console.log(p));
+console.log(falhas.length?('FALHARAM '+falhas.length):('PINOS OK — '+P.length+'/'+P.length));
+}
+
+</script>
+
+</body></html>

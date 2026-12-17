@@ -1,0 +1,106 @@
+{
+ "linhas": [
+  {
+   "id": "conta:box1",
+   "nome": "BOX PAPER EMBALAGENS LTDA",
+   "semDono": false,
+   "supplierId": "id",
+   "vencimento": "2026-12-20",
+   "valor": 500,
+   "outras": 1,
+   "sugestao": null,
+   "semCategoria": true,
+   "categoryId": null,
+   "meio": "boleto",
+   "outrasSemMeio": 0,
+   "sugestaoMeio": null
+  },
+  {
+   "id": "conta:box2",
+   "nome": "BOX PAPER EMBALAGENS LTDA",
+   "semDono": false,
+   "supplierId": "id",
+   "vencimento": "2027-01-20",
+   "valor": 500,
+   "outras": 1,
+   "sugestao": null,
+   "semCategoria": true,
+   "categoryId": null,
+   "meio": null,
+   "outrasSemMeio": 0,
+   "sugestaoMeio": {
+    "meio": "boleto",
+    "vezes": 1
+   }
+  },
+  {
+   "id": "conta:soMeio",
+   "nome": "CIA DA FRUTA COMERCIO LTDA",
+   "semDono": false,
+   "supplierId": "id",
+   "vencimento": "2026-12-17",
+   "valor": 300,
+   "outras": 0,
+   "sugestao": null,
+   "semCategoria": false,
+   "categoryId": "id",
+   "meio": null,
+   "outrasSemMeio": 2,
+   "sugestaoMeio": {
+    "meio": "pix",
+    "vezes": 2
+   }
+  },
+  {
+   "id": "conta:gemea1",
+   "nome": "CIA DA FRUTA COMERCIO LTDA",
+   "semDono": false,
+   "supplierId": "id",
+   "vencimento": "2026-12-18",
+   "valor": 177,
+   "outras": 1,
+   "sugestao": {
+    "categoryId": "id",
+    "vezes": 3
+   },
+   "semCategoria": true,
+   "categoryId": null,
+   "meio": null,
+   "outrasSemMeio": 2,
+   "sugestaoMeio": {
+    "meio": "pix",
+    "vezes": 2
+   }
+  },
+  {
+   "id": "conta:gemea2",
+   "nome": "CIA DA FRUTA COMERCIO LTDA",
+   "semDono": false,
+   "supplierId": "id",
+   "vencimento": "2026-12-18",
+   "valor": 177,
+   "outras": 1,
+   "sugestao": {
+    "categoryId": "id",
+    "vezes": 3
+   },
+   "semCategoria": true,
+   "categoryId": null,
+   "meio": null,
+   "outrasSemMeio": 2,
+   "sugestaoMeio": {
+    "meio": "pix",
+    "vezes": 2
+   }
+  }
+ ],
+ "total": {
+  "n": 4,
+  "v": 1354
+ },
+ "semMeio": {
+  "n": 4,
+  "v": 1154
+ },
+ "regras": []
+}

@@ -111,7 +111,7 @@ export function FiltroDaMesa(p: FiltroDaMesaProps) {
           <IcBusca />
           <input ref={p.refBusca} type="search" value={p.q} onChange={(e) => p.onQ(e.target.value)} placeholder="nome, valor, vencimento, nº da nota"
             onKeyDown={(e) => escLimpaBusca(e, p.q, () => p.onQ(''))}
-            className="h-[17px] w-full min-w-0 border-0 bg-transparent leading-[17px] outline-none [&::-webkit-search-cancel-button]:hidden" aria-label="Busca textual" data-testid="filter-q" />
+            className="fi h-[17px] w-full min-w-0 border-0 bg-transparent leading-[17px] outline-none [&::-webkit-search-cancel-button]:hidden" aria-label="Busca textual" data-testid="filter-q" />
           {/* ⛔ R189 ① — o ✕ nasce com a altura do campo: aparecer não pode mexer 1 px na página */}
           {p.q && <button type="button" aria-label="limpar busca" data-testid="filter-q-limpar" className="inline-flex h-[17px] w-[17px] flex-none items-center justify-center" onMouseDown={seguraFoco} onClick={(e) => limparEFocar(e, () => p.onQ(''))}><IcFechar /></button>}
         </label>

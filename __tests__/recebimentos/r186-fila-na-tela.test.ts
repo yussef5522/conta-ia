@@ -167,6 +167,15 @@ describe('a fila real de 13/12 na tela', () => {
     await q.close()
   })
 
+  it('E5 (v2.1) — o menu ⋯ é a peça da família: cada item ocupa a largura útil do menu (a área de clique é a linha)', async () => {
+    const p = await abrir()
+    await p.click('[data-linha="FRIGV"] .dots')
+    const mi = await p.$eval('.menu[role="menu"]', (m) => { const s = getComputedStyle(m); const util = m.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight); return [...m.querySelectorAll('.mi')].map((e) => ({ t: (e.textContent ?? '').trim(), w: e.getBoundingClientRect().width, util })) })
+    expect(mi.length).toBeGreaterThan(1)
+    for (const i of mi) expect(Math.abs(i.w - i.util), `${i.t}: ${i.w} × ${i.util}`).toBeLessThanOrEqual(0.5)
+    await p.close()
+  })
+
   it('R191 ④ — Oderich: "ver a compra" abre o recibo da compra; o ⋯ tem "arquivar" (gesto humano, só a devolução)', async () => {
     const p = await abrir()
     expect(await p.$eval('[data-ver-a-compra="ODERICH"]', (e) => e.getAttribute('href'))).toBe('/empresas/emp-rcb/estoque/recibos/c-orig-oderich')

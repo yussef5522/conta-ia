@@ -69,3 +69,17 @@ export async function compilarCssDoApp(): Promise<string> {
  *  ⭐ (15/12) a meta viewport do app (o Next a põe em toda página): sem ela, a emulação de TOQUE desenhava a 980 px. */
 export const htmlDaPagina = (js: string) =>
   `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/app.css"><script>window.__nav=[]</script><style>body{font-family:Inter,-apple-system,system-ui,sans-serif}</style></head><body><div id="r"></div><script src="/${js}"></script></body></html>`
+
+/**
+ * ⭐ (v2.1, 16/12) A LETRA DE VERDADE. O harness não roda o `next/font`, então a página cairia numa fonte de sistema
+ * bem mais estreita que a Inter — e prova de "o texto cabe" passaria com a letra errada (o E4 da busca passou verde
+ * com o defeito reposto, 159 px contra os ~210 px reais). Esta função carrega a MESMA Inter do app (o subset latino
+ * que o `next/font` baixa, OFL, versionado em `__tests__/_harness/fontes/`) e ESPERA ela estar pronta — falha alto
+ * se não carregar.
+ */
+export async function vestirInter(page: { addStyleTag: (o: { content: string }) => Promise<unknown>; evaluate: <T>(f: () => Promise<T> | T) => Promise<T> }) {
+  const b64 = readFileSync(join(ROOT, '__tests__/_harness/fontes/inter-latin.woff2')).toString('base64')
+  await page.addStyleTag({ content: `@font-face{font-family:'Inter';font-style:normal;font-weight:100 900;src:url(data:font/woff2;base64,${b64}) format('woff2')}:root{--font-sans:'Inter';--font-display:'Inter'}` })
+  const ok = await page.evaluate(async () => { await document.fonts.load("500 12.5px 'Inter'"); await document.fonts.ready; return document.fonts.check("500 12.5px 'Inter'") && [...document.fonts].some((f) => f.family.replace(/['"]/g, '') === 'Inter' && f.status === 'loaded') })
+  if (!ok) throw new Error('a Inter não carregou na página de teste — a medida de texto seria com a letra errada')
+}

@@ -59,11 +59,16 @@ export function PainelDasContas({ radar, quandoVence, meios, diaAtivo, semanaAti
   )
 }
 
+/** R197 ⑦ (v2.1, o gráfico limpo): a contagem sai de baixo da data e mora SÓ na dica — "qui 17/12 · 8 contas · R$ 16.031,70" */
+export const dicaDaColuna = (rotulo: string, n: number, v: number) => `${rotulo} · ${n} ${n === 1 ? 'conta' : 'contas'} · R$ ${fmt(v)}`
+const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
+
 function ZonaDoDia({ radar, diaAtivo, onDia, onVencidas, onAlem }: { radar: Radar; diaAtivo: string | null; onDia: (d: DiaDoRadar) => void; onVencidas: () => void; onAlem: () => void }) {
   // ⛔ a régua é UMA: o teto é o maior entre os dias e as vencidas (o além não entra — é agregado)
   const teto = Math.max(0, radar.vencido.v, ...radar.dias.map((d) => d.v))
   const h = (v: number) => `${((alturaDaBarra(v, teto) / POCO) * 100).toFixed(2)}%`
-  const ontem = radar.dias[0] ? new Date(Date.parse(`${radar.dias[0].dia}T12:00:00Z`) - 864e5).toISOString().slice(8, 10) : ''
+  const ontemIso = radar.dias[0] ? new Date(Date.parse(`${radar.dias[0].dia}T12:00:00Z`) - 864e5).toISOString().slice(0, 10) : ''
+  const ontem = ontemIso.slice(8, 10)
   return (
     <div className="zona" data-zona="dia" id="radar-das-contas" data-radar>
       <div className="zh"><span className="kl">QUANDO VENCE · POR DIA</span>
@@ -72,9 +77,9 @@ function ZonaDoDia({ radar, diaAtivo, onDia, onVencidas, onAlem }: { radar: Rada
       <div className="dias">
         {radar.vencido.n > 0 && (
           <button type="button" className="dia venc" style={{ ['--i' as string]: 0 }} onClick={onVencidas} data-dia="vencidas" data-coluna-vencidas data-v={radar.vencido.v.toFixed(2)} data-n={radar.vencido.n} data-h={alturaDaBarra(radar.vencido.v, teto)}
-            title={`vencidas · R$ ${fmt(radar.vencido.v)}`}>
+            title={dicaDaColuna(`vencidas até ${ddmm(ontemIso)}`, radar.vencido.n, radar.vencido.v)} aria-label={dicaDaColuna(`vencidas até ${ddmm(ontemIso)}`, radar.vencido.n, radar.vencido.v)}>
             <span className="v num">{mil(radar.vencido.v)}</span><span className="col"><i className="b" style={{ height: h(radar.vencido.v) }} /></span>
-            <span className="d">venc.<b className="num">≤ {ontem}</b></span><span className="q num">{radar.vencido.n}</span>
+            <span className="d">venc.<b className="num">≤ {ontem}</b></span>
           </button>
         )}
         {radar.dias.map((d, i) => {
@@ -83,16 +88,16 @@ function ZonaDoDia({ radar, diaAtivo, onDia, onVencidas, onAlem }: { radar: Rada
           return (
             <button type="button" key={d.dia} className={cls} style={{ ['--i' as string]: i + 1 }} onClick={() => onDia(d)} data-dia={d.dia} data-dia-radar={d.dia}
               data-hoje={d.hoje || undefined} data-v={d.v.toFixed(2)} data-n={d.n} data-h={alturaDaBarra(d.v, teto)} data-on={diaAtivo === d.dia || undefined} aria-pressed={diaAtivo === d.dia}
-              title={`${d.nome} · R$ ${fmt(d.v)}`}>
+              title={dicaDaColuna(`${DOW[w]} ${ddmm(d.dia)}`, d.n, d.v)} aria-label={dicaDaColuna(`${DOW[w]} ${ddmm(d.dia)}`, d.n, d.v)}>
               <span className="v num">{mil(d.v)}</span><span className="col"><i className="b" style={{ height: h(d.v) }} /></span>
-              <span className="d">{DOW[w]}<b className="num">{d.dia.slice(8, 10)}</b></span><span className="q num">{d.n}</span>
+              <span className="d">{DOW[w]}<b className="num">{d.dia.slice(8, 10)}</b></span>
             </button>
           )
         })}
         <button type="button" className="dia alem" style={{ ['--i' as string]: radar.dias.length + 1 }} onClick={onAlem} data-dia="alem" data-coluna-alem data-v={radar.alem.v.toFixed(2)} data-n={radar.alem.n}
-          title={`além · soma de ${radar.alem.dias} ${radar.alem.dias === 1 ? 'dia' : 'dias'} · R$ ${fmt(radar.alem.v)}`}>
+          title={dicaDaColuna(`de ${ddmm(radar.alem.de)} em diante`, radar.alem.n, radar.alem.v)} aria-label={dicaDaColuna(`de ${ddmm(radar.alem.de)} em diante`, radar.alem.n, radar.alem.v)}>
           <span className="v num">{mil(radar.alem.v)}</span><span className="col"><i className="b" style={{ height: '100.00%' }} /></span>
-          <span className="d">{radar.alem.de.slice(8, 10)}/{radar.alem.de.slice(5, 7)}<b className="num">→</b></span><span className="q num">{radar.alem.n}</span>
+          <span className="d">{radar.alem.de.slice(8, 10)}/{radar.alem.de.slice(5, 7)}<b className="num">→</b></span>
         </button>
       </div>
     </div>
@@ -114,7 +119,7 @@ function ZonaDaSemana({ q, ativa, onSemana, aberta, onAbrir }: { q: QuandoVence;
           return (
             <button type="button" key={c.id} className={cls} disabled={!clicavel} onClick={() => onSemana(c)} data-semana={c.rotulo.toLowerCase()} data-caixa={c.id}
               data-on={ativa === c.id || undefined} aria-pressed={ativa === c.id}>
-              <span className="n">{c.rotulo.toLowerCase()}{c.temHoje ? ' · hoje' : ''}</span><span className="c">{c.n}</span><span className="m"><Conta v={c.v} como="fmt" i={10 + i} /></span>
+              <span className="n">{c.rotulo.toLowerCase()}{c.temHoje && <span className="hj"> · hoje</span>}</span><span className="c">{c.n}</span><span className="m"><Conta v={c.v} como="fmt" i={10 + i} /></span>
               <i className="mbar"><i style={{ width: `${max > 0 ? ((c.v / max) * 100).toFixed(2) : '0.00'}%` }} /></i>
             </button>
           )

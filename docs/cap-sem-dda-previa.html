@@ -1,15 +1,31 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PRÉVIA sem DDA (não é lei) — CONTAS A PAGAR (a mesa e o boleto) — referência v2 APROVADA</title>
+<title>PRÉVIA sem DDA (não é lei) — CONTAS A PAGAR (a mesa e o boleto) — referência v2.1 APROVADA</title>
 <!--
 ═══════════════════════════════════════════════════════════════════
-CONTAS A PAGAR — ARQUIVO-LEI v2 · A MESA E O BOLETO · 15/12/2026
+CONTAS A PAGAR — ARQUIVO-LEI v2.1 · A MESA E O BOLETO · 16/12/2026
 (emenda sobre a v1.7 APROVADA de 10/12; o que a v1.7 mandou e esta
 lei não toca CONTINUA DE PÉ — lista no fim.)
 v2 APROVADA pelo dono em 15/12/2026 23:17 ("ok vamos fazer"), sobre
 as fotos da tela (computador · celular · escuro · movimento). Os 3
 estados da R204 e a prévia sem DDA foram mostrados em 16/12 00h; o
 pente deles acontece na tela real.
+EMENDA v2.1 — 16/12/2026 17:34, com a tela no ar (commit 082ce68b).
+PENTE DO DONO sobre a tela real: "no gráfico tem muitos números aí —
+data de dia legal e nome de dia legal, mas esse 32 e 7 e 8, esses
+números embaixo da data não ajudam em nada, podemos tirar, fica
+mais limpo, mais bonito." → R197 ⑦. E a conferência das fotos reais
+contra esta lei achou 3 diferenças de acabamento (cabeçalho das
+colunas · POR SEMANA · busca) com UMA causa, que era DESTA LEI: o
+CSS vestia peça pela tag, e a tela real, que está certa, usa
+<button> e <input> → R196 ⑤. Nas telas aprovadas em 15/12 (1440 e
+390) só mudam a contagem, que sai, e a busca, 12 px mais larga pra
+o texto caber no campo de verdade.
+CARIMBO v2.1: a retirada da contagem foi pedida pelo dono com as
+próprias palavras (acima) — o pedido é a aprovação. A R196 ⑤ não
+muda o desenho: trocar a tag de TODA porta por <button> (159
+peças · 390 a 1440 px · os 3 estados · claro e escuro · com e sem
+o reset do Tailwind) não move 1 pixel nem 1 caixa.
 PEDIDO DO DONO 15/12 01:28: "nosso tela de contas a pagar tá fraca
 demais, a gente tentou várias vezes trocar e mudar mas visual
 fraco, cara de foi feito pelo ia e isso dá sinal ruim, sistema
@@ -62,6 +78,28 @@ R196 — UMA PELE SÓ (a família do Recebimentos v3.1).
    categoria · varrer".
  ④ Menu ⋯ sem emoji (ícone de traço). Diálogos e barra de seleção
    vestem a mesma pele (ver FALTA DESENHAR).
+ ⑤ A LEI VESTE A TAG DE VERDADE (emenda v2.1). O que se clica é
+   <button> e o que se digita é <input>, no desenho e na tela.
+   Nenhuma regra desta lei depende da letra, do alinhamento nem do
+   tamanho NATURAL da tag: a peça leva tudo na própria classe.
+   Cabeçalho ordenável = .ch (MAIÚSCULO, encostado na esquerda da
+   coluna; o do valor, na direita). Linha da semana e do meio =
+   .tr com a largura inteira da zona (contagem e valor em coluna,
+   trilho e realce de ponta a ponta). Busca = campo com largura
+   própria (272 px no computador, a linha inteira no celular) e o
+   texto-guia inteiro. Cabeçalho do grupo (.gh) e item do menu ⋯
+   (.mi) ocupam a linha inteira: a área de clique é a linha, não
+   só a palavra. A mesa não balança: a coluna nunca depende do
+   texto, então cabeçalho e TODAS as linhas têm as mesmas colunas
+   em qualquer largura. As zonas POR SEMANA e COMO VAMOS PAGAR
+   medem a si mesmas: apertou, o "· hoje" sai e a linha fecha os
+   espaços — o rótulo nunca passa por cima do número. Na faixa
+   apertada do computador (1181–1320 px) o cabeçalho abre mão da
+   setinha de ordenar. O normalizador que abre o CSS só alcança as
+   portas DESTA lei e não tem peso (:where): não ganha de classe
+   nenhuma e não encosta em botão de fora (diálogo, menu do
+   sistema). Prova: trocar a tag de TODA porta por <button> não
+   move 1 pixel do desenho.
 
 R197 — A TELA EM 4 ANDARES (recompõe; nada some).
  ① Topo → EM ABERTO + 4 cartões → PAINEL → A MESA → por
@@ -86,6 +124,12 @@ R197 — A TELA EM 4 ANDARES (recompõe; nada some).
    1:1.
  ⑥ A mesa sobe: em 1440×900 a primeira dobra já mostra os boletos
    novos e as vencidas.
+ ⑦ O GRÁFICO LIMPO (emenda v2.1, pente de 16/12 17:34): a coluna é
+   valor em cima · barra · dia da semana · dia do mês, e só. A
+   contagem de contas NÃO se escreve embaixo da data. Ela segue
+   na dica da coluna ("qui 17/12 · 8 contas · R$ 16.031,70") e no
+   cabeçalho do grupo quando o dia filtra a mesa. A régua não
+   muda (R153): mesmas alturas, mesmas cores.
 
 R198 — A LINHA CALMA (lista densa, 1 linha por conta).
  ① Colunas: ☐ · favorecido (avatar + nome + origem) · vence (data
@@ -249,6 +293,9 @@ só nascem no sprint do DDA, com fornecedor contratado; até lá, tudo
 que no corpo deste arquivo leva a marca data-dda NÃO se desenha
 (R200 ⑧). A prévia cap-sem-dda-previa.html mostra a tela como ela
 nasce; ela NÃO é lei, é foto.
+A EMENDA v2.1 entra na tela que já está no ar: o CSS da tela é
+gerado DESTE arquivo de novo, e cada diferença fecha com prova na
+tela (1440 e 390, claro e escuro).
 
 FALTA DESENHAR (emendas depois deste sprint): redesenho dos
 diálogos · /nova e /removidas na pele · a porta de LIGAR o DDA
@@ -503,6 +550,9 @@ background:linear-gradient(105deg,#141A3E,#10425C 42%,#0E5D4A 78%,#12735A);backg
 .nw{white-space:nowrap}
 
 /* ═══ CONTAS A PAGAR v2 — a mesma pele do Recebimentos v3.1 (R196–R203) ═══ */
+/* R196 ⑤ — A LEI VESTE A TAG DE VERDADE: porta é <button>, busca é <input>. Nada aqui depende da letra, do alinhamento nem do tamanho natural da tag.
+   O normalizador só alcança as portas DESTA lei e não tem peso (:where = especificidade zero): não ganha de classe nenhuma e não encosta em botão de fora */
+:where(.dia,.tr,.ch,.gh,.mi,.tab,.ctl,.btn,.ib,.sel,.tb2,.vz,.cp,.lk,.chipv,.kpi):where(button){font:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0;background:none;border:0;text-align:inherit;cursor:pointer;-webkit-appearance:none;appearance:none}
 .top .dda{display:inline-flex;gap:7px;align-items:center;background:var(--sf);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-weight:600;font-size:12.5px;box-shadow:var(--sh1);color:var(--teal)}
 .top .dda b{color:var(--ink2);font-weight:600}
 .top .dda .vivo-dot{margin-right:0}
@@ -523,7 +573,8 @@ background:linear-gradient(105deg,#141A3E,#10425C 42%,#0E5D4A 78%,#12735A);backg
 .zona+.zona{border-left:1px solid var(--line)}
 .zh{display:flex;gap:8px;align-items:center;color:var(--ink3);min-height:20px}
 .zh .mob{display:none}
-.dias{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:4px;align-items:end;margin-top:7px}
+.zona[data-zona=dia]{display:flex;flex-direction:column}
+.dias{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:4px;align-items:end;margin-top:auto;padding-top:7px}
 .dia{display:flex;flex-direction:column;align-items:center;min-width:0}
 .dia .v{font-size:9.5px;font-weight:600;color:var(--ink2);line-height:1.2;white-space:nowrap;letter-spacing:-.02em}
 .dia .col{height:144px;width:100%;display:flex;align-items:flex-end;justify-content:center;margin-top:3px}
@@ -535,11 +586,10 @@ background:linear-gradient(105deg,#141A3E,#10425C 42%,#0E5D4A 78%,#12735A);backg
 .dia .d b{display:block;font-size:11px;letter-spacing:0;color:var(--ink2);font-weight:600}
 .dia.hoje .d,.dia.hoje .d b{color:var(--amb)}
 .dia.venc .d,.dia.venc .d b,.dia.venc .v{color:var(--ros)}
-.dia .q{font-size:10px;color:var(--ink4);font-weight:600;margin-top:1px}
 .dia.fds .d,.dia.fds .d b{color:var(--ink4)}
 .sep-sem{box-shadow:-3px 0 0 -2px var(--line3)}
 .tb{margin-top:8px}
-.tr{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 24px 80px;gap:8px;align-items:center;padding:6px 9px 9px;border-radius:9px;font-size:12.5px}
+.tr{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 24px 80px;gap:8px;align-items:center;width:100%;box-sizing:border-box;padding:6px 9px 9px;border-radius:9px;font-size:12.5px;text-align:left}
 .tr+.tr{margin-top:2px}
 .tr .mbar{position:absolute;left:9px;right:9px;bottom:3px;height:3px;border-radius:3px;background:var(--sf3);overflow:hidden}
 .tr .mbar i{display:block;height:100%;border-radius:3px;background:var(--indfill);opacity:.82}
@@ -552,6 +602,11 @@ background:linear-gradient(105deg,#141A3E,#10425C 42%,#0E5D4A 78%,#12735A);backg
 .tr.z .n,.tr.z .m,.tr.z .c,.tr.z .pm{color:var(--ink4);font-weight:500}
 .tr.on .n,.tr.on .m,.tr.on .c{color:var(--amb)}
 .tr .n .lk{font-size:11.5px;margin-left:2px}
+.tr .n{overflow:hidden}
+.zona[data-zona=semana],.zona[data-zona=meio]{container-type:inline-size}
+@container (max-width:277px){.tr .hj{display:none}}
+@container (max-width:262px){.tr{grid-template-columns:minmax(0,1fr) 22px 74px;gap:6px;padding-left:7px;padding-right:7px}.tr .mbar{left:7px;right:7px}.tr .n{gap:4px}}
+@container (max-width:249px){.tr,.tr .pm{font-size:12px}.tr .n .lk{font-size:11px;margin-left:0}}
 .pm{display:inline-flex;gap:5px;align-items:center;font-weight:600;font-size:12.5px;white-space:nowrap}
 .pm.bol{color:var(--pm-boleto)}.pm.pix{color:var(--pm-pix)}.pm.din{color:var(--pm-din)}.pm.car{color:var(--pm-cartao)}.pm.sem{color:var(--amb)}
 .pm .cp{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:6px;color:var(--ink3);background:var(--sf);border:1px solid var(--line);margin-left:3px}
@@ -562,7 +617,10 @@ background:linear-gradient(105deg,#141A3E,#10425C 42%,#0E5D4A 78%,#12735A);backg
 .tabs{display:contents}
 .tab .dot{width:6px;height:6px;border-radius:99px;background:var(--teal)}
 .tab.t-dda{background:var(--tealbg);color:var(--teal)}
-.find span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tools .find{flex:0 1 272px;box-sizing:border-box}
+.find .fi,.find input{flex:1 1 auto;width:100%;min-width:0;margin:0;font:inherit;letter-spacing:inherit;color:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:none;border:0;outline:0;padding:0;-webkit-appearance:none;appearance:none}
+.find .fi::placeholder,.find input::placeholder{color:inherit;opacity:1}
+.find input::-webkit-search-cancel-button,.find input::-webkit-search-decoration{-webkit-appearance:none}
 .tools2{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:11px 6px 2px 8px;font-size:12px;color:var(--ink3)}
 .tools2 .tot{display:inline-flex;gap:4px;align-items:center;white-space:nowrap}
 .tools2 b{color:var(--ink);font-weight:700}
@@ -571,9 +629,9 @@ background:linear-gradient(105deg,#141A3E,#10425C 42%,#0E5D4A 78%,#12735A);backg
 .tools2 .mob{display:none}
 .ctl.q{border-color:var(--ambline);color:var(--amb);background:var(--ambsoft);border-radius:999px;padding:5px 11px;margin-left:6px;white-space:nowrap}
 .ctl.q b{color:var(--amb)}
-.cth,.crow{display:grid;grid-template-columns:22px minmax(0,1.85fr) .62fr .74fr minmax(0,1.32fr) .82fr .62fr 244px;gap:12px;align-items:center}
+.cth,.crow{display:grid;grid-template-columns:22px minmax(0,1.85fr) minmax(0,.62fr) minmax(0,.74fr) minmax(0,1.32fr) minmax(0,.82fr) minmax(0,.62fr) 244px;gap:12px;align-items:center}
 .cth{padding:10px 12px 6px 16px;font-size:10.5px;font-weight:600;letter-spacing:.09em;color:var(--ink3);text-transform:uppercase}
-.gh{display:flex;gap:9px;align-items:center;padding:13px 14px 6px 16px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);white-space:nowrap}
+.gh{display:flex;gap:9px;align-items:center;width:100%;text-align:left;padding:13px 14px 6px 16px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);white-space:nowrap}
 .gh .ck,.gh .ck0{margin-right:9px}
 .gh .gd{width:8px;height:8px;border-radius:99px;flex:none;background:currentColor}
 .gh .gl{color:inherit}
@@ -583,9 +641,9 @@ background:linear-gradient(105deg,#141A3E,#10425C 42%,#0E5D4A 78%,#12735A);backg
 .gh .gt{font-weight:600;letter-spacing:0;text-transform:none;color:var(--ink3);font-size:12px;margin-left:-5px}
 .gh .gt::before{content:"· "}
 .gh .gx{margin-left:auto;display:inline-flex;align-items:center;color:var(--ink4);flex:none}
-.cth span{display:inline-flex;gap:4px;align-items:center;white-space:nowrap}
-.cth span.r{justify-content:flex-end}
-.cth span svg{color:var(--ink4);opacity:.8}
+.ch{display:flex;gap:4px;align-items:center;justify-content:flex-start;width:100%;white-space:nowrap;text-transform:uppercase;text-align:left}
+.ch.r{justify-content:flex-end}
+.ch svg{color:var(--ink4);opacity:.8}
 .crow{position:relative;padding:9px 12px 9px 16px;border-radius:13px;font-size:13px}
 .crow+.crow{margin-top:1px}
 .crow::before{content:"";position:absolute;left:5px;top:11px;bottom:11px;width:3px;border-radius:3px;background:transparent}
@@ -663,6 +721,10 @@ background:linear-gradient(105deg,#141A3E,#10425C 42%,#0E5D4A 78%,#12735A);backg
 .kpi:hover{transform:translateY(-2px)}
 }
 
+/* faixa apertada do computador (1181–1320): o cabeçalho abre mão da setinha de ordenar, como já faz na faixa do meio */
+@media (min-width:1181px) and (max-width:1320px){.ch svg{display:none}}
+@media (min-width:1024px) and (max-width:1320px){.vc small.bl svg{display:none}}
+
 /* celular (REGRA 12): a mesma tela, os mesmos objetos, compostos pra 390 */
 @media (min-width:1024px) and (max-width:1180px){
 .x,.x2{display:none}
@@ -670,9 +732,9 @@ background:linear-gradient(105deg,#141A3E,#10425C 42%,#0E5D4A 78%,#12735A);backg
 .painel{grid-template-columns:1fr 1fr}
 .zona[data-zona=dia]{grid-column:1/-1;border-bottom:1px solid var(--line)}
 .zona[data-zona=semana]{border-left:0}
-.cth,.crow{grid-template-columns:22px minmax(0,1.8fr) .62fr .78fr minmax(0,1.16fr) .92fr .62fr 222px;gap:10px}
+.cth,.crow{grid-template-columns:22px minmax(0,1.8fr) minmax(0,.62fr) minmax(0,.78fr) minmax(0,1.16fr) minmax(0,.92fr) minmax(0,.62fr) 222px;gap:10px}
 .cth{font-size:10px;letter-spacing:.06em}
-.cth span svg{display:none}
+.ch svg{display:none}
 .crow.novo .btn.sm,.crow.novo .sel.inl{padding:6px 8px;font-size:11.5px}
 .top .btn.ghost{padding:8px 10px}
 }
@@ -766,6 +828,7 @@ body{padding:16px 14px 40px}
 .crow>.menu{right:10px;top:calc(100% - 6px);width:232px}
 .crow>.menu .mi svg{color:var(--ink3)}
 .crow>.menu .mi.dng svg{color:var(--ros)}
+.mi{width:100%;text-align:left}
 
 /* a barra da seleção */
 .lote{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:30;width:max-content;max-width:calc(100% - 56px);align-items:center;gap:6px;padding:10px 10px 10px 18px;border-radius:16px;background:#0F1222;color:#fff;box-shadow:0 18px 50px rgba(15,18,34,.38),0 2px 6px rgba(15,18,34,.2);font-size:12.5px;white-space:nowrap}
@@ -881,11 +944,11 @@ body{padding:16px 14px 40px}
 <section class="card painel" data-inv="B2-B3">
   <div class="zona" data-zona="dia">
     <div class="zh"><span class="kl">QUANDO VENCE · POR DIA</span><span class="inf">i</span></div>
-    <div class="dias"><div class="dia venc" data-dia="vencidas" data-v="23318.15" data-h="74" style="--i:0"><span class="v num">23.318</span><span class="col"><i class="b" style="height:51.39%"></i></span><span class="d">venc.<b class="num">≤ 14</b></span><span class="q num">26</span></div><div class="dia hoje" data-dia="2026-12-15" data-v="11432.98" data-h="36" style="--i:1"><span class="v num">11.433</span><span class="col"><i class="b" style="height:25.00%"></i></span><span class="d">ter<b class="num">15</b></span><span class="q num">6</span></div><div class="dia " data-dia="2026-12-16" data-v="17213.74" data-h="55" style="--i:2"><span class="v num">17.214</span><span class="col"><i class="b" style="height:38.19%"></i></span><span class="d">qua<b class="num">16</b></span><span class="q num">7</span></div><div class="dia " data-dia="2026-12-17" data-v="16031.70" data-h="51" style="--i:3"><span class="v num">16.032</span><span class="col"><i class="b" style="height:35.42%"></i></span><span class="d">qui<b class="num">17</b></span><span class="q num">8</span></div><div class="dia " data-dia="2026-12-18" data-v="40353.76" data-h="128" style="--i:4"><span class="v num">40.354</span><span class="col"><i class="b" style="height:88.89%"></i></span><span class="d">sex<b class="num">18</b></span><span class="q num">30</span></div><div class="dia fds" data-dia="2026-12-19" data-v="1013.57" data-h="3" style="--i:5"><span class="v num">1.014</span><span class="col"><i class="b" style="height:2.08%"></i></span><span class="d">sáb<b class="num">19</b></span><span class="q num">1</span></div><div class="dia fds" data-dia="2026-12-20" data-v="1189.05" data-h="4" style="--i:6"><span class="v num">1.189</span><span class="col"><i class="b" style="height:2.78%"></i></span><span class="d">dom<b class="num">20</b></span><span class="q num">1</span></div><div class="dia sep-sem" data-dia="2026-12-21" data-v="9164.84" data-h="29" style="--i:7"><span class="v num">9.165</span><span class="col"><i class="b" style="height:20.14%"></i></span><span class="d">seg<b class="num">21</b></span><span class="q num">9</span></div><div class="dia " data-dia="2026-12-22" data-v="2006.99" data-h="6" style="--i:8"><span class="v num">2.007</span><span class="col"><i class="b" style="height:4.17%"></i></span><span class="d">ter<b class="num">22</b></span><span class="q num">2</span></div><div class="dia " data-dia="2026-12-23" data-v="11171.60" data-h="35" style="--i:9"><span class="v num">11.172</span><span class="col"><i class="b" style="height:24.31%"></i></span><span class="d">qua<b class="num">23</b></span><span class="q num">6</span></div><div class="dia " data-dia="2026-12-24" data-v="10665.02" data-h="34" style="--i:10"><span class="v num">10.665</span><span class="col"><i class="b" style="height:23.61%"></i></span><span class="d">qui<b class="num">24</b></span><span class="q num">6</span></div><div class="dia " data-dia="2026-12-25" data-v="5504.09" data-h="17" style="--i:11"><span class="v num">5.504</span><span class="col"><i class="b" style="height:11.81%"></i></span><span class="d">sex<b class="num">25</b></span><span class="q num">2</span></div><div class="dia fds" data-dia="2026-12-26" data-v="0.00" data-h="0" style="--i:12"><span class="v num">0</span><span class="col"><i class="b" style="height:0.00%"></i></span><span class="d">sáb<b class="num">26</b></span><span class="q num">0</span></div><div class="dia fds" data-dia="2026-12-27" data-v="0.00" data-h="0" style="--i:13"><span class="v num">0</span><span class="col"><i class="b" style="height:0.00%"></i></span><span class="d">dom<b class="num">27</b></span><span class="q num">0</span></div><div class="dia sep-sem" data-dia="2026-12-28" data-v="1248.21" data-h="4" style="--i:14"><span class="v num">1.248</span><span class="col"><i class="b" style="height:2.78%"></i></span><span class="d">seg<b class="num">28</b></span><span class="q num">1</span></div><div class="dia alem" data-dia="alem" style="--i:15"><span class="v num">65.635</span><span class="col"><i class="b" style="height:100.00%"></i></span><span class="d">29/12<b class="num">→</b></span><span class="q num">34</span></div></div>
+    <div class="dias"><div class="dia venc" data-dia="vencidas" data-v="23318.15" data-h="74" data-n="26" title="vencidas até 14/12 · 26 contas · R$ 23.318,15" style="--i:0"><span class="v num">23.318</span><span class="col"><i class="b" style="height:51.39%"></i></span><span class="d">venc.<b class="num">≤ 14</b></span></div><div class="dia hoje" data-dia="2026-12-15" data-v="11432.98" data-h="36" data-n="6" title="ter 15/12 · 6 contas · R$ 11.432,98" style="--i:1"><span class="v num">11.433</span><span class="col"><i class="b" style="height:25.00%"></i></span><span class="d">ter<b class="num">15</b></span></div><div class="dia " data-dia="2026-12-16" data-v="17213.74" data-h="55" data-n="7" title="qua 16/12 · 7 contas · R$ 17.213,74" style="--i:2"><span class="v num">17.214</span><span class="col"><i class="b" style="height:38.19%"></i></span><span class="d">qua<b class="num">16</b></span></div><div class="dia " data-dia="2026-12-17" data-v="16031.70" data-h="51" data-n="8" title="qui 17/12 · 8 contas · R$ 16.031,70" style="--i:3"><span class="v num">16.032</span><span class="col"><i class="b" style="height:35.42%"></i></span><span class="d">qui<b class="num">17</b></span></div><div class="dia " data-dia="2026-12-18" data-v="40353.76" data-h="128" data-n="30" title="sex 18/12 · 30 contas · R$ 40.353,76" style="--i:4"><span class="v num">40.354</span><span class="col"><i class="b" style="height:88.89%"></i></span><span class="d">sex<b class="num">18</b></span></div><div class="dia fds" data-dia="2026-12-19" data-v="1013.57" data-h="3" data-n="1" title="sáb 19/12 · 1 conta · R$ 1.013,57" style="--i:5"><span class="v num">1.014</span><span class="col"><i class="b" style="height:2.08%"></i></span><span class="d">sáb<b class="num">19</b></span></div><div class="dia fds" data-dia="2026-12-20" data-v="1189.05" data-h="4" data-n="1" title="dom 20/12 · 1 conta · R$ 1.189,05" style="--i:6"><span class="v num">1.189</span><span class="col"><i class="b" style="height:2.78%"></i></span><span class="d">dom<b class="num">20</b></span></div><div class="dia sep-sem" data-dia="2026-12-21" data-v="9164.84" data-h="29" data-n="9" title="seg 21/12 · 9 contas · R$ 9.164,84" style="--i:7"><span class="v num">9.165</span><span class="col"><i class="b" style="height:20.14%"></i></span><span class="d">seg<b class="num">21</b></span></div><div class="dia " data-dia="2026-12-22" data-v="2006.99" data-h="6" data-n="2" title="ter 22/12 · 2 contas · R$ 2.006,99" style="--i:8"><span class="v num">2.007</span><span class="col"><i class="b" style="height:4.17%"></i></span><span class="d">ter<b class="num">22</b></span></div><div class="dia " data-dia="2026-12-23" data-v="11171.60" data-h="35" data-n="6" title="qua 23/12 · 6 contas · R$ 11.171,60" style="--i:9"><span class="v num">11.172</span><span class="col"><i class="b" style="height:24.31%"></i></span><span class="d">qua<b class="num">23</b></span></div><div class="dia " data-dia="2026-12-24" data-v="10665.02" data-h="34" data-n="6" title="qui 24/12 · 6 contas · R$ 10.665,02" style="--i:10"><span class="v num">10.665</span><span class="col"><i class="b" style="height:23.61%"></i></span><span class="d">qui<b class="num">24</b></span></div><div class="dia " data-dia="2026-12-25" data-v="5504.09" data-h="17" data-n="2" title="sex 25/12 · 2 contas · R$ 5.504,09" style="--i:11"><span class="v num">5.504</span><span class="col"><i class="b" style="height:11.81%"></i></span><span class="d">sex<b class="num">25</b></span></div><div class="dia fds" data-dia="2026-12-26" data-v="0.00" data-h="0" data-n="0" title="sáb 26/12 · 0 contas · R$ 0,00" style="--i:12"><span class="v num">0</span><span class="col"><i class="b" style="height:0.00%"></i></span><span class="d">sáb<b class="num">26</b></span></div><div class="dia fds" data-dia="2026-12-27" data-v="0.00" data-h="0" data-n="0" title="dom 27/12 · 0 contas · R$ 0,00" style="--i:13"><span class="v num">0</span><span class="col"><i class="b" style="height:0.00%"></i></span><span class="d">dom<b class="num">27</b></span></div><div class="dia sep-sem" data-dia="2026-12-28" data-v="1248.21" data-h="4" data-n="1" title="seg 28/12 · 1 conta · R$ 1.248,21" style="--i:14"><span class="v num">1.248</span><span class="col"><i class="b" style="height:2.78%"></i></span><span class="d">seg<b class="num">28</b></span></div><div class="dia alem" data-dia="alem" data-n="34" title="de 29/12 em diante · 34 contas · R$ 65.634,79" style="--i:15"><span class="v num">65.635</span><span class="col"><i class="b" style="height:100.00%"></i></span><span class="d">29/12<b class="num">→</b></span></div></div>
   </div>
   <div class="zona" data-zona="semana">
     <div class="zh"><span class="kl">POR SEMANA · SEG → DOM</span><span class="mob num"><b>79</b> · 110.552,95<svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></div>
-    <div class="tb"><div class="tr num z" data-semana="ter 01 – dom 06"><span class="n">ter 01 – dom 06</span><span class="c">0</span><span class="m">0,00</span><i class="mbar"><i style="width:0.00%"></i></i></div><div class="tr num z" data-semana="seg 07 – dom 13"><span class="n">seg 07 – dom 13</span><span class="c">0</span><span class="m">0,00</span><i class="mbar"><i style="width:0.00%"></i></i></div><div class="tr num on" data-semana="seg 14 – dom 20"><span class="n">seg 14 – dom 20 · hoje</span><span class="c">79</span><span class="m">110.552,95</span><i class="mbar"><i style="width:100.00%"></i></i></div><div class="tr num" data-semana="seg 21 – dom 27"><span class="n">seg 21 – dom 27</span><span class="c">25</span><span class="m">38.512,54</span><i class="mbar"><i style="width:34.84%"></i></i></div><div class="tr num" data-semana="seg 28 – qui 31"><span class="n">seg 28 – qui 31</span><span class="c">11</span><span class="m">22.297,93</span><i class="mbar"><i style="width:20.17%"></i></i></div><div class="tr num" data-semana="janeiro →"><span class="n">janeiro →</span><span class="c">24</span><span class="m">44.585,07</span><i class="mbar"><i style="width:40.33%"></i></i></div></div>
+    <div class="tb"><button type="button" class="tr num z" data-semana="ter 01 – dom 06"><span class="n">ter 01 – dom 06</span><span class="c">0</span><span class="m">0,00</span><i class="mbar"><i style="width:0.00%"></i></i></button><button type="button" class="tr num z" data-semana="seg 07 – dom 13"><span class="n">seg 07 – dom 13</span><span class="c">0</span><span class="m">0,00</span><i class="mbar"><i style="width:0.00%"></i></i></button><button type="button" class="tr num on" data-semana="seg 14 – dom 20"><span class="n">seg 14 – dom 20<span class="hj"> · hoje</span></span><span class="c">79</span><span class="m">110.552,95</span><i class="mbar"><i style="width:100.00%"></i></i></button><button type="button" class="tr num" data-semana="seg 21 – dom 27"><span class="n">seg 21 – dom 27</span><span class="c">25</span><span class="m">38.512,54</span><i class="mbar"><i style="width:34.84%"></i></i></button><button type="button" class="tr num" data-semana="seg 28 – qui 31"><span class="n">seg 28 – qui 31</span><span class="c">11</span><span class="m">22.297,93</span><i class="mbar"><i style="width:20.17%"></i></i></button><button type="button" class="tr num" data-semana="janeiro →"><span class="n">janeiro →</span><span class="c">24</span><span class="m">44.585,07</span><i class="mbar"><i style="width:40.33%"></i></i></button></div>
   </div>
   <div class="zona" data-zona="meio">
     <div class="zh"><span class="kl">COMO VAMOS PAGAR</span><span class="mob num">sem meio <b>102</b><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></div>
@@ -909,7 +972,7 @@ body{padding:16px 14px 40px}
     <span class="tab" data-aba="pagas">pagas · dez <span class="n">173</span></span>
     </span>
     <span class="sp"></span>
-    <span class="ctl find" data-inv="C2"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span>nome, valor, vencimento, nº da nota</span></span>
+    <span class="ctl find" data-inv="C2"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input class="fi" type="search" placeholder="nome, valor, vencimento, nº da nota" aria-label="buscar"></span>
   </div>
   <div class="tools2 num">
     <span class="tot" data-inv="C8">AS CONTAS · <b>312</b> · <b>R$ 412.379,75</b><i class="okk" data-inv="C9"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg></i></span>
@@ -973,7 +1036,7 @@ body{padding:16px 14px 40px}
     </div>
     <div class="vf num"><span>5 de 81</span><span class="lk" data-inv="V-mais">abrir as outras 76<svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span><span class="sp"></span><span class="kbd">↵</span><span class="kh2">aceita</span><span class="kbd">↓</span><span class="kh2">próxima</span></div>
   </div>
-  <div class="cth" data-inv="D2"><i class="ck" data-inv="D1"></i><span data-ordenar="favorecido">Favorecido<svg class="ic" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14M3.5 15.5L7 19l3.5-3.5M14 7h7M14 12h5M14 17h3"/></svg></span><span data-ordenar="vence">Vence<svg class="ic" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14M3.5 15.5L7 19l3.5-3.5M14 7h7M14 12h5M14 17h3"/></svg></span><span data-ordenar="pagamento">Pagamento<svg class="ic" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14M3.5 15.5L7 19l3.5-3.5M14 7h7M14 12h5M14 17h3"/></svg></span><span data-ordenar="categoria">Categoria<svg class="ic" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14M3.5 15.5L7 19l3.5-3.5M14 7h7M14 12h5M14 17h3"/></svg></span><span data-ordenar="conta">Conta de saída<svg class="ic" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14M3.5 15.5L7 19l3.5-3.5M14 7h7M14 12h5M14 17h3"/></svg></span><span class="r" data-ordenar="valor"><svg class="ic" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14M3.5 15.5L7 19l3.5-3.5M14 7h7M14 12h5M14 17h3"/></svg>Valor</span><span></span></div>
+  <div class="cth" data-inv="D2"><i class="ck" data-inv="D1"></i><button type="button" class="ch" data-ordenar="favorecido">Favorecido<svg class="ic" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14M3.5 15.5L7 19l3.5-3.5M14 7h7M14 12h5M14 17h3"/></svg></button><button type="button" class="ch" data-ordenar="vence">Vence<svg class="ic" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14M3.5 15.5L7 19l3.5-3.5M14 7h7M14 12h5M14 17h3"/></svg></button><button type="button" class="ch" data-ordenar="pagamento">Pagamento<svg class="ic" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14M3.5 15.5L7 19l3.5-3.5M14 7h7M14 12h5M14 17h3"/></svg></button><button type="button" class="ch" data-ordenar="categoria">Categoria<svg class="ic" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14M3.5 15.5L7 19l3.5-3.5M14 7h7M14 12h5M14 17h3"/></svg></button><button type="button" class="ch" data-ordenar="conta">Conta de saída<svg class="ic" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14M3.5 15.5L7 19l3.5-3.5M14 7h7M14 12h5M14 17h3"/></svg></button><button type="button" class="ch r" data-ordenar="valor"><svg class="ic" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14M3.5 15.5L7 19l3.5-3.5M14 7h7M14 12h5M14 17h3"/></svg>Valor</button><span></span></div>
 
 
 
@@ -1322,7 +1385,7 @@ const NOME='cap-referencia';
 function achar(){
   const c=[process.argv[2],process.env.CAP_HTML,
     path.join(__dirname,'..',NOME+'.html'),path.join(__dirname,NOME+'.html'),
-    path.join(process.cwd(),NOME+'.html'),path.join(process.cwd(),'docs',NOME+'-v2.html')].filter(Boolean);
+    path.join(process.cwd(),NOME+'.html'),path.join(process.cwd(),'docs',NOME+'-v2.1.html')].filter(Boolean);
   for(const p of c){try{if(fs.statSync(p).isFile())return p}catch(e){}}
   try{const d=path.join(os.homedir(),'Downloads');
     const a=fs.readdirSync(d).filter(f=>f.startsWith(NOME)&&f.endsWith('.html')).map(f=>path.join(d,f))
@@ -1346,8 +1409,8 @@ const doEstado=e=>linhas.filter(l=>l.includes('data-linha="'+e+'"'));
 const valorDa=l=>{const m=l.match(/class="num r val cv[^"]*">([\d.,]+)</);return m?Math.round(parseFloat(m[1].replace(/\./g,'').replace(',','.'))*100):NaN};
 const cab=corpo.split('class="gh ').slice(1).map(x=>txt('<'+x.slice(0,x.indexOf('</div>'))));
 
-ok('P11 o arquivo certo: o spec achou o próprio HTML sozinho e o título é desta referência v2; a mesa mostra 17 linhas (1 boleto novo + 16 contas)',
- titulo.startsWith('CONTAS A PAGAR (a mesa e o boleto) — referência v2') && corpo.length>30000 && linhas.length===17 && leiTxt.length>6000);
+ok('P11 o arquivo certo: o spec achou o próprio HTML sozinho e o título é desta referência v2.1; a mesa mostra 17 linhas (1 boleto novo + 16 contas)',
+ titulo.startsWith('CONTAS A PAGAR (a mesa e o boleto) — referência v2.1') && corpo.length>30000 && linhas.length===17 && leiTxt.length>6000);
 
 const cartao=n=>pedaco('data-card="'+n+'"',1500);
 ok('P12 R197 ②③ os 5 números do topo são os do retrato e o cartão é só rótulo + número + 1 linha: EM ABERTO 215.948,49 · 139 contas | VENCIDAS 23.318,15 · 26 | VENCE HOJE 11.432,98 · 6 | A VENCER 181.197,36 · 107 | PAGAS 196.431,26 com a tríade banco 138 · caixa 35 · aguard. 0; a barra do herói reparte 10,8% · 5,3% · 83,9%',
@@ -1363,14 +1426,14 @@ ok('P13 R194 herdada: o número da aba é o número do cartão e do grupo que el
  && pedaco('data-inv="C8"',400).includes('AS CONTAS · '+(abertasN+R.pagas[0])+' · R$ '+br((abertasV+cent(R.pagas[1]))/100))
  && corpo.includes('data-inv="C9"') && pedaco('data-inv="B4"',300).includes(R.semCategoria[0]+' sem categoria · '+br(R.semCategoria[1])+' · varrer'));
 
-const cols=[...corpo.matchAll(/data-dia="([^"]+)"(?: data-v="([\d.]+)" data-h="(\d+)")? style="--i:(\d+)"><span class="v num">([^<]*)<\/span><span class="col"><i class="b" style="height:([\d.]+)%">/g)];
+const cols=[...corpo.matchAll(/data-dia="([^"]+)"(?: data-v="([\d.]+)" data-h="(\d+)")? data-n="\d+" title="[^"]*" style="--i:(\d+)"><span class="v num">([^<]*)<\/span><span class="col"><i class="b" style="height:([\d.]+)%">/g)];
 ok('P14 R153 no corpo: 16 colunas (vencidas · 14 dias · além), cada dia com o valor do retrato em cima e a altura da régua única (px gravado = régua do P7; a barra desenha % do teto de 144 px); vencidas na régua; além no teto; zero sem barra',
  cols.length===16 && cols[0][1]==='vencidas' && cols[15][1]==='alem' && cols[15][6]==='100.00'
  && cols[0][5]===br0(R.venc[1]) && +cols[0][3]===altura(R.venc[1])
  && R.dias.every((d,i)=>{const c=cols[i+1];return c[1]==='2026-12-'+d[0] && cent(+c[2])===cent(d[2]) && +c[3]===altura(d[2]) && c[5]===br0(d[2]) && Math.abs(+c[6]-altura(d[2])/ALT_ALEM*100)<0.01})
  && cols[15][5]===br0(R.alem[1]) && cols.filter(c=>c[6]==='0.00').length===2);
 
-const linhaTr=(attr,k)=>{const i=corpo.indexOf(attr+'="'+k+'"');return i<0?'':corpo.slice(i,corpo.indexOf('</div>',i))};
+const linhaTr=(attr,k)=>{const i=corpo.indexOf(attr+'="'+k+'"');if(i<0)return '';const a=corpo.indexOf('</button>',i),b=corpo.indexOf('</div>',i);return corpo.slice(i,Math.min(a<0?1e9:a,b<0?1e9:b))};
 const mxS=Math.max(...R.semanas.map(s=>s[2])), mxM=semEx[1]/100;
 ok('P15 R160 + R159 no corpo: as 6 semanas e os 5 meios aparecem com contagem + valor (zero também é número) e a barra de cada linha é proporcional ao maior da sua tabela (semana do dia 14 = 100%; sem meio = 100%); a semana de hoje vem marcada; "sem meio" tem a porta definir; pagas no caixa 35 · 29.578,60',
  R.semanas.every(s=>{const t=linhaTr('data-semana',s[0]);return txt('<i '+t).includes(s[1]+' '+br(s[2])) && t.includes('width:'+(s[2]/mxS*100).toFixed(2)+'%')})
@@ -1466,6 +1529,38 @@ ok('P27 R204 ③ + R157 o varrer (#varrer): contador vivo depois de 1 gesto — 
  && vr.filter(v=>v.includes('data-inv="V-meio"')).length===4 && vr[2].includes('class="pm bol"') && !vr[2].includes('V-meio')
  && txt(varrer).includes('5 de 81 abrir as outras 76') && varrer.includes('data-inv="V-fechar"')
  && css.includes('[data-estado=varrer] .ctl.q{display:none}') && /\.varrer\{[^}]*background:var\(--sf2\)/.test(css) && leiTxt.includes('R204 — OS TRÊS ESTADOS DA MESA'));
+
+/* ── emenda v2.1 (16/12/2026) ── */
+const DSEM=['dom','seg','ter','qua','qui','sex','sáb'], zDia=corpo.slice(corpo.indexOf('data-zona="dia"'),corpo.indexOf('data-zona="semana"'));
+const colsN=[...zDia.matchAll(/<div class="dia[^"]*" data-dia="([^"]+)"(?: data-v="[\d.]+" data-h="\d+")? data-n="(\d+)" title="([^"]*)" style="--i:\d+"><span class="v num">[^<]*<\/span><span class="col"><i class="b" style="height:[\d.]+%"><\/i><\/span><span class="d">([^<]*)<b class="num">([^<]*)<\/b><\/span><\/div>/g)];
+const dicaDe=(rot,n,v)=>rot+' · '+n+' conta'+(n===1?'':'s')+' · R$ '+br(v);
+ok('P28 R197 ⑦ (pente do dono, 16/12 17:34) o gráfico limpo: cada uma das 16 colunas é só valor · barra · dia da semana · dia do mês — NENHUMA escreve a contagem de contas embaixo da data; o dia da semana é o do calendário; a contagem do retrato segue na dica da coluna (26 · 6 · 7 · 8 · 30 · 1 · 1 · 9 · 2 · 6 · 6 · 2 · 0 · 0 · 1 · 34 = 139) com o valor ao centavo',
+ colsN.length===16 && (zDia.match(/<div class="dia[ "]/g)||[]).length===16 && !/class="q[ "]/.test(zDia) && !css.includes('.dia .q')
+ && colsN[0][1]==='vencidas' && +colsN[0][2]===R.venc[0] && colsN[0][3]===dicaDe('vencidas até 14/12',R.venc[0],R.venc[1])
+ && R.dias.every((d,i)=>{const c=colsN[i+1], ds=DSEM[wd(2026,12,d[0])];return c[1]==='2026-12-'+d[0] && +c[2]===d[1] && c[3]===dicaDe(ds+' '+d[0]+'/12',d[1],d[2]) && c[4]===ds && c[5]===String(d[0])})
+ && colsN[15][1]==='alem' && +colsN[15][2]===R.alem[0] && colsN[15][3]===dicaDe('de 29/12 em diante',R.alem[0],R.alem[1])
+ && soma(colsN.map(c=>+c[2]))===abertasN && leiTxt.includes('O GRÁFICO LIMPO') && leiTxt.includes('não ajudam em nada, podemos tirar'));
+
+const sCap=css.slice(css.indexOf('CONTAS A PAGAR v2'));
+const regra=sel=>{const i=sCap.indexOf('\n'+sel+'{');return i<0?'':sCap.slice(i+1,sCap.indexOf('}',i))};
+ok('P29 R196 ⑤ a lei veste a tag de verdade: as 6 colunas ordenáveis são <button class="ch"> e a própria classe carrega MAIÚSCULO + esquerda (a do valor, direita); as 6 semanas são <button class="tr"> com a largura inteira da zona; a busca é <input> com largura própria (272 px) e o texto-guia inteiro; o normalizador abre o CSS da tela, só alcança as portas desta lei e tem especificidade zero (nenhuma regra solta de button/input/* no CSS da tela); o cabeçalho do grupo e o item do menu ⋯ ocupam a linha inteira (a área de clique é a linha, não só a palavra); nenhuma regra veste porta pela tag (.cth span e .find span não existem mais)',
+ conta(/<button type="button" class="ch[^"]*" data-ordenar="/g)===6 && conta(/<button type="button" class="ch r" data-ordenar="valor">/g)===1 && conta(/<span[^>]*data-ordenar=/g)===0
+ && /text-transform:uppercase/.test(regra('.ch')) && /text-align:left/.test(regra('.ch')) && /width:100%/.test(regra('.ch')) && /justify-content:flex-end/.test(regra('.ch.r'))
+ && conta(/<button type="button" class="tr num[^"]*" data-semana="/g)===6 && conta(/<div class="tr num[^"]*" data-semana="/g)===0 && /width:100%/.test(regra('.tr')) && /text-align:left/.test(regra('.tr'))
+ && /<span class="ctl find" data-inv="C2"><svg[\s\S]*?<\/svg><input class="fi" type="search" placeholder="nome, valor, vencimento, nº da nota"/.test(corpo)
+ && /flex:0 1 272px/.test(regra('.tools .find')) && sCap.includes('.find .fi,.find input{') && sCap.includes('::placeholder{color:inherit;opacity:1}')
+ && sCap.includes(':where(.dia,.tr,.ch,.gh,.mi,.tab,.ctl,.btn,.ib,.sel,.tb2,.vz,.cp,.lk,.chipv,.kpi):where(button){font:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0;background:none;border:0;text-align:inherit;')
+ && !/(^|[\n},])\s*(button|input|select|textarea|\*)\s*[{,]/.test(sCap) && !/:where\(button/.test(sCap.replace(/\):where\(button\)/g,''))
+ && /width:100%/.test(regra('.gh')) && /text-align:left/.test(regra('.gh')) && sCap.includes('\n.mi{width:100%;text-align:left}')
+ && !/\.cth span|\.find span/.test(css) && leiTxt.includes('A LEI VESTE A TAG DE VERDADE') && leiTxt.includes('EMENDA v2.1'));
+
+const grades=[...css.matchAll(/\.cth,\.crow\{[^}]*grid-template-columns:([^;}]+)/g)].map(m=>m[1]);
+ok('P30 R196 ⑤ a mesa não balança e a zona não esmaga: nas 2 grades (computador e faixa do meio) toda coluna flexível do cabeçalho e das linhas é minmax(0, fr) — a coluna nunca depende do texto, então o cabeçalho e TODAS as linhas têm as mesmas 6 colunas em qualquer largura; as zonas POR SEMANA e COMO VAMOS PAGAR medem a si mesmas (contêiner) e, quando apertam, o "· hoje" sai e a linha fecha os espaços — o rótulo nunca passa por cima do número',
+ grades.length===2 && grades.every(g=>!/fr/.test(g.replace(/minmax\(0,[\d.]+fr\)/g,'')) && (g.match(/minmax\(0,[\d.]+fr\)/g)||[]).length===6 && /^22px /.test(g) && /(244|222)px$/.test(g))
+ && conta(/<span class="hj"> · hoje<\/span>/g)===1 && /seg 14 – dom 20<span class="hj"> · hoje<\/span><\/span><span class="c">79</.test(corpo)
+ && sCap.includes('.zona[data-zona=semana],.zona[data-zona=meio]{container-type:inline-size}')
+ && sCap.includes('@container (max-width:277px){.tr .hj{display:none}}') && /@container \(max-width:262px\)\{\.tr\{grid-template-columns:minmax\(0,1fr\) 22px 74px/.test(sCap)
+ && sCap.includes('\n.tr .n{overflow:hidden}') && leiTxt.includes('medem a si mesmas'));
 
 const falhas=P.filter(p=>p.startsWith('✗'));
 P.forEach(p=>console.log(p));

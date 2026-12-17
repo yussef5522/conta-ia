@@ -114,9 +114,10 @@ export function ListaDaLei(p: ListaDaLeiProps) {
         {CABECALHO.map((h) => {
           const on = p.coluna?.c === h.c
           return (
-            <button key={h.c} type="button" className={`${h.r ? 'r ' : ''}`} onClick={() => proxima(h.c)} data-ordenar={h.c} aria-sort={on ? (p.coluna!.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+            // R196 ⑤ (v2.1): a porta é <button class="ch"> e a CLASSE carrega o MAIÚSCULO e a esquerda (a do valor, "ch r": direita)
+            <button key={h.c} type="button" className={h.r ? 'ch r' : 'ch'} onClick={() => proxima(h.c)} data-ordenar={h.c} aria-sort={on ? (p.coluna!.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
               style={on ? { color: 'var(--rcb-ink)' } : undefined}>
-              <span className={h.r ? 'r' : ''}>{h.r && <IcOrdenar />}{h.rotulo}{!h.r && <IcOrdenar />}</span>
+              {h.r && <IcOrdenar />}{h.rotulo}{!h.r && <IcOrdenar />}
             </button>
           )
         })}

@@ -921,8 +921,8 @@ function MapearSheet({ item, existentes, onClose, onEscolher, onEquipamento }: {
         <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-semibold text-slate-900">Que produto é este?</h3><button onClick={onClose}><X className="h-5 w-5 text-slate-400" /></button></div>
         <p className="mb-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">Da nota: <b>{item.xProd}</b> · {item.qCom} {item.uCom}</p>
         <div className="mb-3 flex gap-2">
-          <button onClick={() => setModo('buscar')} className={`flex-1 rounded-lg py-2 text-sm font-medium ${modo === 'buscar' ? 'bg-[#185FA5] text-white' : 'bg-slate-100 text-slate-600'}`}>Buscar existente</button>
-          <button onClick={() => setModo('criar')} className={`flex-1 rounded-lg py-2 text-sm font-medium ${modo === 'criar' ? 'bg-[#185FA5] text-white' : 'bg-slate-100 text-slate-600'}`}>Criar novo</button>
+          <button type="button" onClick={() => setModo('buscar')} aria-pressed={modo === 'buscar'} data-aba-do-mapear="buscar" className={`tab flex-1 justify-center ${modo === 'buscar' ? 'on' : ''}`}>Buscar existente</button>
+          <button type="button" onClick={() => setModo('criar')} aria-pressed={modo === 'criar'} data-aba-do-mapear="criar" className={`tab flex-1 justify-center ${modo === 'criar' ? 'on' : ''}`}>Criar novo</button>
         </div>
         {modo === 'buscar' ? (
           <div className="space-y-2">
@@ -968,8 +968,8 @@ function MapearSheet({ item, existentes, onClose, onEscolher, onEquipamento }: {
                 {sugExist?.explicacao && <p className="mt-1 rounded bg-white/70 px-2 py-1 text-[11px] font-medium text-sky-800">sugestão: {sugExist.explicacao}</p>}
                 <p className="mt-1 text-[11px] text-sky-600">1 {item.uCom} = {fatorExist} {selExistente.unidadeControle} · {item.qCom} {item.uCom} = {item.qCom * fatorExist} {selExistente.unidadeControle} · {brl(item.vUnCom / (fatorExist || 1))}/{selExistente.unidadeControle}</p>
                 <div className="mt-3 flex gap-2">
-                  <button onClick={() => setSelExistente(null)} className="rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-600">voltar</button>
-                  <button disabled={!(fatorExist > 0)} onClick={() => onEscolher({ itemId: selExistente.id, nome: selExistente.nome, unidadeControle: selExistente.unidadeControle as Unidade, categoria: selExistente.categoria as Categoria, fatorConversao: fatorExist, novo: false })} className="flex-1 rounded-lg bg-[#185FA5] py-2 text-sm font-semibold text-white disabled:opacity-50">Usar (1 {item.uCom} = {fatorExist} {selExistente.unidadeControle})</button>
+                  <button type="button" onClick={() => setSelExistente(null)} className="btn ghost" data-mapear-voltar>voltar</button>
+                  <button disabled={!(fatorExist > 0)} onClick={() => onEscolher({ itemId: selExistente.id, nome: selExistente.nome, unidadeControle: selExistente.unidadeControle as Unidade, categoria: selExistente.categoria as Categoria, fatorConversao: fatorExist, novo: false })} className="btn pri flex-1 justify-center disabled:opacity-50" data-mapear-usar>Usar (1 {item.uCom} = {fatorExist} {selExistente.unidadeControle})</button>
                 </div>
               </div>
             )}
@@ -979,7 +979,7 @@ function MapearSheet({ item, existentes, onClose, onEscolher, onEquipamento }: {
             <div><label className="text-xs font-medium text-slate-600">Nome do produto <span className="text-slate-400">(sugerido)</span></label><input value={nome} onChange={(e) => setNome(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" /></div>
             {!ehEquipamento(escolha.destino) && (
               <div><label className="text-xs font-medium text-slate-600">Unidade de controle <span className="text-slate-400">~sugerido {item.sugestao.unidade ?? 'a definir'}</span></label>
-                <div className="mt-1 flex gap-2">{(['KG', 'UN', 'LT'] as Unidade[]).map((u) => <button key={u} onClick={() => setUnidade(u)} className={`flex-1 rounded-lg py-2 text-sm font-medium ${unidade === u ? 'bg-[#185FA5] text-white' : 'bg-slate-100 text-slate-600'}`}>{u}</button>)}</div>
+                <div className="mt-1 flex gap-2">{(['KG', 'UN', 'LT'] as Unidade[]).map((u) => <button type="button" key={u} onClick={() => setUnidade(u)} aria-pressed={unidade === u} className={`tab flex-1 justify-center ${unidade === u ? 'on' : ''}`}>{u}</button>)}</div>
               </div>
             )}
             {/*
@@ -1025,7 +1025,7 @@ function MapearSheet({ item, existentes, onClose, onEscolher, onEquipamento }: {
             {ehEquipamento(escolha.destino) ? (
               <button onClick={() => onEquipamento(nome.trim() || item.xProd)} className="w-full rounded-xl bg-violet-700 py-3 text-sm font-semibold text-white active:bg-violet-800">🏭 Registrar como equipamento</button>
             ) : (
-              <button onClick={() => onEscolher({ itemId: `novo-${item.nfeItemId}`, nome, unidadeControle: unidade, categoria: escolha.categoria ?? 'USO_INTERNO', fatorConversao: difUnidade ? fator : 1, novo: true })} className="w-full rounded-xl bg-[#185FA5] py-3 text-sm font-semibold text-white active:bg-[#0F4A8C]">Usar este produto</button>
+              <button onClick={() => onEscolher({ itemId: `novo-${item.nfeItemId}`, nome, unidadeControle: unidade, categoria: escolha.categoria ?? 'USO_INTERNO', fatorConversao: difUnidade ? fator : 1, novo: true })} className="btn pri xl w-full justify-center" data-mapear-usar-novo>Usar este produto</button>
             )}
           </div>
         )}
