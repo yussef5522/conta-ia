@@ -76,8 +76,9 @@ async function exportar(request: NextRequest, empresaId: string, sp: URLSearchPa
     const input = listPayableSchema.parse({
       ...Object.fromEntries(sp.entries()),
       empresaId,
-      // Sobrescreve limit pra cap de export
-      limit: EXPORT_MAX_ROWS,
+      // ⛔ E7 (16/12): o `limit` NÃO entra aqui — o schema da lista tem teto 500 e o 10.000 dava 400 em TODO export
+      // desde 27/05. O teto do export é o `take: EXPORT_MAX_ROWS` do findMany; a paginação da lista não se aplica.
+      limit: undefined,
       page: 1,
     })
     // ⭐ R93 (30/11) — o export exporta o que a busca achou (nº da nota incluso)
