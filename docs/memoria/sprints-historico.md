@@ -7231,3 +7231,31 @@ das conciliadas segue com a busca própria; "revisar as N" abre a prévia no top
   ficou viva: matar pelo `timeout` no servidor e conferir `/tmp/ponte-cap` sumido); máscara LGPD por maiúscula deixa
   passar nome minúsculo ("isabel") — a regra é por palavra, lista de palavras comuns, o resto vira inicial.
 - Não coube: "NF nnn" na linha do varrer (o motor do varrer não traz e era vetado); "N de M" no rodapé do teclado.
+
+## EMENDA v2.1 · CONTAS A PAGAR + RECEBIMENTOS (16/12/2026) · commits 82324b78 e6e6a7d7 · lei docs/cap-referencia-v2.1.html (PINOS 30/30)
+- **R197 ⑦ gráfico limpo:** a contagem saiu de baixo da data; mora no title = aria-label (`dicaDaColuna`, Painel.tsx):
+  "qui 17/12 · 8 contas · R$ X" · "vencidas até DD/MM" · "de DD/MM em diante".
+- **R196 ⑤ a lei veste a tag:** CSS regenerado da v2.1 — o harness aprendeu `@container`, separa seletor só na vírgula DE FORA
+  (a de dentro do `:where(a,b)` é argumento) e põe o escopo DENTRO do `:where` do normalizador (fora, o atributo dá peso
+  (0,1,0) e o normalizador ganharia das utilitárias). Cabeçalho `<button class="ch">`, `· hoje` = `<span class="hj">`,
+  busca `.fi`. `.mi{width:100%}` era cópia na camada de interação → saiu (a lei é dona).
+- **E6:** `lerVarrer` ganhou `origem` (SÓ LEITURA, `origemCurta` + `notasDeOrigem` fail-soft). Ouro antes×depois em
+  `__tests__/contas-pagar/__ouro__/varrer-antes.json` (gravado com o motor velho). Em prod: as 4 BOX PAPER de 5.975,71
+  agora dizem parcela 001/002/003/004; foto de controle antes×depois IDÊNTICA (143 · 74 sem categoria · 94 sem meio · 95
+  sugestões na mesma ordem).
+- **E7 achado:** o CSV (lista E seleção) dava **400 desde 27/05** (`limit: 10.000` contra o teto 500 do `listPayableSchema`).
+  Ninguém viu porque o único teste contava o POST no navegador (405 do harness). Guard de 2 lados pela ROTA REAL.
+- **E8 "Que produto é este?" pelado:** o reset `[data-tela="recebimentos"] button{background:none;border:0;padding:0}`
+  (00760b91, 14/12) pesava (0,1,1) > utilitária (0,1,0); o diálogo é overlay INLINE (não portal), dentro do escopo. Raiz:
+  `:where(escopo) button` e `border-width:0` (o `border:0` zerava o ESTILO e o `.border` do Tailwind sumia). Varredura:
+  abas, voltar, Usar, lista de produtos, unidades, "ajustar parcelas", editor de parcelas (shadcn), cards do celular.
+- ⚠️ Cicatrizes: (1) `getComputedStyle(el).font` volta VAZIO no Chromium → canvas mede em 10px e a prova de "cabe" passa
+  com defeito; montar `fontStyle fontWeight fontSize fontFamily`. (2) o harness não roda `next/font`: fonte de sistema é
+  mais estreita que a Inter → `vestirInter(page)` (Inter latina versionada em `__tests__/_harness/fontes/`). (3) cópia
+  da mesma regra em 2 camadas do CSS faz a reposição da REGRA 11 não morder — tirar a cópia, não o guard. (4) o `bash -s`
+  da ponte não recebe HUP de novo: esperar o `timeout 1500` (sai sozinho, trap apaga a pasta) e conferir.
+- **MEDIDO, não consertado (insumo):** a composição é pela JANELA (`@media`), não pelo espaço útil — com o trilho de 230 px
+  + 24+24, 1366 vira 1088 px úteis no desenho de desktop: os 5 cartões cortam o número em TODAS as larguras medidas
+  (1024: −40…−56 px · 1366: −12…−28 px); rótulos de valor do gráfico se emendam; cabeçalho ".ch" passa da caixa até 35 px;
+  valor da linha passa até 27 px (1024). Fotos `~/Downloads/contas-a-pagar-v2.1-telas/medir-*`.
+- ⚠️ Em prod `/tmp/.pgpass.6DRecy` de 10/12 (0600) ficou de uma sessão antiga — não apagado sem OK do dono.

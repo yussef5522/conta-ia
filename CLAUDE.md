@@ -81,7 +81,7 @@ caras desta casa.
 diretório vivo; o symlink só troca depois do artefato provado. **Gate 5/5, LIDO DO LOG** (`/var/log/conta-ia/deploy-*.log`, termina em
 `EXIT=0`): BUILD_ID servido == buildado · pm2 `online` com o MESMO PID depois de 10s · CSS do HTML em 200 do build novo · **POST no login
 com credencial inválida → 401** (500 = banco inalcançável) · commit no ar == esperado. Swap ≥ 3 GB (o script recusa abaixo); teto do V8
-3072 e não mais (o build checa tipos por `tsconfig.build.json`). Banco: **218 tabelas** (11/12) — o `pg_dump` se confere contra a contagem ATUAL.
+3072 e não mais (o build checa tipos por `tsconfig.build.json`). Banco: **225 tabelas** (16/12) — o `pg_dump` se confere contra a contagem ATUAL.
 ⛔ Falha de build é **não-evento**: prod segue no build anterior. Rollback:
 `bash scripts/rollback.sh`. ⚠️ **Deploy cujo gate eu não li é deploy não provado.**
 **NUNCA** `npm run build | head/grep -m` (SIGPIPE mata o build no meio). Antes do pull:
@@ -150,6 +150,10 @@ o MEIO null = sem meio, grava só `dar-meio.ts`, paga no caixa = dinheiro DERIVA
 paga pela porta única (`pagarContasEm`, mesma transação); trava = categoria OU fornecedor; a conta PREVISTA mora em `contaPrevistaId`
 — ⛔ NUNCA em `bankAccountId` de conta aberta (o cofre é SUM_TODAS: baixaria o saldo). `categoriaPelaRegra` devolve o rastro
 (`categoriaRegraId`). Nota anexada = bytea em `anexos_de_conta` (10 MB, tipo pelos bytes). Caso: `sprints-historico.md` (11/12).
+
+**CAP v2.1 (R196 ⑤ · R197 ⑦, 16/12)** — lei `docs/cap-referencia-v2.1.html`. Reset/normalizador escopado mora DENTRO do `:where`
+(peso zero) e zera só `border-width` — escopo fora do `:where` ganha das utilitárias (o "Usar" pelado do Recebimentos). Prova de
+"o texto cabe" roda com a Inter (`vestirInter`) e fonte montada por partes (`.font` computado volta vazio).
 
 **VENDAS 1 (R142–R146, 08/12)** — lei `docs/vendas-referencia-v1.html`; dona única `VendaDiaria` (PDV por `venda-do-pdv.ts`, leitura `lerDiasDeVenda`,
 meio por `lib/vendas/meio.ts`). Caso e fichados: `sprints-historico.md` (08/12).
