@@ -151,6 +151,10 @@ paga pela porta única (`pagarContasEm`, mesma transação); trava = categoria O
 — ⛔ NUNCA em `bankAccountId` de conta aberta (o cofre é SUM_TODAS: baixaria o saldo). `categoriaPelaRegra` devolve o rastro
 (`categoriaRegraId`). Nota anexada = bytea em `anexos_de_conta` (10 MB, tipo pelos bytes). Caso: `sprints-historico.md` (11/12).
 
+**ACESSO DO FINANCEIRO (18/12)** — página server sob `empresas/[id]/` resolve PELA EMPRESA DO URL com a chave do item do menu
+(`resolveEmpresaAccess({ empresaId, requirePermission })`); rota em `app/api/empresas/[id]/**` = `requirePermission`/`chaveDaRota`/`requireStock`.
+Selo do menu = número do cartão da tela (mesma função). Guard executado + varredor: `__tests__/acesso/tela-de-dinheiro-exige-chave.test.ts`.
+
 **CAP v2.1 (16/12)** — lei `docs/cap-referencia-v2.1.html`. Reset escopado = `:where(escopo)`, só `border-width` (senão ganha das
 utilitárias). Medir texto: `vestirInter` + fonte por partes.
 

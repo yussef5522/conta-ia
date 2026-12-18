@@ -7259,3 +7259,22 @@ das conciliadas segue com a busca própria; "revisar as N" abre a prévia no top
   (1024: −40…−56 px · 1366: −12…−28 px); rótulos de valor do gráfico se emendam; cabeçalho ".ch" passa da caixa até 35 px;
   valor da linha passa até 27 px (1024). Fotos `~/Downloads/contas-a-pagar-v2.1-telas/medir-*`.
 - ⚠️ Em prod `/tmp/.pgpass.6DRecy` de 10/12 (0600) ficou de uma sessão antiga — não apagado sem OK do dono.
+
+## MINI "CONSERTO DO FINANCEIRO" · ETAPA 0 (18/12/2026) · commit 49a11cae · BUILD fRBP2LpJv27hMZVD84kk2 (gate 5/5, EXIT=0)
+- Base: dossiê de 17/12 (`~/Downloads/financeiro-dossie/`). Só conserto: nenhuma tela mudou de desenho, nenhuma migration, zero escrita em prod.
+- **Acesso (A):** Despesas (transaction.view) e capa dos Relatórios (report.view) resolvem pela EMPRESA DO URL
+  (`resolveEmpresaAccess` ganhou `empresaId`); as 9 sub-páginas seguem dre.view, agora na empresa do URL; 13 handlers de
+  Cartões + parcelas-do-mes em `lib/auth/chave-da-rota.ts`; lote de Movimentações em `lib/transacoes/porta-do-lote.ts`
+  (transaction.update, uma empresa por lote, categoria da empresa das linhas). Achados da varredura: Dashboard conferia a
+  UNIÃO das chaves (agora a da empresa mostrada); editar/nova transação e importar CAP sem chave. Papéis em prod:
+  0 com report.view sem dre.view e 0 o contrário (5 têm os dois); 0 papéis com curinga.
+- **Números (B):** selo = cartão (`whereDoCartaoEmAberto` / `whereDoCartaoAtrasadas`): 81 → 38 (= VENCIDAS). Capa
+  "SALDO DEZEMBRO −47.630,21" → "FALTOU NO MÊS −R$ 59.135,64" (= tela, `lerResultadoDoMes`). Retiradas (50) → (156).
+  "procurar no extrato" religado (a API devolve `apontada`). 4 atalhos com o nome que o destino lê.
+- **Esperando o dono:** B4 "ver tudo" do radar → o sininho só abre por estado local (sem link/evento).
+- **B7 (diagnóstico):** Folha = débito EFFECTED com `employeeId` e sem `reconciledWithId`; em dez/26 a categoria Salários
+  (id cmq1dyh6v00dipm34yh1jaufx) tem 53 lançamentos (28 contas + 25 do extrato), **0 com funcionário**; último
+  `employeeId` gravado na empresa: 09/06/2026.
+- Harness de tela ganhou `empacotarComponente`, dublê de módulo do Node e `process` mínimo (a Conciliação puxa `crypto`).
+- ⚠️ Prova em prod no navegador (1440/390) NÃO feita nesta sessão (sem navegador logado) — Chromium com componentes reais
+  cobriu B3/B5 nas duas larguras e B4 em 1440; smoke do dono pedido.
