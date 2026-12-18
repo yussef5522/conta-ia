@@ -14,7 +14,7 @@ import { criarPelaPorta, PortaError } from '@/lib/contas-pagar/porta-rapida'
 import { PagarError } from '@/lib/contas-pagar/pagar'
 import { notasDasLinhas } from '@/lib/contas-pagar/anexo'
 import {
-  buildPayableListWhere, baseDosKpisDePagas, baseSoberanaDosCards,
+  buildPayableListWhere, baseDosKpisDePagas, baseSoberanaDosCards, whereDoCartaoEmAberto,
   buildPayableOrderBy,
   listPayableSchema,
 } from '@/lib/contas-pagar/list-filters'
@@ -143,7 +143,7 @@ export async function GET(request: NextRequest) {
      * escrevia "A VENCER · 11 A 14/12" e acendia o ⛔ da Σ das semanas.
      */
     const kpiBaseInput = baseSoberanaDosCards({ empresaId, mes: mesDoRecorte })
-    const whereBase = buildPayableListWhere(kpiBaseInput, now)
+    // ⭐ 18/12 — a base dos cartões de aberto mora em `whereDoCartaoEmAberto` (dono único, o selo do menu usa a MESMA)
     /**
      * ⭐⭐⭐ 26/09 — O BASE DAS PAGAS, e ele é **o coração do acerto**.
      *
@@ -223,12 +223,12 @@ export async function GET(request: NextRequest) {
          * banco inteiro (já vazou tx de outra empresa uma vez).
          */
         prisma.transaction.aggregate({
-          where: { AND: [whereBase, whereDoStatus('A_PAGAR', now)] },
+          where: whereDoCartaoEmAberto(empresaId, 'A_PAGAR', now),
           _sum: { amount: true },
           _count: { _all: true },
         }),
         prisma.transaction.aggregate({
-          where: { AND: [whereBase, whereDoStatus('VENCIDA', now)] },
+          where: whereDoCartaoEmAberto(empresaId, 'VENCIDA', now),
           _sum: { amount: true },
           _count: { _all: true },
         }),
@@ -241,7 +241,7 @@ export async function GET(request: NextRequest) {
          * aberto, o que o guard afirma.
          */
         prisma.transaction.aggregate({
-          where: { AND: [whereBase, whereDoStatus('VENCE_HOJE', now)] },
+          where: whereDoCartaoEmAberto(empresaId, 'VENCE_HOJE', now),
           _sum: { amount: true },
           _count: { _all: true },
         }),
@@ -297,7 +297,7 @@ export async function GET(request: NextRequest) {
         Promise.all(
           ESCOPOS_EM_ABERTO.map(async (escopo) => {
             const r = await prisma.transaction.aggregate({
-              where: { AND: [whereBase, whereDoStatus(escopo, now)] },
+              where: whereDoCartaoEmAberto(empresaId, escopo, now),
               _sum: { amount: true },
               _count: { _all: true },
             })

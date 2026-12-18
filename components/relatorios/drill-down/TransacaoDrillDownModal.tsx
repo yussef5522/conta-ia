@@ -101,7 +101,8 @@ export function buildContasPagarHref(
   tx: Pick<DrillDownTransacao, 'favorecido' | 'bucketDate'>,
 ): string {
   const params = new URLSearchParams({ empresaId })
-  if (tx.favorecido) params.set('search', tx.favorecido)
+  // ⭐ 18/12 (B6) — a Contas a Pagar lê `q` (nunca leu `search`: o filtro chegava vazio)
+  if (tx.favorecido) params.set('q', tx.favorecido)
   // Janela ±1 dia em torno do bucketDate (Yussef Ajuste 2)
   const d = new Date(tx.bucketDate)
   const back = new Date(d)

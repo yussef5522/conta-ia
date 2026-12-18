@@ -9,6 +9,7 @@ import { resolveEmpresaAccess } from '@/lib/auth/resolve-empresa-access'
 import {
   NoEmpresaSelectedState,
   NoAccessState,
+  ForbiddenState,
 } from '@/components/empresa/empty-empresa-state'
 import { prisma } from '@/lib/db'
 import { getExpenseBreakdown } from '@/lib/dashboard/expenses-breakdown'
@@ -35,12 +36,14 @@ export default async function DespesasPage({ params, searchParams }: PageProps) 
   const { id: paramEmpresaId } = await params
   const sp = await searchParams
 
-  const access = await resolveEmpresaAccess()
+  // ⭐ 18/12 (conserto do Financeiro A1) — a chave do item do menu (`transaction.view`), conferida
+  // PARA A EMPRESA DO URL. ⛔ Antes: só o vínculo, e da empresa do COOKIE, carregando a do URL.
+  const access = await resolveEmpresaAccess({ empresaId: paramEmpresaId, requirePermission: 'transaction.view' })
   if (access.kind === 'no-empresa-selected') return <NoEmpresaSelectedState />
   if (access.kind === 'no-access') return <NoAccessState />
-  if (access.kind === 'forbidden') return <NoAccessState />
+  if (access.kind === 'forbidden') return <ForbiddenState permission={access.missingPermission} />
 
-  const empresaId = paramEmpresaId || access.empresaId
+  const empresaId = access.empresaId
 
   const empresa = await prisma.company.findUnique({
     where: { id: empresaId },

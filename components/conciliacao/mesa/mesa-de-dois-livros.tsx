@@ -40,6 +40,8 @@ interface CaixaDTO {
   linhas: (LinhaDaCaixaDTO & { soPeloCaso?: boolean })[]; contadores: { saidas: number; entradas: number; arquivo: number; total: number }
   /** ⭐ R173 ④ — conciliadas sem categoria (só linha real do banco) */
   sentinela?: { n: number; soma: number; fora: readonly string[] }
+  /** ⭐ 18/12 (B5) — a linha que chega em foco (`abrir`/`conta` da URL), resolvida pela API */
+  apontada?: string | null
 }
 interface Feito { linhaId: string; rotulo: string; quem: string; hora: string; desfazer: { tipo: 'GESTO'; txId: string; categoriaAnterior: string | null } | { tipo: 'PAR'; groupId: string } | null; aprendeu?: { regraId: string; rotulo: string; categoria: string } | null; familia?: { txId: string; categoryId: string; categoria: string; prefixo: string; sentido: 'ENTRADA' | 'SAIDA'; conta: string | null; pagador: string } | null; consequencia?: string | null
   /** ⭐ R177 ③ — a categoria que FICOU (a da resposta: a escolhida no gesto, ou a herdada da conta casada) */
@@ -70,8 +72,10 @@ export const ATALHOS_DA_MESA: readonly (readonly [string, string])[] = [
 /** R175 — a preferência do sistema: menos movimento = a despedida é instantânea */
 const prefereMenosMovimento = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
-export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, onVista }: {
+export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, conta, vista = false, onVista }: {
   empresaId: string; nomeDoDono: string; abrir?: string | null
+  /** ⭐ 18/12 (B5) — a conta a pagar do "procurar no extrato": a API monta o cartão dela e diz qual linha abrir */
+  conta?: string | null
   /** ⭐ R114 — a mesa virada pra trás: a vista das conciliadas (endereço próprio, `?vista=conciliadas`) */
   vista?: boolean; onVista?: (aberta: boolean) => void
 }) {
@@ -124,6 +128,8 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
   const [saindo, setSaindo] = useState<ReadonlySet<string>>(new Set())
   const [foram, setForam] = useState<ReadonlySet<string>>(new Set())
   const ressuscitar = useRef<string | null>(null)
+  /** ⭐ 18/12 (B5) — a linha apontada pela URL ganha o foco UMA vez (recarga em fundo não rouba o foco do dono) */
+  const jaFocou = useRef<string | null>(null)
   const feitasRef = useRef<ReadonlyMap<string, LinhaDaCaixaDTO>>(new Map())
   const desenhoRef = useRef<string[]>([])
   const marcarFeita = useCallback((ls: LinhaDaCaixaDTO[], completa = true) => {
@@ -169,7 +175,8 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
   const carregar = useCallback(async () => {
     const inicio = Date.now()
     const [c, x] = await Promise.all([
-      fetchComTimeout<CaixaDTO>(`/api/conciliacao/caixa?empresaId=${empresaId}`, { timeoutMs: 45_000 }),
+      // ⭐ 18/12 (B5) — `abrir`/`conta` vão à API: é ela que monta o cartão apontado (mesmo fora da fila de sempre)
+      fetchComTimeout<CaixaDTO>(`/api/conciliacao/caixa?${new URLSearchParams({ empresaId, ...(abrir ? { abrir } : {}), ...(conta ? { conta } : {}) })}`, { timeoutMs: 45_000 }),
       fetchComTimeout<ExtrasDaMesa>(`/api/conciliacao/mesa?empresaId=${empresaId}`, { timeoutMs: 45_000 }),
     ])
     if (!c.ok || !c.data) { setErroDeCarga(c.erro ?? 'Não consegui carregar a caixa.'); return }
@@ -178,7 +185,7 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
     setSaidas((m) => podarSaidas(m, inicio))
     if (x.ok && x.data) setExtras(x.data)
     setTotalInicial((t) => t ?? c.data!.linhas.length)
-  }, [empresaId])
+  }, [empresaId, abrir, conta])
 
   useEffect(() => {
     void carregar()
@@ -545,11 +552,23 @@ export function MesaDeDoisLivros({ empresaId, nomeDoDono, abrir, vista = false, 
     const i = naTela.findIndex((x) => x.l.id === id && !x.feita)
     if (i >= 0) { ressuscitar.current = null; setAtiva(i) }
   }, [naTela])
+  /**
+   * ⭐⭐ 18/12 (B5) — A LINHA APONTADA CHEGA EM FOCO. ⛔ Antes só focava se a linha JÁ estivesse na fila desenhada
+   * (a API nem sabia do `abrir`/`conta`): o "procurar no extrato" abria a mesa sem nada a ver com o clique.
+   * Se a busca ou o chip de direção a esconderem, eles voltam ao "todas" — o dono pediu ESTA linha.
+   */
+  const alvoDaUrl = caixa?.apontada ?? abrir ?? null
   useEffect(() => {
-    if (!abrir || !naTela.length) return
-    const i = naTela.findIndex((x) => x.l.id === abrir)
-    if (i >= 0) { setAtiva(i); document.querySelector(`[data-linha-mesa="${abrir}"]`)?.scrollIntoView({ block: 'center' }) }
-  }, [abrir, naTela])
+    if (!alvoDaUrl || !caixa || jaFocou.current === alvoDaUrl) return
+    const naFila = fila.findIndex((l) => l.id === alvoDaUrl)
+    if (naFila < 0 && (busca || direcao !== 'TODAS')) { setBusca(''); setDirecao('TODAS'); return }
+    const i = naTela.findIndex((x) => x.l.id === alvoDaUrl)
+    if (i < 0) return
+    jaFocou.current = alvoDaUrl
+    setAtiva(i)
+    if (naFila >= 0) setTurboI(naFila)
+    requestAnimationFrame(() => document.querySelector(`[data-linha-mesa="${alvoDaUrl}"]`)?.scrollIntoView({ block: 'center' }))
+  }, [alvoDaUrl, caixa, fila, naTela, busca, direcao])
 
   if (erroDeCarga) return <div className="rounded-[26px] p-6" style={{ background: ACABAMENTO.fundoDaMesa, color: PELE.tinta }}>{erroDeCarga} <button type="button" onClick={() => void carregar()} className="ml-2 underline">tentar de novo</button></div>
   if (!caixa) return <div className="rounded-[26px] p-6 text-[13px]" style={{ background: ACABAMENTO.fundoDaMesa, color: PELE.tinta2 }}>carregando a mesa…</div>

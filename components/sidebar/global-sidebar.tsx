@@ -148,26 +148,15 @@ export function GlobalSidebar({ onNavigate, naGaveta }: GlobalSidebarProps) {
       cancelled = true
     }
   }, [empresaIdParaBadges])
-  const apBadge = badges?.contasAPagar
-    ? badges.contasAPagar.vencidas + badges.contasAPagar.vencendoEm3Dias
-    : 0
-  const apTone: 'red' | 'amber' | 'neutral' = badges?.contasAPagar?.vencidas
-    ? 'red'
-    : badges?.contasAPagar?.vencendoEm3Dias
-      ? 'amber'
-      : 'neutral'
-  // Sprint Fix-Badge-Contas-Pagar (05/07/2026): as tx RECEIVABLE ganham badge
-  // próprio no menu "Contas a Receber". Antes elas somavam no apBadge (bug).
-  // Same tone que ap — mas semanticamente é "aguardando dinheiro entrar",
-  // não urgência de saída. Mantemos red/amber pra padrão consistente.
-  const arBadge = badges?.contasAReceber
-    ? badges.contasAReceber.vencidas + badges.contasAReceber.vencendoEm3Dias
-    : 0
-  const arTone: 'red' | 'amber' | 'neutral' = badges?.contasAReceber?.vencidas
-    ? 'red'
-    : badges?.contasAReceber?.vencendoEm3Dias
-      ? 'amber'
-      : 'neutral'
+  /**
+   * ⭐⭐ 18/12 (conserto do Financeiro B1) — o selo é o NÚMERO DO CARTÃO da tela: VENCIDAS em Contas a
+   * Pagar, ATRASADAS em Contas a Receber (a rota usa as MESMAS funções das telas). ⛔ Morreu a soma com o
+   * "vencendo em 3 dias" de régua própria — o selo dizia 81 com a tela dizendo 30 (17/12).
+   */
+  const apBadge = badges?.contasAPagar?.vencidas ?? 0
+  const apTone: 'red' | 'amber' | 'neutral' = apBadge > 0 ? 'red' : 'neutral'
+  const arBadge = badges?.contasAReceber?.vencidas ?? 0
+  const arTone: 'red' | 'amber' | 'neutral' = arBadge > 0 ? 'red' : 'neutral'
   /**
    * ⭐⭐ O BADGE DA CONCILIAÇÃO É O DA CAIXA (faxina de 15/09) — a tela VIROU a caixa, e
    * o número tem que falar do trabalho que o dono encontra ao abrir: **linhas do extrato

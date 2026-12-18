@@ -7,6 +7,8 @@ import { getAuthContext } from '@/lib/auth/rbac'
 import { handleApiError } from '@/lib/api/handle-error'
 import { contarVinculosEsperandoDecisao } from '@/lib/conciliacao/fila-de-conciliacao'
 import { contarLinhasEsperandoDecisao } from '@/lib/conciliacao/leitura-da-caixa'
+import { whereDoCartaoEmAberto } from '@/lib/contas-pagar/list-filters'
+import { whereDoCartaoAtrasadas } from '@/lib/contas-receber/cartoes'
 
 export async function GET(request: NextRequest) {
   try {
@@ -25,54 +27,27 @@ export async function GET(request: NextRequest) {
     // pagamento casado é trabalho igual. Manter o filtro faria o badge esconder
     // metade do que a tela mostra.
 
+    /**
+     * ⭐⭐⭐ O SELO É O NÚMERO DO CARTÃO (18/12/2026, conserto do Financeiro B1).
+     *
+     * ⛔ Aqui morava uma régua PRÓPRIA: `dueDate < now` (um TIMESTAMP, servidor em UTC) somado a *"vencendo
+     * em 3 dias"*. Em 17/12 a tela de Contas a Pagar dizia **VENCIDAS 30** e o selo **81**. Agora o selo de
+     * Contas a Pagar é o cartão VENCIDAS (`whereDoCartaoEmAberto`) e o de Contas a Receber é o cartão
+     * ATRASADAS (`whereDoCartaoAtrasadas`) — as MESMAS funções que as telas chamam, no dia do Brasil.
+     * ⛔ Nenhum `where` de vencimento mora neste arquivo (guard `__tests__/sidebar/selo-e-cartao.test.ts`).
+     *
+     * (Histórico que segue valendo — Sprint Fix-Badge-Contas-Pagar, 05/07: o selo de Contas a Pagar é SÓ de
+     * PAYABLE; as RECEIVABLE têm o selo delas no menu "Contas a Receber".)
+     */
     const now = new Date()
-    const in3Days = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000)
 
-    // Tenant filter: usa OR pra pegar tx sem bankAccount (PAYABLE/RECEIVABLE sem conta)
-    const tenantOR = {
-      OR: [
-        { bankAccount: { companyId: empresaId } },
-        { supplier: { companyId: empresaId } },
-        { customer: { companyId: empresaId } },
-        { category: { companyId: empresaId } },
-      ],
-    }
-
-    // Sprint Fix-Badge-Contas-Pagar (05/07/2026): as duas primeiras contagens
-    // eram `lifecycle: { in: ['PAYABLE', 'RECEIVABLE'] }` — incluíam contas a
-    // RECEBER no badge de "Contas a Pagar". Bug ficou latente até a Cacula ter
-    // 27 RECEIVABLE + PENDING (PIX D+1 do Sicredi agendados pra 06/07); a partir
-    // desses lançamentos o badge do menu "Contas a Pagar" mostrava 27 enquanto
-    // a tela `/contas-a-pagar` (que filtra corretamente `lifecycle='PAYABLE'`)
-    // mostrava 0 pendentes.
-    //
-    // Fix: filtrar SÓ `lifecycle: 'PAYABLE'` nos dois counts do apBadge.
-    // Bonus: adicionar contagens análogas pra RECEIVABLE — o menu "Contas a
-    // Receber" ganha badge próprio (as 27 aparecem no lugar certo).
     const [
       vencidas,
-      vencendoEm3,
       conciliacaoPendente,
       linhasEsperandoDecisao,
-      arVencidas,
-      arVencendoEm3,
+      arAtrasadas,
     ] = await Promise.all([
-      prisma.transaction.count({
-        where: {
-          ...tenantOR,
-          lifecycle: 'PAYABLE',
-          status: 'PENDING',
-          dueDate: { lt: now },
-        },
-      }),
-      prisma.transaction.count({
-        where: {
-          ...tenantOR,
-          lifecycle: 'PAYABLE',
-          status: 'PENDING',
-          dueDate: { gte: now, lte: in3Days },
-        },
-      }),
+      prisma.transaction.count({ where: whereDoCartaoEmAberto(empresaId, 'VENCIDA', now) }),
       // ⛔⛔ ESTE BADGE ERA A SEGUNDA DERIVAÇÃO (corrigido em 07/09/2026).
       //
       // Ele contava `origin=OFX` + `categoryId IS NULL` + `cashCoded=false` — a
@@ -103,35 +78,14 @@ export async function GET(request: NextRequest) {
        * consulta paralela — *"badge e stats da mesma função"* é ordem do dono (10/09).
        */
       contarLinhasEsperandoDecisao(empresaId),
-      // Sprint Fix-Badge-Contas-Pagar (05/07/2026): counts RECEIVABLE análogos
-      // pro badge do menu "Contas a Receber". Mesmo tenant OR + status/dueDate.
-      prisma.transaction.count({
-        where: {
-          ...tenantOR,
-          lifecycle: 'RECEIVABLE',
-          status: 'PENDING',
-          dueDate: { lt: now },
-        },
-      }),
-      prisma.transaction.count({
-        where: {
-          ...tenantOR,
-          lifecycle: 'RECEIVABLE',
-          status: 'PENDING',
-          dueDate: { gte: now, lte: in3Days },
-        },
-      }),
+      prisma.transaction.count({ where: whereDoCartaoAtrasadas(empresaId, now) }),
     ])
 
     return NextResponse.json({
-      contasAPagar: {
-        vencidas,
-        vencendoEm3Dias: vencendoEm3,
-      },
-      contasAReceber: {
-        vencidas: arVencidas,
-        vencendoEm3Dias: arVencendoEm3,
-      },
+      /** ⭐ = o cartão VENCIDAS da tela de Contas a Pagar */
+      contasAPagar: { vencidas },
+      /** ⭐ = o cartão ATRASADAS da tela de Contas a Receber */
+      contasAReceber: { vencidas: arAtrasadas },
       conciliacao: {
         /** contas a pagar com par sugerido — alimenta os 3 stats do topo da tela */
         pendentes: conciliacaoPendente,

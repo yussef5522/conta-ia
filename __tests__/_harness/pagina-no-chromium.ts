@@ -10,12 +10,19 @@ import { join } from 'node:path'
 
 const ROOT = process.cwd()
 
+/**
+ * ⭐ (18/12) o mesmo empacote, pra um COMPONENTE de cliente (a Mesa do Dashboard, as Retiradas concluídas): `modulo`
+ * é o caminho a partir da raiz (`components/…`), `nome` o export, e as props vão em `window.__props`.
+ */
+export async function empacotarComponente(dir: string, modulo: string, nome: string): Promise<string> {
+  return empacotar(dir, `${modulo.replace(/\W/g, '_')}_${nome}`,
+    `import React from 'react';import {createRoot} from 'react-dom/client';import {${nome} as C} from './${modulo}';createRoot(document.getElementById('r')).render(React.createElement(C,window.__props||{}));`)
+}
+
 /** empacota `app/(dashboard)/<rota>/page.tsx` num IIFE que monta a página em `#r`.
  *  ⭐ (16/12) `comEmpresa`: monta dentro do `EmpresaProvider` REAL (o que o layout dá em prod) — a página que lê
  *  `useEmpresa()` explode sem ele. O provider busca `/api/empresas`: o teste responde. */
 export async function empacotarPagina(dir: string, rota: string, opts: { comEmpresa?: boolean; seletorDeTeste?: boolean } = {}): Promise<string> {
-  const { build } = createRequire(join(ROOT, 'package.json'))('esbuild') as typeof import('esbuild')
-  const out = join(dir, `${rota.replace(/\W/g, '_')}.js`)
   // ⭐ (16/12, R203 ⑥) `seletorDeTeste`: um botão `#trocar-empresa` que faz o MESMO gesto do seletor global
   //   (`setCurrentEmpresa(window.__trocarPara)`) — troca o contexto sem trocar a URL.
   const seletor = `function Seletor(){const e=useEmpresa();return React.createElement('button',{id:'trocar-empresa',onClick:()=>e.setCurrentEmpresa(window.__trocarPara)},'trocar')}`
@@ -24,13 +31,20 @@ export async function empacotarPagina(dir: string, rota: string, opts: { comEmpr
     : opts.comEmpresa
     ? `import {EmpresaProvider} from './lib/contexts/empresa-context';createRoot(document.getElementById('r')).render(React.createElement(EmpresaProvider,null,React.createElement(Page)));`
     : `createRoot(document.getElementById('r')).render(React.createElement(Page));`
+  return empacotar(dir, rota.replace(/\W/g, '_'),
+    `import React from 'react';import {createRoot} from 'react-dom/client';import Page from './app/(dashboard)/${rota}/page';${raiz}`)
+}
+
+async function empacotar(dir: string, nomeArquivo: string, contents: string): Promise<string> {
+  const { build } = createRequire(join(ROOT, 'package.json'))('esbuild') as typeof import('esbuild')
+  const out = join(dir, `${nomeArquivo}.js`)
   await build({
-    stdin: {
-      contents: `import React from 'react';import {createRoot} from 'react-dom/client';import Page from './app/(dashboard)/${rota}/page';${raiz}`,
-      resolveDir: ROOT, loader: 'tsx',
-    },
+    stdin: { contents, resolveDir: ROOT, loader: 'tsx' },
     bundle: true, outfile: out, format: 'iife', jsx: 'automatic', loader: { '.css': 'empty' }, logLevel: 'error',
     define: { 'process.env.NODE_ENV': '"production"' },
+    // ⭐ (18/12) o Next troca `process.env.X` por valor no bundle do cliente; aqui um `process` mínimo evita o
+    //   "process is not defined" de módulo que lê env no topo (a Conciliação puxa um)
+    banner: { js: 'var process=globalThis.process||{env:{NODE_ENV:"production"}};' },
     plugins: [{
       name: 'dubles-do-next',
       setup(b) {
@@ -47,6 +61,12 @@ export async function empacotarPagina(dir: string, rota: string, opts: { comEmpr
           } as Record<string, string>)[a.path],
         }))
         b.onResolve({ filter: /^@\// }, (a) => b.resolve('./' + a.path.slice(2), { resolveDir: ROOT, kind: a.kind }))
+        // ⭐ (18/12) módulo do Node puxado por um import de servidor no grafo da página (ex.: `crypto` do cache da IA na
+        //   Conciliação): o Next o deixa fora do bundle do cliente; aqui vira um dublê que EXPLODE se for usado de verdade
+        b.onResolve({ filter: /^(node:)?(crypto|fs|path|os)$/ }, (a) => ({ path: a.path, namespace: 'node-duble' }))
+        b.onLoad({ filter: /.*/, namespace: 'node-duble' }, (a) => ({
+          loader: 'js', contents: `const x=new Proxy({}, {get:(_,k)=>k==='__esModule'?false:()=>{throw new Error('${a.path} no navegador: '+String(k))}});module.exports=x;`,
+        }))
       },
     }],
   })

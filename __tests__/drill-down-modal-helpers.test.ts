@@ -46,7 +46,7 @@ describe('Drill-Down helpers — formatDataBR', () => {
 })
 
 describe('Drill-Down helpers — buildContasPagarHref (Yussef Ajuste 2)', () => {
-  it('inclui empresaId + search + janela ±1d do bucketDate', () => {
+  it('inclui empresaId + q (o nome que a Contas a Pagar LÊ — B6, 18/12) + janela ±1d do bucketDate', () => {
     const t = tx({
       bucketDate: '2026-03-15T12:00:00.000Z',
       favorecido: 'Acme Ltda',
@@ -55,16 +55,16 @@ describe('Drill-Down helpers — buildContasPagarHref (Yussef Ajuste 2)', () => 
     const url = new URL(href, 'http://localhost')
     expect(url.pathname).toBe('/contas-a-pagar')
     expect(url.searchParams.get('empresaId')).toBe('emp-1')
-    expect(url.searchParams.get('search')).toBe('Acme Ltda')
+    expect(url.searchParams.get('q')).toBe('Acme Ltda')
     expect(url.searchParams.get('dataDe')).toBe('2026-03-14')
     expect(url.searchParams.get('dataAte')).toBe('2026-03-16')
   })
 
-  it('omite search quando favorecido é null', () => {
+  it('omite q quando favorecido é null', () => {
     const t = tx({ favorecido: null })
     const href = buildContasPagarHref('emp-1', t)
     const url = new URL(href, 'http://localhost')
-    expect(url.searchParams.has('search')).toBe(false)
+    expect(url.searchParams.has('q')).toBe(false)
     expect(url.searchParams.get('empresaId')).toBe('emp-1')
     expect(url.searchParams.has('dataDe')).toBe(true)
   })

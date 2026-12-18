@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers'
+import { resolveEmpresaAccess } from '@/lib/auth/resolve-empresa-access'
 import { redirect, notFound } from 'next/navigation'
 import { verifyToken, COOKIE_NAME } from '@/lib/auth'
 import { prisma } from '@/lib/db'
@@ -15,6 +16,11 @@ export default async function EditarTransacaoPage({ params }: Props) {
   if (!token) redirect('/login')
 
   const user = await verifyToken(token)
+
+  // ⭐ 18/12 (conserto do Financeiro) — a chave do gesto (PUT /api/transacoes/:id), PARA A EMPRESA DO URL.
+  // ⛔ Antes: só o vínculo (`company.users.some`) — o papel só-estoque abria o formulário com o dado.
+  const acesso = await resolveEmpresaAccess({ empresaId, requirePermission: 'transaction.update' })
+  if (acesso.kind !== 'ok') notFound()
 
   const transacao = await prisma.transaction.findFirst({
     where: {

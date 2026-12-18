@@ -6,7 +6,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
-import { getAuthUser } from '@/lib/auth'
+import { chaveDaRota } from '@/lib/auth/chave-da-rota'
 import { getAuthContext } from '@/lib/auth/rbac'
 import { logAudit } from '@/lib/audit'
 import { prisma } from '@/lib/db'
@@ -29,10 +29,9 @@ interface Params { params: Promise<{ id: string; cardId: string }> }
  * seria pior que rastro nenhum.* A gravação já aconteceu quando isto roda; falhar aqui só
  * perderia o diagnóstico — derrubar perderia o trabalho do dono.
  *
- * ⚠️ E ele **não mexe no controle de acesso**: quem autoriza continua sendo o `ensureAccess`
- * acima (`UserCompany`). O `getAuthContext` entra só porque o `logAudit` exige o `ctx.company`
- * pra escrever a linha — misturar as duas coisas num gesto de diagnóstico mudaria quem passa
- * pela porta.
+ * ⚠️ E ele **não mexe no controle de acesso**: quem autoriza é a porta do gesto (`chaveDaRota`,
+ * `transaction.update`, 18/12 — antes era só o vínculo `UserCompany`). O `getAuthContext` daqui entra
+ * só porque o `logAudit` exige o `ctx.company` pra escrever a linha.
  */
 async function rastro(
   request: NextRequest,
@@ -55,12 +54,8 @@ async function rastro(
   }
 }
 
-async function ensureAccess(userId: string, companyId: string, cardId: string) {
-  const acesso = await prisma.userCompany.findFirst({
-    where: { userId, companyId },
-    select: { companyId: true },
-  })
-  if (!acesso) return null
+// ⭐ a CHAVE já foi conferida pela porta (`chaveDaRota`, transaction.update); aqui só o cartão DESTA empresa
+async function ensureAccess(_userId: string, companyId: string, cardId: string) {
   return prisma.businessCreditCard.findFirst({
     where: { id: cardId, companyId },
   })
@@ -86,13 +81,9 @@ const casarSchema = z.object({
 
 export async function POST(request: NextRequest, { params }: Params) {
   const { id: companyId, cardId } = await params
-  const user = await getAuthUser(request)
-  if (!user) {
-    return NextResponse.json(
-      { erro: 'Sessão expirada ou não autenticado', code: 'AUTH_REQUIRED' },
-      { status: 401 },
-    )
-  }
+  const porta = await chaveDaRota(request, companyId, 'transaction.update')
+  if (porta.erro) return porta.erro
+  const user = { sub: porta.ctx.user.id }
 
   const card = await ensureAccess(user.sub, companyId, cardId)
   if (!card) {
@@ -197,13 +188,9 @@ export async function POST(request: NextRequest, { params }: Params) {
 
 export async function DELETE(request: NextRequest, { params }: Params) {
   const { id: companyId, cardId } = await params
-  const user = await getAuthUser(request)
-  if (!user) {
-    return NextResponse.json(
-      { erro: 'Sessão expirada ou não autenticado', code: 'AUTH_REQUIRED' },
-      { status: 401 },
-    )
-  }
+  const porta = await chaveDaRota(request, companyId, 'transaction.update')
+  if (porta.erro) return porta.erro
+  const user = { sub: porta.ctx.user.id }
 
   const card = await ensureAccess(user.sub, companyId, cardId)
   if (!card) {

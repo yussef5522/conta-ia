@@ -71,21 +71,52 @@ export interface TelaDoFluxo {
 
 const isoDia = (d: Date) => d.toISOString().slice(0, 10)
 
+/**
+ * ⭐ A JANELA DA TELA (o mês do Brasil, o mês escolhido e a série de 6 meses) — extraída em 18/12/2026 pra a
+ * capa dos Relatórios recortar o MESMO mês que a tela (conserto do Financeiro B2).
+ */
+export function janelaDoFluxo(agora: Date, mesPedido?: string | null) {
+  const hojeBr = new Date(agora.getTime() - 3 * 3600_000)
+  const hoje = isoDia(hojeBr)
+  const mesCorrente = hoje.slice(0, 7)
+  const mes = /^\d{4}-\d{2}$/.test(mesPedido ?? '') ? (mesPedido as string) : mesCorrente
+  const [ano, m] = mes.split('-').map(Number)
+  const inicioMes = new Date(Date.UTC(ano, m - 1, 1))
+  const fimMes = new Date(Date.UTC(ano, m, 0, 23, 59, 59, 999))
+  const meses = ultimosMeses(mes, MESES_GRAFICO)
+  const inicioSerie = new Date(Date.UTC(Number(meses[0].slice(0, 4)), Number(meses[0].slice(5, 7)) - 1, 1))
+  return { hoje, mesCorrente, mes, inicioMes, fimMes, meses, inicioSerie }
+}
+
+/**
+ * ⭐⭐ ENTROU · SAIU · FALTOU/SOBROU do mês corrente — pelo MESMO caminho da tela (18/12/2026, B2).
+ *
+ * ⛔ A capa dos Relatórios tinha conta própria ("SALDO DEZEMBRO" = EFFECTED sem `whereFluxoCaixa`, mês em
+ * UTC): em 17/12 dizia **−47.630,21** com a tela dizendo **faltou −59.135,64**. Agora as duas leem daqui:
+ * a janela da tela (`janelaDoFluxo`), as linhas da SÉRIE pelo motor (`lerDinheiroReal`, R67 dentro — a
+ * renovação de limite que cruza a virada do mês é achada na série, como na tela) recortadas no mês, e
+ * `agruparFluxo` — o mesmo que dá o `entrou/saiu/resultado` de `lerTelaDoFluxo`.
+ */
+export async function lerResultadoDoMes(
+  companyId: string,
+  agora: Date = new Date(),
+  db: PrismaClient = prismaPadrao,
+): Promise<{ mes: string; entrou: number; saiu: number; resultado: number }> {
+  const { mes, inicioMes, fimMes, inicioSerie } = janelaDoFluxo(agora, null)
+  const serieReal = await lerDinheiroReal(companyId, { de: inicioSerie, ate: fimMes }, db)
+  const cruas = await db.transaction.findMany({ where: serieReal.where, select: { ...SELECT_FLUXO, bankAccountId: true }, take: 100_000 })
+  const doMes = cruas.map((t) => paraLinha(t)).filter((l) => l.date >= inicioMes && l.date <= fimMes)
+  const f = agruparFluxo(doMes)
+  return { mes, entrou: f.entrou, saiu: f.saiu, resultado: f.resultado }
+}
+
 export async function lerTelaDoFluxo(
   companyId: string,
   opts: { mes?: string | null; contaId?: string | null },
   agora: Date = new Date(),
   db: PrismaClient = prismaPadrao,
 ): Promise<TelaDoFluxo> {
-  const hojeBr = new Date(agora.getTime() - 3 * 3600_000)
-  const hoje = isoDia(hojeBr)
-  const mesCorrente = hoje.slice(0, 7)
-  const mes = /^\d{4}-\d{2}$/.test(opts.mes ?? '') ? (opts.mes as string) : mesCorrente
-  const [ano, m] = mes.split('-').map(Number)
-  const inicioMes = new Date(Date.UTC(ano, m - 1, 1))
-  const fimMes = new Date(Date.UTC(ano, m, 0, 23, 59, 59, 999))
-  const meses = ultimosMeses(mes, MESES_GRAFICO)
-  const inicioSerie = new Date(Date.UTC(Number(meses[0].slice(0, 4)), Number(meses[0].slice(5, 7)) - 1, 1))
+  const { hoje, mesCorrente, mes, inicioMes, fimMes, meses, inicioSerie } = janelaDoFluxo(agora, opts.mes)
 
   const empresa = await db.company.findUniqueOrThrow({ where: { id: companyId }, select: { cnpj: true, name: true } })
   // ⭐ R149 — os chips saem da MESMA porta do SALDO HOJE (`contasDeCaixaComSaldo`); a inativa só aparece com saldo

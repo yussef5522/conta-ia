@@ -38,7 +38,13 @@ export async function resolveEmpresaAccess(
    * ⛔ E abrir a porta NÃO afrouxa nada: cada ação lá dentro continua com o guard dela, e o
    * que ele não pode aparece desabilitado com o motivo. Porta e ação são travas diferentes.
    */
-  options: { requirePermission?: string | readonly string[] } = {},
+  /**
+   * `empresaId` — ⭐ 18/12/2026 (conserto do Financeiro A1/A2): a página que mora sob
+   * `/empresas/[id]/…` passa o `[id]` DO URL, e o acesso é resolvido PARA ELA (membro dela e com a
+   * chave nela). ⛔ Sem isto a porta conferia a empresa do COOKIE e a página carregava a do URL:
+   * membro com chave na empresa A abria os números da empresa B trocando o endereço.
+   */
+  options: { requirePermission?: string | readonly string[]; empresaId?: string } = {},
 ): Promise<ResolveEmpresaResult> {
   // 1. Auth check
   const cookieStore = await cookies()
@@ -54,7 +60,7 @@ export async function resolveEmpresaAccess(
   }
 
   // 2. Empresa atual do cookie
-  const empresaId = await getCurrentEmpresaIdFromCookie()
+  const empresaId = options.empresaId || (await getCurrentEmpresaIdFromCookie())
   if (!empresaId) return { kind: 'no-empresa-selected' }
 
   // 3. Multi-tenant guard via UserCompanyRole

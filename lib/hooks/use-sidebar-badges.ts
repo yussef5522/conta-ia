@@ -6,11 +6,13 @@
 import { useEffect, useState } from 'react'
 
 export interface SidebarBadges {
-  contasAPagar: { vencidas: number; vencendoEm3Dias: number }
+  /** ⭐ 18/12 — = o cartão VENCIDAS da tela (o "vencendo em 3 dias" de régua própria morreu) */
+  contasAPagar: { vencidas: number }
   // Sprint Fix-Badge-Contas-Pagar (05/07/2026): contador análogo pra menu
   // "Contas a Receber" — antes as tx RECEIVABLE somavam no badge de "Contas
   // a Pagar" (bug). Opcional porque hooks antigos podem receber payload sem.
-  contasAReceber?: { vencidas: number; vencendoEm3Dias: number }
+  /** ⭐ 18/12 — = o cartão ATRASADAS da tela de Contas a Receber */
+  contasAReceber?: { vencidas: number }
   /**
    * ⭐ `pendentes` = CONTAS a pagar com par sugerido (os 3 stats do topo da tela).
    * ⭐ `caixa` = LINHAS do extrato esperando decisão — **é este que vira o badge do menu**

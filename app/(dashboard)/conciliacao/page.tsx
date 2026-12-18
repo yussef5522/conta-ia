@@ -39,5 +39,6 @@ function Mesa() {
     if (aberta) q.set('vista', 'conciliadas'); else q.delete('vista')
     router.push(`/conciliacao${q.toString() ? `?${q}` : ''}`, { scroll: false })
   }
-  return <MesaDeDoisLivros key={empresaId} empresaId={empresaId} nomeDoDono="você" abrir={searchParams.get('abrir')} vista={vista} onVista={trocarVista} />
+  // ⭐ 18/12 (B5) — `conta` (o "procurar no extrato" da Contas a Pagar) e `abrir` chegam à mesa, que os repassa à API
+  return <MesaDeDoisLivros key={empresaId} empresaId={empresaId} nomeDoDono="você" abrir={searchParams.get('abrir')} conta={searchParams.get('conta')} vista={vista} onVista={trocarVista} />
 }

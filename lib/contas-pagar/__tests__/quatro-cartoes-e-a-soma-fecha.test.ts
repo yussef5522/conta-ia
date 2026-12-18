@@ -112,7 +112,8 @@ describe('⭐⭐ O CARD EXISTE, NA ORDEM, E É O FILTRO — a parte viva', () =>
 
   it('⛔ a ROTA devolve o KPI — sem ele o card nasce zerado e muda', () => {
     const rota = semComentario(ler(ROTA))
-    expect(rota).toContain("whereDoStatus('VENCE_HOJE', now)")
+    // ⭐ 18/12 (B1) — o cartão de aberto mora em `whereDoCartaoEmAberto` (dono único com o selo do menu)
+    expect(rota).toContain("whereDoCartaoEmAberto(empresaId, 'VENCE_HOJE', now)")
     expect(rota).toContain('totalVenceHoje')
     expect(rota).toContain('countVenceHoje')
   })

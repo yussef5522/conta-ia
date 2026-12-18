@@ -19,6 +19,7 @@ import { PALETA_FLUXO } from '@/lib/fluxo-caixa/paleta'
 import { fmt, fmtK, fmtR, type ItemDaFila } from '@/lib/fluxo-caixa/regua-da-tela'
 import type { RadarDeTudo, AvisosDoRadar, EntraDoDia } from '@/lib/fluxo-caixa/radar-de-tudo'
 import type { BaixaDoRastro } from '@/lib/fluxo-caixa/baixa'
+import { buildTransacoesURLParams } from '@/lib/transacoes/url-filters'
 
 export interface LancamentoDaTela { id: string; data: string; conta: string; descricao: string; valor: number }
 export interface GrupoDaTela { rotulo: string; total: number; n: number; sintetico: boolean; lancamentos: LancamentoDaTela[] }
@@ -76,7 +77,7 @@ function Lancamentos({ ls }: { ls: readonly LancamentoDaTela[] }) {
           <span className="whitespace-nowrap">{ddmm(l.data)} · {l.conta}</span>
           <span className="min-w-0 truncate">{l.descricao}</span>
           {/* a prova (S19): o pagamento no extrato — é ver, não resolver */}
-          <a href={`/transacoes?busca=${encodeURIComponent(l.descricao)}`} className="whitespace-nowrap text-[11.5px] font-bold" style={{ color: 'var(--emp-ind)' }} aria-label="ver no extrato">extrato</a>
+          <a href={`/transacoes?${buildTransacoesURLParams({ q: l.descricao })}`} className="whitespace-nowrap text-[11.5px] font-bold" style={{ color: 'var(--emp-ind)' }} aria-label="ver no extrato">extrato</a>
           <b className="num ml-auto whitespace-nowrap" style={{ color: 'var(--emp-ink)' }}>{sinal(l.valor)}</b>
         </div>
       ))}

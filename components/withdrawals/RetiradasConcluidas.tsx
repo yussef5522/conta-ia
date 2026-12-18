@@ -37,14 +37,17 @@ const ROTULO: Record<string, string> = {
 
 export function RetiradasConcluidas({ empresaId }: { empresaId: string }) {
   const [pontes, setPontes] = useState<Ponte[] | null>(null)
+  /** ⭐ 18/12 (B3) — o TOTAL que o GET já devolve; ⛔ antes o contador era o tamanho da página (50 de 156) */
+  const [total, setTotal] = useState(0)
   /** ⛔ erro ≠ vazio: sem isto "nenhuma ponte" mentiria quando a chamada falha */
   const [falhou, setFalhou] = useState(false)
 
   useEffect(() => {
     void (async () => {
-      const r = await fetchComTimeout<{ bridges?: Ponte[] }>(`/api/empresas/${empresaId}/pontes?pageSize=50`)
+      const r = await fetchComTimeout<{ bridges?: Ponte[]; total?: number }>(`/api/empresas/${empresaId}/pontes?pageSize=50`)
       if (!r.ok || !r.data?.bridges) { setFalhou(true); setPontes([]); return }
       setPontes(r.data.bridges)
+      setTotal(typeof r.data.total === 'number' ? r.data.total : r.data.bridges.length)
     })()
   }, [empresaId])
 
@@ -59,7 +62,7 @@ export function RetiradasConcluidas({ empresaId }: { empresaId: string }) {
   return (
     <section className="space-y-2">
       <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-        Já mandadas pro perfil pessoal{pontes.length > 0 && <span className="ml-1.5 font-normal text-slate-400">({pontes.length})</span>}
+        Já mandadas pro perfil pessoal{total > 0 && <span className="ml-1.5 font-normal text-slate-400" data-testid="retiradas-concluidas-total">({total})</span>}
       </h2>
 
       {falhou && (

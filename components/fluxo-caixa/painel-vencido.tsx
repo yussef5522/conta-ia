@@ -18,6 +18,7 @@ import { alvoDoItem, destinoPadrao, destinosPossiveis, mesMais, partesDoAlvoDaBa
 import type { ItemDoRadar } from '@/lib/fluxo-caixa/radar-de-tudo'
 import type { BaixaDoRastro, Candidato } from '@/lib/fluxo-caixa/baixa'
 import { COR_DA_FONTE } from './radar'
+import { linkDasContasAPagar } from '@/lib/contas-pagar/link-da-tela'
 
 const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
 const Amo = ({ children }: { children: React.ReactNode }) => (
@@ -112,7 +113,7 @@ function LinhaVencida({ i, empresaId, hoje, onMudou, inicial = null }: { i: Item
             {rola && <button type="button" className={porta} style={ROLOU} onClick={() => { setModo(modo === 'rolou' ? null : 'rolou'); setSabor(null) }} data-porta="rolou">rolou p/ {mesDoAlvo(destino)} →</button>}
           </>
         ) : (
-          <a href="/contas-a-pagar" className="whitespace-nowrap text-[11.5px] font-extrabold" style={{ color: 'var(--flx-conta)' }} data-porta="contas">abrir no Contas a Pagar →</a>
+          <a href={linkDasContasAPagar(empresaId, 'VENCIDA')} className="whitespace-nowrap text-[11.5px] font-extrabold" style={{ color: 'var(--flx-conta)' }} data-porta="contas">abrir no Contas a Pagar →</a>
         )}
         <b className="num inline-flex min-w-[120px] items-baseline justify-end gap-1.5 whitespace-nowrap sm:min-w-[168px]">{i.rolagens?.length ? <InfoDaRolagem rolagens={i.rolagens} /> : null}{fmt(i.valor)}{i.estimado && <Amo>~ pós-fixado</Amo>}</b>
       </div>

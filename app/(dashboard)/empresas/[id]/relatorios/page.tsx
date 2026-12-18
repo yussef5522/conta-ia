@@ -8,6 +8,7 @@
 //
 // Server Component faz fetch único via getRelatoriosPreview (paralelo + cache 60s).
 
+import { fmtR } from '@/lib/fluxo-caixa/regua-da-tela'
 import { notFound } from 'next/navigation'
 import {
   PieChart,
@@ -54,17 +55,12 @@ function formatBRL(v: number): string {
   }).format(v)
 }
 
-function formatBRLPrecise(v: number): string {
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-    maximumFractionDigits: 2,
-  }).format(v)
-}
 
 export default async function RelatoriosIndexPage({ params }: PageProps) {
   const { id: empresaId } = await params
-  const access = await resolveEmpresaAccess()
+  // ⭐ 18/12 (conserto do Financeiro A2) — a chave do item do menu (`report.view`), conferida PARA A
+  // EMPRESA DO URL; sem ela, o mesmo tratamento das 9 sub-páginas (`notFound`).
+  const access = await resolveEmpresaAccess({ empresaId, requirePermission: 'report.view' })
   if (access.kind === 'no-access' || access.kind === 'forbidden') notFound()
   if (access.kind === 'no-empresa-selected') notFound()
 
@@ -169,7 +165,9 @@ export default async function RelatoriosIndexPage({ params }: PageProps) {
   const compSpark = preview.comparativo.sparkline3m
 
   // Fluxo Caixa — saldo positivo verde / negativo vermelho
-  const fluxoSaldoTone = preview.fluxoCaixa.isPositive ? 'emerald' : 'red'
+  // ⭐ 18/12 (B2) — o número e o RÓTULO da tela Fluxo de caixa: FALTOU NO MÊS (< 0) · SOBROU NO MÊS (≥ 0)
+  const faltouNoMes = preview.fluxoCaixa.resultado < 0
+  const fluxoResultadoTone = faltouNoMes ? 'red' : 'emerald'
   const proxResultTone =
     preview.fluxoCaixa.proxima30.resultado >= 0 ? 'emerald' : 'red'
 
@@ -272,9 +270,9 @@ export default async function RelatoriosIndexPage({ params }: PageProps) {
             iconColor="#10b981"
             title="Fluxo de Caixa"
             primaryStat={{
-              label: `Saldo ${preview.fluxoCaixa.monthLabel}`,
-              value: formatBRLPrecise(preview.fluxoCaixa.saldoMesAtual),
-              tone: fluxoSaldoTone,
+              label: faltouNoMes ? 'Faltou no mês' : 'Sobrou no mês',
+              value: fmtR(preview.fluxoCaixa.resultado),
+              tone: fluxoResultadoTone,
             }}
             lines={[
               {

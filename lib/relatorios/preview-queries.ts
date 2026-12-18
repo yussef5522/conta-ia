@@ -13,6 +13,7 @@ import type { CategoryForDRE, TransactionForDRE } from '@/lib/dre/types'
  * lista aqui seria a 5ª cópia da mesma decisão — e a 4ª já custou R$ 135.777,81 de
  * projeção invisível.
  */
+import { lerResultadoDoMes } from '@/lib/fluxo-caixa/tela'
 import { ramosDaEmpresaEmContaAPagar } from '@/lib/contas-pagar/list-filters'
 
 const CACHE_TTL_SECONDS = 60
@@ -62,10 +63,15 @@ export interface ComparativoPreview {
 }
 
 export interface FluxoCaixaPreview {
-  /** Saldo do mês atual = entradas - saídas (lifecycle=EFFECTED, sem TRANSFER) */
-  saldoMesAtual: number
-  isPositive: boolean
-  monthLabel: string
+  /**
+   * ⭐ 18/12/2026 (conserto do Financeiro B2) — o mês da TELA Fluxo de caixa, pelo dono dela
+   * (`lerResultadoDoMes`): entrou · saiu · resultado (faltou < 0 · sobrou ≥ 0). ⛔ A palavra "saldo" não
+   * nomeia este número: saldo é o que está na conta, isto é o que entrou menos o que saiu no mês.
+   */
+  mes: string
+  entrou: number
+  saiu: number
+  resultado: number
   /** Projeção próximos 30 dias (lifecycle PAYABLE/RECEIVABLE + paymentDate NULL) */
   proxima30: {
     entradas: number
@@ -530,34 +536,17 @@ export async function loadFluxoCaixaPreview(
   empresaId: string,
   refDate: Date,
 ): Promise<FluxoCaixaPreview> {
-  const currentStart = startOfMonthUTC(refDate)
-  const currentEnd = endOfMonthUTC(refDate)
   const next30Start = addDaysUTC(refDate, 1)
   const next30End = addDaysUTC(refDate, 30)
 
-  const [entradasMes, saidasMes, entradasFuturas, saidasFuturas] = await Promise.all(
+  /**
+   * ⭐⭐ O MÊS VEM DA TELA (18/12/2026, conserto do Financeiro B2). ⛔ Aqui moravam duas somas próprias
+   * (EFFECTED por `bankAccount`, sem `whereFluxoCaixa`, mês em UTC) — a capa dizia "SALDO DEZEMBRO −47.630,21"
+   * com a tela Fluxo de caixa dizendo "faltou −59.135,64". Agora: `lerResultadoDoMes`, o dono da tela.
+   */
+  const [doMes, entradasFuturas, saidasFuturas] = await Promise.all(
     [
-      // Realizado mês: CREDIT EFFECTED não-TRANSFER no mês
-      prisma.transaction.aggregate({
-        where: {
-          bankAccount: { companyId: empresaId },
-          lifecycle: 'EFFECTED',
-          reconciledWithId: null,
-          type: 'CREDIT',
-          date: { gte: currentStart, lte: currentEnd },
-        },
-        _sum: { amount: true },
-      }),
-      prisma.transaction.aggregate({
-        where: {
-          bankAccount: { companyId: empresaId },
-          lifecycle: 'EFFECTED',
-          reconciledWithId: null,
-          type: 'DEBIT',
-          date: { gte: currentStart, lte: currentEnd },
-        },
-        _sum: { amount: true },
-      }),
+      lerResultadoDoMes(empresaId, refDate),
       /**
        * ⭐⭐⭐ A PROJEÇÃO RESOLVE A EMPRESA PELOS **5 RAMOS**, nunca por `bankAccount` —
        * **conta a pagar NASCE SEM conta bancária** (a ponte do estoque, desde 24/08).
@@ -600,17 +589,14 @@ export async function loadFluxoCaixaPreview(
     ],
   )
 
-  const entradasV = entradasMes._sum.amount ?? 0
-  const saidasV = saidasMes._sum.amount ?? 0
-  const saldoMesAtual = entradasV - saidasV
-
   const entradasFutV = entradasFuturas._sum.amount ?? 0
   const saidasFutV = saidasFuturas._sum.amount ?? 0
 
   return {
-    saldoMesAtual,
-    isPositive: saldoMesAtual >= 0,
-    monthLabel: monthLabel(currentStart),
+    mes: doMes.mes,
+    entrou: doMes.entrou,
+    saiu: doMes.saiu,
+    resultado: doMes.resultado,
     proxima30: {
       entradas: entradasFutV,
       saidas: saidasFutV,

@@ -7,6 +7,7 @@ import { transacaoLoteClassificacaoSchema } from '@/lib/validations/transacao-lo
 import { montarUpdateClassificacaoManual } from '@/lib/transacoes/classificar'
 import { recomputeVendasSeVenda } from '@/lib/vendas/recompute-hook'
 import { mensagemSegura } from '@/lib/security/erro-seguro'
+import { portaDoLote } from '@/lib/transacoes/porta-do-lote'
 
 // PATCH /api/transacoes/lote
 // Atualiza a categoria de várias transações em uma única chamada.
@@ -27,12 +28,17 @@ export async function PATCH(request: NextRequest) {
     const body = await request.json()
     const data = transacaoLoteClassificacaoSchema.parse(body)
 
-    // Verifica que a categoria, se informada, pertence a uma empresa do usuário
+    // ⭐ 18/12 — a MESMA chave do gesto de uma linha (PUT /api/transacoes/:id), na empresa das linhas
+    const lote = await portaDoLote(request, data.transactionIds, 'transaction.update')
+    if (lote.erro) return lote.erro
+    if (!lote.companyId) return NextResponse.json({ atualizadas: 0, naoEncontradas: data.transactionIds.length })
+
+    // ⛔ a categoria é da EMPRESA DAS LINHAS — antes valia qualquer empresa do usuário (categoria cruzada)
     if (data.categoryId) {
       const cat = await prisma.category.findFirst({
         where: {
           id: data.categoryId,
-          company: { users: { some: { userId: user.sub } } },
+          companyId: lote.companyId,
         },
       })
       if (!cat) return NextResponse.json({ erro: 'Categoria inválida' }, { status: 400 })

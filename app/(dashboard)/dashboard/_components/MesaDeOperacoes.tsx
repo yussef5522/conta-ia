@@ -113,7 +113,8 @@ export function MesaDeOperacoes({ empresaId }: { empresaId: string }) {
       )}
 
       {/* ───────────── 1. NO CAIXA AGORA (c7) ───────────── */}
-      <Mod span={7} titulo="NO CAIXA AGORA · COFRE + BANCOS" link={{ rotulo: 'movimentações', href: `${E}/transacoes` }}>
+      {/* ⭐ 18/12 (B4) — o atalho vai pra rota do item do menu Movimentações; ⛔ `/empresas/:id/transacoes` não existe (404) */}
+      <Mod span={7} titulo="NO CAIXA AGORA · COFRE + BANCOS" link={{ rotulo: 'movimentações', href: `/transacoes?empresaId=${empresaId}` }}>
         <div className="px-[16px] pb-[16px]">
           <div
             className="text-[44px] font-extrabold tabular-nums tracking-[-0.03em]"

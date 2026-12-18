@@ -44,6 +44,7 @@ import type {
 import type { Regime } from '@/lib/dashboard/engine'
 import { CategoryPicker, type CategoriaPickerItem } from './category-picker'
 import { applyOptimisticMove } from './optimistic-move'
+import { buildTransacoesURLParams } from '@/lib/transacoes/url-filters'
 
 interface Conta {
   id: string
@@ -657,6 +658,7 @@ export function DespesasClient(props: DespesasClientProps) {
                         total={tx.total}
                         categoryId={cat.categoryId}
                         empresaId={props.empresaId}
+                        periodo={{ inicio: props.periodStart, fim: props.periodEnd }}
                         selectedIds={selectedIds}
                         onToggleSelect={toggleSelect}
                         onSelectAll={() => selectAllInCategory(cat.categoryId, tx.items)}
@@ -721,6 +723,7 @@ function TxTable({
   total,
   categoryId,
   empresaId,
+  periodo,
   selectedIds,
   onToggleSelect,
   onSelectAll,
@@ -730,6 +733,8 @@ function TxTable({
   total: number
   categoryId: string
   empresaId: string
+  /** ⭐ 18/12 (B6) — o período da tela vai junto pra Movimentações (yyyy-mm-dd) */
+  periodo: { inicio: string; fim: string }
   selectedIds: Set<string>
   onToggleSelect: (txId: string) => void
   onSelectAll: () => void
@@ -816,7 +821,8 @@ function TxTable({
         <div className="px-4 py-2.5 text-xs text-muted-foreground border-t bg-muted/10">
           Mostrando {items.length} de {total} transações.{' '}
           <Link
-            href={`/transacoes?empresaId=${empresaId}&categoria=${categoryId}`}
+            // ⭐ 18/12 (B6) — os nomes que Movimentações LÊ (`categoryId`, `inicio`, `fim`), pelo construtor dela
+            href={`/transacoes?${buildTransacoesURLParams({ empresaId, categoryId, inicio: periodo.inicio, fim: periodo.fim })}`}
             className="text-blue-600 hover:underline"
           >
             Ver todas em Movimentações →

@@ -81,6 +81,24 @@ export function baseSoberanaDosCards(input: { empresaId: string; mes?: string })
   return listPayableSchema.parse({ empresaId: input.empresaId, ...(input.mes ? { mes: input.mes } : {}) })
 }
 
+/**
+ * ⭐⭐ O CARTÃO DE ESTOQUE EM ABERTO (VENCIDAS · VENCE HOJE · A VENCER) — UM dono pra TELA e pro SELO DO MENU
+ * (18/12/2026, conserto do Financeiro B1).
+ *
+ * ⛔ O selo de Contas a Pagar tinha régua própria (`dueDate < now` num TIMESTAMP em UTC + "vencendo em 3 dias")
+ * e dizia **81** com a tela dizendo **30** (17/12). Agora o `/api/dashboard/badges` e os cartões de
+ * `/api/contas-a-pagar` chamam ESTA função: a base soberana dos cards + `whereDoStatus` (dia do Brasil).
+ * ⚠️ Sem `mes`: o estoque em aberto ignora o mês por construção (`whereDoStatus`), e o `mes` da base só pesa
+ * sob `escopo` — que a base soberana não tem.
+ */
+export function whereDoCartaoEmAberto(
+  empresaId: string,
+  estado: 'VENCIDA' | 'VENCE_HOJE' | 'A_PAGAR',
+  now: Date = new Date(),
+): Record<string, unknown> {
+  return { AND: [buildPayableListWhere(baseSoberanaDosCards({ empresaId }), now), whereDoStatus(estado, now)] }
+}
+
 export const dataFieldEnum = z.enum([
   'dueDate', // padrão — data esperada de pagamento
   'paymentDate', // data efetiva do pagamento (PAID)

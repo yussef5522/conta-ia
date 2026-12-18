@@ -1,5 +1,6 @@
 // Sprint 5.0.2.0 — Importador Excel de Contas a Pagar (server component).
 
+import { resolveEmpresaAccess } from '@/lib/auth/resolve-empresa-access'
 import { redirect, notFound } from 'next/navigation'
 import { Header } from '@/components/layout/header'
 import { prisma } from '@/lib/db'
@@ -26,6 +27,11 @@ export default async function ImportExcelPage({ params }: Params) {
     redirect('/login')
   }
   if (!user) redirect('/login')
+
+  // ⭐ 18/12 (conserto do Financeiro) — a chave do gesto (importar Excel: upload/confirm), PARA A EMPRESA DO URL.
+  // ⛔ Antes: só o vínculo (`company.users.some`) — o papel só-estoque abria o formulário com o dado.
+  const acesso = await resolveEmpresaAccess({ empresaId, requirePermission: 'transaction.create' })
+  if (acesso.kind !== 'ok') notFound()
 
   const empresa = await prisma.company.findFirst({
     where: { id: empresaId, users: { some: { userId: user.sub } } },

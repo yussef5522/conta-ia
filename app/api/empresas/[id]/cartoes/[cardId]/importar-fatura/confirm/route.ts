@@ -7,7 +7,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { createHash } from 'crypto'
-import { getAuthUser } from '@/lib/auth'
+import { chaveDaRota } from '@/lib/auth/chave-da-rota'
 import { prisma } from '@/lib/db'
 import { createOfxImportRecord } from '@/lib/ofx/persist-import'
 import { checkCreditCardPjFlag } from '@/lib/credit-card-pj/feature-flag'
@@ -66,19 +66,14 @@ export async function POST(request: NextRequest, { params }: Params) {
   }
 
   const { id: companyId, cardId } = await params
-  const user = await getAuthUser(request)
-  if (!user) {
-    return NextResponse.json(
-      { erro: 'Sessão expirada ou não autenticado', code: 'AUTH_REQUIRED' },
-      { status: 401 },
-    )
-  }
+  const porta = await chaveDaRota(request, companyId, 'transaction.create')
+  if (porta.erro) return porta.erro
+  const user = { sub: porta.ctx.user.id }
 
   const card = await prisma.businessCreditCard.findFirst({
     where: {
       id: cardId,
       companyId,
-      company: { users: { some: { userId: user.sub } } },
     },
   })
   if (!card) {

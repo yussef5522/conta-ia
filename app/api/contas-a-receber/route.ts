@@ -3,6 +3,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { whereDoStatus } from '@/lib/contas-pagar/escopo'
+import { baseDaContaAReceber } from '@/lib/contas-receber/cartoes'
 import { prisma } from '@/lib/db'
 import { getAuthContext } from '@/lib/auth/rbac'
 import { handleApiError } from '@/lib/api/handle-error'
@@ -56,15 +57,8 @@ export async function GET(request: NextRequest) {
     const { inicio, fim } = readDateRangeParams(sp)
 
     const now = new Date()
-    const where: Record<string, unknown> = {
-      lifecycle: 'RECEIVABLE',
-      OR: [
-        { bankAccount: { companyId } },
-        { customer: { companyId } },
-        { supplier: { companyId } },
-        { category: { companyId } },
-      ],
-    }
+    // ⭐ 18/12 — a base mora em `lib/contas-receber/cartoes.ts` (o selo do menu usa a MESMA)
+    const where: Record<string, unknown> = baseDaContaAReceber(companyId)
     if (status) where.status = status
     if (customerId) where.customerId = customerId
     if (categoryId) where.categoryId = categoryId

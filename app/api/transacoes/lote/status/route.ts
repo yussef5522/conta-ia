@@ -20,6 +20,7 @@ import { transacaoLoteStatusSchema } from '@/lib/validations/transacao-lote'
 import { enforceStatusLadder } from '@/lib/transacoes/needs-review'
 import { SELECT_VINCULO_MINIMO, temVinculoDeGesto } from '@/lib/conciliacao/carimbar-vinculo'
 import { mensagemSegura } from '@/lib/security/erro-seguro'
+import { portaDoLote } from '@/lib/transacoes/porta-do-lote'
 
 export async function PATCH(request: NextRequest) {
   const user = await getAuthUser(request)
@@ -29,6 +30,10 @@ export async function PATCH(request: NextRequest) {
   try {
     const body = await request.json()
     const data = transacaoLoteStatusSchema.parse(body)
+
+    // ⭐ 18/12 — a MESMA chave do gesto de uma linha (PUT /api/transacoes/:id), na empresa das linhas
+    const lote = await portaDoLote(request, data.transactionIds, 'transaction.update')
+    if (lote.erro) return lote.erro
 
     // Fetch tx no escopo multi-tenant pra ler categoryId + accountType e
     // aplicar a invariante por tx antes do updateMany.

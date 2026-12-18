@@ -21,7 +21,7 @@ interface PageProps {
 
 export default async function DREGerencialReportPage({ params }: PageProps) {
   const { id: empresaId } = await params
-  const access = await resolveEmpresaAccess({ requirePermission: 'dre.view' })
+  const access = await resolveEmpresaAccess({ empresaId, requirePermission: 'dre.view' })
   if (access.kind !== 'ok') notFound()
 
   const empresa = await prisma.company.findUnique({

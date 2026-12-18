@@ -2,7 +2,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
-import { getAuthUser } from '@/lib/auth'
+import { chaveDaRota } from '@/lib/auth/chave-da-rota'
 import { prisma } from '@/lib/db'
 import { lerFatura } from '@/lib/credit-card-pj/fatura-detalhe'
 import { semearQuitacoes } from '@/lib/credit-card-pj/materializar'
@@ -10,12 +10,8 @@ import { diaDoBrasil } from '@/lib/margem/dia'
 
 interface Params { params: Promise<{ id: string; cardId: string }> }
 
-async function verificarAcesso(userId: string, companyId: string, cardId: string) {
-  const company = await prisma.userCompany.findFirst({
-    where: { userId, companyId },
-    select: { companyId: true },
-  })
-  if (!company) return null
+// ⭐ a CHAVE já foi conferida pela porta (`chaveDaRota`); aqui só o cartão DESTA empresa
+async function verificarAcesso(_userId: string, companyId: string, cardId: string) {
   return prisma.businessCreditCard.findFirst({
     where: { id: cardId, companyId },
   })
@@ -23,13 +19,9 @@ async function verificarAcesso(userId: string, companyId: string, cardId: string
 
 export async function GET(request: NextRequest, { params }: Params) {
   const { id: companyId, cardId } = await params
-  const user = await getAuthUser(request)
-  if (!user) {
-    return NextResponse.json(
-      { erro: 'Sessão expirada ou não autenticado', code: 'AUTH_REQUIRED' },
-      { status: 401 },
-    )
-  }
+  const porta = await chaveDaRota(request, companyId, 'transaction.view')
+  if (porta.erro) return porta.erro
+  const user = { sub: porta.ctx.user.id }
   const card = await verificarAcesso(user.sub, companyId, cardId)
   if (!card) {
     return NextResponse.json({ erro: 'Cartão não encontrado' }, { status: 404 })
@@ -65,13 +57,9 @@ const patchSchema = z.object({
 
 export async function PATCH(request: NextRequest, { params }: Params) {
   const { id: companyId, cardId } = await params
-  const user = await getAuthUser(request)
-  if (!user) {
-    return NextResponse.json(
-      { erro: 'Sessão expirada ou não autenticado', code: 'AUTH_REQUIRED' },
-      { status: 401 },
-    )
-  }
+  const porta = await chaveDaRota(request, companyId, 'transaction.update')
+  if (porta.erro) return porta.erro
+  const user = { sub: porta.ctx.user.id }
   const card = await verificarAcesso(user.sub, companyId, cardId)
   if (!card) {
     return NextResponse.json({ erro: 'Cartão não encontrado' }, { status: 404 })
@@ -135,13 +123,9 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 
 export async function DELETE(request: NextRequest, { params }: Params) {
   const { id: companyId, cardId } = await params
-  const user = await getAuthUser(request)
-  if (!user) {
-    return NextResponse.json(
-      { erro: 'Sessão expirada ou não autenticado', code: 'AUTH_REQUIRED' },
-      { status: 401 },
-    )
-  }
+  const porta = await chaveDaRota(request, companyId, 'transaction.delete')
+  if (porta.erro) return porta.erro
+  const user = { sub: porta.ctx.user.id }
   const card = await verificarAcesso(user.sub, companyId, cardId)
   if (!card) {
     return NextResponse.json({ erro: 'Cartão não encontrado' }, { status: 404 })

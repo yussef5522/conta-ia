@@ -27,6 +27,7 @@ import { palpitesDaCaixa } from '@/lib/conciliacao/palpites-da-caixa'
 import { ancoraDoPar } from '@/lib/conciliacao/uma-casa-por-caso'
 import { lotesDaFila } from '@/lib/conciliacao/fila-de-conciliacao'
 import { cardsDeEscolha } from '@/lib/conciliacao/cards-de-escolha'
+import { linhasCandidatasDaConta } from '@/lib/conciliacao/escolher-na-mao'
 import { contadoresDaLista, linhasDaLista, type CasoNaLinha } from '@/lib/conciliacao/lista-unica'
 import { divisaoDaTela } from '@/lib/conciliacao/divisao-da-tela'
 import { casoDoPalpite } from '@/lib/conciliacao/prontos'
@@ -289,6 +290,18 @@ export async function GET(request: NextRequest) {
     // ⭐ marcada: sem isto, uma linha já categorizada aparecendo do nada parece defeito
     .map((l) => ({ ...l, soPeloCaso: soPeloCaso.has(l.id) }))
 
+  /**
+   * ⭐⭐ A LINHA APONTADA (18/12/2026, conserto do Financeiro B5 — "procurar no extrato").
+   *
+   * ⛔ A Contas a Pagar mandava `?conta=` e a mesa não repassava: o cartão da escolha nascia aqui e ninguém
+   * dizia QUAL linha a tela devia abrir. Agora: `abrir` (a linha pedida) se ela está na lista; senão a 1ª
+   * candidata da conta (`linhasCandidatasDaConta`, o MESMO recorte que montou o cartão) que está na lista.
+   * Sem candidata na lista → `null`, e a mesa abre normal.
+   */
+  const naLista = new Set(paraTela.map((l) => l.id))
+  const candidatasDaConta = conta ? await linhasCandidatasDaConta(empresaId, conta).catch(() => [] as string[]) : []
+  const apontada = (abrir && naLista.has(abrir) ? abrir : null) ?? candidatasDaConta.find((id) => naLista.has(id)) ?? null
+
   return NextResponse.json({
     contadores,
     /** ⭐ R173 ④ — conciliadas sem categoria: SÓ linha real do banco (os gestos legítimos fora, no ⓘ) */
@@ -315,6 +328,8 @@ export async function GET(request: NextRequest) {
      * R$ 2.120,81 · 2.275,05 · 3.510,78 … de trabalho real. *Categoria não quita conta.*
      */
     linhas: paraTela,
+    /** ⭐ B5 — a linha que a tela abre em foco (`abrir`/`conta` da URL), ou null */
+    apontada,
     /** ⭐ os contadores saem da MESMA lista — contador ≠ lista é o badge de 10/09 de novo */
     filtros: contadoresDaLista(paraTela.map((l) => ({ caso: l.caso as CasoNaLinha | null }))),
   })

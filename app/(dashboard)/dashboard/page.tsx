@@ -27,6 +27,7 @@ import Link from 'next/link'
 import { verifyToken, COOKIE_NAME } from '@/lib/auth'
 import { getCurrentEmpresaIdFromCookie } from '@/lib/auth/current-empresa-cookie'
 import { telaInicialDe } from '@/lib/auth/pode-ver-financeiro'
+import { permissionMatches } from '@/lib/auth/permissions'
 import { prisma } from '@/lib/db'
 import type { Metadata } from 'next'
 import { JuizSelo } from './_components/JuizSelo'
@@ -103,6 +104,21 @@ export default async function DashboardPage({ searchParams }: PageProps) {
   const fromQuery = sp.empresa ? empresas.find((e) => e.id === sp.empresa) : undefined
   const fromCookie = cookieEmpresaId ? empresas.find((e) => e.id === cookieEmpresaId) : undefined
   const empresaAtual = fromQuery ?? fromCookie ?? empresas[0]
+
+  /**
+   * ⭐ 18/12/2026 (conserto do Financeiro, achado da varredura 0-C) — a chave é a da EMPRESA QUE A TELA
+   * MOSTRA. ⛔ O corte acima olha a UNIÃO das chaves de todas as empresas: quem tem dinheiro na A e só
+   * estoque na B abria o dashboard da B por `?empresa=B` (ou pelo cookie). Item do menu: `transaction.view`.
+   * ⚠️ Membro só pelo vínculo legado (sem papel nesta empresa) fica como estava — a decisão do vínculo
+   * é de outra etapa (R162), e as APIs já negam quem não tem papel.
+   */
+  const papelDaAtual = porPapel.find((p) => p.companyId === empresaAtual.id)
+  if (papelDaAtual) {
+    const chavesDaAtual = papelDaAtual.role.permissions.map((rp) => rp.permission.key)
+    if (!permissionMatches(chavesDaAtual, 'transaction.view')) {
+      redirect(telaInicialDe(chavesDaAtual, empresaAtual.id) ?? `/empresas/${empresaAtual.id}/estoque/posicao`)
+    }
+  }
 
   const contasCount = await prisma.bankAccount.count({
     where: { companyId: empresaAtual.id, isActive: true },

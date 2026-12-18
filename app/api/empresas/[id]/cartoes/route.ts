@@ -5,33 +5,17 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
-import { getAuthUser } from '@/lib/auth'
+import { chaveDaRota } from '@/lib/auth/chave-da-rota'
 import { prisma } from '@/lib/db'
 import { cartoesComFaturas } from '@/lib/credit-card-pj/faturas-pra-quitar'
 import { listCardsForCompany } from '@/lib/credit-card-pj/queries'
 
 interface Params { params: Promise<{ id: string }> }
 
-async function verificarEmpresa(userId: string, companyId: string) {
-  return prisma.userCompany.findFirst({
-    where: { userId, companyId },
-    select: { companyId: true },
-  })
-}
-
 export async function GET(request: NextRequest, { params }: Params) {
   const { id: companyId } = await params
-  const user = await getAuthUser(request)
-  if (!user) {
-    return NextResponse.json(
-      { erro: 'Sessão expirada ou não autenticado', code: 'AUTH_REQUIRED' },
-      { status: 401 },
-    )
-  }
-  const acesso = await verificarEmpresa(user.sub, companyId)
-  if (!acesso) {
-    return NextResponse.json({ erro: 'Empresa não encontrada' }, { status: 404 })
-  }
+  const porta = await chaveDaRota(request, companyId, 'transaction.view')
+  if (porta.erro) return porta.erro
   const cards = await listCardsForCompany(companyId)
   /**
    * ⭐⭐ 25/09 — AS FATURAS VÃO JUNTO (`comFaturas`), pro menu da conciliação poder oferecer
@@ -64,17 +48,8 @@ const createSchema = z.object({
 
 export async function POST(request: NextRequest, { params }: Params) {
   const { id: companyId } = await params
-  const user = await getAuthUser(request)
-  if (!user) {
-    return NextResponse.json(
-      { erro: 'Sessão expirada ou não autenticado', code: 'AUTH_REQUIRED' },
-      { status: 401 },
-    )
-  }
-  const acesso = await verificarEmpresa(user.sub, companyId)
-  if (!acesso) {
-    return NextResponse.json({ erro: 'Empresa não encontrada' }, { status: 404 })
-  }
+  const porta = await chaveDaRota(request, companyId, 'transaction.create')
+  if (porta.erro) return porta.erro
 
   let data
   try {

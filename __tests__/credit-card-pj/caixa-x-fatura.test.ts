@@ -35,6 +35,14 @@ beforeAll(async () => {
   userId = (await prisma.user.create({ data: { name: 'Dono', email: `${PREFIX}@dev.local`, password: 'x' } })).id
   companyId = (await prisma.company.create({ data: { cnpj: String(Date.now()).slice(-14).padStart(14, '5'), name: `${PREFIX} LTDA` } })).id
   await prisma.userCompany.create({ data: { userId, companyId } })
+  // ⭐ 18/12/2026 — o dono de VERDADE tem papel: as rotas de Cartões exigem a chave desde o conserto do Financeiro
+  // (A3, `chaveDaRota`); o vínculo legado sozinho é o "membro sem chave" que a porta agora recusa
+  {
+    const roleId = (await prisma.role.create({ data: { companyId, name: `${PREFIX}-dono` } })).id
+    const tudo = (await prisma.permission.findUnique({ where: { key: '*' } })) ?? (await prisma.permission.create({ data: { key: '*', name: '*', group: 'teste' } }))
+    await prisma.rolePermission.create({ data: { roleId, permissionId: tudo.id } })
+    await prisma.userCompanyRole.create({ data: { userId, companyId, roleId } })
+  }
   contaId = (await prisma.bankAccount.create({ data: { companyId, name: 'banrisul', bankName: 'Banrisul', bankCode: '041', accountNumber: '9', balance: 0 } })).id
   mp = (await prisma.businessCreditCard.create({ data: { companyId, name: 'mercado pago', bankName: 'mercado pago', creditLimit: 7200, closingDay: 8, dueDay: 18 } })).id
   mockGetAuthUser.mockResolvedValue({ sub: userId, email: `${PREFIX}@dev.local` })
