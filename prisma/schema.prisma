@@ -4075,6 +4075,50 @@ model StockSefazEvent {
   @@map("stock_sefaz_event")
 }
 
+// ⭐ SPRINT "O ROBÔ QUE NÃO PARA CALADO" (22/12/2026) — os NSUs que o cursor deixou pra trás e que voltam um
+// a um pela consulta pontual (consNSU, NT 2014.002 §3.11.3). Nasce "A_BUSCAR" por: 656 de SEQUÊNCIA (o cursor
+// adota o ultNSU devolvido), LACUNA numa página 138, ou a carga manual autorizada (16805–16882, 22/12).
+// estado: A_BUSCAR | RECUPERADO | NAO_EXISTE (137: a norma manda desconsiderar) | FALHOU (5 falhas ou ilegível)
+model StockSefazNsuPulado {
+  id           String    @id @default(cuid())
+  companyId    String // REGRA 8 — valor, sem @relation
+  nsu          String // 15 dígitos zero-padded
+  estado       String    @default("A_BUSCAR")
+  origem       String // SEQUENCIA_656 | LACUNA | CARGA_MANUAL
+  tipoDoc      String? // resumo | completo | evento (quando RECUPERADO)
+  tentativas   Int       @default(0)
+  ultimoErro   String?
+  resolvidoEm  DateTime?
+  criadoEm     DateTime  @default(now())
+  atualizadoEm DateTime  @updatedAt
+
+  @@unique([companyId, nsu])
+  @@index([companyId, estado])
+  @@map("stock_sefaz_nsu_pulado")
+}
+
+// ⭐ PARTE C (22/12/2026) — evento RECEBIDO da distribuição (cancelamento, carta de correção, manifestação de
+// terceiro…). Antes ia pro lixo; agora só se GUARDA — nenhuma nota muda de estado por causa disto (ainda).
+// Um evento = (chave, tpEvento, nSeqEvento): o resumo (resEvento) e o completo (procEventoNFe) do MESMO evento
+// são uma linha só — o completo substitui o resumo, nunca o contrário.
+model StockSefazEventoRecebido {
+  id         String    @id @default(cuid())
+  companyId  String // REGRA 8 — valor, sem @relation
+  chave      String // 44 dígitos (a NF-e a que o evento se refere)
+  tpEvento   String
+  nSeqEvento Int       @default(1)
+  dhEvento   DateTime?
+  nsu        String
+  schema     String?
+  completo   Boolean   @default(false) // procEventoNFe (true) · resEvento (false)
+  xml        String
+  criadoEm   DateTime  @default(now())
+
+  @@unique([companyId, chave, tpEvento, nSeqEvento], map: "stock_sefaz_evento_recebido_evento_key")
+  @@index([companyId, nsu])
+  @@map("stock_sefaz_evento_recebido")
+}
+
 // Cache do saldo derivado (juiz E1 confere cache == Σ movimentos). NUNCA é fonte.
 model StockSaldoCache {
   id           String   @id @default(cuid())

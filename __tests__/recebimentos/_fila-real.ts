@@ -64,7 +64,7 @@ export function filaReal(hoje = '2026-12-13', naoEPar: ReadonlySet<string> = new
       { tipo: 'MANUAL', nfeId: 'M1', conferenceId: null, chave: '', nNF: null, emitNome: 'BIG GELO', vNF: 70, dataEmissao: '2026-12-06T15:00:00.000Z', nItens: 1, confirmadoEm: '2026-12-06T15:00:00.000Z', divergente: false },
     ],
     historicasCount: 294,
-    saudeSefaz: { ultimaConsulta: { em: '2026-12-14T02:00:00.000Z', cStat: '137' }, bloqueadaAte: null, consultas24h: 21, consumoIndevido24h: 11, lacunas24h: 0, manifestacoes: { agendadas: 1, rejeitadas: 2, noTeto: 0 }, cienciasComErro24h: 1,
+    saudeSefaz: { ultimaConsulta: { em: '2026-12-14T02:00:00.000Z', cStat: '137' }, ultimoDownloadBom: { em: '2026-12-14T02:00:00.000Z', ehHoje: true }, bloqueadaAte: null, consultas24h: 21, consumoIndevido24h: 11, lacunas24h: 0, manifestacoes: { agendadas: 1, rejeitadas: 2, noTeto: 0 }, cienciasComErro24h: 1,
       rejeitadasComMotivo: [
         { chave: chaveDe('S1'), tpEvento: '210200', cStat: '596', motivo: 'Rejeicao: Evento apresentado apos o prazo permitido para o evento: [3 meses]', em: '2026-12-14T03:35:00.000Z' },
         { chave: chaveDe('S2'), tpEvento: '210200', cStat: '999', motivo: '2254 - Falha na validação de esquema Xml', em: '2026-11-19T21:17:00.000Z' },

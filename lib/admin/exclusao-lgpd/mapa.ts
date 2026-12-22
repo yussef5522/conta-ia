@@ -207,6 +207,8 @@ export const MAPA_DA_EXCLUSAO: Readonly<Record<string, Destino>> = {
   stock_saldo_cache: { destino: 'DELETE', chaves: ['companyId'] },
   stock_sefaz_event: { destino: 'DELETE', chaves: ['companyId'] },
   stock_sefaz_log: { destino: 'DELETE', chaves: ['companyId'] },
+  stock_sefaz_nsu_pulado: { destino: 'DELETE', chaves: ['companyId'] },
+  stock_sefaz_evento_recebido: { destino: 'DELETE', chaves: ['companyId'], nota: 'o XML do evento pode citar CPF de emitente PF — morre com a empresa' },
   stock_sefaz_state: { destino: 'DELETE', chaves: ['companyId'] },
   stock_setor: { destino: 'DELETE', chaves: ['companyId'] },
   stock_supplier: { destino: 'DELETE', chaves: ['companyId'] },

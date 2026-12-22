@@ -3,6 +3,7 @@
 import type { PrismaClient, Prisma } from '@prisma/client'
 import { TP_EVENTO } from './evento'
 import { ondeALinhaPega } from './manifestacao'
+import { MARCAS_QUE_NAO_SAO_CONSULTA, ondeConsultaDistNSU } from './rastro'
 
 type Db = PrismaClient | Prisma.TransactionClient
 const CONCLUSIVOS: string[] = [TP_EVENTO.DESCONHECIMENTO, TP_EVENTO.OP_NAO_REALIZADA, TP_EVENTO.CONFIRMACAO]
@@ -41,6 +42,9 @@ export async function manifestacoesPorChave(db: Db, companyId: string, chaves: s
 
 export interface SaudeDaSefaz {
   ultimaConsulta: { em: string; cStat: string | null } | null
+  /** ⭐ D3 (22/12/2026) — o número do cartão: o último download BOM (137/138 do distNSU), com "é de hoje?" decidido
+   * no servidor pelo dia do BRASIL (o relógio só EXIBE). Não sendo de hoje, o cartão mostra a DATA ("16/12 21:00"). */
+  ultimoDownloadBom: { em: string; ehHoje: boolean } | null
   bloqueadaAte: string | null
   consultas24h: number
   consumoIndevido24h: number
@@ -53,10 +57,11 @@ export interface SaudeDaSefaz {
 
 export async function saudeDaSefaz(db: Db, companyId: string, agora: Date): Promise<SaudeDaSefaz> {
   const desde = new Date(agora.getTime() - 86_400_000)
-  const [ultima, state, consultas, c656, lacunas, agendadas, rejeitadas, noTeto, ciencias, rejLista] = await Promise.all([
-    db.stockSefazLog.findFirst({ where: { companyId, cStat: { not: 'LACUNA' } }, orderBy: { criadoEm: 'desc' }, select: { criadoEm: true, cStat: true } }),
+  const naoMarca = { notIn: [...MARCAS_QUE_NAO_SAO_CONSULTA] }
+  const [ultima, state, consultas, c656, lacunas, agendadas, rejeitadas, noTeto, ciencias, rejLista, bom] = await Promise.all([
+    db.stockSefazLog.findFirst({ where: { companyId, cStat: naoMarca }, orderBy: { criadoEm: 'desc' }, select: { criadoEm: true, cStat: true } }),
     db.stockSefazState.findUnique({ where: { companyId }, select: { blockedUntil: true } }),
-    db.stockSefazLog.count({ where: { companyId, criadoEm: { gte: desde }, cStat: { not: 'LACUNA' } } }),
+    db.stockSefazLog.count({ where: { companyId, criadoEm: { gte: desde }, cStat: naoMarca } }),
     db.stockSefazLog.count({ where: { companyId, criadoEm: { gte: desde }, cStat: '656' } }),
     db.stockSefazLog.count({ where: { companyId, criadoEm: { gte: desde }, cStat: 'LACUNA' } }),
     // ⛔ D (v3.1 fecho) — "aguardando envio" = o que a linha de 5 min VAI pegar (a mesma porta) + o que está saindo agora
@@ -70,9 +75,12 @@ export async function saudeDaSefaz(db: Db, companyId: string, agora: Date): Prom
       orderBy: { atualizadoEm: 'desc' }, take: 10,
       select: { chave: true, tpEvento: true, cStat: true, xMotivo: true, atualizadoEm: true },
     }),
+    db.stockSefazLog.findFirst({ where: { ...ondeConsultaDistNSU(companyId), cStat: { in: ['137', '138'] }, criadoEm: { lte: agora } }, orderBy: { criadoEm: 'desc' }, select: { criadoEm: true } }),
   ])
+  const diaBR = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
   return {
     ultimaConsulta: ultima ? { em: ultima.criadoEm.toISOString(), cStat: ultima.cStat } : null,
+    ultimoDownloadBom: bom ? { em: bom.criadoEm.toISOString(), ehHoje: diaBR(bom.criadoEm) === diaBR(agora) } : null,
     bloqueadaAte: state?.blockedUntil && state.blockedUntil > agora ? state.blockedUntil.toISOString() : null,
     consultas24h: consultas, consumoIndevido24h: c656, lacunas24h: lacunas,
     manifestacoes: { agendadas, rejeitadas, noTeto },

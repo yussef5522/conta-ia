@@ -72,6 +72,8 @@ export interface EntradaManual { id: string; fornecedorNome: string; data: strin
 export const brl = (n: number | null | undefined) => (n == null ? '—' : n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
 export const brlR = (n: number | null | undefined) => (n == null ? '—' : `R$ ${brl(n)}`)
 export const ddmm = (iso: string | null | undefined) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '—')
+/** dd/MM no dia do BRASIL (um instante às 22h de 16/12 BRT é 01h de 17/12 em UTC — o slice do ISO erraria o dia) */
+export const ddmmBR = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' }) : '—')
 export const ddmmaaaa = (iso: string | null | undefined) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '—')
 export const hhmm = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }) : '—')
 export const cnpjFmt = (c: string | null | undefined) => (c ? c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : '')

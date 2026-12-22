@@ -15,12 +15,17 @@ export interface SefazHttpResult {
   tempoMs: number
 }
 
+/** ⭐ A2 (22/12) — o TIPO da falha de rede vira o cStat da linha do log (TIMEOUT | REDE), nunca regex na mensagem. */
+export type TipoFalhaSefaz = 'TIMEOUT' | 'REDE'
+
 export class SefazHttpError extends Error {
   status?: number
-  constructor(message: string, status?: number) {
+  tipo: TipoFalhaSefaz
+  constructor(message: string, status?: number, tipo: TipoFalhaSefaz = 'REDE') {
     super(message)
     this.name = 'SefazHttpError'
     this.status = status
+    this.tipo = tipo
   }
 }
 
@@ -74,13 +79,13 @@ export function postSefazSoap(input: {
         res.on('end', () => done(() => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString('utf8'), tempoMs: Date.now() - started })))
       },
     )
-    req.on('error', (e) => done(() => reject(new SefazHttpError(`Falha na conexão com a SEFAZ: ${e.message}`))))
+    req.on('error', (e) => done(() => reject(new SefazHttpError(`Falha na conexão com a SEFAZ: ${e.message}`, undefined, 'REDE'))))
     // timeout robusto no SOCKET (o req.setTimeout às vezes não morde no handshake).
     req.on('socket', (socket) => {
       socket.setTimeout(timeoutMs)
       socket.on('timeout', () => {
         req.destroy()
-        done(() => reject(new SefazHttpError(`Timeout (${timeoutMs}ms) falando com a SEFAZ.`)))
+        done(() => reject(new SefazHttpError(`Timeout (${timeoutMs}ms) falando com a SEFAZ.`, undefined, 'TIMEOUT')))
       })
     })
     req.write(envelope)

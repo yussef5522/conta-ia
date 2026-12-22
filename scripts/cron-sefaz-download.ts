@@ -8,8 +8,20 @@
 import { PrismaClient } from '@prisma/client'
 import { runSefazDownload } from '../lib/stock/sefaz/download'
 import { garantirCienciaPendentes } from '../lib/stock/sefaz/garantir-ciencia'
+import { runBuscarPulados } from '../lib/stock/sefaz/pulados'
+import { avisarIncidenteSefaz, type EnviarAlarme } from '../lib/stock/sefaz/alarme'
+import { sendEmail } from '../lib/email/send'
 
 const prisma = new PrismaClient()
+const ALERT_TO = process.env.JUDGE_ALERT_EMAIL
+const BASE = process.env.APP_BASE_URL ?? 'https://app.caixaos.com.br'
+
+// ⭐ D2 (22/12/2026) — o MESMO canal do juiz (sendEmail → JUDGE_ALERT_EMAIL), sem obra nova
+const enviarAlarme: EnviarAlarme = async ({ assunto, html }) => {
+  if (!ALERT_TO) return { ok: false, motivo: 'JUDGE_ALERT_EMAIL não configurado' }
+  const r = await sendEmail({ to: ALERT_TO, subject: assunto, html, type: 'sefaz-robo-alarme' })
+  return r.success && !r.skipped ? { ok: true } : { ok: false, motivo: r.skipped ? 'RESEND ausente' : (r.error ?? 'falhou') }
+}
 
 async function main() {
   const certs = await prisma.stockCertificate.findMany({ where: { status: 'ATIVO' }, select: { companyId: true } })
@@ -18,6 +30,17 @@ async function main() {
   console.log(`[sefaz ${stamp}] ${companyIds.length} empresa(s) com cert ativo`)
 
   for (const companyId of companyIds) {
+    // ⭐ B2 (22/12) — PRIMEIRO o lote dos NSUs pulados (consNSU, ≤ 15/h somando a busca por chave), DEPOIS o distNSU.
+    // Só roda sem bloqueio em vigor: na "hora do meio" (distNSU esperando os 61 min) não consulta (perícia 0-E: sem prova).
+    try {
+      const b = await runBuscarPulados({ companyId })
+      if (b.parouPor !== 'NADA_A_BUSCAR') {
+        const tipos = Object.entries(b.porTipo).map(([t, n]) => `${n} ${t}`).join(' · ') || '—'
+        console.log(`[sefaz ${stamp}] ${companyId}: pulados — ${b.buscados} buscado(s) · ${b.recuperados} recuperado(s) (${tipos}) · ${b.naoExiste} não existe(m) · ${b.falhas} falha(s) · parou: ${b.parouPor}`)
+      }
+    } catch (e) {
+      console.error(`[sefaz ${stamp}] ${companyId}: pulados ERRO ${(e as Error).message}`)
+    }
     try {
       const r = await runSefazDownload({ companyId })
       console.log(`[sefaz ${stamp}] ${companyId}: cStat ${r.cStat} · ${r.paginas}pág · ${r.totalDocs}docs · novas ${r.novas} · hist ${r.historicas}${r.blocked ? ` · BLOQUEADO até ${r.bloqueadoAte}` : ''}`)
@@ -36,6 +59,13 @@ async function main() {
       // que envia — os dois crons nunca disputam a mesma fila (decisão do dono, 13/12).
     } catch (e) {
       console.error(`[sefaz ${stamp}] ${companyId}: ERRO ${(e as Error).message}`)
+    }
+    // ⭐ D2 (22/12) — nota parada vira alarme NA HORA, uma vez por incidente (roda mesmo se o download falhou)
+    try {
+      const a = await avisarIncidenteSefaz({ db: prisma, companyId, agora: new Date(), enviar: enviarAlarme, urlRecebimentos: `${BASE}/empresas/${companyId}/estoque/recebimentos` })
+      if (a !== 'NADA') console.log(`[sefaz ${stamp}] ${companyId}: alarme — ${a}`)
+    } catch (e) {
+      console.error(`[sefaz ${stamp}] ${companyId}: alarme ERRO ${(e as Error).message}`)
     }
   }
   await prisma.$disconnect()

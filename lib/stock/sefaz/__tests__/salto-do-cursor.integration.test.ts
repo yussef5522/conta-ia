@@ -17,7 +17,9 @@ const AGORA = new Date('2026-12-22T07:00:05Z')
 const pad = (n: number) => String(n).padStart(15, '0')
 const doc = (nsu: number, tipo: SefazDoc['tipo'] = 'resumo'): SefazDoc => ({
   nsu: pad(nsu), schema: tipo === 'evento' ? 'resEvento_v1.01.xsd' : 'resNFe_v1.01.xsd', tipo,
-  chave: `4326${String(nsu).padStart(40, '0')}`, emitCnpj: '11222333000181', emitNome: 'F', vNF: 10, dataEmissao: '2026-12-17T09:00:00-03:00', xml: '<resNFe/>',
+  chave: `4326${String(nsu).padStart(40, '0')}`, emitCnpj: '11222333000181', emitNome: 'F', vNF: 10, dataEmissao: '2026-12-17T09:00:00-03:00',
+  // evento de verdade (resEvento) — desde 22/12 o evento é GUARDADO e só conta como tratado se for legível
+  xml: tipo === 'evento' ? `<resEvento><chNFe>4326${String(nsu).padStart(40, '0')}</chNFe><tpEvento>110111</tpEvento><nSeqEvento>1</nSeqEvento><dhEvento>2026-12-17T10:00:00-03:00</dhEvento></resEvento>` : '<resNFe/>',
 })
 
 beforeEach(async () => {
@@ -32,7 +34,7 @@ beforeEach(async () => {
   await prisma.stockSefazLog.create({ data: { companyId, nsuInicial: pad(16804), nsuFinal: pad(16882), nDocs: 0, cStat: '656', xMotivo: 'Rejeicao: Consumo Indevido (Deve ser utilizado o ultNSU nas solicitacoes subsequentes. Tente apos 1 hora)', criadoEm: new Date('2026-12-22T05:00:06Z') } })
 })
 afterEach(async () => {
-  for (const t of ['stockSefazLog', 'stockSefazState', 'stockNfeItem', 'stockNfe'] as const) {
+  for (const t of ['stockSefazLog', 'stockSefazState', 'stockSefazNsuPulado', 'stockSefazEventoRecebido', 'stockNfeItem', 'stockNfe'] as const) {
     // @ts-expect-error dinâmico
     await prisma[t].deleteMany({ where: { companyId } })
   }

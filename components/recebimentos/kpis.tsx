@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Conta } from '@/components/contas-pagar/lei/MesaViva'
 import { Ban, CheckCircle2, Archive, RadioTower, AlertTriangle } from 'lucide-react'
-import { ddmm, hhmm, ROTULO_EVENTO } from './tipos'
+import { ddmm, ddmmBR, hhmm, ROTULO_EVENTO } from './tipos'
 import type { SaudeDaSefaz } from './tipos'
 
 export interface NumerosDosKpis {
@@ -85,7 +85,7 @@ export function KpisDaFila({ n, onAba }: { n: NumerosDosKpis; onAba: (a: 'nao' |
 
       <div className="kpi num" style={{ ['--glow' as string]: 'var(--rcb-tealbg)' }} data-testid="saude-sefaz">
         <div className="kh"><span className="kl" style={{ color: 'var(--rcb-teal)' }}><i className="vivo-dot" />SEFAZ · ÚLTIMO DOWNLOAD</span><span className="sp" /><span className="tile" style={{ background: 'var(--rcb-tealbg)', color: 'var(--rcb-teal)' }}><RadioTower size={15} strokeWidth={2} /></span></div>
-        <div className="kn disp">{s.ultimaConsulta ? hhmm(s.ultimaConsulta.em) : '—'} {alerta ? <span style={{ color: 'var(--rcb-ambfill)' }}><AlertTriangle size={18} strokeWidth={2.2} /></span> : <span style={{ color: 'var(--rcb-verfill)' }}><CheckCircle2 size={18} strokeWidth={2.2} /></span>}</div>
+        <div className="kn disp" data-testid="sefaz-ultimo-bom">{s.ultimoDownloadBom ? (s.ultimoDownloadBom.ehHoje ? hhmm(s.ultimoDownloadBom.em) : `${ddmmBR(s.ultimoDownloadBom.em)} ${hhmm(s.ultimoDownloadBom.em)}`) : '—'} {alerta ? <span style={{ color: 'var(--rcb-ambfill)' }}><AlertTriangle size={18} strokeWidth={2.2} /></span> : <span style={{ color: 'var(--rcb-verfill)' }}><CheckCircle2 size={18} strokeWidth={2.2} /></span>}</div>
         <div className="km" style={{ position: 'relative' }}>
           <span className="nw">{qt(s.consumoIndevido24h, 'bloqueio', 'bloqueios')} em 24h ·</span> <span className="nw">{s.manifestacoes.agendadas} aguardando envio · <button type="button" className="lk" onClick={() => setVerSefaz((v) => !v)} aria-expanded={verSefaz} data-testid="sefaz-ver-abrir">ver</button></span>
           {verSefaz && <VerSefaz s={s} onFechar={() => setVerSefaz(false)} />}

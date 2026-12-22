@@ -81,7 +81,7 @@ caras desta casa.
 diretório vivo; o symlink só troca depois do artefato provado. **Gate 5/5, LIDO DO LOG** (`/var/log/conta-ia/deploy-*.log`, termina em
 `EXIT=0`): BUILD_ID servido == buildado · pm2 `online` com o MESMO PID depois de 10s · CSS do HTML em 200 do build novo · **POST no login
 com credencial inválida → 401** (500 = banco inalcançável) · commit no ar == esperado. Swap ≥ 3 GB (o script recusa abaixo); teto do V8
-3072 e não mais (o build checa tipos por `tsconfig.build.json`). Banco: **225 tabelas** (16/12) — o `pg_dump` se confere contra a contagem ATUAL.
+3072 e não mais (o build checa tipos por `tsconfig.build.json`). Banco: **227 tabelas** (22/12, depois da migration do robô) — o `pg_dump` se confere contra a contagem ATUAL.
 ⛔ Falha de build é **não-evento**: prod segue no build anterior. Rollback:
 `bash scripts/rollback.sh`. ⚠️ **Deploy cujo gate eu não li é deploy não provado.**
 **NUNCA** `npm run build | head/grep -m` (SIGPIPE mata o build no meio). Antes do pull:

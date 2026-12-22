@@ -107,7 +107,7 @@ export default function RecebimentosPage() {
       ...n,
       recebidas: { ...n.recebidas, guardadas: dados?.historicasCount ?? 0, mesRotulo: MESES[Number(mes.slice(5, 7)) - 1].slice(0, 3).toUpperCase() },
       ritmo: dados?.ritmo ?? { medianaDias: null, p95Dias: null },
-      sefaz: dados?.saudeSefaz ?? { ultimaConsulta: null, bloqueadaAte: null, consultas24h: 0, consumoIndevido24h: 0, lacunas24h: 0, manifestacoes: { agendadas: 0, rejeitadas: 0, noTeto: 0 }, cienciasComErro24h: 0, rejeitadasComMotivo: [] },
+      sefaz: dados?.saudeSefaz ?? { ultimaConsulta: null, ultimoDownloadBom: null, bloqueadaAte: null, consultas24h: 0, consumoIndevido24h: 0, lacunas24h: 0, manifestacoes: { agendadas: 0, rejeitadas: 0, noTeto: 0 }, cienciasComErro24h: 0, rejeitadasComMotivo: [] },
     }
   }, [dados, mes])
 

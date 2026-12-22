@@ -7,11 +7,12 @@
 //    consulta só ≥ 61 min depois — e depois de um 656, ≥ 61 min também. Com o cron de hora em hora, a
 //    rodada seguinte PULA de propósito (nunca bate no limite exato de 1h, que era o soluço: o bloqueio
 //    vencia em :00:05 e o cron rodava em :00:04).
-// ③ O CURSOR NUNCA PULA DOCUMENTO: numa página 138, o cursor só avança até o último NSU CONTÍNUO que
-//    foi TRATADO (gravado, ou evento reconhecido) — ultNSU+1, +2, …. Documento que chegou e não foi
-//    tratado (tipo desconhecido) ou buraco na sequência = LACUNA: o cursor para ali, a rodada seguinte
-//    pede de novo a partir dela, e a lacuna aparece no log e no card de saúde (nunca pulada calada).
+// ③ O CURSOR NUNCA PULA DOCUMENTO CALADO — emenda de 22/12 (sprint "o robô que não para calado"): o cursor
+//    não para mais na lacuna (re-pedir NSU antigo pelo distNSU é 656 de SEQUÊNCIA, NT 2014.002 §3.11.4.1 ②);
+//    o NSU não tratado vira PULADO "a buscar" (stock_sefaz_nsu_pulado) e volta pela consulta pontual (consNSU).
+//    A lacuna continua no log (LACUNA) e no card de saúde.
 import { hostname } from 'node:os'
+import { reguaDoNome } from '@/lib/nomes/regua-do-nome'
 
 export const HOST_DE_PRODUCAO = 'contaia-prod'
 export const ESPERA_DEPOIS_DE_VAZIO_MS = 61 * 60_000
@@ -36,18 +37,47 @@ export function proximaConsultaPermitida(r: { cStat: string; ultNSU: string; max
 }
 
 /**
- * ③ — até onde o cursor pode andar: o último NSU contínuo a partir de `ultNSU` entre os documentos
- * que chegaram. Se a SEFAZ diz `ultNSU` da resposta maior que isso, há LACUNA: o cursor para nela.
+ * ⭐⭐ A3 (22/12/2026 — substitui a R181 ③ "o cursor para na lacuna"): numa página 138 o cursor SEGUE até o ultNSU
+ * da resposta; os NSUs do intervalo que NÃO foram tratados (tipo desconhecido, sem chave, ou buraco na sequência)
+ * voltam pela consulta PONTUAL (consNSU — NT 2014.002 §3.11.3). ⛔ Re-pedir NSU antigo pelo distNSU é o 656 de
+ * SEQUÊNCIA da §3.11.4.1 ② — foi assim que a R181 ③ arriscava a fila eterna.
+ * Devolve os faltantes (números) e até onde o cursor vai. O cursor NUNCA anda pra trás.
  */
-export function cursorSemLacuna(ultNSUAnterior: string, nsusTratados: readonly string[], ultNSUDaResposta: string): { ate: string; lacuna: boolean } {
-  // NSU = 15 dígitos: cabe em Number sem perda (≤ 999.999.999.999.999 < 2^53)
-  const pad = (n: number) => String(n).padStart(15, '0')
+export function faltantesDaPagina(ultNSUAnterior: string, nsusTratados: readonly string[], ultNSUDaResposta: string): { ate: number; faltantes: number[] } {
   const recebidos = new Set(nsusTratados.map((n) => Number(n)))
-  let cur = Number(ultNSUAnterior || '0')
-  // ⚠️ PRIMEIRA CARGA (cursor 0): a SEFAZ começa no documento mais antigo que ainda guarda (os anteriores
-  // expiraram — medido: a 1ª página de 20/08 começou no 13358). Esse salto inicial é legítimo; dentro dele, não.
+  const cur = Number(ultNSUAnterior || '0')
   const alvo = Number(ultNSUDaResposta || '0')
-  if (cur === 0 && recebidos.size) cur = Math.min(Math.min(...recebidos) - 1, alvo) // ⛔ nunca além do que a SEFAZ respondeu
-  while (cur < alvo && recebidos.has(cur + 1)) cur += 1
-  return { ate: pad(cur), lacuna: cur < alvo }
+  if (!Number.isSafeInteger(alvo) || alvo <= cur) return { ate: cur, faltantes: [] }
+  // ⚠️ PRIMEIRA CARGA (cursor 0): a SEFAZ começa no documento mais antigo que ainda guarda (os anteriores expiraram —
+  // medido: a 1ª página de 20/08 começou no 13358). Antes do 1º documento recebido não há faltante.
+  const inicio = cur === 0 ? (recebidos.size ? Math.min(...recebidos) : alvo + 1) : cur + 1
+  const faltantes: number[] = []
+  for (let n = inicio; n <= alvo; n++) if (!recebidos.has(n)) faltantes.push(n)
+  return { ate: alvo, faltantes }
 }
+
+/**
+ * ⭐⭐ A1 (22/12/2026) — os 656 se separam pelo xMotivo NORMATIVO (NT 2014.002 v1.40 §3.11.4):
+ *   SEQUENCIA — "Deve ser utilizado o ultNSU nas solicitacoes subsequentes" (§3.11.4.1 ②)
+ *   TEMPO     — "Deve ser aguardado 1 hora … caso nao existam mais documentos" (§3.11.4.1 ①)
+ *   LIMITE    — "ultrapassou o limite de 20 consultas por hora" (§3.11.4.2, consChNFe/consNSU)
+ *   OUTRO     — qualquer outro texto: trata como TEMPO (o comportamento de antes)
+ * ⚠️ É o texto FIXO da norma (não texto livre de usuário): é o único campo onde a SEFAZ diz qual regra mordeu.
+ */
+export type Tipo656 = 'SEQUENCIA' | 'TEMPO' | 'LIMITE' | 'OUTRO'
+export function tipoDo656(xMotivo: string | null | undefined): Tipo656 {
+  const t = reguaDoNome(String(xMotivo ?? '')) // a régua ÚNICA da casa: sem acento, MAIÚSCULA, pontuação vira espaço
+  if (t.includes('UTILIZADO O ULTNSU')) return 'SEQUENCIA'
+  if (t.includes('AGUARDADO 1 HORA')) return 'TEMPO'
+  if (t.includes('LIMITE DE 20 CONSULTAS')) return 'LIMITE'
+  return 'OUTRO'
+}
+
+/** NSU válido da SEFAZ (1–15 dígitos) → número; qualquer outra coisa → null. */
+export function nsuValido(s: string | null | undefined): number | null {
+  const t = String(s ?? '').trim()
+  if (!/^\d{1,15}$/.test(t)) return null
+  return Number(t)
+}
+
+export const padNSU = (n: number) => String(n).padStart(15, '0')

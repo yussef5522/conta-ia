@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { prisma } from '@/lib/db'
 import { downloadSefaz, type SefazPager } from '../download'
 import type { SefazDoc } from '../parse-response'
-import { exigirProducaoParaSefaz, cursorSemLacuna, proximaConsultaPermitida, SefazForaDeProducaoError } from '../ambiente'
+import { exigirProducaoParaSefaz, faltantesDaPagina, proximaConsultaPermitida, SefazForaDeProducaoError } from '../ambiente'
 import { postSefazSoap } from '../client'
 import { rodarLinhaDeManifestacoes } from '../linha-de-manifestacoes'
 import { processarManifestacoes, bloqueioDaManifestacao, agendarManifestacao, type Enviador } from '../manifestacao'
@@ -25,7 +25,7 @@ beforeEach(async () => {
   await prisma.stockSefazState.create({ data: { companyId, dataCorte: new Date('2026-12-01T00:00:00Z'), ultNSU: '000000000000100', maxNSU: '000000000000100' } })
 })
 afterEach(async () => {
-  for (const t of ['stockSefazLog', 'stockSefazState', 'stockSefazEvent', 'stockNfeArquivamento', 'stockNfeRecusa', 'stockNfeItem', 'stockNfe'] as const) {
+  for (const t of ['stockSefazLog', 'stockSefazState', 'stockSefazNsuPulado', 'stockSefazEventoRecebido', 'stockSefazEvent', 'stockNfeArquivamento', 'stockNfeRecusa', 'stockNfeItem', 'stockNfe'] as const) {
     // @ts-expect-error dinâmico
     await prisma[t].deleteMany({ where: { companyId } })
   }
@@ -69,26 +69,28 @@ describe('R181 ② — a régua dos 61 min (o soluço de 1 s)', () => {
   })
 })
 
-describe('R181 ③ — o cursor nunca avança por cima de documento não baixado', () => {
-  it('a régua pura: contínuo avança; lacuna para; nunca além do ultNSU da resposta; 1ª carga salta só até o 1º documento', () => {
-    expect(cursorSemLacuna('100', ['101', '102', '103'], '103')).toEqual({ ate: '000000000000103', lacuna: false })
-    expect(cursorSemLacuna('100', ['101', '103'], '103')).toEqual({ ate: '000000000000101', lacuna: true })
-    expect(cursorSemLacuna('0', ['13358', '13359'], '13359')).toEqual({ ate: '000000000013359', lacuna: false })
-    expect(cursorSemLacuna('0', ['50'], '2')).toEqual({ ate: '000000000000002', lacuna: false }) // nunca além do ultNSU da resposta
+// ⭐ R181 ③ EMENDADA (22/12/2026, sprint "o robô que não para calado"): o cursor não para mais na lacuna — re-pedir
+// NSU antigo pelo distNSU é o 656 de SEQUÊNCIA (NT 2014.002 §3.11.4.1 ②). O não tratado vira PULADO "a buscar".
+describe('R181 ③ (emenda 22/12) — documento não baixado nunca some calado, e o cursor nunca volta', () => {
+  it('a régua pura: faltantes do intervalo; nunca além do ultNSU da resposta; 1ª carga começa no 1º documento; nunca pra trás', () => {
+    expect(faltantesDaPagina('100', ['101', '102', '103'], '103')).toEqual({ ate: 103, faltantes: [] })
+    expect(faltantesDaPagina('100', ['101', '103'], '103')).toEqual({ ate: 103, faltantes: [102] })
+    expect(faltantesDaPagina('0', ['13358', '13359'], '13359')).toEqual({ ate: 13359, faltantes: [] })
+    expect(faltantesDaPagina('0', ['50'], '2')).toEqual({ ate: 2, faltantes: [] }) // nunca além do ultNSU da resposta
+    expect(faltantesDaPagina('100', [], '90')).toEqual({ ate: 100, faltantes: [] }) // nunca pra trás
   })
 
-  it('documento de tipo DESCONHECIDO no meio da página: o cursor para antes dele, registra LACUNA, e a próxima rodada pede de novo dali', async () => {
+  it('documento de tipo DESCONHECIDO no meio da página: vira pulado A_BUSCAR, registra LACUNA, o cursor SEGUE e nada antigo é re-pedido', async () => {
     const pedidos: string[] = []
     const pager: SefazPager = async (ult) => {
       pedidos.push(ult)
-      return { cStat: '138', xMotivo: 'ok', ultNSU: '000000000000103', maxNSU: '000000000000103', docs: [doc(101), doc(102, 'desconhecido'), doc(103)] }
+      return { cStat: '138', xMotivo: 'ok', ultNSU: '000000000000103', maxNSU: '000000000000105', docs: [doc(101), doc(102, 'desconhecido'), doc(103)] }
     }
-    const r = await downloadSefaz({ companyId, pager, now: T0 })
-    expect(r.cStat).toBe('LACUNA')
-    expect((await prisma.stockSefazState.findUniqueOrThrow({ where: { companyId } })).ultNSU).toBe('000000000000101')
+    await downloadSefaz({ companyId, pager: async (u) => (u === '000000000000100' ? pager(u) : (pedidos.push(u), { cStat: '137', xMotivo: 'vazio', ultNSU: u, maxNSU: u, docs: [] })), now: T0 })
+    expect((await prisma.stockSefazState.findUniqueOrThrow({ where: { companyId } })).ultNSU).toBe('000000000000103')
     expect(await prisma.stockSefazLog.count({ where: { companyId, cStat: 'LACUNA' } })).toBe(1)
-    await downloadSefaz({ companyId, pager, now: new Date(T0.getTime() + 60_000) })
-    expect(pedidos).toEqual(['000000000000100', '000000000000101'])
+    expect((await prisma.stockSefazNsuPulado.findMany({ where: { companyId } })).map((p) => `${p.nsu}/${p.estado}`)).toEqual(['000000000000102/A_BUSCAR'])
+    expect(pedidos).toEqual(['000000000000100', '000000000000103'])
   })
 })
 

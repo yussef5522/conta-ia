@@ -4,12 +4,11 @@
 
 import type { PrismaClient, Prisma } from '@prisma/client'
 import { prisma as defaultPrisma } from '@/lib/db'
-import { decryptSecret, decryptSecretToString } from '../crypto'
-import { pfxToPem } from '../certificate'
-import { buildDistDFeConsChNFeEnvelope, ufToCodigo, SEFAZ_DIST_URL_PROD, SEFAZ_DIST_URL_HOMOLOG, SEFAZ_DIST_ACTION } from './envelope'
-import { postSefazSoap } from './client'
-import { parseSefazResponse } from './parse-response'
 import { persistSefazDoc } from './persist-doc'
+import { conexaoDaEmpresa, SemConexaoSefazError } from './conexao'
+import { ESPERA_DEPOIS_DE_VAZIO_MS } from './ambiente'
+import { pontuaisNaUltimaHora, ORCAMENTO_PONTUAL_POR_HORA } from './pulados'
+import { PREFIXO_CONSCHNFE, registrarFalhaDeConsulta } from './rastro'
 
 type Db = PrismaClient | Prisma.TransactionClient
 
@@ -42,27 +41,36 @@ export async function buscarNfePorChave(input: { companyId: string; chave: strin
   const now = input.now ?? new Date()
   if (state.blockedUntil && state.blockedUntil > now) return { ok: false, motivo: `SEFAZ bloqueada até ${state.blockedUntil.toLocaleString('pt-BR')} (consumo indevido). Tente depois.`, chave }
 
-  const cert = await db.stockCertificate.findFirst({ where: { companyId: input.companyId, status: 'ATIVO' } })
-  if (!cert) return { ok: false, motivo: 'Sem certificado ativo — suba o .pfx antes de buscar na SEFAZ.', chave }
-  const company = await db.company.findUnique({ where: { id: input.companyId }, select: { cnpj: true, state: true } })
-  const cUF = ufToCodigo(company?.state)
-  if (!company?.cnpj || !cUF) return { ok: false, motivo: `Empresa sem CNPJ/UF válidos (UF="${company?.state ?? ''}").`, chave }
+  // ⭐ B4 (22/12/2026) — o botão respeita o MESMO orçamento do buscador de pulados: a SEFAZ corta em 20 consultas
+  // pontuais por hora SOMANDO consChNFe + consNSU (NT 2014.002 §3.11.4.2); a casa usa 15. Recusa ANTES de abrir a rede.
+  const orc = await pontuaisNaUltimaHora(db, input.companyId, now)
+  if (orc.usadas >= ORCAMENTO_PONTUAL_POR_HORA) {
+    const hora = orc.liberaEm ? orc.liberaEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }) : 'daqui a 1 hora'
+    return { ok: false, motivo: `Limite de ${ORCAMENTO_PONTUAL_POR_HORA} consultas pontuais à SEFAZ nesta hora atingido (busca por chave + NSUs pulados). Tente de novo às ${hora}.`, chave }
+  }
 
-  const pfx = decryptSecret(cert.pfxCipher)
-  const senha = decryptSecretToString(cert.senhaCipher)
-  const pem = pfxToPem(pfx, senha)
-  const clientCert = [pem.cert, ...pem.ca].join('\n')
-  const url = process.env.SEFAZ_HOMOLOG === 'true' ? SEFAZ_DIST_URL_HOMOLOG : SEFAZ_DIST_URL_PROD
-  const tpAmb = process.env.SEFAZ_HOMOLOG === 'true' ? '2' : '1'
-
-  const envelope = buildDistDFeConsChNFeEnvelope({ cnpj: company.cnpj, cUFAutor: cUF, chave, tpAmb })
-  const r = await postSefazSoap({ url, action: SEFAZ_DIST_ACTION, envelope, key: pem.key, cert: clientCert })
+  let cx
+  try { cx = await conexaoDaEmpresa(db, input.companyId) } catch (e) {
+    if (e instanceof SemConexaoSefazError) return { ok: false, motivo: e.message.replace('Sem certificado ATIVO', 'Sem certificado ativo'), chave }
+    throw e
+  }
+  const t0 = Date.now()
   let resp
-  try { resp = parseSefazResponse(r.body) } catch { return { ok: false, motivo: `SEFAZ respondeu HTTP ${r.status} (não deu pra ler).`, chave } }
+  try {
+    resp = await cx.consultar({ consChNFe: chave })
+  } catch (e) {
+    // ⭐ A2 — a consulta que não voltou também deixa rastro (e conta no orçamento da hora)
+    await registrarFalhaDeConsulta(db, { companyId: input.companyId, nsuPedido: '0', erro: e, tempoMs: Date.now() - t0, prefixo: `${PREFIXO_CONSCHNFE}${chave.slice(-8)}: `, criadoEm: now })
+    return { ok: false, motivo: 'A SEFAZ não respondeu agora (rede ou tempo esgotado). Tente de novo em alguns minutos.', chave }
+  }
 
-  await db.stockSefazLog.create({ data: { companyId: input.companyId, nsuInicial: '0', nsuFinal: resp.ultNSU || '0', nDocs: resp.docs.length, cStat: resp.cStat, xMotivo: `consChNFe ${chave.slice(-8)}: ${resp.xMotivo}`.slice(0, 250), tempoMs: 0 } })
+  await db.stockSefazLog.create({ data: { criadoEm: now, companyId: input.companyId, nsuInicial: '0', nsuFinal: resp.ultNSU || '0', nDocs: resp.docs.length, cStat: resp.cStat, xMotivo: `${PREFIXO_CONSCHNFE}${chave.slice(-8)}: ${resp.xMotivo}`.slice(0, 250), tempoMs: Math.max(0, Date.now() - t0) } })
 
-  if (resp.cStat === '656') return { ok: false, motivo: 'SEFAZ bloqueou por consumo indevido (aguarde ~1h).', cStat: resp.cStat, chave }
+  if (resp.cStat === '656') {
+    // ⭐ B4 — o 656 da consulta por chave bloqueia a EMPRESA (§3.11.4: "o CNPJ é bloqueado por 1 hora"): o robô e o buscador esperam junto
+    await db.stockSefazState.update({ where: { companyId: input.companyId }, data: { blockedUntil: new Date(now.getTime() + ESPERA_DEPOIS_DE_VAZIO_MS) } })
+    return { ok: false, motivo: 'SEFAZ bloqueou por consumo indevido (aguarde ~1h).', cStat: resp.cStat, chave }
+  }
 
   const docNfe = resp.docs.find((d) => (d.tipo === 'resumo' || d.tipo === 'completo') && d.chave === chave) ?? resp.docs.find((d) => d.tipo === 'resumo' || d.tipo === 'completo')
   if (!docNfe) return { ok: false, motivo: resp.xMotivo || 'A SEFAZ não devolveu essa nota (você é a destinatária dela?).', cStat: resp.cStat, chave }
