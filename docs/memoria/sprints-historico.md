@@ -7278,3 +7278,31 @@ das conciliadas segue com a busca própria; "revisar as N" abre a prévia no top
 - Harness de tela ganhou `empacotarComponente`, dublê de módulo do Node e `process` mínimo (a Conciliação puxa `crypto`).
 - ⚠️ Prova em prod no navegador (1440/390) NÃO feita nesta sessão (sem navegador logado) — Chromium com componentes reais
   cobriu B3/B5 nas duas larguras e B4 em 1440; smoke do dono pedido.
+
+## SPRINT "O ROBÔ QUE NÃO PARA CALADO" · SEFAZ (22/12/2026) · commits b37a769e + 1e064a8c · BUILD KTh4KB848KBwDP6eU56EW (gate 5/5, EXIT=0)
+
+**Caso:** de 16/12 21:00 a 22/12 o robô pediu à SEFAZ com o NSU 16804 e tomou 63 × 656 *"Deve ser utilizado o ultNSU
+nas solicitacoes subsequentes"*; ninguém foi avisado (juiz sem checagem SEFAZ; o cartão mostrava a hora do último 656).
+Cursor posto à mão em 16807 (recusado) e 16882 (o número devolvido) — ver `pendencias-debitos.md` § SEFAZ 22/12.
+**Norma lida:** NT 2014.002 v1.40 (§3.11.3 consNSU · §3.11.4 os dois 656 · limite de 20/h somando consChNFe+consNSU ·
+589 = NSU acima do maior do AN) + `distDFeInt_v1.01.xsd` (consNSU/NSU, TNSU 15 dígitos, versao só "1.01").
+⚠️ A NT diz que o 656 do distNSU traz "o número da última consulta realizada para o CNPJ" e que várias aplicações do
+mesmo ator têm de seguir a MESMA sequência — o número que subiu sem consulta nossa aceita pesa pra "outro sistema".
+
+- **A** `download.ts`/`ambiente.ts`: `tipoDo656` (texto normativo, pela `reguaDoNome`); SEQUÊNCIA adota o ultNSU (válido e
+  maior; nunca pra trás) e o meio vira pulado + marca SALTO; TIMEOUT/REDE/ILEGIVEL viram linha no log; LACUNA não re-pede
+  NSU antigo (`faltantesDaPagina` substitui `cursorSemLacuna` — emenda R181 ③); só 137/138 (e o 656 de sequência) mexem no cursor.
+- **B** `envelope.ts` consNSU (1.01; distNSU segue 1.35 byte a byte); `pulados.ts` (buscador, orçamento 15/h somando a busca
+  por chave, 2 s, mais antigos primeiro, 5 falhas → FALHOU); `conexao.ts` (porta única do certificado); `buscar-por-chave.ts`
+  no mesmo orçamento e bloqueio (antes: só lia o bloqueio, não o gravava no 656, sem orçamento, consChNFe com versão 1.35 → 215).
+- **C** `eventos-recebidos.ts` + `tratar-doc.ts`: evento guardado (resumo→completo, nunca o contrário), nada muda de estado.
+- **D** `alarme.ts`: S1 >6 h sem 137/138 · S2 3 × 656 de sequência · S3 pulado >24 h/FALHOU · S4 salto >200 · S5 cert ≤30 d ·
+  S6 lote suspenso; juiz (`cron-judge.ts`) + robô avisa uma vez por incidente (ALARME/ALARME_FIM); cartão = último download BOM
+  com data se não for de hoje (`ultimoDownloadBom`, `ddmmBR`).
+- **Proteções (mudança de plano do dono):** `rodada.ts` (lote isolado: erro dele não impede o distNSU; só o 656 bloqueia) ·
+  `planoDoLote` (656 → próxima liberada só distNSU → metade, mín. 3 → 15 depois de 2 limpos; 3 × 656 = suspenso).
+- **REGRA 11 vista vermelha:** A1 (espera pra sempre), orçamento (consChNFe não contando), D1 (juiz cego), (a) e (b).
+- **Prod:** migration 225 → 227 (`stock_sefaz_nsu_pulado`, `stock_sefaz_evento_recebido`, destino LGPD DELETE) · dumps
+  `pre-robo-nao-para-calado-20261222-050611.dump` (21.132.906 B) e `pre-e4-pulados-20261222-051059.dump` (21.137.898 B) ·
+  E4: 78 pulados 16805–16882 CARGA_MANUAL. D3 provado no payload (`ultimoDownloadBom` 17/12 00:00Z, ehHoje false) e no bundle;
+  ⚠️ sem foto 1280/390 (sessão sem navegador). ⚠️ CHECKs novas sem prova de INSERT torto no Postgres (REGRA 13) — escrita não autorizada.

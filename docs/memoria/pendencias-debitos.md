@@ -293,7 +293,9 @@ Prova local do salto: `lib/stock/sefaz/__tests__/salto-do-cursor.integration.tes
 (`consNSU`, ainda não existe em `envelope.ts`) no sprint do robô. ⛔ NÃO registrar LACUNA em prod pra eles
 (a LACUNA da R181 ③ re-pede NSU antigo — pela mesma regra da SEFAZ, isso viraria 656 eterno).
 
-**Sprint do robô (com OK do dono):** consNSU + busca dos 78 pulados (16805–16882) · timeout deixa o cursor "em dúvida" ·
+**Feito no sprint "o robô que não para calado" (22/12, ver sprints-historico.md):** consNSU + buscador · timeout com rastro · 656 de sequência adota o número · LACUNA não re-pede · alarme S1–S6 · cartão com data · 78 pulados carregados.
+**Ainda aberto:** lote SUSPENSO não tem porta de destrave (decisão do dono) · nota cancelada (Ciência 650 / evento 110111 guardado) saindo da fila · contagem do elo 5 por `listRecebimentos` · prova de INSERT torto das CHECKs novas no Postgres · foto do cartão 1280/390 · achar o outro sistema no mesmo CNPJ (contador).
+~~**Sprint do robô (com OK do dono):** consNSU + busca dos 78 pulados (16805–16882) · timeout deixa o cursor "em dúvida" ·
 tratamento próprio do 656 "use o ultNSU" · LACUNA parar de pedir NSU antigo · alarme do juiz ("N 656 seguidos" /
 "X h sem 137/138") e "última nota há N dias" no cartão da tela · nota cancelada (Ciência 650) saindo da fila ·
-contagem do elo 5 pela função da tela (`listRecebimentos`).
+contagem do elo 5 pela função da tela (`listRecebimentos`).~~
