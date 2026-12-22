@@ -6,13 +6,14 @@
 //   consChNFe — xMotivo começa com "consChNFe <8 últimos da chave>: " (formato de 20/08, mantido)
 // Linha de MARCA (NÃO é consulta — fica fora de "consultas 24h" e de "última consulta"):
 //   LACUNA (NSUs não tratados numa página) · SALTO (cursor adotado do 656 de sequência) · ALARME / ALARME_FIM (D2)
+//   LOTE_OK / LOTE_656 / LOTE_ERRO (a marca de cada lote de pulados — o plano do próximo lote se lê dela)
 import type { PrismaClient, Prisma } from '@prisma/client'
 import { SefazHttpError } from './client'
 import { SefazParseError } from './parse-response'
 
 type Db = PrismaClient | Prisma.TransactionClient
 
-export const MARCAS_QUE_NAO_SAO_CONSULTA = ['LACUNA', 'SALTO', 'ALARME', 'ALARME_FIM'] as const
+export const MARCAS_QUE_NAO_SAO_CONSULTA = ['LACUNA', 'SALTO', 'ALARME', 'ALARME_FIM', 'LOTE_OK', 'LOTE_656', 'LOTE_ERRO'] as const
 export const PREFIXO_CONSNSU = 'consNSU '
 export const PREFIXO_CONSCHNFE = 'consChNFe '
 

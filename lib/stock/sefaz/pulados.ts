@@ -17,7 +17,7 @@ import { prisma as defaultPrisma } from '@/lib/db'
 import { ESPERA_DEPOIS_DE_VAZIO_MS, padNSU } from './ambiente'
 import type { SefazResponse } from './parse-response'
 import { tratarDocSefaz } from './tratar-doc'
-import { ondeConsultaPontual, PREFIXO_CONSNSU, registrarFalhaDeConsulta } from './rastro'
+import { ondeConsultaDistNSU, ondeConsultaPontual, PREFIXO_CONSNSU, registrarFalhaDeConsulta } from './rastro'
 import { conexaoDaEmpresa } from './conexao'
 
 type Db = PrismaClient | Prisma.TransactionClient
@@ -53,13 +53,47 @@ export async function pontuaisNaUltimaHora(db: Db, companyId: string, agora: Dat
   return { usadas, liberaEm: maisVelha ? new Date(maisVelha.criadoEm.getTime() + HORA_MS) : null }
 }
 
+/**
+ * ⭐⭐ PROTEÇÃO (b) — O LOTE NUNCA MATA O distNSU DE FOME (22/12/2026, mudança de plano do dono).
+ * Cada lote que consultou deixa uma MARCA no log (cStat LOTE_OK · LOTE_656 · LOTE_ERRO, nDocs = o orçamento dele):
+ *   · lote tomou 656 → a PRÓXIMA rodada liberada faz SÓ o distNSU (sem lote);
+ *   · depois disso o lote volta com METADE do orçamento do lote que tomou o 656 (mínimo 3);
+ *   · só volta a 15 depois de 2 lotes LIMPOS (sem 656 e sem erro) seguidos;
+ *   · 3 lotes seguidos com 656 = lote SUSPENSO (e o juiz acusa: S6). LOTE_ERRO não conta nem pra lá nem pra cá.
+ */
+export const MINIMO_DO_LOTE_REDUZIDO = 3
+export const LOTES_LIMPOS_PRA_VOLTAR = 2
+export const LOTES_656_PRA_SUSPENDER = 3
+export type PlanoDoLote = { acao: 'RODA'; orcamento: number } | { acao: 'SO_DISTNSU' } | { acao: 'SUSPENSO' }
+
+export async function planoDoLote(db: Db, companyId: string): Promise<PlanoDoLote> {
+  const marcas = (await db.stockSefazLog.findMany({ where: { companyId, cStat: { in: ['LOTE_OK', 'LOTE_656'] } }, orderBy: { criadoEm: 'desc' }, take: 20, select: { cStat: true, nDocs: true, criadoEm: true } }))
+  if (!marcas.length) return { acao: 'RODA', orcamento: ORCAMENTO_PONTUAL_POR_HORA }
+  if (marcas.length >= LOTES_656_PRA_SUSPENDER && marcas.slice(0, LOTES_656_PRA_SUSPENDER).every((m) => m.cStat === 'LOTE_656')) return { acao: 'SUSPENSO' }
+  const ultima = marcas[0]
+  if (ultima.cStat === 'LOTE_656') {
+    // a próxima rodada liberada é do distNSU: enquanto não houver consulta do distNSU DEPOIS do 656 do lote, o lote não roda
+    const distDepois = await db.stockSefazLog.count({ where: { ...ondeConsultaDistNSU(companyId), criadoEm: { gt: ultima.criadoEm } } })
+    if (!distDepois) return { acao: 'SO_DISTNSU' }
+    return { acao: 'RODA', orcamento: Math.max(MINIMO_DO_LOTE_REDUZIDO, Math.floor((ultima.nDocs || ORCAMENTO_PONTUAL_POR_HORA) / 2)) }
+  }
+  let limpos = 0
+  for (const m of marcas) {
+    if (m.cStat === 'LOTE_OK') { limpos++; if (limpos >= LOTES_LIMPOS_PRA_VOLTAR) return { acao: 'RODA', orcamento: ORCAMENTO_PONTUAL_POR_HORA }; continue }
+    // achou o 656 antes de 2 limpos: segue no orçamento reduzido do lote limpo mais recente
+    return { acao: 'RODA', orcamento: marcas[0].nDocs || ORCAMENTO_PONTUAL_POR_HORA }
+  }
+  return { acao: 'RODA', orcamento: ORCAMENTO_PONTUAL_POR_HORA }
+}
+
 export interface ResultadoDoBuscador {
   buscados: number
   recuperados: number
   naoExiste: number
   falhas: number
   porTipo: Record<string, number>
-  parouPor: 'BLOQUEIO' | 'ORCAMENTO' | '656' | 'ERRO' | 'NADA_A_BUSCAR' | 'FIM'
+  parouPor: 'BLOQUEIO' | 'ORCAMENTO' | '656' | 'ERRO' | 'NADA_A_BUSCAR' | 'FIM' | 'SO_DISTNSU' | 'SUSPENSO'
+  orcamentoDoLote?: number
 }
 
 export async function buscarPulados(input: {
@@ -82,8 +116,12 @@ export async function buscarPulados(input: {
   if (!state) return { ...r, parouPor: 'NADA_A_BUSCAR' }
   if (state.blockedUntil && state.blockedUntil > input.agora) return { ...r, parouPor: 'BLOQUEIO' }
 
+  const plano = await planoDoLote(db, input.companyId)
+  if (plano.acao === 'SUSPENSO') return { ...r, parouPor: 'SUSPENSO' }
+  if (plano.acao === 'SO_DISTNSU') return { ...r, parouPor: 'SO_DISTNSU' }
+  r.orcamentoDoLote = plano.orcamento
   const { usadas } = await pontuaisNaUltimaHora(db, input.companyId, input.agora)
-  const vagas = ORCAMENTO_PONTUAL_POR_HORA - usadas
+  const vagas = Math.min(plano.orcamento, ORCAMENTO_PONTUAL_POR_HORA - usadas)
   const fila = await db.stockSefazNsuPulado.findMany({ where: { companyId: input.companyId, estado: 'A_BUSCAR' }, orderBy: { nsu: 'asc' }, take: Math.max(vagas, 0) || 1, select: { id: true, nsu: true, tentativas: true } })
   if (!fila.length) return { ...r, parouPor: 'NADA_A_BUSCAR' }
   if (vagas <= 0) return { ...r, parouPor: 'ORCAMENTO' }
@@ -137,6 +175,11 @@ export async function buscarPulados(input: {
     await contarFalha(p, `cStat ${resp.cStat}: ${resp.xMotivo}`)
     r.parouPor = 'ERRO'
     break
+  }
+  // ⭐ (b) a MARCA do lote (só lote que consultou): é dela que o plano do próximo lote se lê
+  if (r.buscados > 0) {
+    const cStat = r.parouPor === '656' ? 'LOTE_656' : r.parouPor === 'ERRO' ? 'LOTE_ERRO' : 'LOTE_OK'
+    await db.stockSefazLog.create({ data: { criadoEm: quando(), companyId: input.companyId, nsuInicial: fila[0].nsu, nsuFinal: fila[r.buscados - 1].nsu, nDocs: plano.orcamento, cStat, xMotivo: `lote de pulados: orçamento ${plano.orcamento} · ${r.buscados} buscado(s) · ${r.recuperados} recuperado(s) · ${r.naoExiste} não existe(m) · ${r.falhas} falha(s) · parou: ${r.parouPor}`.slice(0, 250), tempoMs: 0 } })
   }
   return r
 }

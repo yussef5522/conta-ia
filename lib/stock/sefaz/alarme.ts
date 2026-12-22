@@ -8,12 +8,14 @@
 //   S3 pulado "a buscar" há mais de 24 h, ou algum "falhou"
 //   S4 um salto de mais de 200 NSUs de uma vez (nas últimas 24 h)
 //   S5 o certificado vence em 30 dias ou menos
+//   S6 o lote dos pulados está SUSPENSO (3 lotes seguidos com 656 — proteção b)
 //   A linha é NÚMERO: "SEFAZ · última resposta boa há 31 h · 14 recusas · 78 a buscar".
 // D2 — o robô manda o MESMO e-mail na hora em que a 1ª condição bate, UMA vez por incidente: marca ALARME no log;
 //   enquanto a última marca for ALARME não repete; quando tudo volta ao normal, marca ALARME_FIM (o próximo é incidente novo).
 import type { PrismaClient, Prisma } from '@prisma/client'
 import { ondeConsultaDistNSU } from './rastro'
 import { tipoDo656 } from './ambiente'
+import { planoDoLote } from './pulados'
 
 type Db = PrismaClient | Prisma.TransactionClient
 
@@ -24,7 +26,7 @@ export const SALTO_GRANDE = 200
 export const DIAS_CERTIFICADO = 30
 const H = 3_600_000
 
-export interface CheckSefaz { invariante: 'S1' | 'S2' | 'S3' | 'S4' | 'S5'; nivel: 'erro'; detalhe: string }
+export interface CheckSefaz { invariante: 'S1' | 'S2' | 'S3' | 'S4' | 'S5' | 'S6'; nivel: 'erro'; detalhe: string }
 
 export interface LeituraDoRobo {
   companyId: string
@@ -36,6 +38,7 @@ export interface LeituraDoRobo {
   falharam: number
   maiorSalto24h: number
   certDias: number | null
+  loteSuspenso: boolean
   linha: string
   checks: CheckSefaz[]
 }
@@ -53,6 +56,7 @@ export async function lerSaudeDoRobo(db: Db, companyId: string, agora: Date): Pr
     db.stockSefazLog.findMany({ where: { companyId, cStat: 'SALTO', criadoEm: { gt: new Date(agora.getTime() - 24 * H), lte: agora } }, select: { nsuInicial: true, nsuFinal: true } }),
     db.stockCertificate.findFirst({ where: { companyId, status: 'ATIVO' }, orderBy: { validadeAte: 'desc' }, select: { validadeAte: true } }),
   ])
+  const loteSuspenso = (await planoDoLote(db, companyId)).acao === 'SUSPENSO'
   const horasSemBoa = ultimaBoa ? Math.floor((agora.getTime() - ultimaBoa.getTime()) / H) : null
   const maiorSalto24h = saltos.reduce((m, s) => Math.max(m, Number(s.nsuFinal || 0) - Number(s.nsuInicial || 0)), 0)
   const certDias = cert ? Math.floor((cert.validadeAte.getTime() - agora.getTime()) / (24 * H)) : null
@@ -64,12 +68,14 @@ export async function lerSaudeDoRobo(db: Db, companyId: string, agora: Date): Pr
   if (aBuscarParados > 0 || falharam > 0) checks.push({ invariante: 'S3', nivel: 'erro', detalhe: `${aBuscarParados} NSU(s) pulado(s) "a buscar" há mais de ${HORAS_PULADO_PARADO} h · ${falharam} que falharam` })
   if (maiorSalto24h > SALTO_GRANDE) checks.push({ invariante: 'S4', nivel: 'erro', detalhe: `o cursor saltou ${maiorSalto24h} NSUs de uma vez (mais de ${SALTO_GRANDE}) nas últimas 24 h` })
   if (certDias !== null && certDias <= DIAS_CERTIFICADO) checks.push({ invariante: 'S5', nivel: 'erro', detalhe: `o certificado A1 vence em ${certDias} dia(s)` })
+  if (loteSuspenso) checks.push({ invariante: 'S6', nivel: 'erro', detalhe: '3 lotes seguidos de pulados tomaram 656 — o lote está SUSPENSO (só o distNSU roda); os pulados não voltam até decisão' })
 
   const partes = [`SEFAZ · última resposta boa ${horasSemBoa === null ? 'nunca' : `há ${horasSemBoa} h`}`, `${recusas} recusas`, `${aBuscar} a buscar`]
   if (falharam > 0) partes.push(`${falharam} falharam`)
   if (maiorSalto24h > SALTO_GRANDE) partes.push(`salto de ${maiorSalto24h} NSUs`)
   if (certDias !== null && certDias <= DIAS_CERTIFICADO) partes.push(`certificado vence em ${certDias} dias`)
-  return { companyId, ultimaBoa, horasSemBoa, recusas, aBuscar, aBuscarParados, falharam, maiorSalto24h, certDias, linha: partes.join(' · '), checks }
+  if (loteSuspenso) partes.push('lote suspenso')
+  return { companyId, ultimaBoa, horasSemBoa, recusas, aBuscar, aBuscarParados, falharam, maiorSalto24h, certDias, loteSuspenso, linha: partes.join(' · '), checks }
 }
 
 /** D1 — todas as empresas que o robô atende (certificado ATIVO), a MESMA leitura. */

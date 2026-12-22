@@ -9,6 +9,7 @@ import { PrismaClient } from '@prisma/client'
 import { runSefazDownload } from '../lib/stock/sefaz/download'
 import { garantirCienciaPendentes } from '../lib/stock/sefaz/garantir-ciencia'
 import { runBuscarPulados } from '../lib/stock/sefaz/pulados'
+import { rodadaDoRobo } from '../lib/stock/sefaz/rodada'
 import { avisarIncidenteSefaz, type EnviarAlarme } from '../lib/stock/sefaz/alarme'
 import { sendEmail } from '../lib/email/send'
 
@@ -30,19 +31,19 @@ async function main() {
   console.log(`[sefaz ${stamp}] ${companyIds.length} empresa(s) com cert ativo`)
 
   for (const companyId of companyIds) {
-    // ⭐ B2 (22/12) — PRIMEIRO o lote dos NSUs pulados (consNSU, ≤ 15/h somando a busca por chave), DEPOIS o distNSU.
-    // Só roda sem bloqueio em vigor: na "hora do meio" (distNSU esperando os 61 min) não consulta (perícia 0-E: sem prova).
-    try {
-      const b = await runBuscarPulados({ companyId })
-      if (b.parouPor !== 'NADA_A_BUSCAR') {
-        const tipos = Object.entries(b.porTipo).map(([t, n]) => `${n} ${t}`).join(' · ') || '—'
-        console.log(`[sefaz ${stamp}] ${companyId}: pulados — ${b.buscados} buscado(s) · ${b.recuperados} recuperado(s) (${tipos}) · ${b.naoExiste} não existe(m) · ${b.falhas} falha(s) · parou: ${b.parouPor}`)
-      }
-    } catch (e) {
-      console.error(`[sefaz ${stamp}] ${companyId}: pulados ERRO ${(e as Error).message}`)
+    // ⭐ B2 (22/12) — PRIMEIRO o lote dos NSUs pulados (consNSU, orçamento do plano do lote, ≤ 15/h somando a busca por
+    // chave), DEPOIS o distNSU. Lote só sem bloqueio (a "hora do meio" não consulta: perícia 0-E sem prova).
+    // ⭐ (a) a rodada é rodadaDoRobo: o lote roda ISOLADO — erro dele não impede o distNSU; só o 656 bloqueia.
+    const rod = await rodadaDoRobo({ db: prisma, companyId, agora: new Date(), lote: () => runBuscarPulados({ companyId }), download: () => runSefazDownload({ companyId }) })
+    if ('erro' in rod.lote) console.error(`[sefaz ${stamp}] ${companyId}: pulados ERRO (o distNSU seguiu) ${rod.lote.erro}`)
+    else if (rod.lote.parouPor !== 'NADA_A_BUSCAR') {
+      const b = rod.lote
+      const tipos = Object.entries(b.porTipo).map(([t, n]) => `${n} ${t}`).join(' · ') || '—'
+      console.log(`[sefaz ${stamp}] ${companyId}: pulados — orçamento ${b.orcamentoDoLote ?? '—'} · ${b.buscados} buscado(s) · ${b.recuperados} recuperado(s) (${tipos}) · ${b.naoExiste} não existe(m) · ${b.falhas} falha(s) · parou: ${b.parouPor}`)
     }
     try {
-      const r = await runSefazDownload({ companyId })
+      if ('erro' in rod.download) throw new Error(rod.download.erro)
+      const r = rod.download
       console.log(`[sefaz ${stamp}] ${companyId}: cStat ${r.cStat} · ${r.paginas}pág · ${r.totalDocs}docs · novas ${r.novas} · hist ${r.historicas}${r.blocked ? ` · BLOQUEADO até ${r.bloqueadoAte}` : ''}`)
 
       // CIÊNCIA das resumo-only (fix do bug da Focatto, 23/08). Sem isto a SEFAZ NUNCA
