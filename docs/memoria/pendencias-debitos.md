@@ -273,21 +273,27 @@ Entra **depois** que o dono validar o cartão PF em prod (importar a fatura + ca
 ## 📌 SEFAZ — NOTAS PARARAM DE CHEGAR + DESTRAVE DO CURSOR (22/12/2026)
 
 **Defeito (perícia só-leitura 22/12):** cursor (`stock_sefaz_state.ultNSU`) da Caçula parado em 16804 desde o
-último 138 (16/12 21:00 BRT). Gatilho provável: `ERRO Timeout (30000ms)` da rodada de 16/12 23:00 — a SEFAZ
-provavelmente processou o pedido e entregou 16805–16807, a resposta se perdeu. Desde 17/12 00:00: 62 de 62
+último 138 (16/12 21:00 BRT). Gatilho: o `ERRO Timeout (30000ms)` da rodada de 16/12 23:00 coincide com o início.
+⛔ A hipótese "a SEFAZ entregou 16805–16807 na resposta perdida" foi REFUTADA na rodada de 22/12 04:00 (pedido com
+16807 → mesmo 656, devolvendo 16882). Causa NÃO provada: ou a SEFAZ só aceita o número que ela devolve, ou outro
+sistema consulta o mesmo CNPJ — os nossos dados não separam as duas. Desde 17/12 00:00: 62 de 62
 consultas = 656 *"Deve ser utilizado o ultNSU nas solicitacoes subsequentes"* (1º devolveu 16807; 22/12 02:00 → 16882).
 Os 79 episódios anteriores de "656 com cursor atrás" (20/08→14/12) se resolveram todos com o mesmo NSU — este não.
 O juiz noturno NÃO acusou (não tem checagem SEFAZ).
 
-**Destrave (decisão do dono, 22/12 03:31 BRT):** UM UPDATE `ultNSU` 16804 → 16807 (1 linha, WHERE empresa + valor
-antigo). Backup `/var/backups/conta-ia/pre-destravar-nsu-20261222-0331.dump` (21.127.818 B, 225/225 tabelas).
+**Destrave, parte 1 (decisão do dono, 22/12 03:31 BRT):** UM UPDATE `ultNSU` 16804 → 16807 (1 linha, WHERE empresa +
+valor antigo). Backup `/var/backups/conta-ia/pre-destravar-nsu-20261222-0331.dump` (21.127.818 B, 225/225 tabelas).
+Resultado (04:00): 656 igual, devolvendo 16882 — não destravou.
+**Destrave, parte 2 (decisão do dono, 22/12 04:15 BRT):** UM UPDATE `ultNSU` 16807 → 16882 (o número que a SEFAZ
+devolve; 1 linha, WHERE empresa + valor antigo). Backup `/var/backups/conta-ia/pre-destravar-nsu-16882-20261222-0415.dump`
+(21.129.608 B, 225/225 tabelas). Primeira rodada que consulta: 22/12 06:00 BRT.
 Prova local do salto: `lib/stock/sefaz/__tests__/salto-do-cursor.integration.test.ts` (REGRA 11 vista vermelha).
 
-⚠️ **Os NSUs 16805, 16806 e 16807 ficaram pra trás DE PROPÓSITO.** Buscar pela consulta de NSU específico
+⚠️ **Os NSUs 16805–16882 (78) ficaram pra trás DE PROPÓSITO.** Buscar pela consulta de NSU específico
 (`consNSU`, ainda não existe em `envelope.ts`) no sprint do robô. ⛔ NÃO registrar LACUNA em prod pra eles
 (a LACUNA da R181 ③ re-pede NSU antigo — pela mesma regra da SEFAZ, isso viraria 656 eterno).
 
-**Sprint do robô (com OK do dono):** consNSU + busca dos 3 pulados · timeout deixa o cursor "em dúvida" ·
+**Sprint do robô (com OK do dono):** consNSU + busca dos 78 pulados (16805–16882) · timeout deixa o cursor "em dúvida" ·
 tratamento próprio do 656 "use o ultNSU" · LACUNA parar de pedir NSU antigo · alarme do juiz ("N 656 seguidos" /
 "X h sem 137/138") e "última nota há N dias" no cartão da tela · nota cancelada (Ciência 650) saindo da fila ·
 contagem do elo 5 pela função da tela (`listRecebimentos`).
