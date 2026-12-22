@@ -63,6 +63,34 @@ describe('salto do cursor 16804 → 16807 (decisão do dono, 22/12)', () => {
     expect(pedidos.every((p) => Number(p) >= 16807)).toBe(true)
   })
 
+  // PARTE 2 (22/12 04:00): a SEFAZ recusou 16807 igual e devolveu 16882 — decisão do dono: adotar 16882.
+  const para16882 = () => prisma.stockSefazState.update({ where: { companyId }, data: { ultNSU: pad(16882) } })
+
+  it('cursor em 16882 · resposta 137: aceita, sem LACUNA, cursor fica em 16882, a próxima pede de 16882', async () => {
+    await para16882()
+    const pedidos: string[] = []
+    const vazio: SefazPager = async (ult) => { pedidos.push(ult); return { cStat: '137', xMotivo: 'Nenhum documento localizado', ultNSU: pad(16882), maxNSU: pad(16882), docs: [] } }
+    const r = await downloadSefaz({ companyId, pager: vazio, now: AGORA })
+    expect(r.cStat).toBe('137')
+    expect((await prisma.stockSefazState.findUniqueOrThrow({ where: { companyId } })).ultNSU).toBe(pad(16882))
+    await downloadSefaz({ companyId, pager: vazio, now: new Date(AGORA.getTime() + 120 * 60_000) })
+    expect(pedidos).toEqual([pad(16882), pad(16882)])
+    expect(await prisma.stockSefazLog.count({ where: { companyId, cStat: 'LACUNA' } })).toBe(0)
+  })
+
+  it('cursor em 16882 · resposta 138 com 16883–16885: grava, avança pra 16885, sem LACUNA, nunca pede < 16882', async () => {
+    await para16882()
+    const pedidos: string[] = []
+    const r = await downloadSefaz({ companyId, now: AGORA, pager: async (ult) => { pedidos.push(ult); return { cStat: '138', xMotivo: 'Documento(s) localizado(s)', ultNSU: pad(16885), maxNSU: pad(16885), docs: [doc(16883), doc(16884, 'evento'), doc(16885)] } } })
+    expect(r.novas).toBe(2)
+    expect(r.eventos).toBe(1)
+    expect((await prisma.stockSefazState.findUniqueOrThrow({ where: { companyId } })).ultNSU).toBe(pad(16885))
+    await downloadSefaz({ companyId, now: new Date(AGORA.getTime() + 120 * 60_000), pager: async (ult) => { pedidos.push(ult); return { cStat: '137', xMotivo: 'vazio', ultNSU: ult, maxNSU: ult, docs: [] } } })
+    expect(pedidos).toEqual([pad(16882), pad(16885)])
+    expect(pedidos.every((p) => Number(p) >= 16882)).toBe(true)
+    expect(await prisma.stockSefazLog.count({ where: { companyId, cStat: 'LACUNA' } })).toBe(0)
+  })
+
   it('fila com mais por vir (maxNSU 16882): pagina pra frente na MESMA rodada, cada pedido = o ultNSU anterior', async () => {
     const pedidos: string[] = []
     const pager: SefazPager = async (ult) => {
