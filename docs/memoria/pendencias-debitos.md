@@ -269,3 +269,25 @@ Entra **depois** que o dono validar o cartão PF em prod (importar a fatura + ca
 - Sweep: `categoryOverrides` do preview de import não passa pela trava.
 - Taxas do contrato: o dono cadastra (sem isso a conferência é no bruto e quase tudo fica âmbar/a menos).
 - Profit: sem extrato de dezembro importado; DRE de nov com despesa 0,00 e 66 itens a classificar.
+
+## 📌 SEFAZ — NOTAS PARARAM DE CHEGAR + DESTRAVE DO CURSOR (22/12/2026)
+
+**Defeito (perícia só-leitura 22/12):** cursor (`stock_sefaz_state.ultNSU`) da Caçula parado em 16804 desde o
+último 138 (16/12 21:00 BRT). Gatilho provável: `ERRO Timeout (30000ms)` da rodada de 16/12 23:00 — a SEFAZ
+provavelmente processou o pedido e entregou 16805–16807, a resposta se perdeu. Desde 17/12 00:00: 62 de 62
+consultas = 656 *"Deve ser utilizado o ultNSU nas solicitacoes subsequentes"* (1º devolveu 16807; 22/12 02:00 → 16882).
+Os 79 episódios anteriores de "656 com cursor atrás" (20/08→14/12) se resolveram todos com o mesmo NSU — este não.
+O juiz noturno NÃO acusou (não tem checagem SEFAZ).
+
+**Destrave (decisão do dono, 22/12 03:31 BRT):** UM UPDATE `ultNSU` 16804 → 16807 (1 linha, WHERE empresa + valor
+antigo). Backup `/var/backups/conta-ia/pre-destravar-nsu-20261222-0331.dump` (21.127.818 B, 225/225 tabelas).
+Prova local do salto: `lib/stock/sefaz/__tests__/salto-do-cursor.integration.test.ts` (REGRA 11 vista vermelha).
+
+⚠️ **Os NSUs 16805, 16806 e 16807 ficaram pra trás DE PROPÓSITO.** Buscar pela consulta de NSU específico
+(`consNSU`, ainda não existe em `envelope.ts`) no sprint do robô. ⛔ NÃO registrar LACUNA em prod pra eles
+(a LACUNA da R181 ③ re-pede NSU antigo — pela mesma regra da SEFAZ, isso viraria 656 eterno).
+
+**Sprint do robô (com OK do dono):** consNSU + busca dos 3 pulados · timeout deixa o cursor "em dúvida" ·
+tratamento próprio do 656 "use o ultNSU" · LACUNA parar de pedir NSU antigo · alarme do juiz ("N 656 seguidos" /
+"X h sem 137/138") e "última nota há N dias" no cartão da tela · nota cancelada (Ciência 650) saindo da fila ·
+contagem do elo 5 pela função da tela (`listRecebimentos`).
