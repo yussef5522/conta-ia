@@ -36,6 +36,7 @@ export interface NotaArquivada {
   arquivadaEm: string
   parNfeId: string | null
   parProva: string | null
+  canceladaEm?: string | null
   prazo: SituacaoDoPrazo
   manifestacao: EstadoDaManifestacao | null
 }
@@ -97,6 +98,7 @@ export const ROTULO_ARQUIVO: Record<string, string> = {
   RECUSADA_NA_ENTREGA: 'recusada na entrega',
   NAO_CHEGOU: 'não chegou',
   PAR_DEVOLUCAO: 'par · devolução',
+  CANCELADA_PELO_FORNECEDOR: 'cancelada pelo fornecedor',
 }
 
 export const ROTULO_EVENTO: Record<string, string> = {

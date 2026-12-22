@@ -18,7 +18,7 @@ import { naoEParVivos } from './nao-e-par'
 
 type Tx = Prisma.TransactionClient
 
-export const MOTIVOS_DE_ARQUIVO = ['NAO_E_MINHA', 'RECUSADA_NA_ENTREGA', 'NAO_CHEGOU', 'PAR_DEVOLUCAO'] as const
+export const MOTIVOS_DE_ARQUIVO = ['NAO_E_MINHA', 'RECUSADA_NA_ENTREGA', 'NAO_CHEGOU', 'PAR_DEVOLUCAO', 'CANCELADA_PELO_FORNECEDOR'] as const
 export type MotivoDeArquivo = (typeof MOTIVOS_DE_ARQUIVO)[number]
 
 export const NA_FILA = 'AGUARDANDO_MERCADORIA'
@@ -35,7 +35,7 @@ export async function arquivarNaTransacao(tx: Tx, input: {
   userId?: string | null
   recusaId?: string | null
   par?: { nfeId: string; prova: 'PROVADO' | 'PROVAVEL' } | null
-  origem?: 'GESTO' | 'MIGRACAO_R178'
+  origem?: 'GESTO' | 'MIGRACAO_R178' | 'CANCELAMENTO_SEFAZ'
 }): Promise<{ arquivamentoId: string; chave: string }> {
   if (!MOTIVOS_DE_ARQUIVO.includes(input.motivo)) throw new StatusDaNotaError('Motivo de arquivo inválido.', 422)
   const nfe = await tx.stockNfe.findFirst({ where: { id: input.nfeId, companyId: input.companyId }, select: { id: true, chave: true, status: true } })

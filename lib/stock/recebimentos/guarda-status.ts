@@ -9,8 +9,10 @@
 // falha mora DENTRO da transação de cada gesto: troca de status condicional
 // (`updateMany where status = 'AGUARDANDO_MERCADORIA'`, count tem que ser 1).
 import type { PrismaClient, Prisma } from '@prisma/client'
+import { cancelamentoGuardado } from './cancelada'
 
 type Db = PrismaClient | Prisma.TransactionClient
+const ddmmBR = (d: Date) => new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' }).format(d)
 
 export class StatusDaNotaError extends Error {
   constructor(message: string, readonly http: 404 | 409 | 422 = 409) {
@@ -35,6 +37,9 @@ export async function exigirNotaNaFila(db: Db, companyId: string, nfeId: string)
   // cinto: recusa ativa sem arquivamento (legado de antes da migração das 34)
   const recusa = await db.stockNfeRecusa.findFirst({ where: { companyId, nfeId, reabertaEm: null }, select: { id: true } })
   if (recusa) throw new StatusDaNotaError('Esta nota foi recusada — reabra antes de mexer nela. Nada foi alterado.', 409)
+  // ⭐ A4 (22/12) — nota com cancelamento (110111) guardado não se recebe, nem por aba velha, nem desarquivada
+  const cancelada = await cancelamentoGuardado(db, companyId, nfe.chave)
+  if (cancelada) throw new StatusDaNotaError(`Nota cancelada pelo fornecedor · ${ddmmBR(cancelada)} — não se recebe. Nada foi alterado.`, 409)
   return { id: nfe.id, chave: nfe.chave }
 }
 

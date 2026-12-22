@@ -224,7 +224,9 @@ export async function lancarDiferencaFinanceira(trx: Trx, i: LancarDiferencaInpu
   await trx.auditLog.create({
     data: {
       companyId: i.companyId, ...quem(i.autor), action: 'CREATE', entityType: 'DiferencaFinanceira', entityId: criado.id,
-      metadata: JSON.stringify({ linhaId: i.linha.id, donoId: i.donoId, motivo: i.motivo ?? 'AO_CENTAVO', valor: d.valor, tipo: d.tipo, lancamento: d.lancamento, categoryId }),
+      // ⭐ B2 (22/12) — a auditoria marca a FAIXA NOVA (acima do teto do gesto, até 50% da conta)
+      metadata: JSON.stringify({ linhaId: i.linha.id, donoId: i.donoId, motivo: i.motivo ?? 'AO_CENTAVO', valor: d.valor, tipo: d.tipo, lancamento: d.lancamento, categoryId,
+        ...(avaliarDiferenca(Math.abs(i.linha.amount), i.valor).degrau === 'ACIMA_DO_TETO' ? { faixa: 'ACIMA_DO_TETO' } : {}) }),
     } as never,
   })
   return criado.id

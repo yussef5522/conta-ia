@@ -37,10 +37,12 @@ afterEach(async () => {
 })
 
 describe('D1 — o juiz acusa a SEFAZ parada (o caso real reposto)', () => {
-  it('5 dias de 656: FALHA S1 (sem resposta boa há 126 h) + S2 (3 recusas de sequência seguidas); a linha é número', async () => {
+  // ⭐ EMENDA C3 (22/12, conserto único): o S2 deixou de ser alarme — vira INFORMAÇÃO ("outro sistema na fila · N hoje")
+  it('5 dias de 656: FALHA S1 (sem resposta útil há 126 h); as recusas de sequência viram INFORMAÇÃO, não alarme; a linha é número', async () => {
     await reporCincoDiasDe656()
     const l = (await checkSefaz(prisma, AGORA)).find((x) => x.companyId === companyId)!
-    expect(l.checks.map((c) => c.invariante)).toEqual(['S1', 'S2'])
+    expect(l.checks.map((c) => c.invariante)).toEqual(['S1'])
+    expect(l.info).toBe('outro sistema na fila · 3 recusas de sequência hoje')
     expect(l.linha).toBe('SEFAZ · última resposta boa há 126 h · 63 recusas · 0 a buscar')
   })
 
@@ -51,28 +53,35 @@ describe('D1 — o juiz acusa a SEFAZ parada (o caso real reposto)', () => {
     expect(l.linha).toBe('SEFAZ · última resposta boa há 1 h · 0 recusas · 0 a buscar')
   })
 
-  it('6 h é o limite: 6 h ainda não acusa, 7 h acusa; consulta pontual (consNSU/consChNFe) e marca (SALTO/LACUNA) não contam como resposta boa do download', async () => {
+  // ⭐ EMENDA C3 (22/12): S1 mede resposta ÚTIL — 137/138 do distNSU, 656 de sequência ADOTADO (SALTO) ou lote com 137/138
+  it('6 h é o limite; resposta ÚTIL = distNSU 137/138 · SALTO adotado · consNSU do lote 137/138 — e NÃO a busca manual (consChNFe) nem a LACUNA', async () => {
     await log(new Date(AGORA.getTime() - 6 * H - 59 * 60_000), '137')
     expect((await lerSaudeDoRobo(prisma, companyId, AGORA)).checks).toEqual([])
     await prisma.stockSefazLog.deleteMany({ where: { companyId } })
     await log(new Date(AGORA.getTime() - 7 * H), '137')
-    await log(new Date(AGORA.getTime() - H), '138', `consNSU ${pad(16805)}: Documento localizado`)
     await log(new Date(AGORA.getTime() - H), '138', 'consChNFe 12345678: Documento localizado')
+    await log(new Date(AGORA.getTime() - H), 'LACUNA', 'faltou NSU')
     expect((await lerSaudeDoRobo(prisma, companyId, AGORA)).checks.map((c) => c.invariante)).toEqual(['S1'])
+    await log(new Date(AGORA.getTime() - H), '138', `consNSU ${pad(16805)}: Documento localizado`)
+    expect((await lerSaudeDoRobo(prisma, companyId, AGORA)).checks).toEqual([])
+    await prisma.stockSefazLog.deleteMany({ where: { companyId, xMotivo: { startsWith: 'consNSU' } } })
+    await log(new Date(AGORA.getTime() - 2 * H), 'SALTO', 'cursor adotado do 656 de sequência', pad(16882), pad(16883))
+    expect((await lerSaudeDoRobo(prisma, companyId, AGORA)).checks).toEqual([])
   })
 
-  it('S3 pulado parado > 24 h ou FALHOU · S4 salto > 200 · S5 certificado ≤ 30 dias — cada um com o seu lado são', async () => {
+  // ⭐ EMENDA C3 (22/12): S3 passou de 24 h pra 6 h; S4/S5 só informam (nível aviso — não derrubam o selo)
+  it('S3 pulado parado > 6 h ou FALHOU · S4 salto > 200 · S5 certificado ≤ 30 dias — cada um com o seu lado são', async () => {
     await log(new Date(AGORA.getTime() - H), '137')
-    await prisma.stockSefazNsuPulado.create({ data: { companyId, nsu: pad(16805), origem: 'CARGA_MANUAL', criadoEm: new Date(AGORA.getTime() - 23 * H) } })
+    await prisma.stockSefazNsuPulado.create({ data: { companyId, nsu: pad(16805), origem: 'CARGA_MANUAL', criadoEm: new Date(AGORA.getTime() - 5 * H) } })
     await log(new Date(AGORA.getTime() - 2 * H), 'SALTO', 'cursor adotado', pad(16804), pad(16882)) // 78: normal
     await certVenceEm(31)
     expect((await lerSaudeDoRobo(prisma, companyId, AGORA)).checks).toEqual([])
 
-    await prisma.stockSefazNsuPulado.updateMany({ where: { companyId }, data: { criadoEm: new Date(AGORA.getTime() - 25 * H) } })
+    await prisma.stockSefazNsuPulado.updateMany({ where: { companyId }, data: { criadoEm: new Date(AGORA.getTime() - 7 * H) } })
     await log(new Date(AGORA.getTime() - 2 * H), 'SALTO', 'cursor adotado', pad(16882), pad(17100)) // 218
     await certVenceEm(30)
     const l = await lerSaudeDoRobo(prisma, companyId, AGORA)
-    expect(l.checks.map((c) => c.invariante)).toEqual(['S3', 'S4', 'S5'])
+    expect(l.checks.map((c) => `${c.invariante}:${c.nivel}`)).toEqual(['S3:erro', 'S4:aviso', 'S5:aviso'])
     expect(l.linha).toBe('SEFAZ · última resposta boa há 1 h · 0 recusas · 1 a buscar · salto de 218 NSUs · certificado vence em 30 dias')
 
     await prisma.stockSefazNsuPulado.updateMany({ where: { companyId }, data: { criadoEm: AGORA, estado: 'FALHOU' } })

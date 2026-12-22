@@ -96,10 +96,12 @@ describe('⛔⛔ o SERVIDOR aceita exatamente o que a tela oferece', () => {
     expect(servidor({ valorDaLinha: 1000, somaMarcada: 999.99 }).ok).toBe(true)
   })
 
-  it('⛔⛔ e acima de 10% o servidor recusa MESMO nomeado', () => {
+  // ⭐ EMENDA B (22/12, conserto único — decisão 3 do dono): a recusa passou pra ACIMA DE 50% DA CONTA, em número
+  // ("baixa parcial"/"teto de segurança" saíram da tela); entre o teto e 50% da conta a diferença pergunta (faixa nova)
+  it('⛔⛔ e acima de 50% da conta o servidor recusa MESMO nomeado — em número', () => {
     const r = servidor({ valorDaLinha: 1100, somaMarcada: 600, diferencaConfirmada: 500 })
     expect(r.ok).toBe(false)
-    expect((r as { erro: string }).erro).toContain('teto de segurança')
+    expect((r as { erro: string }).erro).toContain('diferença +500,00 · 83,3% da conta')
   })
 
   it('⭐⭐⭐ TELA E SERVIDOR NUNCA DISCORDAM — varredura de 0 a 20% da linha', () => {

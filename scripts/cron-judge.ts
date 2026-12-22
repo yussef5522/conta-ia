@@ -18,7 +18,7 @@ import { checkDeploy, migrationsPendentes, avaliarDeploy } from '../lib/infra/de
 import { checkRotas } from '../lib/infra/rotas-lentas'
 import { checkChaveReserva } from '../lib/infra/chave-reserva'
 import { mensagemSegura } from '../lib/security/erro-seguro'
-import { checkSefaz } from '../lib/stock/sefaz/alarme'
+import { checkSefaz, ehGrave, seloDoJuiz } from '../lib/stock/sefaz/alarme'
 
 const prisma = new PrismaClient()
 const BASE = process.env.APP_BASE_URL ?? 'https://app.caixaos.com.br'
@@ -110,14 +110,23 @@ async function main() {
    * certificado ≤ 30 dias. A linha é NÚMERO. ⚠️ Fail-soft: a checagem que quebra vira alerta, não derruba o juiz.
    */
   let sefazChecks: { invariante: string; nivel: string; detalhe: string }[] = []
+  /** ⭐ C4 (22/12, conserto único) — S1 · S3 · S6 (e a checagem que quebrou, S0) derrubam o SELO e vão na frente no assunto */
+  let sefazGraves: string[] = []
   try {
     const sefaz = await checkSefaz(prisma, new Date())
     for (const l of sefaz) {
       console.log(`[juiz ${stamp}] ${l.linha}${l.checks.length ? ` · ${l.checks.length} alerta(s)` : ''}`)
       for (const c of l.checks) console.log(`[juiz ${stamp}]   ${c.invariante} (${c.nivel}): ${c.detalhe}`)
+      if (l.info) console.log(`[juiz ${stamp}]   ${l.info}`)
     }
-    sefazChecks = sefaz.flatMap((l) => l.checks.map((c) => ({ ...c, detalhe: `${l.linha} — ${c.detalhe}` })))
+    sefazChecks = sefaz.flatMap((l) => [
+      ...l.checks.map((c) => ({ ...c, detalhe: `${l.linha} — ${c.detalhe}` })),
+      // ⭐ C3 — o S2 virou INFORMAÇÃO no e-mail (nunca alarme)
+      ...(l.info ? [{ invariante: 'SEFAZ', nivel: 'aviso', detalhe: l.info }] : []),
+    ])
+    sefazGraves = [...new Set(sefaz.flatMap((l) => l.checks.filter(ehGrave).map((c) => c.invariante)))]
   } catch (e) {
+    sefazGraves = ['S0']
     sefazChecks = [{ invariante: 'S0', nivel: 'erro', detalhe: `a checagem da SEFAZ quebrou: ${mensagemSegura(e)}` }]
     console.error(`[juiz ${stamp}] SEFAZ: checagem quebrou — ${mensagemSegura(e)}`)
   }
@@ -131,7 +140,7 @@ async function main() {
   for (const x of avisos.recusados) console.log(`[juiz ${stamp}]   ⛔ aviso recusado (${x.empresa}): ${x.motivo} — "${x.titulo}"`)
   for (const x of avisos.falhas) console.log(`[juiz ${stamp}]   ⛔ central de avisos falhou em ${x.empresa}: ${x.erro}`)
 
-  console.log(`[juiz ${stamp}] ${rep.passed ? '✓ OK' : '✗ FALHA'} · ${rep.totalContracts - rep.totalFail}/${rep.totalContracts} contratos · balance ${rep.balanceIssues} · dup ${rep.dupIssues} · venda ${rep.vendaIssues} · cartão ${rep.cardIssues} · estoque ${stockRep.stockIssues} · sefaz ${sefazChecks.length} · ${rep.durationMs}ms`)
+  console.log(`[juiz ${stamp}] ${seloDoJuiz(rep.passed, sefazGraves)} · ${rep.totalContracts - rep.totalFail}/${rep.totalContracts} contratos · balance ${rep.balanceIssues} · dup ${rep.dupIssues} · venda ${rep.vendaIssues} · cartão ${rep.cardIssues} · estoque ${stockRep.stockIssues} · sefaz ${sefazChecks.length} · ${rep.durationMs}ms`)
 
   if (!rep.passed || !stockRep.passed || infraChecks.length > 0 || deployChecks.length > 0 || rotas.checks.length > 0 || reserva.checks.length > 0 || sefazChecks.length > 0) {
     if (!ALERT_TO) {
@@ -155,6 +164,7 @@ async function main() {
         // ⭐ N5/N6 (chave reserva) entram no MESMO bloco pelo mesmo motivo: "a máquina
         // está de pé e a cópia de fora existe?" é UMA leitura pro dono, não duas telas.
         infraChecks: [...infraChecks, ...deployChecks, ...rotas.checks, ...reserva.checks, ...sefazChecks],
+        sefazGraves,
         juizUrl: `${BASE}/juiz`,
       })
       const r = await sendEmail({ to: ALERT_TO, subject, html, type: 'juiz-module-alert' })

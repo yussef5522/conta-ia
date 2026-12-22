@@ -82,7 +82,7 @@ describe('(a) o lote roda ISOLADO — o distNSU da mesma rodada roda mesmo assim
 
 describe('(b) o lote nunca mata o distNSU de fome', () => {
   it('656 → próxima liberada SÓ distNSU → metade (7) → limpo → 7 → limpo → volta a 15', async () => {
-    expect(await planoDoLote(prisma, companyId)).toEqual({ acao: 'RODA', orcamento: 15 })
+    expect(await planoDoLote(prisma, companyId, em(0))).toEqual({ acao: 'RODA', orcamento: 15 })
     const r1 = await lote(em(0), r656)
     expect([r1.parouPor, r1.buscados]).toEqual(['656', 1])
     await liberar()
@@ -92,29 +92,29 @@ describe('(b) o lote nunca mata o distNSU de fome', () => {
     expect([r2.parouPor, n]).toEqual(['SO_DISTNSU', 0]) // a rodada liberada é do distNSU
     await distNoLog(em(2))
 
-    expect(await planoDoLote(prisma, companyId)).toEqual({ acao: 'RODA', orcamento: 7 })
+    expect(await planoDoLote(prisma, companyId, em(3))).toEqual({ acao: 'RODA', orcamento: 7 })
     const r3 = await lote(em(4), r137)
     expect([r3.parouPor, r3.buscados, r3.orcamentoDoLote]).toEqual(['FIM', 7, 7])
-    expect(await planoDoLote(prisma, companyId)).toEqual({ acao: 'RODA', orcamento: 7 }) // 1 limpo só
+    expect(await planoDoLote(prisma, companyId, em(5))).toEqual({ acao: 'RODA', orcamento: 7 }) // 1 limpo só
     const r4 = await lote(em(6), r137)
     expect(r4.buscados).toBe(7)
-    expect(await planoDoLote(prisma, companyId)).toEqual({ acao: 'RODA', orcamento: 15 }) // 2 limpos: volta a 15
+    expect(await planoDoLote(prisma, companyId, em(7))).toEqual({ acao: 'RODA', orcamento: 15 }) // 2 limpos: volta a 15
   })
 
   it('656 de novo no lote reduzido: metade da metade, nunca abaixo de 3 (15 → 7 → 3 → 3)', async () => {
     const ciclo = async (h: number) => { await lote(em(h), r656); await liberar(); await distNoLog(em(h + 1)) }
     await ciclo(0)
-    expect(await planoDoLote(prisma, companyId)).toEqual({ acao: 'RODA', orcamento: 7 })
+    expect(await planoDoLote(prisma, companyId, em(2))).toEqual({ acao: 'RODA', orcamento: 7 })
     await ciclo(2)
-    expect(await planoDoLote(prisma, companyId)).toEqual({ acao: 'RODA', orcamento: 3 })
+    expect(await planoDoLote(prisma, companyId, em(4))).toEqual({ acao: 'RODA', orcamento: 3 })
     await lote(em(4), r137) // 1 limpo
-    expect(await planoDoLote(prisma, companyId)).toEqual({ acao: 'RODA', orcamento: 3 })
+    expect(await planoDoLote(prisma, companyId, em(5))).toEqual({ acao: 'RODA', orcamento: 3 })
   })
 
   it('3 lotes seguidos com 656 = SUSPENSO: o lote não consulta mais e o juiz acusa S6', async () => {
     await prisma.stockCertificate.create({ data: { companyId, pfxCipher: 'x', senhaCipher: 'x', cnpj: CNPJ, validadeDe: em(-1000), validadeAte: em(5000), status: 'ATIVO' } })
     for (const h of [0, 2, 4]) { await lote(em(h), r656); await liberar(); await distNoLog(em(h + 1)) }
-    expect(await planoDoLote(prisma, companyId)).toEqual({ acao: 'SUSPENSO' })
+    expect(await planoDoLote(prisma, companyId, em(6))).toEqual({ acao: 'SUSPENSO' })
     let n = 0
     const r = await buscarPulados({ companyId, agora: em(6), dormir: semPausa, consultar: async () => { n++; return r137 } })
     expect([r.parouPor, n]).toEqual(['SUSPENSO', 0])
@@ -127,6 +127,6 @@ describe('(b) o lote nunca mata o distNSU de fome', () => {
     for (const h of [0, 2, 4]) {
       await buscarPulados({ companyId, agora: em(h), dormir: semPausa, consultar: async () => { throw new SefazHttpError('Timeout', undefined, 'TIMEOUT') } })
     }
-    expect(await planoDoLote(prisma, companyId)).toEqual({ acao: 'RODA', orcamento: 15 })
+    expect(await planoDoLote(prisma, companyId, em(5))).toEqual({ acao: 'RODA', orcamento: 15 })
   })
 })

@@ -7,8 +7,9 @@
 //    inteiro (com o estado que tinha) + a embalagem conferida — nada se perde, nada se sobrescreve.
 import type { PrismaClient, Prisma } from '@prisma/client'
 import { catalogoDoLegado, chaveDaEmbalagem, mesmoFator, registrarNoCatalogo, type Embalagem } from './embalagem'
-import { sentinelaDeCusto, custoPorUnidadeDeEstoque, sentinelaPergunta } from './sentinela'
+import { sentinelaDeCusto } from './sentinela'
 import { normalizarUnidade } from '../unidade-de-entrada'
+import { perguntaDaLinha, type ReguaDaLinha } from './pergunta-da-linha'
 
 type Db = PrismaClient | Prisma.TransactionClient
 const r4 = (n: number) => Math.round((n + 1e-12) * 10_000) / 10_000
@@ -116,25 +117,29 @@ export class PerguntaDeEmbalagemError extends Error {
 /** NOVA / A_CONFIRMAR (o catálogo) · SENTINELA (R192 ③: o custo fugiu da banda — a mesma pergunta, o mesmo gesto) */
 export type EstadoPendente = 'NOVA' | 'A_CONFIRMAR' | 'SENTINELA'
 
-/** As linhas que ainda pedem resposta (vazio = pode confirmar). */
+/**
+ * ⭐ PORTA ÚNICA DA RÉGUA (sprint "conserto único", 22/12) — o que a linha (fornecedor, código, item) sabe: o catálogo de
+ * embalagens, o histórico de custo e o último custo confirmado. A MESMA régua alimenta a tela (carga da nota e a rota
+ * `…/[nfeId]/regua` quando a linha é mapeada/trocada na tela) e a trava do confirmar. `itemId` null = item novo (sem história).
+ */
+export async function reguaDaLinha(db: Db, a: { companyId: string; supplierCnpj: string; cProd: string | null; itemId: string | null }): Promise<ReguaDaLinha> {
+  const catalogo = a.supplierCnpj && a.cProd ? (await catalogoDoCodigo(db, { companyId: a.companyId, supplierCnpj: a.supplierCnpj, cProd: a.cProd, itemId: a.itemId })).catalogo : []
+  if (!a.itemId) return { catalogo, historicoDeCusto: [], custoConfirmado: null }
+  return { catalogo, historicoDeCusto: await historicoDeCusto(db, a.companyId, a.itemId), custoConfirmado: await ultimoCustoConfirmado(db, a.companyId, a.itemId) }
+}
+
+/** As linhas que ainda pedem resposta (vazio = pode confirmar). A decisão é a MESMA da tela (`perguntaDaLinha`). */
 export async function perguntasDeEmbalagemPendentes(db: Db, a: {
   companyId: string; supplierCnpj: string
   linhas: Array<{ nfeItemId: string; xProd: string; cProd: string | null; uCom: string | null; fator: number; itemId: string | null; respondida?: boolean; vUnCom?: number }>
 }): Promise<Array<{ nfeItemId: string; xProd: string; estado: EstadoPendente }>> {
-  const { vereditoDaEmbalagem } = await import('./embalagem')
   const out: Array<{ nfeItemId: string; xProd: string; estado: EstadoPendente }> = []
   if (!a.supplierCnpj) return out
   for (const l of a.linhas) {
     if (l.respondida) continue
-    // ⛔ R192 ③ — fator que a sentinela acusa não confirma calado: pede o MESMO "veio assim" da embalagem nova
-    if (l.itemId && l.vUnCom && l.vUnCom > 0) {
-      const s = sentinelaDeCusto(custoPorUnidadeDeEstoque(l.vUnCom, l.fator), await historicoDeCusto(db, a.companyId, l.itemId))
-      if (sentinelaPergunta(s, await ultimoCustoConfirmado(db, a.companyId, l.itemId))) { out.push({ nfeItemId: l.nfeItemId, xProd: l.xProd, estado: 'SENTINELA' }); continue }
-    }
-    if (!l.cProd) continue
-    const { catalogo } = await catalogoDoCodigo(db, { companyId: a.companyId, supplierCnpj: a.supplierCnpj, cProd: l.cProd, itemId: l.itemId })
-    const v = vereditoDaEmbalagem(catalogo, l.uCom, l.fator)
-    if (v.estado === 'NOVA' || v.estado === 'A_CONFIRMAR') out.push({ nfeItemId: l.nfeItemId, xProd: l.xProd, estado: v.estado })
+    const regua = await reguaDaLinha(db, { companyId: a.companyId, supplierCnpj: a.supplierCnpj, cProd: l.cProd, itemId: l.itemId })
+    const p = perguntaDaLinha({ uCom: l.uCom, vUnCom: l.vUnCom ?? 0, fator: l.fator, cProd: l.cProd, respondida: false, regua })
+    if (p.estado) out.push({ nfeItemId: l.nfeItemId, xProd: l.xProd, estado: p.estado })
   }
   return out
 }

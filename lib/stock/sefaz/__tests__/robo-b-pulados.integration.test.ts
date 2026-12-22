@@ -32,7 +32,7 @@ beforeEach(async () => {
   await prisma.stockSefazState.create({ data: { companyId, dataCorte: CORTE, ultNSU: pad(16882), maxNSU: pad(16882), blockedUntil: new Date('2026-12-22T08:01:06Z') } })
 })
 afterEach(async () => {
-  for (const t of ['stockSefazLog', 'stockSefazState', 'stockSefazNsuPulado', 'stockSefazEventoRecebido', 'stockSefazEvent', 'stockNfeItem', 'stockNfe'] as const) {
+  for (const t of ['stockSefazLog', 'stockSefazState', 'stockSefazNsuPulado', 'stockSefazEventoRecebido', 'stockSefazEvent', 'stockNfeArquivamento', 'stockNfeItem', 'stockNfe'] as const) {
     // @ts-expect-error dinâmico
     await prisma[t].deleteMany({ where: { companyId } })
   }
@@ -155,7 +155,9 @@ describe('B3 — gravar 2× o mesmo documento não duplica nota, evento nem Ciê
 })
 
 describe('C — evento recebido é GUARDADO (e só guardado)', () => {
-  it('o download guarda o cancelamento (chave, tipo, sequência, data, NSU, conteúdo) e a nota NÃO muda de estado', async () => {
+  // ⭐ EMENDA A4 (22/12, conserto único — decisão 4 do dono): o cancelamento guardado TIRA da fila a nota que está nela
+  // (pela porta única do arquivo); o conteúdo da nota (XML, situação) não muda.
+  it('o download guarda o cancelamento (chave, tipo, sequência, data, NSU, conteúdo); a nota da fila vai pra "arquivadas" (A4) e nada mais muda nela', async () => {
     await tratarDocSefaz(prisma, companyId, resumo(16805), CORTE)
     const antes = await prisma.stockNfe.findFirstOrThrow({ where: { companyId } })
     await prisma.stockSefazState.update({ where: { companyId }, data: { blockedUntil: null } })
@@ -165,7 +167,9 @@ describe('C — evento recebido é GUARDADO (e só guardado)', () => {
     expect(ev.dhEvento?.toISOString()).toBe('2026-12-17T13:00:00.000Z')
     expect(ev.xml).toContain('<xEvento>Cancelamento</xEvento>')
     const depois = await prisma.stockNfe.findFirstOrThrow({ where: { companyId } })
-    expect([depois.status, depois.cSitNFe, depois.atualizadoEm.getTime()]).toEqual([antes.status, antes.cSitNFe, antes.atualizadoEm.getTime()])
+    expect(antes.status).toBe('AGUARDANDO_MERCADORIA')
+    expect([depois.status, depois.cSitNFe, depois.docXml]).toEqual(['ARQUIVADA', antes.cSitNFe, antes.docXml])
+    expect((await prisma.stockNfeArquivamento.findFirstOrThrow({ where: { companyId } })).motivo).toBe('CANCELADA_PELO_FORNECEDOR')
     expect(await prisma.stockSefazNsuPulado.count({ where: { companyId } })).toBe(0)
   })
 })

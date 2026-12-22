@@ -21,6 +21,7 @@ import type { SituacaoDoPrazo } from '@/lib/stock/recebimentos/prazo-sefaz'
 import type { Embalagem } from '@/lib/stock/recebimentos/embalagem'
 import { CabecaDaNota } from '@/components/recebimentos/cabeca-da-nota'
 import { SeletorDeEmbalagem, ContaDaSentinela, embalagemDaLinha, lerNumero } from '@/components/recebimentos/embalagem-da-linha'
+import type { ReguaDaLinha } from '@/lib/stock/recebimentos/pergunta-da-linha'
 import { PortaDoPagamentoV3, provaDasParcelas, type PortaDoPagamento, type EscolhaDaCategoria, type EscolhaDoMeio } from '@/components/recebimentos/porta-do-pagamento'
 import { BarraDeFechamento, faltasDaNota, type OQueGrava } from '@/components/recebimentos/barra-de-fechamento'
 import { DialogoRecusar } from '@/components/recebimentos/dialogos'
@@ -202,11 +203,35 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
   // ⭐⭐ RECEBIMENTOS v3 (R179 ① · R184 · R185) — o que a pele nova acrescenta. REGRA 9: hooks no TOPO.
   /** a pessoa RESPONDEU a pergunta da embalagem desta linha (gesto; o servidor trava sem ele) */
   const [respondidas, setRespondidas] = useState<Record<string, boolean>>({})
+  /**
+   * ⭐ A1 (22/12, conserto único) — a RÉGUA do item escolhido NA TELA (linha mapeada ou trocada aqui, pra item que já existe):
+   * a mesma `reguaDaLinha` do servidor, pela rota `…/regua`. `regua: null` = buscando (a linha conta como "embalagem").
+   */
+  const [reguas, setReguas] = useState<Record<string, { itemId: string; regua: ReguaDaLinha | null }>>({})
+  /** ⭐ A2 — as linhas que o SERVIDOR acusou no 422 de embalagem: acendem com a mesma pergunta (a tela nunca fica cega) */
+  const [acusadas, setAcusadas] = useState<Record<string, boolean>>({})
   const [categoria, setCategoria] = useState<EscolhaDaCategoria | null>(null)
   const [meio, setMeio] = useState<EscolhaDoMeio | null>(null)
   const [lembrar, setLembrar] = useState(false)
   const [categorias, setCategorias] = useState<CategoryLite[]>([])
   const [recusandoNota, setRecusandoNota] = useState(false)
+  // ⭐ A1 — linha mapeada/trocada NA TELA pra item existente: busca a régua desse item (a MESMA do servidor).
+  // Falha de rede → fica a régua da carga (como antes) e o 422 do servidor (A2) acende a linha.
+  useEffect(() => {
+    if (!companyId || !nfeId) return
+    for (const it of data.itens) {
+      const e = estado[it.nfeItemId]
+      if (!e?.mapeado || e.mapeado.novo || ehEquipamento(e.destino) || e.mapeado.itemId === it.mapeado?.itemId) continue
+      const itemId = e.mapeado.itemId
+      if (reguas[it.nfeItemId]?.itemId === itemId) continue
+      setReguas((r) => ({ ...r, [it.nfeItemId]: { itemId, regua: null } }))
+      const vazia: ReguaDaLinha = { catalogo: it.catalogo ?? [], historicoDeCusto: [], custoConfirmado: null }
+      fetch(`/api/empresas/${companyId}/estoque/recebimentos/${nfeId}/regua?nfeItemId=${encodeURIComponent(it.nfeItemId)}&itemId=${encodeURIComponent(itemId)}`)
+        .then(async (r) => (r.ok ? ((await r.json()).regua as ReguaDaLinha) : vazia))
+        .catch(() => vazia)
+        .then((regua) => setReguas((r) => (r[it.nfeItemId]?.itemId === itemId ? { ...r, [it.nfeItemId]: { itemId, regua } } : r)))
+    }
+  }, [estado, companyId, nfeId]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!companyId) return
     fetch(`/api/empresas/${companyId}/categorias`).then((r) => r.json())
@@ -273,12 +298,27 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
   const geraConta = !cortesia && linhasDeEstoque.length > 0
   // ⭐ R179 ① + R192 ③ — as linhas cuja embalagem pede resposta (sentinela FORA, embalagem nova ou "a confirmar"):
   // a MESMA régua pura do servidor (`embalagemDaLinha`); a linha diz "embalagem" e a barra lista em "falta"
+  /** a linha foi mapeada/trocada NA TELA pra um item existente (≠ do que veio na carga) → a régua da carga não serve */
+  const itemMudouNaTela = (it: ConferenciaData['itens'][number]) => {
+    const e = estado[it.nfeItemId]
+    return !!e?.mapeado && !e.mapeado.novo && !ehEquipamento(e.destino) && e.mapeado.itemId !== it.mapeado?.itemId
+  }
+  const reguaDe = (it: ConferenciaData['itens'][number]): ReguaDaLinha | null => {
+    if (!itemMudouNaTela(it)) return { catalogo: it.catalogo ?? [], historicoDeCusto: it.historicoDeCusto ?? [], custoConfirmado: it.custoConfirmado ?? null }
+    const r = reguas[it.nfeItemId]
+    return r && r.itemId === estado[it.nfeItemId]!.mapeado!.itemId ? r.regua : null
+  }
   const embalagemDe = (it: ConferenciaData['itens'][number]) => {
     const e = estado[it.nfeItemId]
     if (!e?.mapeado || ehEquipamento(e.destino)) return null
-    return embalagemDaLinha({ uCom: it.uCom, vUnCom: it.vUnCom, fator: e.mapeado.fatorConversao || 1, catalogo: it.catalogo ?? [], historicoDeCusto: it.historicoDeCusto ?? [], custoConfirmado: it.custoConfirmado ?? null, cProd: it.cProd || null, respondida: !!respondidas[it.nfeItemId] })
+    const regua = reguaDe(it)
+    if (!regua) return null // buscando a régua do item escolhido: conta em `reguasBuscando`
+    const emb = embalagemDaLinha({ uCom: it.uCom, vUnCom: it.vUnCom, fator: e.mapeado.fatorConversao || 1, catalogo: regua.catalogo, historicoDeCusto: regua.historicoDeCusto, custoConfirmado: regua.custoConfirmado, cProd: it.cProd || null, respondida: !!respondidas[it.nfeItemId] })
+    // A2 — acusada pelo servidor e ainda sem resposta: pergunta, mesmo que a régua da tela não pergunte
+    return acusadas[it.nfeItemId] && !respondidas[it.nfeItemId] ? { ...emb, pendente: true } : emb
   }
-  const perguntasPendentes = data.itens.filter((it) => embalagemDe(it)?.pendente).length
+  const reguasBuscando = data.itens.filter((it) => { const e = estado[it.nfeItemId]; return !!e?.mapeado && !ehEquipamento(e.destino) && !reguaDe(it) }).length
+  const perguntasPendentes = data.itens.filter((it) => embalagemDe(it)?.pendente).length + reguasBuscando
   const provaParcelas = provaDasParcelas(parcelasPapel, data.valorNota)
   // ⭐ R185 — o que FALTA (trava o botão) e o que o confirmar VAI GRAVAR
   const faltas = faltasDaNota({
@@ -398,7 +438,11 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
         // ⭐ pergunta ≠ erro: ela tem RESPOSTA, e a tela oferece o botão em vez do vermelho
         if (j.code === 'RESIDUO_AO_CRUZAR_O_ZERO') { setPerguntaResiduo(j.erro); return }
         // ⭐ R179 ① — o servidor achou embalagem sem resposta: some a "resposta" dessas linhas pra a pergunta voltar
-        if (j.codigo === 'PERGUNTA_DE_EMBALAGEM') { setRespondidas((r) => { const n = { ...r }; for (const l of j.linhas ?? []) delete n[l.nfeItemId]; return n }) }
+        if (j.codigo === 'PERGUNTA_DE_EMBALAGEM') {
+          setRespondidas((r) => { const n = { ...r }; for (const l of j.linhas ?? []) delete n[l.nfeItemId]; return n })
+          // ⭐ A2 — cada linha acusada ACENDE com a mesma pergunta ("veio assim" · "outra embalagem")
+          setAcusadas((a) => { const n = { ...a }; for (const l of j.linhas ?? []) n[l.nfeItemId] = true; return n })
+        }
         setErro(j.erro ?? 'Erro ao confirmar'); return
       }
       // ⭐ R186 ① — a ESTEIRA: confirmou → abre a próxima da fila (a barra dizia qual); sem próxima, o recibo
@@ -853,7 +897,13 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
       )}
 
       {sheetItem && <MapearSheet item={sheetItem} existentes={itensExistentes} onClose={() => setSheetItem(null)}
-        onEscolher={(m) => { setItem(sheetItem.nfeItemId, { mapeado: m, destino: null, qtdRecebida: sheetItem.qCom * m.fatorConversao }); setSheetItem(null) }}
+        onEscolher={(m) => {
+          setItem(sheetItem.nfeItemId, { mapeado: m, destino: null, qtdRecebida: sheetItem.qCom * m.fatorConversao })
+          // ⭐ A1 — trocar o item refaz a régua: a resposta e a acusação do item anterior não valem pro novo
+          const tira = (r: Record<string, boolean>) => { const n = { ...r }; delete n[sheetItem.nfeItemId]; return n }
+          setRespondidas(tira); setAcusadas(tira)
+          setSheetItem(null)
+        }}
         /*
           ⭐⭐ EQUIPAMENTO LIMPA O MAPEAMENTO, e isso é a trava de estado: as duas respostas
           são MUTUAMENTE EXCLUSIVAS. Deixar um `mapeado` pendurado numa linha de equipamento

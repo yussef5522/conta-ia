@@ -148,3 +148,24 @@ describe('⭐⭐ R88 — a FATURA de cartão: juros declarados viram o MESMO des
     expect(await prisma.transaction.count({ where: { reconciledWithId: l } })).toBe(0)
   })
 })
+
+describe('⭐⭐ B2 (22/12, conserto único) — a FAIXA NOVA: acima do teto e até 50% da conta, de ponta a ponta', () => {
+  it('o caso I.: 475,38 × 417,00 (14,0% da conta) fecha em JUROS DE ATRASO; o filho nasce na mesma casa; a auditoria marca "acima do teto"; o desfazer apaga junto', async () => {
+    const c = await m.conta(417), l = await m.linha(475.38)
+    await casar(l, c, { diferenca: { valor: 58.38, motivo: 'JUROS' }, distanciaAceita: 10 })
+    const filhos = await prisma.transaction.findMany({ where: { reconciledWithId: l, origin: 'ADJUSTMENT' }, select: { amount: true, category: { select: { dreGroup: true, name: true } } } })
+    expect(filhos).toEqual([{ amount: 58.38, category: { dreGroup: 'DESPESAS_FINANCEIRAS', name: 'Juros e Multas Bancárias' } }])
+    const a = await prisma.auditLog.findFirstOrThrow({ where: { companyId: m.companyId, entityType: 'DiferencaFinanceira', action: 'CREATE' } })
+    expect(JSON.parse(String(a.metadata))).toMatchObject({ motivo: 'JUROS', valor: 58.38, faixa: 'ACIMA_DO_TETO' })
+    await desfazerNaMesa(prisma, m.ctx, { companyId: m.companyId, txId: l, categoriaAnterior: null })
+    expect(await prisma.transaction.count({ where: { reconciledWithId: l } })).toBe(0)
+  })
+  it('o lado são: dentro do teto (135 × 110) a auditoria NÃO marca faixa; acima de 50% (320 × 200) o servidor recusa mesmo nomeada', async () => {
+    const c = await m.conta(110), l = await m.linha(135)
+    await casar(l, c, { diferenca: { valor: 25, motivo: 'JUROS' }, distanciaAceita: 10 })
+    const a = await prisma.auditLog.findFirstOrThrow({ where: { companyId: m.companyId, entityType: 'DiferencaFinanceira', action: 'CREATE' } })
+    expect(JSON.parse(String(a.metadata)).faixa).toBeUndefined()
+    const c2 = await m.conta(200), l2 = await m.linha(320)
+    await expect(casar(l2, c2, { diferenca: { valor: 120, motivo: 'JUROS' }, distanciaAceita: 10 })).rejects.toThrow('diferença +120,00 · 60,0% da conta')
+  })
+})

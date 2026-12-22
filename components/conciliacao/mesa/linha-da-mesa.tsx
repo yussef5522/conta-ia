@@ -13,7 +13,7 @@ import { PELE, ACABAMENTO, VIDA, GRAMATICA, CASAMENTO, PONTES, CDB, seloDoBanco,
 import { fmt, fmtR, somaFecha, seloDoPorque, buscarAbertas, porqueZero, opcoesDaCategoria, PESO_DA_CONFIANCA, tipoDoOk, ACAO_TRANSFERENCIA, ETIQUETAS, modoDaResposta, opcoesDoSemPalpite, opcoesDoDesconhecido, textoDoDelta, type ModoDaResposta } from '@/lib/conciliacao/regua-da-mesa'
 import type { QuasePalpite } from '@/lib/conciliacao/quase-palpite'
 import { corpoDoGesto, type EscolhasDoGesto } from '@/lib/conciliacao/prontos'
-import { MOTIVOS_DA_DIFERENCA, PILLS_DO_MOTIVO, type MotivoDaDiferenca } from '@/lib/conciliacao/regua-da-diferenca'
+import { MOTIVOS_DA_DIFERENCA, PILLS_DO_MOTIVO, difComSinal, type MotivoDaDiferenca } from '@/lib/conciliacao/regua-da-diferenca'
 import { quadroDaDiferenca, type Quadro } from '@/lib/conciliacao/quadro-da-diferenca'
 import { podeDisparar } from '@/lib/conciliacao/categoria-antes-do-gesto'
 import { motivoPalpitado, faltaNoCasamento, categoriasDoCasamento, corpoDoCasamento } from '@/lib/conciliacao/casamento'
@@ -315,7 +315,7 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
     const c = apoio.abertas.find((a) => a.id === contaId)
     setAlt('CASAR'); setMarcadas([contaId]); setCasamento(contaId); setBusca(''); setMenu(false)
     setCategoria(null); setLivre(''); setAtrasoOk(false)
-    setMotivo(c ? motivoPalpitado(Math.round((valor - c.valor) * 100) / 100, l.data, c.vencimento) : null)
+    setMotivo(c ? motivoPalpitado(Math.round((valor - c.valor) * 100) / 100, l.data, c.vencimento, valor) : null)
   }
   // ── ⭐⭐ v7 R116 — AS TRÊS PONTES, sempre no rádio da saída (nomeadas com candidato ao centavo) ──
   const apoioDasPontes = { cartoes: apoio.cartoes, contratos: apoio.contratos, investimentos: apoio.investimentos }
@@ -521,7 +521,14 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
           )
         })}</div>
       )}
-      {(cara === 'linha' ? (q.perguntaDiferenca || q.vd.degrau === 'RECUSA') : q.vd.degrau === 'RECUSA') && <div>{q.vd.frase}</div>}
+      {(cara === 'linha' ? (q.perguntaDiferenca || q.vd.degrau === 'RECUSA') : q.vd.degrau === 'RECUSA' || q.vd.degrau === 'ACIMA_DO_TETO') && <div className={cara === 'casamento' ? 'mt-[6px] font-extrabold tabular-nums' : undefined} data-diferenca-em-numero={q.vd.degrau}>{q.vd.frase}</div>}
+      {/* ⭐ B3 (22/12) — acima de 50% da conta: não fecha aqui; as DUAS portas que já existem, como opção (nenhuma frase) */}
+      {cara === 'casamento' && q.vd.degrau === 'RECUSA' && (
+        <div className="mt-[6px] flex flex-wrap gap-[14px] font-extrabold" style={{ fontSize: GRAMATICA.px.voltar, color: GRAMATICA.voltar }} data-portas-da-recusa>
+          <button type="button" onClick={(x) => { x.stopPropagation(); setCasamento(null); setBusca(''); setMarcadas([]) }} data-porta-trocar-conta>trocar conta →</button>
+          <button type="button" onClick={(x) => { x.stopPropagation(); setCasamento(null); setBusca('') }} data-porta-mais-contas>casar com mais contas →</button>
+        </div>
+      )}
       {/* ⭐⭐ R171 ② — AO CENTAVO: sem pergunta; o botão diz o que nasce (o OK grava; o servidor lança o filho sozinho) */}
       {q.aoCentavo && l.sentido === 'SAIDA' && (
         <div className="mt-1" data-porta-ao-centavo>
@@ -1039,7 +1046,7 @@ export function LinhaDaMesa({ l, apoio, par, desconhecido, ativa, palco, ocupado
               : { background: PELE.linha, color: PELE.tinta3 }}>
           {ocupado ? '…' : okTxt}{!ocupado && okFinal !== 'rox' && <><br /><span className="text-[11px]">⏎</span></>}
         </button>
-        <span className="relative z-[1] font-extrabold tracking-[.04em]" style={{ fontSize: VIDA.px.legenda, color: VIDA.mk }}>{okFinal === 'rox' ? 'casar par' : !p && !alt && !par && !ponte ? 'responder' : !alt && resposta128 === 'AVULSA' ? 'arquivar' : alt === 'CASAR' && !emCasamento ? 'soma fecha' : p?.acao === 'PGTO_CARTAO' || (!alt && ponte?.tipo === 'FATURA') || alt === 'FATURA' ? 'pagar fatura' : 'confirmar'}</span>
+        <span className="relative z-[1] font-extrabold tracking-[.04em]" style={{ fontSize: VIDA.px.legenda, color: VIDA.mk }}>{okFinal === 'rox' ? 'casar par' : !p && !alt && !par && !ponte ? 'responder' : !alt && resposta128 === 'AVULSA' ? 'arquivar' : alt === 'CASAR' && emCasamento && qm?.vd.degrau === 'ACIMA_DO_TETO' ? `confirmar ${difComSinal(qm.diferenca)}` : alt === 'CASAR' && !emCasamento ? 'soma fecha' : p?.acao === 'PGTO_CARTAO' || (!alt && ponte?.tipo === 'FATURA') || alt === 'FATURA' ? 'pagar fatura' : 'confirmar'}</span>
       </div>
       {/* A RESPOSTA — a etiqueta de MODO abre o cartão (o rótulo repetido morreu, R-clareza) */}
       <div className="min-w-0 rounded-[16px] border px-4 py-[13px]" style={{ background: VIDA.papelFundo, borderColor: PELE.papelb, boxShadow: VIDA.cartaoSombra, color: PELE.ink, padding: palco ? '20px 22px' : undefined }} data-lado="sistema">

@@ -34,6 +34,13 @@ export const FECHA_AO_CENTAVO = 0.02
 export const TETO_QUE_O_SISTEMA_OFERECE = 25
 /** ⛔ o teto de segurança do gesto manual — *"ninguém confirma 500 de juros em nota de 600"* */
 export const PERCENTUAL_DO_GESTO_MANUAL = 0.10
+/**
+ * ⭐⭐ B2 (sprint "conserto único", 22/12/2026 — decisão 3 do dono) — A FAIXA NOVA: acima do teto do gesto e até 50% do
+ * valor DA CONTA, a diferença PERGUNTA também (mesmas pills, mesma gravação; a auditoria marca "acima do teto").
+ * Caso: I., saída 475,38 × conta 417,00 (venceu 15/12, paga 19/12) — 58,38 = 14,0% da conta, acima do teto de 47,54;
+ * a mesa não tinha porta ("ou baixa parcial" — que não existe desde 07/12). Acima de 50% da conta: recusa, com as portas.
+ */
+export const TETO_DA_FAIXA_NOVA = 0.5
 
 export type DegrauDaDiferenca =
   /** dentro do arredondamento: fecha direto, sem pergunta nenhuma */
@@ -42,7 +49,9 @@ export type DegrauDaDiferenca =
   | 'OFERECE'
   /** acima do automático e dentro de 10% da linha: o DONO confirma, com o valor à vista */
   | 'PERGUNTA'
-  /** acima de 10%: não há acerto rápido — baixa parcial, achar a nota, ou não é isso */
+  /** ⭐ B2 — acima do teto (10% da linha) e até 50% da CONTA: pergunta também, a auditoria marca "acima do teto" */
+  | 'ACIMA_DO_TETO'
+  /** acima de 50% da conta: não fecha aqui — trocar conta ou casar com mais contas */
   | 'RECUSA'
 
 export interface VeredictoDaDiferenca {
@@ -54,9 +63,16 @@ export interface VeredictoDaDiferenca {
   podeFechar: boolean
   /** a frase que a tela mostra e que vai GRAVADA no rastro quando ele confirma */
   frase: string
+  /** ⭐ B2 — a diferença em % do valor da conta (1 casa), null quando a conta é zero */
+  pctDaConta: number | null
 }
 
 const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+/** ⭐ B2 — "+58,38" / "−37,00": a diferença com sinal, número puro (a lei da mesa) */
+export const difComSinal = (dif: number) => `${dif > 0 ? '+' : '−'}${Math.abs(dif).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+/** ⭐ B2 — "diferença +58,38 · 14,0% da conta": o que a tela mostra acima do teto (número, sem frase) */
+export const fraseEmNumero = (dif: number, pct: number | null) =>
+  `diferença ${difComSinal(dif)}${pct === null ? '' : ` · ${pct.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% da conta`}`
 
 /**
  * ⭐⭐⭐ OS MOTIVOS QUE A DIFERENÇA PODE TER (24/09/2026) — decisão do dono.
@@ -133,28 +149,31 @@ export function avaliarDiferenca(
   const dif = round2(diferenca)
   const abs = Math.abs(dif)
   const tetoDoGesto = tetoDoGestoManual(valorDaLinha)
-
+  // o valor da conta (ou a soma marcada) = linha − diferença, nos dois chamadores (o quadro e a porta do servidor)
+  const conta = round2(Math.abs(valorDaLinha - dif))
+  const pctDaConta = conta > 0 ? Math.round((abs / conta) * 1000) / 10 : null
   if (abs <= FECHA_AO_CENTAVO) {
-    return { degrau: 'FECHA', diferenca: dif, tetoDoGesto, podeFechar: true, frase: '✓ Diferença R$ 0,00' }
+    return { degrau: 'FECHA', diferenca: dif, tetoDoGesto, podeFechar: true, frase: '✓ Diferença R$ 0,00', pctDaConta }
   }
   if (abs <= TETO_QUE_O_SISTEMA_OFERECE) {
     return {
-      degrau: 'OFERECE', diferenca: dif, tetoDoGesto, podeFechar: nomeada,
+      degrau: 'OFERECE', diferenca: dif, tetoDoGesto, podeFechar: nomeada, pctDaConta,
       frase: `diferença de ${brl(abs)} — dá pra fechar como juros/tarifa`,
     }
   }
   if (abs <= tetoDoGesto) {
     return {
-      degrau: 'PERGUNTA', diferenca: dif, tetoDoGesto, podeFechar: nomeada,
+      degrau: 'PERGUNTA', diferenca: dif, tetoDoGesto, podeFechar: nomeada, pctDaConta,
       // ⭐ a frase do dono, com o número dele dentro — é ela que vai pro rastro
       frase: `a diferença de ${brl(abs)} é juros/multa de atraso — confirmar`,
     }
   }
-  return {
-    degrau: 'RECUSA', diferenca: dif, tetoDoGesto, podeFechar: false,
-    frase: `diferença de ${brl(abs)}, acima do teto de segurança (${brl(tetoDoGesto)}) — `
-      + 'ou falta uma nota, ou é baixa parcial, ou não é isso',
+  // ⭐ B2 — a faixa nova: acima do teto e até 50% da conta → pergunta (o dono nomeia; o número na cara, sem frase)
+  if (conta > 0 && abs <= round2(conta * TETO_DA_FAIXA_NOVA)) {
+    return { degrau: 'ACIMA_DO_TETO', diferenca: dif, tetoDoGesto, podeFechar: nomeada, pctDaConta, frase: fraseEmNumero(dif, pctDaConta) }
   }
+  // ⭐ B3/B4 — acima de 50% da conta: recusa, em número ("baixa parcial" não existe desde 07/12 e saiu da tela)
+  return { degrau: 'RECUSA', diferenca: dif, tetoDoGesto, podeFechar: false, pctDaConta, frase: fraseEmNumero(dif, pctDaConta) }
 }
 
 /**

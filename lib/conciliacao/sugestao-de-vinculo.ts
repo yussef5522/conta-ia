@@ -532,7 +532,7 @@ export function sugerirVinculos(entrada: EntradaDeSugestao): SugestaoDeVinculo[]
      */
     const quaseComNome = soParecido
       && alguemDizQuemE
-      && avaliarDiferenca(entrada.extrato.valor, entrada.extrato.valor - c.valor).degrau !== 'RECUSA'
+      && !['RECUSA', 'ACIMA_DO_TETO'].includes(avaliarDiferenca(entrada.extrato.valor, entrada.extrato.valor - c.valor).degrau) /* B2: a faixa nova pergunta no casamento, não vira sugestão */
 
     if (scoreFinal < corte && !exatoEPerto && !peloIntermediario && !quaseComNome) continue
     // ⚠️ o nome do fornecedor só entra na frase se ele REALMENTE contou —

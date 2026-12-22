@@ -2,6 +2,7 @@
 // que nasce vazia e enche sozinha; históricas num filtro à parte (visíveis, sem ação).
 // Só LÊ.
 
+import { cancelamentosPorChave } from '../recebimentos/cancelada'
 import { idsRecusados } from '../recusa-nota'
 import { normalizarBusca } from '@/lib/busca-texto'
 import { naturezaDasNotas, type NaturezaDaLinha } from '../recebimentos/natureza-da-fila'
@@ -49,6 +50,8 @@ export interface ArquivadaCard {
   arquivadaEm: string
   parNfeId: string | null
   parProva: string | null
+  /** ⭐ A4 (22/12) — a data do cancelamento pelo fornecedor (evento 110111 guardado), quando o motivo é esse */
+  canceladaEm: string | null
   prazo: SituacaoDoPrazo
   /** ⭐ R178 ③ — a manifestação desta nota, na hora REAL (agendada · enviada · rejeitada) — null = nenhuma */
   manifestacao: EstadoDaManifestacao | null
@@ -160,11 +163,12 @@ export async function listRecebimentos(
     ? (await db.stockNfeItem.groupBy({ by: ['nfeId'], where: { companyId, nfeId: { in: ids } }, _count: { _all: true } })).map((g) => [g.nfeId, g._count._all])
     : [])
   const itensArq = await contarItens(arqRows.map((a) => a.nfeId))
+  const canceladas = await cancelamentosPorChave(db, companyId, arqRows.filter((a) => a.motivo === 'CANCELADA_PELO_FORNECEDOR').map((a) => a.chave))
   const arquivadas: ArquivadaCard[] = arqRows.map((a) => ({
     nItens: itensArq.get(a.nfeId) ?? 0,
     nfeId: a.nfeId, chave: a.chave, emitNome: arqNotas.get(a.nfeId)?.emitNome ?? null, vNF: arqNotas.get(a.nfeId)?.vNF ?? null,
     dataEmissao: arqNotas.get(a.nfeId)?.dataEmissao?.toISOString() ?? null, motivo: a.motivo, origem: a.origem,
-    arquivadaEm: a.arquivadaEm.toISOString(), parNfeId: a.parNfeId, parProva: a.parProva,
+    arquivadaEm: a.arquivadaEm.toISOString(), parNfeId: a.parNfeId, parProva: a.parProva, canceladaEm: canceladas.get(a.chave)?.toISOString() ?? null,
     prazo: prazoDe.get(a.nfeId) ?? semPrazo,
     manifestacao: manifs.get(a.chave) ?? null,
   }))

@@ -58,7 +58,8 @@ const d = (x: string | Date) => (x instanceof Date ? x : new Date(x))
 export function quadroDaDiferenca(e: EntradaDoQuadro): Quadro {
   const diferenca = r2(e.valorDaLinha - e.valorDaConta)
   const vd = avaliarDiferenca(e.valorDaLinha, diferenca, e.motivo !== null)
-  const perguntaDiferenca = vd.degrau === 'OFERECE' || vd.degrau === 'PERGUNTA'
+  // ⭐ B2 (22/12) — a faixa nova pergunta igual: mesmas pills, mesma gravação
+  const perguntaDiferenca = vd.degrau === 'OFERECE' || vd.degrau === 'PERGUNTA' || vd.degrau === 'ACIMA_DO_TETO'
   const vdata = e.vencimentoDaConta ? avaliarDistanciaDeDatas(d(e.dataDaLinha), d(e.vencimentoDaConta), e.atrasoOk ? undefined : null) : null
   const perguntaAtraso = !!vdata && vdata.degrau === 'PERGUNTA'
   const sinalOk = !perguntaDiferenca || !e.motivo || sinalConfere(e.motivo, diferenca)

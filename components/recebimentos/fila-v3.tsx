@@ -15,7 +15,7 @@ import { escLimpaBusca, seguraFoco, limparEFocar } from '@/lib/ui/busca-que-nao-
 import { estadoDaLinha, type Aba, type Ordem } from '@/lib/stock/recebimentos/fila-da-tela'
 import { selosDaLinha } from '@/lib/stock/recebimentos/selo-da-linha'
 import {
-  avatar, brl, cnpjFmt, ddmm, ddmmaaaa, hhmm, iniciais, ROTULO_ARQUIVO, ROTULO_EVENTO,
+  avatar, brl, cnpjFmt, ddmm, ddmmBR, ddmmaaaa, hhmm, iniciais, ROTULO_ARQUIVO, ROTULO_EVENTO,
   type NotaArquivada, type NotaDaFila, type NotaRecebida,
 } from './tipos'
 
@@ -151,7 +151,7 @@ export function LinhaArquivada({ a, onDesarquivar }: { a: NotaArquivada; onDesar
         {a.prazo.estado === 'VENCIDA' && <small className="prz">prazo SEFAZ vencido há {a.prazo.diasVencida}d</small>}
         {a.prazo.estado === 'NO_PRAZO' && a.prazo.chip && <small className="prz">SEFAZ até {ddmm(a.prazo.prazoFinal)} · {a.prazo.diasRestantes}d</small>}
       </span>
-      <span className="pr"><span className="pill p-slt">{ROTULO_ARQUIVO[a.motivo] ?? a.motivo}{a.parProva ? ` · ${a.parProva === 'PROVADO' ? 'provado' : 'provável'}` : ''}</span>{estadoDaManifestacao(a, onDesarquivar)}</span>
+      <span className="pr"><span className="pill p-slt">{ROTULO_ARQUIVO[a.motivo] ?? a.motivo}{a.canceladaEm ? ` · ${ddmmBR(a.canceladaEm)}` : ''}{a.parProva ? ` · ${a.parProva === 'PROVADO' ? 'provado' : 'provável'}` : ''}</span>{estadoDaManifestacao(a, onDesarquivar)}</span>
       <span className="ac"><button type="button" className="btn ghost sm" onClick={onDesarquivar}><Undo2 size={13} />desarquivar</button></span>
       <span />
     </div>

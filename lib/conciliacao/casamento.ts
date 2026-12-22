@@ -13,14 +13,16 @@
 import { corpoDoGesto } from './prontos'
 import type { Quadro } from './quadro-da-diferenca'
 import { sinalConfere } from './diferenca-financeira'
-import { FECHA_AO_CENTAVO, type MotivoDaDiferenca } from './regua-da-diferenca'
+import { FECHA_AO_CENTAVO, avaliarDiferenca, type MotivoDaDiferenca } from './regua-da-diferenca'
 
 /**
  * A SUGESTÃO do motivo. Pagou a mais com a conta VENCIDA antes do pagamento → juros de atraso;
  * pagou a menos → desconto. Fora disso, nenhuma (o dono escolhe). Só sugere motivo cujo sinal confere.
  */
-export function motivoPalpitado(diferenca: number, dataDaLinha: string, vencimento: string | null): MotivoDaDiferenca | null {
+export function motivoPalpitado(diferenca: number, dataDaLinha: string, vencimento: string | null, valorDaLinha?: number): MotivoDaDiferenca | null {
   if (Math.abs(diferenca) <= FECHA_AO_CENTAVO) return null
+  // ⭐ B2 (22/12) — acima do teto NADA vem marcado: o OK só acende com a opção que o dono escolher
+  if (valorDaLinha !== undefined && ['ACIMA_DO_TETO', 'RECUSA'].includes(avaliarDiferenca(valorDaLinha, diferenca).degrau)) return null
   if (diferenca < 0) return sinalConfere('DESCONTO', diferenca) ? 'DESCONTO' : null
   const venceuAntes = !!vencimento && vencimento.slice(0, 10) < dataDaLinha.slice(0, 10)
   return venceuAntes && sinalConfere('JUROS', diferenca) ? 'JUROS' : null

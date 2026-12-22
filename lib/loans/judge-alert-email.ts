@@ -19,13 +19,15 @@ export interface JudgeAlertInput {
   cardChecks?: { invariante: string; companyName: string; detalhe: string }[]
   stockChecks?: { invariante: string; companyId: string | null; detalhe: string }[]
   juizUrl: string
+  /** ⭐ C4 (22/12, conserto único) — os graves da SEFAZ (S1 · S3 · S6 · S0) vão NA FRENTE do assunto */
+  sefazGraves?: string[]
 }
 
 const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
 export function buildJudgeAlertEmail(i: JudgeAlertInput): { subject: string; html: string } {
   const nFalhas = i.totalFail + i.sharedTx.length + i.balanceIssues + (i.dupIssues ?? 0) + (i.vendaChecks?.length ?? 0) + (i.cardChecks?.length ?? 0) + (i.stockChecks?.length ?? 0) + (i.infraChecks?.length ?? 0)
-  const subject = `🔴 Juiz de módulo: ${nFalhas} falha${nFalhas === 1 ? '' : 's'} (${i.runAt.toLocaleDateString('pt-BR')})`
+  const subject = `${i.sefazGraves?.length ? `⛔ SEFAZ ${i.sefazGraves.join(' · ')} — ` : ''}🔴 Juiz de módulo: ${nFalhas} falha${nFalhas === 1 ? '' : 's'} (${i.runAt.toLocaleDateString('pt-BR')})`
 
   const linhas: string[] = []
   for (const c of i.byCompany) {

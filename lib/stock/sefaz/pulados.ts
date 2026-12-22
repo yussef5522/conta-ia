@@ -66,10 +66,19 @@ export const LOTES_LIMPOS_PRA_VOLTAR = 2
 export const LOTES_656_PRA_SUSPENDER = 3
 export type PlanoDoLote = { acao: 'RODA'; orcamento: number } | { acao: 'SO_DISTNSU' } | { acao: 'SUSPENSO' }
 
-export async function planoDoLote(db: Db, companyId: string): Promise<PlanoDoLote> {
-  const marcas = (await db.stockSefazLog.findMany({ where: { companyId, cStat: { in: ['LOTE_OK', 'LOTE_656'] } }, orderBy: { criadoEm: 'desc' }, take: 20, select: { cStat: true, nDocs: true, criadoEm: true } }))
+/** ⭐ C5 (22/12, conserto único) — o lote SUSPENSO tenta de novo sozinho 24 h depois do último 656, com orçamento 3 */
+export const HORAS_DA_SUSPENSAO = 24
+export const ORCAMENTO_DA_TENTATIVA = 3
+
+export async function planoDoLote(db: Db, companyId: string, agora: Date = new Date()): Promise<PlanoDoLote> {
+  const marcas = (await db.stockSefazLog.findMany({ where: { companyId, cStat: { in: ['LOTE_OK', 'LOTE_656'] }, criadoEm: { lte: agora } }, orderBy: { criadoEm: 'desc' }, take: 20, select: { cStat: true, nDocs: true, criadoEm: true } }))
   if (!marcas.length) return { acao: 'RODA', orcamento: ORCAMENTO_PONTUAL_POR_HORA }
-  if (marcas.length >= LOTES_656_PRA_SUSPENDER && marcas.slice(0, LOTES_656_PRA_SUSPENDER).every((m) => m.cStat === 'LOTE_656')) return { acao: 'SUSPENSO' }
+  if (marcas.length >= LOTES_656_PRA_SUSPENDER && marcas.slice(0, LOTES_656_PRA_SUSPENDER).every((m) => m.cStat === 'LOTE_656')) {
+    // ⭐ C5 — sem botão: 24 h depois do último 656, UMA tentativa com orçamento 3. Limpa → sai da suspensão (a régua
+    // normal de volta: 2 lotes limpos → 15). 656 de novo → os 3 últimos seguem 656 → suspenso por mais 24 h.
+    const desde = agora.getTime() - marcas[0].criadoEm.getTime()
+    return desde >= HORAS_DA_SUSPENSAO * 3_600_000 ? { acao: 'RODA', orcamento: ORCAMENTO_DA_TENTATIVA } : { acao: 'SUSPENSO' }
+  }
   const ultima = marcas[0]
   if (ultima.cStat === 'LOTE_656') {
     // a próxima rodada liberada é do distNSU: enquanto não houver consulta do distNSU DEPOIS do 656 do lote, o lote não roda
@@ -116,7 +125,7 @@ export async function buscarPulados(input: {
   if (!state) return { ...r, parouPor: 'NADA_A_BUSCAR' }
   if (state.blockedUntil && state.blockedUntil > input.agora) return { ...r, parouPor: 'BLOQUEIO' }
 
-  const plano = await planoDoLote(db, input.companyId)
+  const plano = await planoDoLote(db, input.companyId, input.agora)
   if (plano.acao === 'SUSPENSO') return { ...r, parouPor: 'SUSPENSO' }
   if (plano.acao === 'SO_DISTNSU') return { ...r, parouPor: 'SO_DISTNSU' }
   r.orcamentoDoLote = plano.orcamento
