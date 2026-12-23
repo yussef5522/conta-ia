@@ -7325,3 +7325,10 @@ Perícia das 20:21 → 5 decisões do dono. Deploy 21:05 (gate 5/5, EXIT=0; migr
 - ⚠️ **C8 (pista):** 656 de sequência existe desde 20/08 (dia 1), ~50-60/semana, e 9 em 10 caem nas horas PARES — o mesmo
   ritmo do nosso robô de 2 em 2 h. A tese "outro sistema na fila" NÃO está provada; as 6 Ciências com 573 (só em dez/2026)
   são a única evidência direta de outro emissor de manifestação.
+
+## 23/12/2026 — SPRINT "CONSERTOS DO RAIO-X" (Recebimentos · robô) — commit 24e8fb39 · BUILD Fs6EwVmXueA7Fo9aeLZW3
+- **A resíduo:** a rota do confirmar responde pelo `respostaDeErroDoEstoque` (409 + code + `residuos[]` de CADA item, o confirmar junta no laço). Tela: "resíduo R$ X,XX" por item, frase no ⓘ, botão de sempre. Ajuste grava só `AJUSTE_RESIDUO` (estoque). Prod: 0 resíduos no log de 14 dias (os 6 × 422 eram a embalagem do 08.850.740); os 34 AJUSTE_RESIDUO de prod são todos da entrada manual.
+- **B não se recebe:** régua única `lib/stock/recebimentos/nao-se-recebe.ts` (110111 · cSitNFe 3 · cSitNFe 2 · 650/651 em 210210/210220) — guarda, fila (`naSefaz`), selo, arquivo, robô e E15. cSitNFe pela NT (2 denegada · 3 cancelada). Motivo CANCELADA_OU_NEGADA (migration 20261224000000, só alarga o CHECK; REGRA 13 em ROLLBACK provada em prod). A 12766 (SUPERGASBRAS, R$ 2.296,67) arquivada pela porta em 23/12 01:37 (dump pre-b3-12766-20261223-013650, 21.432.939 B). Prod: eram 8 notas com 650/651, não 9 (dossiê corrigido).
+- **C tela:** `.pill.curto` (selo de uma linha com "…" e title); brilho `::before` do cartão SEFAZ redimensionado com o "ver" aberto (clip-path não tira da rolagem); `rotuloDoBotaoTravado`; instante = `ddmmBR`/`ddmmaaaaBR`, data sem hora = `ddmm`/`ddmmaaaa`.
+- **D:** `infoDasRecusas` — "N recusas de sequência hoje" (sem "outro sistema").
+- Lei: EMENDA 23/12 em `docs/recebimentos-referencia-v3.html` (pinos residuo-linha, selo-negada, pill-cancelada-ou-negada, recusa-cancelada-ou-negada, mapeie-1/n, juiz-s2).

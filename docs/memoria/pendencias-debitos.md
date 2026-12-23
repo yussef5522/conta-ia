@@ -308,3 +308,8 @@ contagem do elo 5 pela função da tela (`listRecebimentos`).~~
 - Juiz: selo ✗ diário vem do cartão (9: K2 ×4 Mercado Pago 09/2026 com 2 pagamentos · KP6 ×3 faturas PF vencidas OPEN ·
   K1 sicredi 11/2026 cache · KP3 pagamento órfão PF). O "estoque 327" NÃO mexe no selo (só no e-mail): P6 126 · P3 124 ·
   E15 34 · F2 26 · resto 17.
+
+## Abertas em 23/12 (sprint "consertos do raio-x")
+- ⚠️ A rota do confirmar recusa com 400 o "sem data, definir depois" da tela (o zod de `pagamento` exige `parcelas` e não conhece `semDataDefinirDepois`). 0 usos em 14 dias de log. Decisão do dono.
+- ⚠️ `__tests__/contas-pagar/cap2-mesa-na-tela.test.ts` instável sob carga (clica "V-mais" só se já desenhado → timeout). Verde sozinho.
+- PARTE E (o dia do robô na cadência nova) adiada: em 23/12 01:18 só havia ~4 h desde 22/12 21:05.
