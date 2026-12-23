@@ -42,7 +42,8 @@ interface ParcelaComEstado {
 
 const brl = (n: number | null) => (n == null ? '—' : n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }))
 const num = (n: number | null) => (n == null ? '—' : n.toLocaleString('pt-BR', { maximumFractionDigits: 6 }))
-const fmtData = (iso: string | null) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—')
+// ⭐ 23/12 (C4) — instante no fuso da empresa (fmtDia é data sem hora: lê o texto)
+const fmtData = (iso: string | null) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }) : '—')
 const fmtDia = (d: string | null) => (d ? d.split('-').reverse().join('/') : '—')
 
 /** ⭐ o selo é o estado por EXTENSO — sigla e cor sozinhas obrigam a decorar legenda */

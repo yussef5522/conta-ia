@@ -44,7 +44,14 @@ export interface CulpadoDoMovimento {
   /** o dinheiro pendurado (negativo) e o teto que este item absorveria calado */
   residuo?: number
   teto?: number
+  /**
+   * ⭐ 23/12 (sprint "consertos do raio-x", A) — a nota com N itens negativos pergunta UMA vez, com o resíduo de CADA um
+   * (o confirmar junta no laço; a tela mostra uma linha por item). A explicação é a `frasePergunta` de hoje, inteira (mora no ⓘ).
+   */
+  residuos?: ResiduoDoItem[]
 }
+
+export interface ResiduoDoItem { itemId: string; item: string; residuo: number; explicacao: string }
 
 export class MovementInvalidError extends Error {
   /** ⛔ sem isto a recusa vira um texto que ninguém consegue acionar em lote */

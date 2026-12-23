@@ -38,7 +38,7 @@ function VerSefaz({ s, onFechar }: { s: SaudeDaSefaz; onFechar: () => void }) {
       {s.bloqueadaAte && <span>próxima consulta ≥ {hhmm(s.bloqueadaAte)}</span>}
       {s.rejeitadasComMotivo.map((r, i) => (
         <span key={i} className="pill p-ros" style={{ whiteSpace: 'normal' }} title={r.motivo}>
-          {ROTULO_EVENTO[r.tpEvento] ?? r.tpEvento} · {r.cStat ?? 'sem código'} · {ddmm(r.em)}
+          {ROTULO_EVENTO[r.tpEvento] ?? r.tpEvento} · {r.cStat ?? 'sem código'} · {ddmmBR(r.em)}
         </span>
       ))}
     </div>

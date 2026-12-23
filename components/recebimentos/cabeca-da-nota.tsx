@@ -4,7 +4,7 @@
 // (1 · ITENS x/y → 2 · PAGAMENTO → 3 · CONFIRMAR) e a navegação da esteira (voltar pra fila · ‹ N de M ›).
 import Link from 'next/link'
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, CalendarClock, FileCheck2, UserPlus } from 'lucide-react'
-import { brlR, cnpjFmt, ddmm } from './tipos'
+import { brlR, cnpjFmt, ddmm, ddmmBR } from './tipos'
 import type { SituacaoDoPrazo } from '@/lib/stock/recebimentos/prazo-sefaz'
 
 export function CabecaDaNota({ nome, cnpj, uf, emitida, nItens, valor, notaReal, fornecedorNovo, onCadastrar, cfops, prazo, mapeados, embalagens = 0, pagamentoOk, filaHref, anterior, proxima, posicao }: {
@@ -32,7 +32,7 @@ export function CabecaDaNota({ nome, cnpj, uf, emitida, nItens, valor, notaReal,
             {prazo?.estado === 'NO_PRAZO' && prazo.chip && <span className="hchip hot" data-testid="chip-prazo-nota"><CalendarClock size={12} />SEFAZ até {ddmm(prazo.prazoFinal)} · {prazo.diasRestantes}d</span>}
             {prazo?.estado === 'VENCIDA' && <span className="hchip hot">prazo SEFAZ vencido há {prazo.diasVencida}d</span>}
           </div>
-          <div className="nh-meta num">{cnpjFmt(cnpj)}{uf ? ` · ${uf}` : ''} · EMITIDA {ddmm(emitida)} · {nItens} {nItens === 1 ? 'ITEM' : 'ITENS'}</div>
+          <div className="nh-meta num">{cnpjFmt(cnpj)}{uf ? ` · ${uf}` : ''} · EMITIDA {ddmmBR(emitida)} · {nItens} {nItens === 1 ? 'ITEM' : 'ITENS'}</div>
         </div>
         <span className="sp" />
         <div className="nh-val num"><div className="kl">VALOR DA NOTA</div><div className="v disp">{brlR(valor)}</div></div>

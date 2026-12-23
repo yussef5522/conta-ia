@@ -177,7 +177,8 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   /** ⭐ 23/09 — a pergunta do resíduo (item negativo que esta nota vai consertar) */
-  const [perguntaResiduo, setPerguntaResiduo] = useState<string | null>(null)
+  // ⭐ 23/12 (A) — a pergunta do resíduo: uma linha por item (o número), a explicação de hoje no ⓘ
+  const [perguntaResiduo, setPerguntaResiduo] = useState<{ itemId: string; item: string; residuo: number; explicacao: string }[] | null>(null)
   const [recibo, setRecibo] = useState<any | null>(null)
   // nota só-resumo: o dono opta por digitar os itens do DANFE de papel
   const [digitando, setDigitando] = useState(false)
@@ -436,7 +437,7 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
       const j = await r.json().catch(() => ({ erro: 'Resposta inválida' }))
       if (!r.ok) {
         // ⭐ pergunta ≠ erro: ela tem RESPOSTA, e a tela oferece o botão em vez do vermelho
-        if (j.code === 'RESIDUO_AO_CRUZAR_O_ZERO') { setPerguntaResiduo(j.erro); return }
+        if (j.code === 'RESIDUO_AO_CRUZAR_O_ZERO') { setPerguntaResiduo(j.residuos?.length ? j.residuos : [{ itemId: '', item: j.item ?? '', residuo: j.residuo ?? 0, explicacao: j.erro }]); return }
         // ⭐ R179 ① — o servidor achou embalagem sem resposta: some a "resposta" dessas linhas pra a pergunta voltar
         if (j.codigo === 'PERGUNTA_DE_EMBALAGEM') {
           setRespondidas((r) => { const n = { ...r }; for (const l of j.linhas ?? []) delete n[l.nfeItemId]; return n })
@@ -873,8 +874,15 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
 
       {/* ⭐⭐ A PERGUNTA DO RESÍDUO — com a CONTA na tela (âmbar: a nota é a CURA do item negativo) */}
       {perguntaResiduo && (
-        <div className="dica" style={{ background: 'var(--rcb-ambbg)', color: 'var(--rcb-amb)' }} role="alert">
-          <p>{perguntaResiduo}</p>
+        <div className="dica" style={{ background: 'var(--rcb-ambbg)', color: 'var(--rcb-amb)' }} role="alert" data-testid="pergunta-residuo">
+          {/* ⛔ R190 ③ — o fato em número, uma linha por item; a frase de hoje, inteira, mora no ⓘ (EMENDA 23/12) */}
+          {perguntaResiduo.map((r) => (
+            <div key={r.itemId || r.item} className="num" data-residuo-item={r.itemId} style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+              <b data-dado style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{r.item}</b>
+              <span className="pill p-amb">resíduo {brl(Math.abs(r.residuo))}</span>
+              <span className="inf" title={r.explicacao} aria-label={r.explicacao}>i</span>
+            </div>
+          ))}
           <div className="pf">
             <button type="button" className="btn ghost sm" onClick={() => setPerguntaResiduo(null)} disabled={enviando}>agora não</button>
             <button type="button" className="btn amb sm" onClick={() => void confirmar(true)} disabled={enviando}>{enviando ? 'Confirmando…' : 'confirmar com ajuste do resíduo'}</button>

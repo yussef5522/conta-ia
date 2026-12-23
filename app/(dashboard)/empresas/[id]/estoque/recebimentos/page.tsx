@@ -27,7 +27,7 @@ import { AjustarParcelasDaNota } from '@/components/estoque/ajustar-parcelas-da-
 import { KpisDaFila } from '@/components/recebimentos/kpis'
 import { FerramentasDaFila, CabecalhoDaFila, LinhaDaFila, LinhaArquivada, LinhaRecebida, RodapeDaFila, VazioDaAba, type GestosDaLinha } from '@/components/recebimentos/fila-v3'
 import { DialogoRecusar, DialogoBuscarChave } from '@/components/recebimentos/dialogos'
-import { ddmmaaaa, type DadosDaFila, type NotaDaFila } from '@/components/recebimentos/tipos'
+import { ddmmaaaa, ddmmaaaaBR, type DadosDaFila, type NotaDaFila } from '@/components/recebimentos/tipos'
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 const ABAS_VALIDAS: Aba[] = ['fila', 'prontas', 'novo', 'nao', 'depois', 'arquivadas', 'recebidas']
@@ -165,10 +165,10 @@ export default function RecebimentosPage() {
   })
   const exportarCsv = () => {
     const linhas = aba === 'recebidas'
-      ? recebidas.map((r) => [r.emitNome ?? '', r.nNF ?? '', ddmmaaaa(r.confirmadoEm), r.vNF, r.tipo === 'MANUAL' ? 'entrada manual' : 'recebida'])
+      ? recebidas.map((r) => [r.emitNome ?? '', r.nNF ?? '', ddmmaaaaBR(r.confirmadoEm), r.vNF, r.tipo === 'MANUAL' ? 'entrada manual' : 'recebida'])
       : aba === 'arquivadas'
-        ? arquivadas.map((a) => [a.emitNome ?? '', '', ddmmaaaa(a.dataEmissao), a.vNF, `arquivada · ${a.motivo}`])
-        : visiveis.map((n) => [n.emitNome ?? '', n.emitCnpj ?? '', ddmmaaaa(n.dataEmissao), n.vNF, estadoDaLinha(n)])
+        ? arquivadas.map((a) => [a.emitNome ?? '', '', ddmmaaaaBR(a.dataEmissao), a.vNF, `arquivada · ${a.motivo}`])
+        : visiveis.map((n) => [n.emitNome ?? '', n.emitCnpj ?? '', ddmmaaaaBR(n.dataEmissao), n.vNF, estadoDaLinha(n)])
     baixarCsv(`recebimentos-${aba}-${hojeArquivo()}`, ['Fornecedor', 'CNPJ/NF', 'Data', 'Valor', 'Estado'], linhas)
   }
   const proxOrdem = () => { const i = ORDENS.indexOf(ordem); setOrdem(ORDENS[(i + 1) % ORDENS.length]); setDir(ORDENS[(i + 1) % ORDENS.length] === 'valor' || ORDENS[(i + 1) % ORDENS.length] === 'espera' ? 'desc' : 'asc') }

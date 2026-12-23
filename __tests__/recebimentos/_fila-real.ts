@@ -45,7 +45,7 @@ export function filaReal(hoje = '2026-12-13', naoEPar: ReadonlySet<string> = new
     const gesto = nat.par ? gestoDoPar(nat.par) : null
     return {
       id, chave: notas[i].chave, emitNome: nome, emitCnpj: cnpjDe(nome), vNF, dataEmissao: `${emi}T12:00:00.000Z`, nItens: itens,
-      cancelada: false, esperandoDias: Math.round((Date.parse(`${hoje}T12:00:00Z`) - Date.parse(`${emi}T12:00:00Z`)) / 86_400_000),
+      naSefaz: null, esperandoDias: Math.round((Date.parse(`${hoje}T12:00:00Z`) - Date.parse(`${emi}T12:00:00Z`)) / 86_400_000),
       adiada: false, motivoAdiada: null, natureza: { ...nat, gesto, compraConferenciaId: gesto === 'PROPOR_ESTORNO' ? 'c-orig-oderich' : null },
       prazo: situacaoDoPrazo(aut, hoje, false), mapeados: map,
     }

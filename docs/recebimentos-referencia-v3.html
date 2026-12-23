@@ -480,6 +480,37 @@ A4 — NOTA CANCELADA NÃO SE RECEBE. Com o evento 110111 guardado, o
  aba arquivadas diz (pino A4):
    pill-cancelada: "cancelada pelo fornecedor · DD/MM"
  (DD/MM = o dia do cancelamento, dia do Brasil). Sem manifestação.
+═══ EMENDA 23/12/2026 — CONSERTOS DO RAIO-X (dossiê de 22/12, só leitura).
+A — O RESÍDUO AO CRUZAR O ZERO CHEGA À TELA. A rota do confirmar
+ responde pelo tradutor único (409 · code · os números). No lugar das
+ ~55 palavras: uma linha por item, o nome do item (dado), o selo
+ âmbar (pino A)
+   residuo-linha: "resíduo R$ X,XX"
+ e o ⓘ com a explicação de hoje, inteira. O botão é o que já existia:
+ "confirmar com ajuste do resíduo". Nenhuma frase fora do ⓘ.
+B — CANCELADA OU NEGADA NÃO SE RECEBE (completa o A4). Régua única:
+ 110111 · cSitNFe 3 · cSitNFe 2 · Ciência/Desconhecimento com 650/651.
+ cSitNFe pela NT: 1 autorizada · 2 denegada · 3 cancelada. Selo da
+ linha: 3 → "cancelada na SEFAZ" (o de hoje) · 2 → (pino B1)
+   selo-negada: "negada na SEFAZ"
+ Nota na fila nesse estado sai pra arquivadas pela porta do A4. 650,
+ 651 e cSitNFe 2 → motivo CANCELADA_OU_NEGADA, selo (pino B3)
+   pill-cancelada-ou-negada: "cancelada ou negada · DD/MM"
+ (DD/MM = o dia da 1ª rejeição; sem rejeição, sem data) e o gesto
+ recusado com (pino B3)
+   recusa-cancelada-ou-negada: "Nota cancelada ou negada · DD/MM — não se recebe."
+ 650/651 é resposta definitiva: o robô não reenvia e o E15 cala.
+C — A TELA. Selo das arquivadas corta com "…" numa linha, em qualquer
+ largura, texto inteiro no title. O brilho do cartão SEFAZ recorta no
+ cartão com o "ver" aberto. O botão travado (pino C3):
+   mapeie-1: "Mapeie o item pra confirmar"
+   mapeie-n: "Mapeie os N itens pra confirmar"
+ Todo INSTANTE das telas do Recebimentos sai em America/Sao_Paulo;
+ data SEM hora (vencimento, prazo, corte) não converte.
+D — O E-MAIL DO JUIZ DIZ O FATO. "Outro sistema" é suspeita, não fato.
+ A linha do S2 (pino D1):
+   juiz-s2: "N recusas de sequência hoje"
+ (com 1: "1 recusa de sequência hoje").
 ═══════════════════════════════════════════════════════════════════
 -->
 <style>

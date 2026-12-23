@@ -8,32 +8,28 @@
 // ⛔ Nenhuma manifestação nasce aqui. ⛔ Nota cancelada que já foi RECEBIDA não é tocada (decisão do dono).
 import type { PrismaClient, Prisma } from '@prisma/client'
 import { arquivarNaTransacao, NA_FILA } from './arquivar'
+import { naoSeRecebe } from './nao-se-recebe'
 
 type Db = PrismaClient | Prisma.TransactionClient
 export const EVENTO_CANCELAMENTO = '110111'
 
-/** a data do cancelamento guardado pra esta chave (dhEvento; sem ele, quando o robô o guardou) — null = não há */
-export async function cancelamentoGuardado(db: Db, companyId: string, chave: string): Promise<Date | null> {
-  const ev = await db.stockSefazEventoRecebido.findFirst({ where: { companyId, chave, tpEvento: EVENTO_CANCELAMENTO }, orderBy: { criadoEm: 'asc' }, select: { dhEvento: true, criadoEm: true } })
-  return ev ? ev.dhEvento ?? ev.criadoEm : null
-}
-
-/** as datas de cancelamento de várias chaves (pra lista das arquivadas) */
-export async function cancelamentosPorChave(db: Db, companyId: string, chaves: string[]): Promise<Map<string, Date>> {
-  if (!chaves.length) return new Map()
-  const evs = await db.stockSefazEventoRecebido.findMany({ where: { companyId, tpEvento: EVENTO_CANCELAMENTO, chave: { in: chaves } }, select: { chave: true, dhEvento: true, criadoEm: true } })
-  return new Map(evs.map((e) => [e.chave, e.dhEvento ?? e.criadoEm]))
-}
+// ⛔ 23/12 (B2) — `cancelamentoGuardado`/`cancelamentosPorChave` morreram: a prova (110111 · cSitNFe · 650/651) mora SÓ na
+// régua única `nao-se-recebe.ts` (guarda, fila, selo, arquivo e robô leem dela).
 
 export type ResultadoDaCancelada = 'ARQUIVADA' | 'FORA_DA_FILA' | 'SEM_CANCELAMENTO' | 'SEM_NOTA'
 
-/** A nota desta chave está na fila e tem cancelamento guardado → sai pra "arquivadas" (porta única). Idempotente. */
+/**
+ * A nota desta chave está na fila e NÃO SE RECEBE → sai pra "arquivadas" (porta única). Idempotente.
+ * ⭐ 23/12 (B3) — a prova é a régua única (`naoSeRecebe`): 110111 · cSitNFe 3 → CANCELADA_PELO_FORNECEDOR;
+ * cSitNFe 2 · Ciência/Desconhecimento com 650/651 → CANCELADA_OU_NEGADA. Origem a mesma do A4, sem usuário.
+ */
 export async function arquivarSeCancelada(db: Db, companyId: string, chave: string): Promise<ResultadoDaCancelada> {
-  const nfe = await db.stockNfe.findFirst({ where: { companyId, chave }, select: { id: true, status: true } })
+  const nfe = await db.stockNfe.findFirst({ where: { companyId, chave }, select: { id: true, status: true, cSitNFe: true } })
   if (!nfe) return 'SEM_NOTA'
-  if (!(await cancelamentoGuardado(db, companyId, chave))) return 'SEM_CANCELAMENTO'
+  const r = await naoSeRecebe(db, companyId, { chave, cSitNFe: nfe.cSitNFe })
+  if (!r) return 'SEM_CANCELAMENTO'
   if (nfe.status !== NA_FILA) return 'FORA_DA_FILA'
-  const arquivar = (tx: Prisma.TransactionClient) => arquivarNaTransacao(tx, { companyId, nfeId: nfe.id, motivo: 'CANCELADA_PELO_FORNECEDOR', userId: null, origem: 'CANCELAMENTO_SEFAZ' })
+  const arquivar = (tx: Prisma.TransactionClient) => arquivarNaTransacao(tx, { companyId, nfeId: nfe.id, motivo: r.motivo, userId: null, origem: 'CANCELAMENTO_SEFAZ' })
   if ('$transaction' in db) await (db as PrismaClient).$transaction(arquivar)
   else await arquivar(db)
   return 'ARQUIVADA'

@@ -6,7 +6,7 @@ import { useEffect } from 'react'
 import { ArrowRight, Check, Package, Receipt, Send, Loader2 } from 'lucide-react'
 import { brl, brlR } from './tipos'
 
-export interface FaltaDaNota { chave: string; texto: string }
+export interface FaltaDaNota { chave: string; texto: string; n?: number }
 export interface OQueGrava { estoque: Array<{ qtd: number; unidade: string }>; conta: { valor: number; como: string } | null; sefaz: boolean; equipamentos: number }
 
 /** PURO: o que falta pra confirmar (a mesma lista que trava o botão e que a barra mostra). */
@@ -15,7 +15,7 @@ export function faltasDaNota(f: {
   porta: 'VENCIMENTO' | 'SEM_DATA' | 'CORTESIA' | null; parcelasComData: boolean; parcelasFecham: boolean; divergenciaSemMotivo: number
 }): FaltaDaNota[] {
   const out: FaltaDaNota[] = []
-  if (f.semItem) out.push({ chave: 'mapear', texto: `mapear ${f.semItem} ${f.semItem === 1 ? 'item' : 'itens'}` })
+  if (f.semItem) out.push({ chave: 'mapear', texto: `mapear ${f.semItem} ${f.semItem === 1 ? 'item' : 'itens'}`, n: f.semItem })
   // R192 ③ — o irmão do "mapear": "embalagem" (a linha diz o mesmo)
   if (f.perguntasDeEmbalagem) out.push({ chave: 'embalagem', texto: f.perguntasDeEmbalagem === 1 ? 'embalagem' : `${f.perguntasDeEmbalagem} embalagens` })
   if (f.divergenciaSemMotivo) out.push({ chave: 'motivo', texto: `motivo de ${f.divergenciaSemMotivo} ${f.divergenciaSemMotivo === 1 ? 'divergência' : 'divergências'}` })
@@ -24,6 +24,14 @@ export function faltasDaNota(f: {
   if (f.semDuplicataNoXml && f.porta === 'VENCIMENTO' && f.parcelasComData && !f.parcelasFecham) out.push({ chave: 'parcelas', texto: 'parcelas = nota' })
   if (f.geraConta && !f.categoriaOk) out.push({ chave: 'categoria', texto: 'categoria' })
   return out
+}
+
+/** PURO — o texto do botão travado. ⭐ 23/12 (C3): 1 → "Mapeie o item pra confirmar" · N → "Mapeie os N itens pra confirmar" */
+export function rotuloDoBotaoTravado(faltas: FaltaDaNota[], podeConfirmar: boolean): string {
+  if (!podeConfirmar) return 'Sem permissão pra confirmar'
+  const f = faltas[0]
+  if (f?.chave === 'mapear') return f.n === 1 ? 'Mapeie o item pra confirmar' : `Mapeie os ${f.n} itens pra confirmar`
+  return 'Falta responder pra confirmar'
 }
 
 export function BarraDeFechamento({ mapeados, nItens, faltas, grava, provaCentavo, onConfirmar, onRecusar, ocupado, proxima, podeConfirmar }: {
@@ -63,7 +71,7 @@ export function BarraDeFechamento({ mapeados, nItens, faltas, grava, provaCentav
           </button>
         ) : (
           <button type="button" className="btn off xl" disabled data-testid="confirmar-recebimento">
-            {!podeConfirmar ? 'Sem permissão pra confirmar' : faltas[0]?.chave === 'mapear' ? `Mapeie ${faltas[0].texto.replace('mapear ', 'os ')} pra confirmar` : 'Falta responder pra confirmar'}
+            {rotuloDoBotaoTravado(faltas, podeConfirmar)}
           </button>
         )}
         {proxima && <span className="prox">depois abre<ArrowRight size={12} /><b>{proxima}</b></span>}

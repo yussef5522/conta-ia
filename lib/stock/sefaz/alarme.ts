@@ -16,7 +16,7 @@
 // ⭐⭐ EMENDA C3/C4 (sprint "conserto único", 22/12/2026 — decisão 5 do dono): ALARME PELO RESULTADO.
 //   · S1 mede resposta ÚTIL: 137/138 no distNSU, OU 656 de sequência ADOTADO (marca SALTO), OU lote dos pulados com
 //     138/137 (consNSU). Mais de 6 h sem nenhuma = FALHA.
-//   · S2 deixou de ser alarme: vira INFORMAÇÃO ("outro sistema na fila · N recusas de sequência hoje").
+//   · S2 deixou de ser alarme: vira INFORMAÇÃO ("N recusas de sequência hoje" — 23/12, D1: só o fato).
 //   · S3: pulado "a buscar" há mais de 6 h (era 24) ou algum "falhou".
 //   · GRAVES = S1 · S3 · S6: derrubam o selo do juiz e abrem incidente no robô. S4 e S5 só informam.
 import type { PrismaClient, Prisma } from '@prisma/client'
@@ -55,7 +55,7 @@ export interface LeituraDoRobo {
   loteSuspenso: boolean
   /** ⭐ C3 — recusas 656 de sequência no dia (Brasil): informação, não alarme */
   recusasDeSequenciaHoje: number
-  /** ⭐ C3 — a informação do e-mail do juiz ("outro sistema na fila · N recusas de sequência hoje"); null = nada a dizer */
+  /** ⭐ C3 — a informação do e-mail do juiz ("N recusas de sequência hoje"); null = nada a dizer */
   info: string | null
   linha: string
   checks: CheckSefaz[]
@@ -100,8 +100,17 @@ export async function lerSaudeDoRobo(db: Db, companyId: string, agora: Date): Pr
   if (maiorSalto24h > SALTO_GRANDE) partes.push(`salto de ${maiorSalto24h} NSUs`)
   if (certDias !== null && certDias <= DIAS_CERTIFICADO) partes.push(`certificado vence em ${certDias} dias`)
   if (loteSuspenso) partes.push('lote suspenso')
-  const info = recusasDeSequenciaHoje > 0 ? `outro sistema na fila · ${recusasDeSequenciaHoje} recusas de sequência hoje` : null
+  const info = infoDasRecusas(recusasDeSequenciaHoje)
   return { companyId, ultimaBoa, horasSemBoa, recusas, aBuscar, aBuscarParados, falharam, maiorSalto24h, certDias, loteSuspenso, recusasDeSequenciaHoje, info, linha: partes.join(' · '), checks }
+}
+
+/**
+ * ⭐ 23/12 (sprint "consertos do raio-x", D1) — O E-MAIL DO JUIZ DIZ O FATO: "N recusas de sequência hoje" (pino `juiz-s2`
+ * da emenda 23/12). "Outro sistema" é suspeita, não fato: não entra em texto que a pessoa lê.
+ */
+export function infoDasRecusas(n: number): string | null {
+  if (n <= 0) return null
+  return `${n} ${n === 1 ? 'recusa' : 'recusas'} de sequência hoje`
 }
 
 /** D1 — todas as empresas que o robô atende (certificado ATIVO), a MESMA leitura. */

@@ -2,7 +2,11 @@
 // que nasce vazia e enche sozinha; históricas num filtro à parte (visíveis, sem ação).
 // Só LÊ.
 
-import { cancelamentosPorChave } from '../recebimentos/cancelada'
+import { naoSeRecebePorChave, type NaoSeRecebe } from '../recebimentos/nao-se-recebe'
+import type { NaSefaz } from '@/components/recebimentos/tipos'
+
+/** a prova da régua → o selo da linha (3/110111 cancelada · 2 negada · 650/651 cancelada ou negada) */
+const naSefazDe = (r: NaoSeRecebe | undefined): NaSefaz => (!r ? null : r.prova === 'CSIT_2' ? 'NEGADA' : r.prova === 'REJEICAO_650_651' ? 'CANCELADA_OU_NEGADA' : 'CANCELADA')
 import { idsRecusados } from '../recusa-nota'
 import { normalizarBusca } from '@/lib/busca-texto'
 import { naturezaDasNotas, type NaturezaDaLinha } from '../recebimentos/natureza-da-fila'
@@ -24,7 +28,8 @@ export interface RecebimentoCard {
   vNF: number | null
   dataEmissao: string | null
   nItens: number
-  cancelada: boolean
+  /** ⭐ 23/12 (B1/B2) — a régua única do "não se recebe" */
+  naSefaz: NaSefaz
   esperandoDias: number | null
   adiada: boolean // "deixar pra depois" — silencia o badge (fica na fila, cinza)
   motivoAdiada: string | null
@@ -156,19 +161,20 @@ export async function listRecebimentos(
   const semPrazo: SituacaoDoPrazo = { estado: 'DESCONHECIDO' }
   const manifs = await manifestacoesPorChave(db, companyId, arqRows.map((a) => a.chave))
   const arqNotas = new Map((await db.stockNfe.findMany({
-    where: { companyId, id: { in: arqRows.map((a) => a.nfeId) } }, select: { id: true, emitNome: true, vNF: true, dataEmissao: true },
+    where: { companyId, id: { in: arqRows.map((a) => a.nfeId) } }, select: { id: true, emitNome: true, vNF: true, dataEmissao: true, cSitNFe: true },
   })).map((n) => [n.id, n]))
   // ⭐ R194 ② — ITENS com número nas abas arquivadas e recebidas (contagem do banco, nunca do XML de cabeça)
   const contarItens = async (ids: string[]) => new Map(ids.length
     ? (await db.stockNfeItem.groupBy({ by: ['nfeId'], where: { companyId, nfeId: { in: ids } }, _count: { _all: true } })).map((g) => [g.nfeId, g._count._all])
     : [])
   const itensArq = await contarItens(arqRows.map((a) => a.nfeId))
-  const canceladas = await cancelamentosPorChave(db, companyId, arqRows.filter((a) => a.motivo === 'CANCELADA_PELO_FORNECEDOR').map((a) => a.chave))
+  // ⭐ 23/12 (B3) — o DD/MM do selo: o dia do evento 110111 ou da 1ª rejeição 650/651 (a régua única); sem prova datada, sem data
+  const canceladas = await naoSeRecebePorChave(db, companyId, arqRows.filter((a) => a.motivo === 'CANCELADA_PELO_FORNECEDOR' || a.motivo === 'CANCELADA_OU_NEGADA').map((a) => ({ chave: a.chave, cSitNFe: arqNotas.get(a.nfeId)?.cSitNFe ?? null })))
   const arquivadas: ArquivadaCard[] = arqRows.map((a) => ({
     nItens: itensArq.get(a.nfeId) ?? 0,
     nfeId: a.nfeId, chave: a.chave, emitNome: arqNotas.get(a.nfeId)?.emitNome ?? null, vNF: arqNotas.get(a.nfeId)?.vNF ?? null,
     dataEmissao: arqNotas.get(a.nfeId)?.dataEmissao?.toISOString() ?? null, motivo: a.motivo, origem: a.origem,
-    arquivadaEm: a.arquivadaEm.toISOString(), parNfeId: a.parNfeId, parProva: a.parProva, canceladaEm: canceladas.get(a.chave)?.toISOString() ?? null,
+    arquivadaEm: a.arquivadaEm.toISOString(), parNfeId: a.parNfeId, parProva: a.parProva, canceladaEm: canceladas.get(a.chave)?.em?.toISOString() ?? null,
     prazo: prazoDe.get(a.nfeId) ?? semPrazo,
     manifestacao: manifs.get(a.chave) ?? null,
   }))
@@ -197,6 +203,7 @@ export async function listRecebimentos(
   const adiadaPorNfe = new Map(adiadas.map((a) => [a.nfeId, a.motivo]))
   const confPorNfe = new Map(conferencias.map((c) => [c.nfeId, c]))
 
+  const naoSeRecebeFila = await naoSeRecebePorChave(db, companyId, filaNotas)
   const fila: RecebimentoCard[] = filaNotas.map((n) => ({
     id: n.id,
     chave: n.chave,
@@ -205,7 +212,7 @@ export async function listRecebimentos(
     vNF: n.vNF,
     dataEmissao: n.dataEmissao?.toISOString() ?? null,
     nItens: itensPorNfe.get(n.id) ?? 0,
-    cancelada: n.cSitNFe === '2',
+    naSefaz: naSefazDe(naoSeRecebeFila.get(n.chave)),
     esperandoDias: n.dataEmissao ? Math.floor((agora.getTime() - n.dataEmissao.getTime()) / 86_400_000) : null,
     adiada: adiadaPorNfe.has(n.id),
     motivoAdiada: adiadaPorNfe.get(n.id) ?? null,

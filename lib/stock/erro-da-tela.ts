@@ -44,6 +44,8 @@ export interface RespostaDeErro {
   residuo?: number
   /** o item da pergunta, pra a tela nomear quem é */
   item?: string
+  /** ⭐ 23/12 (A) — o resíduo de CADA item da nota (uma linha por item na tela; a explicação mora no ⓘ) */
+  residuos?: import('./movement').ResiduoDoItem[]
   status: number
 }
 
@@ -184,6 +186,8 @@ export function respostaDeErroDoEstoque(e: unknown, ctx?: { empresaId?: string; 
     return {
       erro: e.message, code: 'RESIDUO_AO_CRUZAR_O_ZERO', status: 409,
       residuo: e.culpado.residuo, item: e.culpado.nome,
+      // ⭐ 23/12 (A) — uma linha por item (o confirmar junta todos; o movimento avulso manda o seu)
+      residuos: e.culpado.residuos ?? [{ itemId: e.culpado.itemId, item: e.culpado.nome, residuo: e.culpado.residuo ?? 0, explicacao: e.message }],
     }
   }
 

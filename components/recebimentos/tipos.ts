@@ -15,7 +15,8 @@ export interface NotaDaFila {
   vNF: number | null
   dataEmissao: string | null
   nItens: number
-  cancelada: boolean
+  /** ⭐ 23/12 (B1/B2) — a régua única do "não se recebe" (`nao-se-recebe.ts`): o selo da linha */
+  naSefaz: NaSefaz
   esperandoDias: number | null
   adiada: boolean
   motivoAdiada: string | null
@@ -72,10 +73,18 @@ export interface EntradaManual { id: string; fornecedorNome: string; data: strin
 // ── formatadores (pt-BR, vírgula decimal, números tabulares no CSS) ──────────────────────────────────────
 export const brl = (n: number | null | undefined) => (n == null ? '—' : n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
 export const brlR = (n: number | null | undefined) => (n == null ? '—' : `R$ ${brl(n)}`)
+/**
+ * ⛔ 23/12 (C4) — DUAS RÉGUAS, NUNCA TROCADAS:
+ *   · DATA SEM HORA (vencimento, prazo, data de corte, `YYYY-MM-DD`): `ddmm` / `ddmmaaaa` — leem o TEXTO, não convertem;
+ *   · INSTANTE (emissão, arquivada, recebida, evento, consulta): `ddmmBR` / `ddmmaaaaBR` / `hhmm` — no fuso da empresa
+ *     (America/Sao_Paulo). O caso: nota arquivada em 22/12 às 21:12 aparecia "arquivada 23/12/2026" (o slice do UTC).
+ */
 export const ddmm = (iso: string | null | undefined) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '—')
 /** dd/MM no dia do BRASIL (um instante às 22h de 16/12 BRT é 01h de 17/12 em UTC — o slice do ISO erraria o dia) */
 export const ddmmBR = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' }) : '—')
 export const ddmmaaaa = (iso: string | null | undefined) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '—')
+/** dd/MM/aaaa de um INSTANTE, no dia do BRASIL */
+export const ddmmaaaaBR = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Sao_Paulo' }) : '—')
 export const hhmm = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }) : '—')
 export const cnpjFmt = (c: string | null | undefined) => (c ? c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : '')
 export const iniciais = (nome: string | null | undefined) => {
@@ -93,12 +102,17 @@ export function avatar(nome: string | null | undefined): string {
   return AVAS[h % AVAS.length]
 }
 
+/** o que a SEFAZ diz da nota (a régua única `nao-se-recebe.ts`) — null = se recebe */
+export type NaSefaz = 'CANCELADA' | 'NEGADA' | 'CANCELADA_OU_NEGADA' | null
+
 export const ROTULO_ARQUIVO: Record<string, string> = {
   NAO_E_MINHA: 'não é minha',
   RECUSADA_NA_ENTREGA: 'recusada na entrega',
   NAO_CHEGOU: 'não chegou',
   PAR_DEVOLUCAO: 'par · devolução',
   CANCELADA_PELO_FORNECEDOR: 'cancelada pelo fornecedor',
+  // ⭐ 23/12 (B3) — cSitNFe 2 · Ciência/Desconhecimento com 650/651 (pino `pill-cancelada-ou-negada` da emenda 23/12)
+  CANCELADA_OU_NEGADA: 'cancelada ou negada',
 }
 
 export const ROTULO_EVENTO: Record<string, string> = {

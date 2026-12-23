@@ -9,6 +9,7 @@ import { PerguntaDeEmbalagemError } from '@/lib/stock/recebimentos/catalogo-db'
 import { CategoriaObrigatoriaError } from '@/lib/contas-pagar/categoria-na-origem'
 import { lembrarRegra } from '@/lib/contas-pagar/regra-do-fornecedor'
 import { guardStock } from '@/lib/stock/require-stock'
+import { respostaDeErroDoEstoque } from '@/lib/stock/erro-da-tela'
 import { confirmarConferencia } from '@/lib/stock/confirmar-conferencia'
 import { getAuthContext } from '@/lib/auth/rbac'
 import { enviarParaContasPagar } from '@/lib/stock/ponte-contas-pagar'
@@ -175,6 +176,10 @@ export async function POST(request: NextRequest, { params }: Params) {
     // ⭐ R179 ① — a pergunta da embalagem: a tela recebe AS LINHAS pra perguntar no lugar certo
     if (e instanceof CategoriaObrigatoriaError) return NextResponse.json({ erro: e.message, codigo: e.code, campo: e.campo }, { status: 422 })
     if (e instanceof PerguntaDeEmbalagemError) return NextResponse.json({ erro: e.message, codigo: e.codigo, linhas: e.linhas }, { status: 422 })
+    // ⭐ 23/12 (A) — o erro de DOMÍNIO do estoque (o resíduo ao cruzar o zero, o freio…) sai pelo tradutor único, com o code
+    // e os números: sem isto a pergunta do resíduo virava 422 sem code e a tela nunca oferecia "confirmar com ajuste".
+    const dom = respostaDeErroDoEstoque(e)
+    if (dom) { const { status, ...body } = dom; return NextResponse.json(body, { status }) }
     return NextResponse.json({ erro: (e as Error).message }, { status: 422 })
   }
 }

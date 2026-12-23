@@ -18,7 +18,7 @@ import { naoEParVivos } from './nao-e-par'
 
 type Tx = Prisma.TransactionClient
 
-export const MOTIVOS_DE_ARQUIVO = ['NAO_E_MINHA', 'RECUSADA_NA_ENTREGA', 'NAO_CHEGOU', 'PAR_DEVOLUCAO', 'CANCELADA_PELO_FORNECEDOR'] as const
+export const MOTIVOS_DE_ARQUIVO = ['NAO_E_MINHA', 'RECUSADA_NA_ENTREGA', 'NAO_CHEGOU', 'PAR_DEVOLUCAO', 'CANCELADA_PELO_FORNECEDOR', 'CANCELADA_OU_NEGADA'] as const
 export type MotivoDeArquivo = (typeof MOTIVOS_DE_ARQUIVO)[number]
 
 export const NA_FILA = 'AGUARDANDO_MERCADORIA'

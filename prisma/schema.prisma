@@ -3545,7 +3545,7 @@ model StockNfe {
   emitNome       String?
   vNF            Float?
   dataEmissao    DateTime?
-  cSitNFe        String? // 1 autorizada · 2 cancelada · 3 denegada
+  cSitNFe        String? // 1 autorizada · 2 denegada · 3 cancelada (NT DistDFe; régua: lib/stock/recebimentos/nao-se-recebe.ts)
   tpNF           String? // 0 entrada · 1 saída
   status         String // HISTORICA | AGUARDANDO_MERCADORIA
   temXmlCompleto Boolean   @default(false)

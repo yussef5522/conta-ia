@@ -16,6 +16,8 @@
 import type { PrismaClient, Prisma } from '@prisma/client'
 import { prisma as defaultPrisma } from '@/lib/db'
 import { enviarEvento } from './ciencia'
+import { ehRejeicaoDefinitiva } from '../recebimentos/nao-se-recebe'
+import { arquivarSeCancelada } from '../recebimentos/cancelada'
 import { idsRecusados } from '../recusa-nota'
 import { TP_EVENTO } from './evento'
 
@@ -62,8 +64,10 @@ export async function garantirCienciaPendentes(input: {
   const chaves = resumoOnly.map((n) => n.chave)
   const eventos = await db.stockSefazEvent.findMany({
     where: { companyId: input.companyId, chave: { in: chaves } },
-    select: { chave: true, status: true, tpEvento: true },
+    select: { chave: true, status: true, tpEvento: true, cStat: true },
   })
+  // ⭐ 23/12 (B5) — 650/651 é resposta DEFINITIVA (NF-e cancelada ou denegada): nessa chave o robô não reenvia nunca
+  const definitiva = new Set(eventos.filter(ehRejeicaoDefinitiva).map((e) => e.chave))
   const manifestada = new Set(eventos.filter((e) => e.status === 'ENVIADO').map((e) => e.chave))
   const tentativasErro = new Map<string, number>()
   for (const e of eventos) {
@@ -72,11 +76,14 @@ export async function garantirCienciaPendentes(input: {
 
   for (const n of resumoOnly) {
     if (manifestada.has(n.chave)) { out.jaManifestadas++; continue }
+    if (definitiva.has(n.chave)) continue
     if ((tentativasErro.get(n.chave) ?? 0) >= MAX_TENTATIVAS_CIENCIA) { out.desistidas++; continue }
     try {
       const r = await enviarEvento({ companyId: input.companyId, chave: n.chave, tpEvento: TP_EVENTO.CIENCIA, db })
       if (r.ok) out.enviadas++
       else out.erros.push({ chave: n.chave, emitNome: n.emitNome, cStat: r.cStat, motivo: r.xMotivo })
+      // ⭐ 23/12 (B3) — a SEFAZ acabou de dizer "cancelada ou denegada": a nota sai da fila AGORA, pela porta do A4
+      if (ehRejeicaoDefinitiva({ tpEvento: TP_EVENTO.CIENCIA, cStat: r.cStat ?? null })) await arquivarSeCancelada(db, input.companyId, n.chave)
     } catch (e) {
       out.erros.push({ chave: n.chave, emitNome: n.emitNome, motivo: (e as Error).message })
     }

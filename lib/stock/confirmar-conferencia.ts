@@ -19,7 +19,7 @@ import { itemComMesmoNome, registrarApelido } from './itens/porta-do-nome'
 import type { PrismaClient } from '@prisma/client'
 import { prisma } from '@/lib/db'
 import { normalizarBusca } from '@/lib/busca-texto'
-import { criarMovimento } from './movement'
+import { criarMovimento, MovementInvalidError, type ResiduoDoItem } from './movement'
 import { avaliarUnidadeDeEntrada, custoNaUnidadeDeEntrada, normalizarUnidade } from './unidade-de-entrada'
 import { reunitizarNaTransacao, previewReunitizar, ReunitizarError } from './reunitizar-item'
 import { recomputeSaldoCache } from './saldo'
@@ -455,6 +455,7 @@ export async function confirmarConferencia(input: ConfirmInput): Promise<Confirm
 
     // (c) movimentos ENTRADA_NF (qtd RECEBIDA; custo por unidade de controle = vUnCom/fator)
     let valorEntrada = 0
+    const residuos: ResiduoDoItem[] = []
     // ⛔ `paraEstoque`: a linha de equipamento NÃO chega aqui, por construção
     for (const it of paraEstoque) {
       // ⚠️⚠️ CUSTO EM PRECISÃO CHEIA — arredondar AQUI perde dinheiro proporcional à
@@ -520,12 +521,24 @@ export async function confirmarConferencia(input: ConfirmInput): Promise<Confirm
       const custoUnitario = custoNaUnidadeDeEntrada(it.vUnCom, it.mapeado.fatorConversao)
       const custoTotal = round2(it.qtdRecebida * custoUnitario)
       valorEntrada = round2(valorEntrada + custoTotal)
-      await criarMovimento(tx, {
-        companyId, itemId: itemIdReal.get(it.nfeItemId)!, tipo: 'ENTRADA_NF',
-        quantidade: it.qtdRecebida, custoUnitario, custoTotal,
-        receiptId: conference.id, nfeChave: nfe.chave, nItem: nItemDe.get(it.nfeItemId) ?? null, origem, criadoPorId: userId,
-        confirmouResiduo: input.confirmouResiduo,
-      })
+      try {
+        await criarMovimento(tx, {
+          companyId, itemId: itemIdReal.get(it.nfeItemId)!, tipo: 'ENTRADA_NF',
+          quantidade: it.qtdRecebida, custoUnitario, custoTotal,
+          receiptId: conference.id, nfeChave: nfe.chave, nItem: nItemDe.get(it.nfeItemId) ?? null, origem, criadoPorId: userId,
+          confirmouResiduo: input.confirmouResiduo,
+        })
+      } catch (e) {
+        /**
+         * ⭐ 23/12 (A) — o resíduo é PERGUNTA: junta o de CADA item e pergunta UMA vez, depois do laço (a transação
+         * desfaz tudo). ⚠️ O `criarMovimento` pergunta ANTES de gravar qualquer linha daquele movimento — pular aqui
+         * não deixa meio-movimento. Qualquer outra recusa segue como sempre.
+         */
+        const c = e instanceof MovementInvalidError ? e.culpado : undefined
+        if (c?.code !== 'RESIDUO_AO_CRUZAR_O_ZERO') throw e
+        if (!residuos.some((r) => r.itemId === c.itemId)) residuos.push({ itemId: c.itemId, item: c.nome, residuo: c.residuo ?? 0, explicacao: (e as Error).message })
+        continue
+      }
       if (custoAConfirmar.has(it.nfeItemId)) {
         await tx.stockCustoConfirmado.create({ data: { companyId, itemId: itemIdReal.get(it.nfeItemId)!, custo: custoPorUnidadeDeEstoque(it.vUnCom, it.mapeado.fatorConversao || 1), conferenceId: conference.id, nfeItemId: it.nfeItemId, confirmadoPorId: userId } })
       }
@@ -544,6 +557,11 @@ export async function confirmarConferencia(input: ConfirmInput): Promise<Confirm
           },
         })
       }
+    }
+    // ⭐ 23/12 (A) — a pergunta do resíduo, UMA vez, com todos os itens (a 1ª frase continua sendo a mensagem)
+    if (residuos.length) {
+      const c = residuos[0]!
+      throw new MovementInvalidError(c.explicacao, { itemId: c.itemId, nome: c.item, saldoDepois: 0, valorDepois: c.residuo, code: 'RESIDUO_AO_CRUZAR_O_ZERO', residuo: c.residuo, residuos })
     }
 
     // (d) contas a pagar SUGERIDO (ponte OFF)

@@ -95,7 +95,7 @@ describe('C3/C4 — o alarme pelo resultado e o selo do juiz', () => {
     }
     const l = await lerSaudeDoRobo(prisma, companyId, T0)
     expect(l.checks).toEqual([])
-    expect(l.info).toBe('outro sistema na fila · 2 recusas de sequência hoje')
+    expect(l.info).toBe('2 recusas de sequência hoje')
     expect(seloDoJuiz(true, [])).toBe('✓ OK')
     expect(await avisarIncidenteSefaz({ db: prisma, companyId, agora: T0, enviar: async () => ({ ok: true }), urlRecebimentos: 'x' })).toBe('FIM')
   })
@@ -105,7 +105,7 @@ describe('C3/C4 — o alarme pelo resultado e o selo do juiz', () => {
     expect(seloDoJuiz(false, [])).toBe('✗ FALHA')
     const base = { runAt: T0, totalContracts: 11, totalFail: 0, balanceIssues: 0, byCompany: [], sharedTx: [], balanceChecks: [], juizUrl: 'x' }
     expect(buildJudgeAlertEmail({ ...base, sefazGraves: ['S1', 'S3'], infraChecks: [{ invariante: 'S1', nivel: 'erro', detalhe: 'a' }] }).subject).toMatch(/^⛔ SEFAZ S1 · S3 — 🔴 Juiz de módulo/)
-    expect(buildJudgeAlertEmail({ ...base, sefazGraves: [], infraChecks: [{ invariante: 'SEFAZ', nivel: 'aviso', detalhe: 'outro sistema na fila · 7 recusas de sequência hoje' }] }).subject).toMatch(/^🔴 Juiz de módulo/)
+    expect(buildJudgeAlertEmail({ ...base, sefazGraves: [], infraChecks: [{ invariante: 'SEFAZ', nivel: 'aviso', detalhe: '7 recusas de sequência hoje' }] }).subject).toMatch(/^🔴 Juiz de módulo/)
   })
 
   it('S3: pulado "a buscar" há mais de 6 h acusa (grave); com 5 h não', async () => {

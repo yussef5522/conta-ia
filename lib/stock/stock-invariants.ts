@@ -6,6 +6,7 @@
 // movimentos que somam os itens) · E3 (nota confirmada com duplicata tem payable) ·
 // E15 (evento SEFAZ pendente/erro > 24h).
 
+import { ehRejeicaoDefinitiva } from './recebimentos/nao-se-recebe'
 import type { PrismaClient, Prisma } from '@prisma/client'
 import { saldosDaEmpresa } from './saldo'
 import { checkCustoVigenteInvariants } from './custo-vigente-invariants'
@@ -220,11 +221,13 @@ export async function checkStockInvariants(db: Db, now: Date = new Date()): Prom
   const limite = new Date(now.getTime() - 24 * 3600_000)
   const [enviados, eventosPend] = await Promise.all([
     db.stockSefazEvent.findMany({ where: { status: 'ENVIADO' }, select: { companyId: true, chave: true } }),
-    db.stockSefazEvent.findMany({ where: { status: { in: ['PENDENTE', 'ERRO'] }, criadoEm: { lt: limite } }, select: { companyId: true, chave: true, tpEvento: true, status: true } }),
+    db.stockSefazEvent.findMany({ where: { status: { in: ['PENDENTE', 'ERRO'] }, criadoEm: { lt: limite } }, select: { companyId: true, chave: true, tpEvento: true, status: true, cStat: true } }),
   ])
   const manifestada = new Set(enviados.map((e) => `${e.companyId}|${e.chave}`))
   for (const e of eventosPend) {
     if (manifestada.has(`${e.companyId}|${e.chave}`)) continue // já manifestada com sucesso
+    // ⭐ 23/12 (B5) — 650/651 é resposta DEFINITIVA (cancelada ou denegada): não há o que reenviar. O 596 segue acusando.
+    if (ehRejeicaoDefinitiva(e)) continue
     F('E15', e.companyId, `evento ${e.tpEvento} da nota ${e.chave} está ${e.status} há > 24h SEM manifestação registrada — reenviar.`)
   }
 

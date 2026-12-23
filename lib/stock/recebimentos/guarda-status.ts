@@ -9,7 +9,7 @@
 // falha mora DENTRO da transação de cada gesto: troca de status condicional
 // (`updateMany where status = 'AGUARDANDO_MERCADORIA'`, count tem que ser 1).
 import type { PrismaClient, Prisma } from '@prisma/client'
-import { cancelamentoGuardado } from './cancelada'
+import { naoSeRecebe } from './nao-se-recebe'
 
 type Db = PrismaClient | Prisma.TransactionClient
 const ddmmBR = (d: Date) => new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' }).format(d)
@@ -29,7 +29,7 @@ const FRASE: Record<string, string> = {
 
 /** Lança `StatusDaNotaError` (404/409) se a nota não está NA FILA agora. Devolve o básico dela. */
 export async function exigirNotaNaFila(db: Db, companyId: string, nfeId: string): Promise<{ id: string; chave: string }> {
-  const nfe = await db.stockNfe.findFirst({ where: { id: nfeId, companyId }, select: { id: true, chave: true, status: true } })
+  const nfe = await db.stockNfe.findFirst({ where: { id: nfeId, companyId }, select: { id: true, chave: true, status: true, cSitNFe: true } })
   if (!nfe) throw new StatusDaNotaError('Nota não encontrada nesta empresa.', 404)
   if (nfe.status !== 'AGUARDANDO_MERCADORIA') {
     throw new StatusDaNotaError(FRASE[nfe.status] ?? 'Esta nota não está na fila — nada foi alterado.', 409)
@@ -37,9 +37,11 @@ export async function exigirNotaNaFila(db: Db, companyId: string, nfeId: string)
   // cinto: recusa ativa sem arquivamento (legado de antes da migração das 34)
   const recusa = await db.stockNfeRecusa.findFirst({ where: { companyId, nfeId, reabertaEm: null }, select: { id: true } })
   if (recusa) throw new StatusDaNotaError('Esta nota foi recusada — reabra antes de mexer nela. Nada foi alterado.', 409)
-  // ⭐ A4 (22/12) — nota com cancelamento (110111) guardado não se recebe, nem por aba velha, nem desarquivada
-  const cancelada = await cancelamentoGuardado(db, companyId, nfe.chave)
-  if (cancelada) throw new StatusDaNotaError(`Nota cancelada pelo fornecedor · ${ddmmBR(cancelada)} — não se recebe. Nada foi alterado.`, 409)
+  // ⭐ A4 (22/12) + B2 (23/12) — nota que NÃO SE RECEBE (a régua única), nem por aba velha, nem desarquivada
+  const r = await naoSeRecebe(db, companyId, { chave: nfe.chave, cSitNFe: nfe.cSitNFe })
+  const dia = r?.em ? ` · ${ddmmBR(r.em)}` : ''
+  if (r?.motivo === 'CANCELADA_PELO_FORNECEDOR') throw new StatusDaNotaError(`Nota cancelada pelo fornecedor${dia} — não se recebe. Nada foi alterado.`, 409)
+  if (r?.motivo === 'CANCELADA_OU_NEGADA') throw new StatusDaNotaError(`Nota cancelada ou negada${dia} — não se recebe.`, 409)
   return { id: nfe.id, chave: nfe.chave }
 }
 

@@ -6,7 +6,7 @@
 import { useState } from 'react'
 import { History, Wrench, Loader2, Check, Package, Receipt, Send, ClipboardCheck } from 'lucide-react'
 import { lerNumero, virgula } from './embalagem-da-linha'
-import { brlR, ddmm, hhmm } from './tipos'
+import { brlR, ddmmBR, hhmm } from './tipos'
 
 export interface AtoDoRecibo { em: string; tipo: 'CONFERENCIA' | 'MOVIMENTO' | 'CONTA' | 'SEFAZ' | 'CORRECAO'; texto: string; quem: string | null }
 export interface Corrigivel { movimentoId: string; xProd: string; itemNome: string | null; unidadeControle: string | null; quantidade: number; custoUnitario: number; fatorEfetivo: number | null; unidadeNota: string | null }
@@ -27,7 +27,7 @@ export function LinhaDoTempo({ atos }: { atos: AtoDoRecibo[] }) {
           const Ic = ICONE[a.tipo]
           return (
             <li key={i} className="num" style={{ display: 'grid', gridTemplateColumns: '92px 22px 1fr', gap: 8, alignItems: 'baseline', fontSize: 12.5 }}>
-              <span className="muted">{ddmm(a.em)} {hhmm(a.em)}</span>
+              <span className="muted">{ddmmBR(a.em)} {hhmm(a.em)}</span>
               <span style={{ color: a.tipo === 'CORRECAO' ? 'var(--rcb-amb)' : 'var(--rcb-ink3)' }}><Ic size={13} /></span>
               <span>{a.texto}{a.quem ? <span className="muted"> · {a.quem}</span> : null}</span>
             </li>
@@ -52,7 +52,7 @@ export function PreviewEmSelos({ p, un }: { p: Preview; un: string }) {
       {saldoMuda
         ? <span className="pill p-amb" data-selo="saldo">saldo hoje {q(p.saldo.antes)} <Seta /> {q(p.saldo.depois)}{u}</span>
         : <span className="pill p-slt" data-selo="saldo">saldo hoje {q(p.saldo.antes)}{u}</span>}
-      {p.caso === 'ANTERIOR' && p.contagemEm && <span className="pill p-slt" data-selo="contagem">contagem de {ddmm(p.contagemEm)}</span>}
+      {p.caso === 'ANTERIOR' && p.contagemEm && <span className="pill p-slt" data-selo="contagem">contagem de {ddmmBR(p.contagemEm)}</span>}
     </div>
   )
 }

@@ -42,7 +42,7 @@ describe('D1 — o juiz acusa a SEFAZ parada (o caso real reposto)', () => {
     await reporCincoDiasDe656()
     const l = (await checkSefaz(prisma, AGORA)).find((x) => x.companyId === companyId)!
     expect(l.checks.map((c) => c.invariante)).toEqual(['S1'])
-    expect(l.info).toBe('outro sistema na fila · 3 recusas de sequência hoje')
+    expect(l.info).toBe('3 recusas de sequência hoje')
     expect(l.linha).toBe('SEFAZ · última resposta boa há 126 h · 63 recusas · 0 a buscar')
   })
 
@@ -136,5 +136,21 @@ describe('D3 — o cartão mostra a DATA quando o último download bom não é d
     await prisma.stockSefazLog.deleteMany({ where: { companyId } })
     await log(new Date('2026-12-22T02:30:00Z'), '137')
     expect((await saudeDaSefaz(prisma, companyId, AGORA)).ultimoDownloadBom?.ehHoje).toBe(false)
+  })
+})
+
+// ⭐⭐ SPRINT "CONSERTOS DO RAIO-X" (23/12/2026) — D1: o e-mail do juiz diz o FATO. "Outro sistema" é suspeita, não fato:
+// sai do e-mail, da tela e de todo texto que a pessoa lê. Pino `juiz-s2` da emenda 23/12 da lei do Recebimentos.
+describe('D1 — a linha do S2 é só o fato', () => {
+  it('o texto do pino da lei, e nenhum "outro sistema" no que a pessoa lê', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const lei = readFileSync(join(process.cwd(), 'docs/recebimentos-referencia-v3.html'), 'utf8')
+    expect(lei.match(/juiz-s2: "([^"]+)"/)?.[1]).toBe('N recusas de sequência hoje')
+    const { infoDasRecusas } = await import('../alarme')
+    expect(infoDasRecusas(3)).toBe('3 recusas de sequência hoje')
+    expect(infoDasRecusas(1)).toBe('1 recusa de sequência hoje')
+    expect(infoDasRecusas(0)).toBeNull()
+    for (const n of [0, 1, 3]) expect(infoDasRecusas(n) ?? '').not.toMatch(/outro sistema/i)
   })
 })

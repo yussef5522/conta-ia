@@ -2564,6 +2564,18 @@ background:linear-gradient(105deg,#141A3E,#10425C 42%,#0E5D4A 78%,#12735A);backg
 [data-tela="recebimentos"] .row[data-abre]{cursor:pointer}
 /* ⭐ A1 (v3.1 fecho) — o selo NUNCA quebra em 2 linhas; quando falta largura quem encolhe é o "ver a compra" (fica a seta) */
 [data-tela="recebimentos"] .pr .pill{white-space:nowrap}
+/* ⭐ 23/12 (C1) — o selo comprido corta com "…" numa linha, em qualquer largura (o texto inteiro no title). A linha arquivada
+   não deixa o selo alargar a grade: a coluna dos selos encolhe até 0 e o selo encolhe junto. */
+[data-tela="recebimentos"] .pill.curto{max-width:100%;min-width:0;overflow:hidden}
+[data-tela="recebimentos"] .pill.curto>.tx{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-tela="recebimentos"] .row[data-arquivada] .pr{min-width:0;max-width:100%}
+/* ⭐ 23/12 (C2) — com o "ver" da SEFAZ aberto o cartão deixa o popover sair, mas o brilho (::before) recorta no cartão */
+/* ⚠️ clip-path não tira o brilho da área de rolagem: a caixa do ::before vira SÓ a parte que já se via (124×114 no canto),
+   com o MESMO gradiente (centro e raio do círculo de 170 px). Nada muda no desenho; só deixa de passar do cartão. */
+[data-tela="recebimentos"] .kpi:has(.sefaz-ver)::before{right:0;top:0;width:124px;height:114px;border-radius:0 18px 0 0;background:radial-gradient(circle 120.21px at 85px 29px,var(--glow),transparent 68%)}
+/* (C1) na faixa 600–1320 a coluna dos selos é max-content (A1 v3.1: o selo da FILA nunca quebra); nas ARQUIVADAS o selo
+   corta com "…", então a coluna encolhe até 0 — cabeçalho e linha com a MESMA grade */
+@container (min-width:600px) and (max-width:1320px){[data-tela="recebimentos"] .card.fila:has(.row[data-arquivada]) .th,[data-tela="recebimentos"] .card.fila .row[data-arquivada]{grid-template-columns:minmax(0,1.8fr) .45fr .3fr .65fr .8fr minmax(0,1.9fr) minmax(40px,auto) 30px}}
 [data-tela="recebimentos"] .card.fila{container-type:inline-size}
 [data-tela="recebimentos"] .ac{justify-content:flex-end}
 @container (max-width:1320px){[data-tela="recebimentos"] .ver-compra .vc-txt{display:none}[data-tela="recebimentos"] .ver-compra{padding-inline:8px}}
