@@ -7306,3 +7306,22 @@ mesmo ator têm de seguir a MESMA sequência — o número que subiu sem consult
   `pre-robo-nao-para-calado-20261222-050611.dump` (21.132.906 B) e `pre-e4-pulados-20261222-051059.dump` (21.137.898 B) ·
   E4: 78 pulados 16805–16882 CARGA_MANUAL. D3 provado no payload (`ultimoDownloadBom` 17/12 00:00Z, ehHoje false) e no bundle;
   ⚠️ sem foto 1280/390 (sessão sem navegador). ⚠️ CHECKs novas sem prova de INSERT torto no Postgres (REGRA 13) — escrita não autorizada.
+
+## 22/12/2026 (noite) — SPRINT "CONSERTO ÚNICO" (Recebimentos · Conciliar · Robô da SEFAZ) — commit 62c6712b, BUILD BpsIu1F-tnVt5uo8GVOvm
+Perícia das 20:21 → 5 decisões do dono. Deploy 21:05 (gate 5/5, EXIT=0; migration 20261223000000 alarga 2 CHECKs de
+`stock_nfe_arquivamento`; dump `pre-conserto-unico-20261222-210525.dump` 21.347.357 B, 227 tabelas).
+- **A1** linha "item novo" mapeada na tela pra item existente julgava com a régua VAZIA da carga (a tela não perguntava, o
+  servidor dava 422 sem botão — 3 × em 22/12, fornecedor 08.850.740). Porta única: `perguntaDaLinha` + `reguaDaLinha`
+  (tela, carga e confirmar) e rota `…/[nfeId]/regua`. **A2** o 422 acende a linha acusada. Prova em prod (só leitura):
+  notas 2072 · 2085 · 2099 agora perguntam na linha nova igual ao servidor; "veio assim" → aceita.
+- **A3** o gesto de trocar o item existe no desktop (o nome verde reabre "Que produto é este?"); no CELULAR não existe.
+- **A4** cancelamento (110111) guardado → o confirmar recusa e a nota sai pra arquivadas (CANCELADA_PELO_FORNECEDOR,
+  origem CANCELAMENTO_SEFAZ). A …519309 (nº 1232) arquivada às 21:12 (dump antes). 0 canceladas já recebidas.
+- **B** faixa nova: acima do teto (10% da linha) e até 50% da conta pergunta (auditoria `faixa: ACIMA_DO_TETO`); acima de
+  50% recusa em número com "trocar conta →" · "casar com mais contas →"; a frase do "teto de segurança/baixa parcial" saiu.
+- **C2** a linha de 5 min dispara a rodada quando a espera de 61 min vence (trava `/tmp/conta-ia-sefaz-rodada.lock` nas
+  duas linhas). 1ª rodada assim: 21:10:03. **C3/C4** S1 = resposta útil; S2 virou informação; S3 6 h; S1/S3/S6 derrubam o
+  selo. **C5** suspenso tenta sozinho 24 h depois (orçamento 3). **C7** REGRA 13 das 4 CHECKs do robô provada em prod (ROLLBACK).
+- ⚠️ **C8 (pista):** 656 de sequência existe desde 20/08 (dia 1), ~50-60/semana, e 9 em 10 caem nas horas PARES — o mesmo
+  ritmo do nosso robô de 2 em 2 h. A tese "outro sistema na fila" NÃO está provada; as 6 Ciências com 573 (só em dez/2026)
+  são a única evidência direta de outro emissor de manifestação.

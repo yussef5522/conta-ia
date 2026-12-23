@@ -299,3 +299,12 @@ Prova local do salto: `lib/stock/sefaz/__tests__/salto-do-cursor.integration.tes
 tratamento próprio do 656 "use o ultNSU" · LACUNA parar de pedir NSU antigo · alarme do juiz ("N 656 seguidos" /
 "X h sem 137/138") e "última nota há N dias" no cartão da tela · nota cancelada (Ciência 650) saindo da fila ·
 contagem do elo 5 pela função da tela (`listRecebimentos`).~~
+
+### Abertos depois do "conserto único" (22/12/2026 noite)
+- Trocar o item da linha mapeada NO CELULAR (não existe o gesto; desktop tem). Decisão do dono, sem tela nova.
+- Comentário do schema `StockNfe.cSitNFe` diz "1 autorizada · 2 cancelada · 3 denegada"; a NT DistDFe diz 1 autorizada ·
+  2 denegada · 3 cancelada (a …519309 cancelada tem cSitNFe 3). Só comentário; nada decide por ele hoje.
+- "outro sistema na fila" é hipótese: medir a cadência nova (~65 min) contra o padrão das horas pares (C8).
+- Juiz: selo ✗ diário vem do cartão (9: K2 ×4 Mercado Pago 09/2026 com 2 pagamentos · KP6 ×3 faturas PF vencidas OPEN ·
+  K1 sicredi 11/2026 cache · KP3 pagamento órfão PF). O "estoque 327" NÃO mexe no selo (só no e-mail): P6 126 · P3 124 ·
+  E15 34 · F2 26 · resto 17.
