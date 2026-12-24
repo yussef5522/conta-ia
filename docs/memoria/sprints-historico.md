@@ -7361,3 +7361,15 @@ Perícia das 20:21 → 5 decisões do dono. Deploy 21:05 (gate 5/5, EXIT=0; migr
 - ⚠️ **A7 reprovado no ar:** a função da tela foi de ~90 → ~160 ms a quente. Causa medida: `diaBr` construía `Intl.DateTimeFormat` por chamada (3.000 chamadas = 137 ms). Conserto `c6c7f4b5` (formatador único + leituras novas em paralelo; sonda ~98–104 ms) **aguardando o 2º deploy autorizado**.
 - Cicatriz: construir `Intl.DateTimeFormat`/`toLocaleDateString` dentro de laço é CPU invisível no teste e visível em prod — formatador de módulo, sempre.
 - Fotos e checklist: `~/Downloads/recebimentos-v4-parte2/` (20 fotos com o retrato da lei, PF em iniciais).
+
+## 24/12/2026 (tarde) — RECEBIMENTOS v4 · 2 DE 6, FECHAMENTO — commit fcb0403d · BUILD trSdqqI46G_g9aobXu6bz (gate 5/5, EXIT=0, 17:17→17:21 BRT)
+- **Barras vazias = só da FOTO.** A tela real enche (a 1440, com e sem reduced-motion). O print `fullPage` do Chromium passa por
+  largura estreita no meio da captura (`(max-width:1023px)`/`(max-width:640px)` disparam `change`), a regra do celular recolhe
+  ESPERA e BOLETOS (`.tb{display:none}`) e a animação recomeça em scaleX(0). Foto agora por `fotoInteira` (harness). Guard
+  `v4-p2-barras.test.ts` (16 casos: espera/boletos/cartões/herói/gráfico, claro/escuro, com/sem reduced-motion); REGRA 11 em 6
+  reposições, 6 vermelhas, restauradas por md5. Cicatriz em `cicatrizes.md`.
+- **Lote "N pede categoria":** o payload da fila (`NotaDaFila`) não tem dado de categoria — não criado (decisão do dono pendente).
+- **A7 no ar:** `listRecebimentos` na Caçula, a quente (20): 161 ms antes (3cfb4726) → 83–87 ms depois (alvo ~90).
+- Dump `pre-rcb4p2b-20261224-171646.dump` 21.810.562 B, 227/227. Foto de controle antes = depois (tx 13.218 md5 03603eec…,
+  stock_nfe Caçula 1.085, stock_movement 24.149). Suíte 1229/1229 · 15.839 verdes · TS 0. Fotos da fila refeitas em
+  `~/Downloads/recebimentos-v4-parte2/` (retrato da lei, inclusive os dias do gráfico).
