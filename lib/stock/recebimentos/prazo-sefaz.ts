@@ -28,8 +28,11 @@ export function autorizacaoDoXml(docXml: string | null | undefined): string | nu
   return diaBr(new Date(`${m[1]}T${m[2]}Z`))
 }
 
+// ⚡ v4 · parte 2 (A7, 24/12) — UM formatador só: construir `Intl.DateTimeFormat` custa ~45 µs; o gráfico do painel chama
+// `diaBr` pra cada registro do log do mês (milhares) — em prod isso somava ~70 ms à página. Formatar com o pronto: ~1 µs.
+const DIA_BR = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' })
 export function diaBr(d: Date): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
+  return DIA_BR.format(d)
 }
 
 const somaDias = (dia: string, n: number) => new Date(Date.parse(`${dia}T12:00:00Z`) + n * DIA).toISOString().slice(0, 10)

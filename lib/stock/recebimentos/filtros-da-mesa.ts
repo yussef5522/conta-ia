@@ -49,7 +49,8 @@ export function contarFiltros(f: FiltrosDaMesa): number {
 const DIA = 86_400_000
 const diasEntre = (de: string, ate: string) => Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / DIA)
 /** o dia do Brasil de um instante ISO (a tela recorta por ele; nunca o slice do UTC) */
-export const diaBrDe = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso))
+const DIA_BR = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' })
+export const diaBrDe = (iso: string) => DIA_BR.format(new Date(iso))
 
 export interface LinhaFiltravel extends LinhaMinima {
   esperandoDias: number | null

@@ -138,6 +138,10 @@ export async function listRecebimentos(
 ): Promise<RecebimentosData> {
   // ⭐ A1 (v4 · parte 2) — o mês das recebidas é o do BRASIL (21:30 de 31/12 conta em dezembro)
   const janela = mes ? janelaDoMesBrasil(mes) : null
+  // ⚡ A7 (v4 · parte 2) — o que é novo nesta tela corre EM PARALELO com as leituras de sempre (nunca depois delas):
+  // o mês do gráfico e o alarme do robô começam agora e só são lidos no fim
+  const doMes = adiantar(janela ? lerDoMes(db, companyId, janela) : Promise.resolve(null))
+  const alarme = adiantar(alarmeDoRoboDaTela(db, companyId, agora))
   const [state, ultimoLog, filaNotas, itemCounts, histAgg, adiadas, recebidasNotas, conferencias] = await Promise.all([
     db.stockSefazState.findUnique({ where: { companyId }, select: { dataCorte: true } }),
     db.stockSefazLog.findFirst({ where: { companyId }, orderBy: { criadoEm: 'desc' }, select: { criadoEm: true } }),
@@ -174,7 +178,12 @@ export async function listRecebimentos(
     }),
   ])
 
-  const naturezas = await naturezaDasNotas(db, companyId, filaNotas.map((n) => n.id))
+  // a caminho (R235 ③) e as parcelas que valem (R234 ③), em lote — junto com a natureza
+  const [naturezas, cienciaAceita, combinados] = await Promise.all([
+    naturezaDasNotas(db, companyId, filaNotas.map((n) => n.id)),
+    chavesComCienciaAceita(db, companyId, filaNotas.filter((n) => !n.temXmlCompleto).map((n) => n.chave)),
+    combinadosDasNotas(companyId, filaNotas, db),
+  ])
   const arqRows = await db.stockNfeArquivamento.findMany({ where: { companyId, ativa: { not: null } }, orderBy: { arquivadaEm: 'desc' } })
   // ⭐ R183 — prazo derivado do XML (dhRecbto) + se já existe manifestação CONCLUSIVA registrada
   const comPrazo = [...filaNotas.map((n) => n.id), ...arqRows.map((a) => a.nfeId)]
@@ -233,11 +242,6 @@ export async function listRecebimentos(
   const confPorNfe = new Map(conferencias.map((c) => [c.nfeId, c]))
 
   const naoSeRecebeFila = await naoSeRecebePorChave(db, companyId, filaNotas)
-  // ⭐ v4 · parte 2 — a caminho (R235 ③) e as parcelas que valem (R234 ③), em lote: 1 + 2 consultas pra fila inteira
-  const [cienciaAceita, combinados] = await Promise.all([
-    chavesComCienciaAceita(db, companyId, filaNotas.filter((n) => !n.temXmlCompleto).map((n) => n.chave)),
-    combinadosDasNotas(companyId, filaNotas, db),
-  ])
   const fila: RecebimentoCard[] = filaNotas.map((n) => ({
     id: n.id,
     chave: n.chave,
@@ -304,10 +308,9 @@ export async function listRecebimentos(
     })),
   ]
 
-  const [porDia, alarmeDoRobo] = await Promise.all([
-    janela ? chegouERecebidaPorDia(db, companyId, janela, diaBr(agora), recebidasNfe) : Promise.resolve([]),
-    alarmeDoRoboDaTela(db, companyId, agora),
-  ])
+  const lido = await receber(doMes)
+  const porDia = janela && lido ? chegouERecebidaPorDia(janela, diaBr(agora), lido, recebidasNfe) : []
+  const alarmeDoRobo = await receber(alarme)
 
   return {
     porDia,
@@ -336,16 +339,27 @@ export async function listRecebimentos(
  *   sem download = dia sem NENHUMA resposta útil do robô (`ondeRespostaUtil`, a régua do alarme S1).
  * Dia futuro não existe (`diasQueExistem`).
  */
-async function chegouERecebidaPorDia(
-  db: Db, companyId: string, janela: { mes: string; de: Date; ate: Date }, hoje: string,
-  recebidasNfe: ReadonlyArray<{ vNF: number | null; confirmadoEm: string | null }>,
-): Promise<DiaDoMes[]> {
-  const dias = diasQueExistem(janela.mes, hoje)
-  if (!dias.length) return []
+/** as 2 leituras do mês do gráfico (as chegadas e as respostas úteis do robô) — começam no topo, em paralelo */
+async function lerDoMes(db: Db, companyId: string, janela: { de: Date; ate: Date }) {
   const [chegadas, uteis] = await Promise.all([
     db.stockNfe.findMany({ where: { companyId, status: { not: 'HISTORICA' }, criadoEm: { gte: janela.de, lt: janela.ate } }, select: { criadoEm: true, vNF: true } }),
     db.stockSefazLog.findMany({ where: { criadoEm: { gte: janela.de, lt: janela.ate }, OR: ondeRespostaUtil(companyId) }, select: { criadoEm: true } }),
   ])
+  return { chegadas, uteis }
+}
+
+/** uma promessa que começa agora e é lida depois: o erro fica guardado (nunca "rejeição sem dono") e volta no `receber` */
+type Adiantada<T> = Promise<{ ok: true; v: T } | { ok: false; e: unknown }>
+const adiantar = <T>(p: Promise<T>): Adiantada<T> => p.then((v) => ({ ok: true as const, v }), (e) => ({ ok: false as const, e }))
+const receber = async <T>(p: Adiantada<T>): Promise<T> => { const r = await p; if (r.ok) return r.v; throw r.e }
+
+function chegouERecebidaPorDia(
+  janela: { mes: string }, hoje: string,
+  { chegadas, uteis }: { chegadas: Array<{ criadoEm: Date; vNF: number | null }>; uteis: Array<{ criadoEm: Date }> },
+  recebidasNfe: ReadonlyArray<{ vNF: number | null; confirmadoEm: string | null }>,
+): DiaDoMes[] {
+  const dias = diasQueExistem(janela.mes, hoje)
+  if (!dias.length) return []
   const comDownload = new Set(uteis.map((l) => diaBr(l.criadoEm)))
   const acc = new Map(dias.map((d) => [d, { dia: d, chegaram: 0, chegou: 0, recebidas: 0, recebida: 0, semDownload: !comDownload.has(d) }]))
   for (const n of chegadas) { const a = acc.get(diaBr(n.criadoEm)); if (a) { a.chegaram++; a.chegou += n.vNF ?? 0 } }
