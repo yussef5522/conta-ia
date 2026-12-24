@@ -7,7 +7,9 @@ import { ArrowLeft, Check, ChevronLeft, ChevronRight, CalendarClock, FileCheck2,
 import { brlR, cnpjFmt, ddmm, ddmmBR } from './tipos'
 import type { SituacaoDoPrazo } from '@/lib/stock/recebimentos/prazo-sefaz'
 
-export function CabecaDaNota({ nome, cnpj, uf, emitida, nItens, valor, notaReal, fornecedorNovo, onCadastrar, cfops, prazo, mapeados, embalagens = 0, pagamentoOk, filaHref, anterior, proxima, posicao }: {
+export function CabecaDaNota({ nf = null, nome, cnpj, uf, emitida, nItens, valor, notaReal, fornecedorNovo, onCadastrar, cfops, prazo, mapeados, embalagens = 0, pagamentoOk, filaHref, anterior, proxima, posicao }: {
+  /** o número da NF (da chave) — a meta da lei começa por ele */
+  nf?: string | null
   nome: string; cnpj: string; uf: string; emitida: string | null; nItens: number; valor: number | null
   notaReal: boolean; fornecedorNovo: boolean; onCadastrar?: () => void; cfops: string[]; prazo: SituacaoDoPrazo | null
   mapeados: number; pagamentoOk: boolean; filaHref: string
@@ -32,7 +34,7 @@ export function CabecaDaNota({ nome, cnpj, uf, emitida, nItens, valor, notaReal,
             {prazo?.estado === 'NO_PRAZO' && prazo.chip && <span className="hchip hot" data-testid="chip-prazo-nota"><CalendarClock size={12} />SEFAZ até {ddmm(prazo.prazoFinal)} · {prazo.diasRestantes}d</span>}
             {prazo?.estado === 'VENCIDA' && <span className="hchip hot">prazo SEFAZ vencido há {prazo.diasVencida}d</span>}
           </div>
-          <div className="nh-meta num">{cnpjFmt(cnpj)}{uf ? ` · ${uf}` : ''} · EMITIDA {ddmmBR(emitida)} · {nItens} {nItens === 1 ? 'ITEM' : 'ITENS'}</div>
+          <div className="nh-meta num">{nf ? `NF ${nf} · ` : ''}{cnpjFmt(cnpj)}{uf ? ` · ${uf}` : ''} · EMITIDA {ddmmBR(emitida)} · {nItens} {nItens === 1 ? 'ITEM' : 'ITENS'}</div>
         </div>
         <span className="sp" />
         <div className="nh-val num"><div className="kl">VALOR DA NOTA</div><div className="v disp">{brlR(valor)}</div></div>
@@ -40,11 +42,11 @@ export function CabecaDaNota({ nome, cnpj, uf, emitida, nItens, valor, notaReal,
       <div className="steps num">
         {/* REGRA 12 — o trilho das etapas: no celular uma linha só que rola de lado (o "voltar" ganha linha própria) */}
         <span className="st-trilho">
-        <span className={`st ${itensOk ? 'done' : 'warn'}`} data-testid="etapa-itens">1 · ITENS {itensOk ? <Check size={12} /> : mapeados >= nItens && nItens > 0 ? `· ${embalagens} embalagem` : `${mapeados}/${nItens}`}</span>
-        <i className="st-l" />
-        <span className={`st ${itensOk && !pagamentoOk ? 'now' : itensOk && pagamentoOk ? 'done' : ''}`}>2 · PAGAMENTO{itensOk && pagamentoOk ? <Check size={12} /> : null}</span>
-        <i className="st-l" />
-        <span className={`st ${itensOk && pagamentoOk ? 'now' : ''}`}>3 · CONFIRMAR</span>
+        <span className={`st stp4 ${itensOk ? 'done' : 'warn'}`} data-testid="etapa-itens">1 · ITENS {itensOk ? <Check size={12} /> : mapeados >= nItens && nItens > 0 ? `· ${embalagens} embalagem` : `${mapeados}/${nItens}`}</span>
+        <i className="st-l stl4" />
+        <span className={`st stp4 ${itensOk && !pagamentoOk ? 'now' : itensOk && pagamentoOk ? 'done' : ''}`}>2 · PAGAMENTO{itensOk && pagamentoOk ? <Check size={12} /> : null}</span>
+        <i className="st-l stl4" />
+        <span className={`st stp4 ${itensOk && pagamentoOk ? 'now' : ''}`}>3 · CONFIRMAR</span>
         </span>
         <span className="nav">
           <Link href={filaHref} className="volta"><ArrowLeft size={12} />voltar pra fila</Link>

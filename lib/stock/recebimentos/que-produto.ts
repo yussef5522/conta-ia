@@ -26,7 +26,7 @@ export interface Sugestao { itemId: string; nome: string; unidadeControle: strin
 
 const EAN_VALIDO = /^\d{8}$|^\d{12,14}$/
 const tokens = (s: string) => new Set(normalizarBusca(s).split(/\s+/).filter((t) => t.length >= 3 && !/^\d+$/.test(t)))
-function parecenca(a: string, b: string): number {
+export function parecenca(a: string, b: string): number {
   const ta = tokens(a), tb = tokens(b)
   if (!ta.size || !tb.size) return 0
   let comum = 0

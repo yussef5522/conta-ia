@@ -39,10 +39,14 @@ const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', curren
 const num = (t: string) => Number(String(t).replace(/\./g, '').replace(',', '.')) || 0
 const dataBR = (iso: string | null) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '—')
 
-export function EditorParcelas(p: Props) {
+/**
+ * ⭐ (v4 · parte 3, 24/12/2026) — A LÓGICA DO EDITOR MORA NUM LUGAR SÓ (REGRA 4): o modal de sempre (tela de boletos,
+ * definir parcelas) e o editor NA TELA da nota aberta (R230: "ajustar parcelas" abre na mesma tela) usam este hook —
+ * as mesmas linhas, a mesma conta ao vivo, o mesmo motivo exigido, o mesmo "pode salvar".
+ */
+export function useEditorDeParcelas(p: Pick<Props, 'inicial' | 'motivoInicial' | 'totalNota' | 'salvando'>) {
   const [linhas, setLinhas] = useState<ParcelaEditavel[]>(p.inicial.length ? p.inicial : [{ valor: '', dVenc: '' }])
   const [motivo, setMotivo] = useState(p.motivoInicial ?? '')
-
   const soma = useMemo(() => linhas.reduce((s, l) => s + num(l.valor), 0), [linhas])
   const diferenca = Math.round((soma - p.totalNota) * 100) / 100
   const fecha = Math.abs(diferenca) <= 0.01
@@ -50,11 +54,16 @@ export function EditorParcelas(p: Props) {
   const faltaData = linhas.some((l) => !l.dVenc)
   const faltaValor = linhas.some((l) => num(l.valor) <= 0)
   const podeSalvar = !faltaData && !faltaValor && linhas.length > 0 && (!exigeMotivo || motivo.trim().length > 0) && !p.salvando
+  const set = (i: number, campo: keyof ParcelaEditavel, v: string) => setLinhas((ls) => ls.map((l, j) => (j === i ? { ...l, [campo]: v } : l)))
+  const adicionar = () => setLinhas((ls) => adicionarParcela(ls, p.totalNota))
+  const remover = (i: number) => setLinhas((ls) => removerParcela(ls, i, p.totalNota))
+  return { linhas, motivo, setMotivo, soma, diferenca, fecha, exigeMotivo, faltaData, faltaValor, podeSalvar, set, adicionar, remover }
+}
+
+export function EditorParcelas(p: Props) {
+  const { linhas, motivo, setMotivo, soma, diferenca, fecha, exigeMotivo, faltaData, faltaValor, podeSalvar, set, adicionar, remover } = useEditorDeParcelas(p)
 
   if (!p.aberto) return null
-
-  const set = (i: number, campo: keyof ParcelaEditavel, v: string) =>
-    setLinhas((ls) => ls.map((l, j) => (j === i ? { ...l, [campo]: v } : l)))
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4" onClick={p.onFechar}>
@@ -104,7 +113,7 @@ export function EditorParcelas(p: Props) {
                   />
                 </div>
                 <button
-                  onClick={() => setLinhas((ls) => removerParcela(ls, i, p.totalNota))}
+                  onClick={() => remover(i)}
                   className="p-2 text-slate-400 hover:text-rose-600"
                   title="remover parcela"
                 ><Trash2 className="h-4 w-4" /></button>
@@ -115,7 +124,7 @@ export function EditorParcelas(p: Props) {
                 ⚠️ Editar UM valor NÃO redistribui os outros: senão "entrada maior" seria
                 impossível de digitar (cada número corrigiria o anterior). */}
             <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" className="h-8" onClick={() => setLinhas((ls) => adicionarParcela(ls, p.totalNota))}>
+              <Button variant="outline" size="sm" className="h-8" onClick={adicionar}>
                 <Plus className="h-3 w-3 mr-1" /> Adicionar parcela
               </Button>
               <span className="text-[11px] text-slate-400">divide o total em partes iguais · vencimento +30 dias</span>
@@ -171,6 +180,55 @@ export function EditorParcelas(p: Props) {
             </Button>
           </div>
         </div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * ⭐⭐ (v4 · parte 3, R230 — 24/12/2026) O MESMO EDITOR, NA TELA DA NOTA (sem janela por cima), na pele da lei.
+ * As funções são as do modal (o hook acima): a nota diz · o combinado (valor · vencimento · remover) · adicionar
+ * (divide o total) · a conta ao vivo · o motivo quando não fecha · cancelar · salvar. ⛔ O erro do servidor aparece
+ * NA LINHA do editor (`erro`) — o `alert()` nativo morreu.
+ */
+export function EditorParcelasNaTela(p: Omit<Props, 'aberto'> & { erro?: string | null }) {
+  const { linhas, motivo, setMotivo, soma, diferenca, fecha, exigeMotivo, faltaData, faltaValor, podeSalvar, set, adicionar, remover } = useEditorDeParcelas(p)
+  return (
+    <div className="ednt num" data-editor-parcelas>
+      <div className="bf" style={{ borderTop: 0 }}>
+        <span>a nota diz {p.xml.length ? p.xml.map((x) => `${x.numero}: ${brl(x.valor)} · ${dataBR(x.dVenc)}`).join(' · ') : 'sem duplicata no XML'}</span>
+        <span className="sp" /><span>total <b>{brl(p.totalNota)}</b></span>
+      </div>
+      {linhas.map((l, i) => (
+        <div className="brow" key={i} data-parcela-editada={i}>
+          <span className="cst">{i + 1}</span>
+          <input className="inp" inputMode="decimal" value={l.valor} onChange={(e) => set(i, 'valor', e.target.value)} placeholder="valor" aria-label={`valor da parcela ${i + 1} do combinado`} style={{ font: 'inherit', textAlign: 'right', width: 110 }} />
+          <input className="inp" type="date" value={l.dVenc} onChange={(e) => set(i, 'dVenc', e.target.value)} aria-label={`vencimento da parcela ${i + 1} do combinado`} style={{ font: 'inherit' }} />
+          <button type="button" className="rm" onClick={() => remover(i)} title="remover parcela" aria-label={`remover a parcela ${i + 1}`}><Trash2 size={13} /></button>
+        </div>
+      ))}
+      <div className="bf">
+        <button type="button" className="lk" onClick={adicionar} title="divide o total em partes iguais · vencimento +30 dias"><Plus size={13} />parcela</button>
+        <span className="sp" />
+        <span className={fecha ? 'prova' : 'prova'} style={fecha ? { color: 'var(--rcb-ver)' } : { color: 'var(--rcb-amb)' }} data-conta-do-combinado>
+          parcelas <b>{brl(soma)}</b> {fecha ? '= nota' : diferenca > 0 ? `· passa ${brl(Math.abs(diferenca))}` : `· falta ${brl(Math.abs(diferenca))}`}
+        </span>
+      </div>
+      {exigeMotivo && (
+        <div className="bf"><span className="fl">motivo</span>
+          <input className="inp" value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="ex.: juros da renegociação" aria-label="motivo do ajuste" style={{ font: 'inherit', flex: 1, minWidth: 0 }} />
+        </div>
+      )}
+      {(p.contasQueSeraoCanceladas ?? 0) > 0 && (
+        <div className="bf" style={{ color: 'var(--rcb-amb)' }}>{p.contasQueSeraoCanceladas} conta(s) no Contas a Pagar são canceladas e recriadas
+          <span className="inf" title="O vínculo com a nota é preservado. Parcela já paga ou conciliada não é tocada — se houver, o sistema recusa e diz qual." aria-label="O vínculo com a nota é preservado. Parcela já paga ou conciliada não é tocada — se houver, o sistema recusa e diz qual.">i</span></div>
+      )}
+      {p.erro && <div className="bf" role="alert" data-erro-parcelas><span className="pill p-ros" style={{ whiteSpace: 'normal' }}>{p.erro}</span></div>}
+      <div className="bf">
+        <span className="cst">{faltaValor || faltaData ? 'toda parcela precisa de valor e vencimento' : `${linhas.length} parcela(s) · ${brl(soma)}`}</span>
+        <span className="sp" />
+        <button type="button" className="btn ghost sm" onClick={p.onFechar}>cancelar</button>
+        <button type="button" className="btn dark sm" disabled={!podeSalvar} onClick={() => p.onSalvar(linhas, motivo.trim() || null)} data-salvar-combinado>{p.salvando ? 'salvando…' : 'salvar combinado'}</button>
       </div>
     </div>
   )

@@ -66,14 +66,14 @@ describe('⛔⛔ a busca da conferência é a da CASA, não uma segunda régua',
   })
 
   it('⛔ a tela não pode voltar a ter régua própria', () => {
-    const tela = semComentario(ler('components/estoque/conferencia-view.tsx'))
+    const tela = semComentario(ler('components/recebimentos/v4/que-produto-na-linha.tsx')) /* v4 · parte 3: a busca mora no "Que produto é este?" NA LINHA */
     expect(tela, 'a busca da conferência virou uma 2ª implementação de novo')
       .not.toMatch(/nome\.toLowerCase\(\)\.includes/)
     expect(tela).toContain('filtrarPorBusca(existentes, busca')
   })
 
   it('⭐⭐ e o item NEGATIVO aparece com o aviso na linha dele', () => {
-    const tela = semComentario(ler('components/estoque/conferencia-view.tsx'))
+    const tela = semComentario(ler('components/recebimentos/v4/que-produto-na-linha.tsx')) /* v4 · parte 3: a busca mora no "Que produto é este?" NA LINHA */
     expect(tela, 'o aviso do negativo sumiu da lista de casar').toContain('saiu mais do que entrou · esta nota conserta')
     // ⛔ e o vazio DIZ o recorte, senão o dono conclui que o produto não existe
     expect(tela).toContain('itens que se COMPRAM')

@@ -39,10 +39,12 @@ export function ContaDaSentinela({ e, unidadeControle }: { e: EmbalagemDaLinha; 
   )
 }
 
-export function SeletorDeEmbalagem({ uCom, unidadeControle, fator, catalogo, onFator, pendente = false, onVeioAssim, dica }: {
+export function SeletorDeEmbalagem({ uCom, unidadeControle, fator, catalogo, onFator, pendente = false, onVeioAssim, onOutroProduto, dica }: {
   uCom: string; unidadeControle: string; fator: number; catalogo: Embalagem[]; onFator: (f: number) => void
   /** R192 ② — a linha pede resposta: contorno âmbar + "veio assim" + "outra embalagem" */
   pendente?: boolean; onVeioAssim?: () => void
+  /** ⭐ R239 ④ (v4 · parte 3) — a 3ª resposta quando o produto escolhido tem OUTRO nome (nenhuma palavra em comum) */
+  onOutroProduto?: () => void
   /** a dica de hoje ("Da última vez…") — mora no ⓘ, nunca em caixa */
   dica?: string | null
 }) {
@@ -69,6 +71,7 @@ export function SeletorDeEmbalagem({ uCom, unidadeControle, fator, catalogo, onF
         <>
           <button type="button" className="btn amb sm" onClick={onVeioAssim} data-testid="veio-assim">veio assim</button>
           <button type="button" className="lk" onClick={() => { setAberto(true); setOutra('') }} data-testid="outra-embalagem">outra embalagem</button>
+          {onOutroProduto && <button type="button" className="lk" onClick={onOutroProduto} data-testid="outro-produto">outro produto</button>}
         </>
       )}
       {aberto && (

@@ -50,10 +50,12 @@ describe('R230 — a pele da fila v4 é a da lei', () => {
     expect(pesos.length).toBeGreaterThan(20)
     expect(Math.max(...pesos)).toBeLessThanOrEqual(700)
   })
-  it('o bloco escopa TUDO na fila v4 (a nota aberta, que não tem `data-fila`, não muda — B7)', () => {
+  it('o bloco escopa TUDO na fila v4 e na nota aberta v4 (v4 · parte 3: a nota entra na MESMA pele; recibo e entrada manual não)', () => {
+    const ESC = '[data-tela="recebimentos"]:is([data-fila="v4"],[data-nota="v4"])'
     const regras = bloco().split('\n').filter((l) => l.includes('{') && !l.startsWith('@') && !l.startsWith(':root') && !l.startsWith('.dark') && !l.startsWith('}'))
     // o normalizador de <button> da lei leva o escopo DENTRO do :where (peso zero, R196 ⑤) — as vírgulas dele são do argumento
-    const escopada = (sel: string) => sel.startsWith(':where([data-tela="recebimentos"][data-fila="v4"])') || sel.split(',').every((s) => s.includes('[data-tela="recebimentos"][data-fila="v4"]'))
+    const partes = (sel: string) => { const o: string[] = []; let d = 0, i0 = 0; for (let i = 0; i < sel.length; i++) { if (sel[i] === '(') d++; else if (sel[i] === ')') d--; else if (sel[i] === ',' && d === 0) { o.push(sel.slice(i0, i)); i0 = i + 1 } } o.push(sel.slice(i0)); return o }
+    const escopada = (sel: string) => sel.startsWith(`:where(${ESC})`) || partes(sel).every((s) => s.includes(ESC))
     const fora = regras.filter((l) => !escopada(l.split('{')[0]) && !/^(from|to|\d+%)/.test(l))
     expect(fora.slice(0, 5)).toEqual([])
   })

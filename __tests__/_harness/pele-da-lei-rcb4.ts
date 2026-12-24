@@ -13,14 +13,19 @@
  *  · os estados do arquivo que a fila usa viram ATRIBUTO de clique na raiz da tela: `#selecao` → `[data-selecao]`,
  *    `#menu` → `[data-menu]`, `#sefaz` → `[data-sefaz]`. Os outros estados (nota, recibo, varrer…) são de outras telas: saem;
  *  · as animações ganham o prefixo `rc4-`; os tokens nascidos das regras escuras, `--rcb4-` (não colidem com os do CAP).
+ *
+ * ⭐ (v4 · parte 3, 24/12) A NOTA ABERTA ENTRA NA MESMA PELE: o escopo passa a ser `:is([data-fila="v4"],[data-nota="v4"])`
+ * (mesma especificidade — o `:is` pesa o argumento mais forte, um atributo) e a seção da nota leva `data-nota="v4"`. O
+ * estado `#produto` da lei (o "Que produto é este?" aberto NA LINHA) vira `[data-produto]` na seção. Recibo e entrada
+ * manual seguem fora (partes 4 e 6).
  */
 import { cssDaLei, type OpcoesDaPele } from './pele-da-lei-cap'
 
 export const OPCOES_RCB4: OpcoesDaPele = {
-  escopo: '[data-tela="recebimentos"][data-fila="v4"]',
+  escopo: '[data-tela="recebimentos"]:is([data-fila="v4"],[data-nota="v4"])',
   anim: 'rc4-',
   token: '--rcb4-',
-  estados: ['selecao', 'menu', 'sefaz'],
+  estados: ['selecao', 'menu', 'sefaz', 'produto'],
   // o que não é da fila: as páginas do arquivo (.pg-*), os estados de outras telas, e a linha `.row`/`.th` das abas
   // recebidas e arquivadas — B6: elas entram na mesa nova com as linhas de HOJE (pele v3); a pele nova delas é da parte 4
   fora: [/(^|[\s,])\.pg[\w-]*/, /data-estado/, /\.(row|th)(?![\w-])/],

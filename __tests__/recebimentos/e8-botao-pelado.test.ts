@@ -89,63 +89,65 @@ beforeAll(async () => {
 }, 120_000)
 afterAll(async () => { await browser?.close(); rmSync(dir, { recursive: true, force: true }) })
 
+// ⭐ v4 · parte 3 (R239 ②, 24/12): o "Que produto é este?" abre NA LINHA (`[data-que-produto-aberto]`), não em janela —
+// as abas são "sugestões | todos do estoque", criar novo mora ao lado (sem aba), e o editor de parcelas abre NA TELA.
 describe('E8 — o "Que produto é este?" tem cara de botão (1440 e 390)', () => {
   for (const largura of [1440, 390]) {
-    it(`${largura}: abas, "voltar" e "Usar" vestidos; nenhum botão pelado nos 3 passos; Usar fecha e a linha diz o produto`, async () => {
+    it(`${largura}: abas, "voltar" e "usar" vestidos; nenhum botão pelado nos 3 passos; usar fecha e a linha diz o produto`, async () => {
       const page = await abrir(largura)
       await page.locator('button:visible', { hasText: 'Que produto é este?' }).first().click()
-      const dlg = page.locator('h3', { hasText: 'Que produto é este?' }).locator('xpath=ancestor::div[contains(@class,"max-w-md")][1]')
+      const dlg = page.locator('[data-que-produto-aberto]')
       await dlg.waitFor()
 
       // passo 1 — as abas: a ativa difere da inativa
-      const buscar = dlg.locator('[data-aba-do-mapear="buscar"]'), criar = dlg.locator('[data-aba-do-mapear="criar"]')
-      expect(await pele(buscar), 'a aba ativa tem a mesma cara da inativa').not.toBe(await pele(criar))
+      const sug = dlg.locator('[data-aba-do-mapear="sugestoes"]'), todos = dlg.locator('[data-aba-do-mapear="buscar"]')
+      await todos.click()
+      expect(await pele(todos), 'a aba ativa tem a mesma cara da inativa').not.toBe(await pele(sug))
       expect(await pelados(dlg), 'botão pelado no passo "buscar": ' + JSON.stringify(await pelados(dlg))).toEqual([])
 
       // passo 2 — a embalagem (PCT → KG)
       await dlg.locator('button', { hasText: 'Farinha de trigo' }).click()
-      await dlg.getByText('Quantas KG tem 1 PCT?').waitFor()
       const usar = dlg.locator('[data-mapear-usar]'), voltar = dlg.locator('[data-mapear-voltar]')
-      expect(await usar.innerText()).toMatch(/^Usar \(1 PCT = [\d,.]+ KG\)$/)
-      expect(await temFundo(usar), '"Usar" sem fundo').toBe(true)
+      await usar.waitFor()
+      expect(await usar.innerText()).toMatch(/^usar \(1 PCT = [\d,.]+ KG\)$/)
+      expect(await temFundo(usar), '"usar" sem fundo').toBe(true)
       expect(await temBordaOuFundo(voltar), '"voltar" sem borda nem fundo').toBe(true)
-      // o ÚNICO principal: só ele tem o fundo cheio da família (gradiente índigo)
-      const principais = await dlg.evaluate((el) => [...el.querySelectorAll('button')].filter((b) => getComputedStyle(b).backgroundImage.includes('gradient')).map((b) => (b.textContent ?? '').trim()))
-      expect(principais.length).toBe(1)
-      expect(principais[0]).toMatch(/^Usar/)
       expect(await pelados(dlg), 'botão pelado no passo da embalagem').toEqual([])
 
-      // passo 3 — criar novo (as abas de unidade)
+      // passo 3 — criar novo (as opções de unidade: a ativa ≠ a inativa)
       await voltar.click()
-      await criar.click()
-      expect(await pele(criar)).not.toBe(await pele(buscar))
+      const opcs = dlg.locator('.novo4 .opc')
+      expect(await opcs.count()).toBe(3)
+      const peles = await Promise.all([0, 1, 2].map((i) => opcs.nth(i).evaluate((b) => `${b.getAttribute('aria-pressed')}|${getComputedStyle(b).backgroundColor}`)))
+      expect(new Set(peles.map((x) => x.split('|')[1])).size, 'a unidade ativa tem a cara da inativa').toBe(2)
       expect(await pelados(dlg), 'botão pelado no passo "criar"').toEqual([])
 
-      // o clique em Usar (estado da tela)
-      await buscar.click()
+      // o clique em usar (estado da tela)
       await dlg.locator('button', { hasText: 'Farinha de trigo' }).click()
       await dlg.locator('[data-mapear-usar]').click()
-      await expect.poll(() => page.locator('h3', { hasText: 'Que produto é este?' }).count()).toBe(0)
+      await expect.poll(() => page.locator('[data-que-produto-aberto]').count()).toBe(0)
       expect(await page.locator('[data-testid="nota-aberta"]').innerText()).toContain('Farinha de trigo')
       await page.close()
     }, 90_000)
   }
 
-  it('o editor de parcelas (aberto pela nota) também não tem botão pelado', async () => {
+  it('o editor de parcelas (aberto NA TELA da nota) também não tem botão pelado', async () => {
     const page = await abrir(1440)
     await page.locator('button:visible', { hasText: /ajustar parcelas/i }).first().click()
-    const dlg = page.locator('[role="dialog"], .fixed.inset-0').last()
+    const dlg = page.locator('[data-editor-parcelas]')
     await dlg.waitFor()
+    expect(await page.locator('.fixed.inset-0').count(), 'o editor voltou a abrir em janela').toBe(0)
     expect(await dlg.locator('button:visible').count()).toBeGreaterThan(0)
     expect(await pelados(dlg)).toEqual([])
     await page.close()
   }, 60_000)
 
-  it('escuro: o "Usar" continua o único principal e as abas se distinguem', async () => {
+  it('escuro: as abas se distinguem e o "usar" tem fundo', async () => {
     const page = await abrir(1440, true)
     await page.locator('button:visible', { hasText: 'Que produto é este?' }).first().click()
-    const dlg = page.locator('h3', { hasText: 'Que produto é este?' }).locator('xpath=ancestor::div[contains(@class,"max-w-md")][1]')
-    expect(await pele(dlg.locator('[data-aba-do-mapear="buscar"]'))).not.toBe(await pele(dlg.locator('[data-aba-do-mapear="criar"]')))
+    const dlg = page.locator('[data-que-produto-aberto]')
+    await dlg.locator('[data-aba-do-mapear="buscar"]').click()
+    expect(await pele(dlg.locator('[data-aba-do-mapear="buscar"]'))).not.toBe(await pele(dlg.locator('[data-aba-do-mapear="sugestoes"]')))
     await dlg.locator('button', { hasText: 'Farinha de trigo' }).click()
     expect(await temFundo(dlg.locator('[data-mapear-usar]'))).toBe(true)
     expect(await pelados(dlg)).toEqual([])

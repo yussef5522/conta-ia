@@ -6,7 +6,7 @@
 //   MEIO (R159): boleto · pix · dinheiro · cartão — pela regra, senão pergunta; sem resposta = "sem meio" (não trava).
 //   PARCELAS 1:1: data nasce VAZIA e obrigatória, + parcela, 30/60/90, a prova "parcelas = nota" ao centavo do XML.
 import { useEffect, useState, type ReactNode } from 'react'
-import { CalendarDays, CircleSlash, Gift, Plus, Trash2, Check, CreditCard, Banknote, QrCode, ScrollText } from 'lucide-react'
+import { CalendarDays, CircleSlash, Gift, Plus, Trash2, Check, CreditCard, Banknote, QrCode, ScrollText, Sparkles } from 'lucide-react'
 import { Escolhedor } from '@/components/categoria/escolhedor'
 import type { CategoryLite } from '@/lib/transacoes/category-search'
 import { brl, brlR } from './tipos'
@@ -59,7 +59,7 @@ export function PortaDoPagamentoV3({ semDuplicataNoXml, porta, onPorta, parcelas
     <div className="pay" data-testid="porta-do-pagamento">
       <div className="pay-t">
         <b>Pagamento</b>
-        <span>{semDuplicataNoXml ? 'esta nota não traz boleto no XML' : 'os boletos vêm da nota (abaixo)'}</span>
+        <span>{semDuplicataNoXml ? 'esta nota não traz boleto no XML' : 'os boletos vêm da nota'}</span>
         <span className="sp" />
         {semDuplicataNoXml && <span className="pay-q">Você tem o boleto em mãos?</span>}
       </div>
@@ -98,7 +98,7 @@ export function PortaDoPagamentoV3({ semDuplicataNoXml, porta, onPorta, parcelas
                 />
               </span>
               {sug && !categoria && <i className="quebra" aria-hidden />}
-              {sug && !categoria && <span className="sug" data-testid="sugestao-categoria">✨ {sug.nome} · {sug.fonte === 'REGRA' ? 'regra do fornecedor' : 'costuma ser'}</span>}
+              {sug && !categoria && <span className="sug" data-testid="sugestao-categoria"><Sparkles size={12} />{sug.nome} · {sug.fonte === 'REGRA' ? 'regra do fornecedor' : 'costuma ser'}</span>}
             </div>
             {categoria && (
               <div className="fr">
@@ -115,7 +115,7 @@ export function PortaDoPagamentoV3({ semDuplicataNoXml, porta, onPorta, parcelas
                 </button>
               ))}
               {!meio && sugMeio && <i className="quebra" aria-hidden />}
-              {!meio && sugMeio && <span className="sug">✨ {MEIOS.find((m) => m.k === sugMeio.meio)?.rot ?? sugMeio.meio} · {sugMeio.fonte === 'REGRA' ? 'regra' : 'costuma ser'}</span>}
+              {!meio && sugMeio && <span className="sug"><Sparkles size={12} />{MEIOS.find((m) => m.k === sugMeio.meio)?.rot ?? sugMeio.meio} · {sugMeio.fonte === 'REGRA' ? 'regra' : 'costuma ser'}</span>}
             </div>
           </div>
           <div className="pg-r">

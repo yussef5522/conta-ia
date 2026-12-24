@@ -95,8 +95,9 @@ describe('a nota aberta na pele v3', () => {
     const { page, posts } = await abrir('OESA1')
     // ⭐ R192 ① (v3.1) — a conta é NÚMERO na linha do item, em âmbar: nenhuma caixa, nenhuma frase
     expect(!!(await page.$('[data-testid="dica-embalagem"]')), '[data-testid="dica-embalagem"]').toBe(false)
-    expect(await page.$eval('[data-item="m1"] .wn small', (e) => (e as HTMLElement).innerText.replace(/\s+/g, ' ').trim())).toBe('cód. 103180 · R$ 40,16/UN · R$ 39,76/KG costuma R$ 5,70 · 7×')
-    expect(await page.$eval('[data-item="m1"] [data-sentinela="FORA"]', (e) => e.className)).toContain('c-amb')
+    // v4 · parte 3 (R240 ②): a linha do preço é a 2ª linha do item; fora da faixa, a sentinela de hoje em âmbar (`dl4 fx`)
+    expect(await page.$$eval('[data-item="m1"] .wn small', (els) => els.map((e) => (e as HTMLElement).innerText.replace(/\s+/g, ' ').trim()).join(' · '))).toBe('cód. 103180 · R$ 40,16/UN · R$ 39,76/KG costuma R$ 5,70 · 7×')
+    expect(await page.$eval('[data-item="m1"] [data-sentinela="FORA"]', (e) => e.className)).toBe('dl4 fx')
     // ② a resposta mora no campo "1 UN = [1,01] KG": contorno âmbar + "veio assim" + "outra embalagem"
     expect(await page.$eval('[data-item="m1"] [data-embalagem]', (e) => e.getAttribute('data-embalagem'))).toBe('pendente')
     expect(await page.$eval('[data-testid="seletor-embalagem"]', (e) => e.className)).toContain('sent')
@@ -151,7 +152,10 @@ describe('a nota aberta na pele v3', () => {
   it('BRAVO: "Boletos da nota" na pele v3 com as 4 parcelas do XML; tema escuro pinta a nota com o --sf escuro da lei', async () => {
     const { page } = await abrir('BRAVO')
     expect(!!(await page.$('[data-testid="boletos-da-nota"]')), '[data-testid="boletos-da-nota"]').toBe(true)
-    expect(await page.$eval('[data-testid="boletos-da-nota"]', (e) => e.textContent)).toContain('Boletos da nota (4 parcelas)')
+    // v4 · parte 3: o título é o da lei ("Boletos da nota"); quantas parcelas diz o rodapé (m de n marcados)
+    expect(await page.$eval('[data-testid="boletos-da-nota"] .bt', (e) => e.textContent)).toContain('Boletos da nota')
+    expect(await page.$$eval('[data-testid="boletos-da-nota"] .brow', (els) => els.length)).toBe(4)
+    expect(await page.$eval('[data-marcados]', (e) => e.textContent)).toBe('4 de 4 marcados · R$ 4.348,49')
     await png(page, 'boletos-da-nota-claro.png')
     await page.close()
     const { page: escuro } = await abrir('BRAVO', { dark: true })
@@ -173,12 +177,12 @@ describe('a nota aberta na pele v3', () => {
     }
   })
 
-  it('R192 no celular: a mesma pergunta, no mesmo campo, sem caixa — "veio assim" responde e destrava', async () => {
+  it('R192 no celular (v4 · parte 3: UM DOM SÓ) — a mesma linha, a mesma pergunta no mesmo campo; "veio assim" responde e destrava', async () => {
     const { page } = await abrir('OESA1', { largura: 390 })
-    expect(await page.$eval('[data-embalagem-celular]', (e) => e.getAttribute('data-embalagem-celular'))).toBe('pendente')
-    expect(await page.$eval('[data-embalagem-celular]', (e) => (e as HTMLElement).innerText)).toContain('costuma R$ 5,70 · 7×')
-    await page.click('[data-testid="veio-assim-celular"]')
-    expect(await page.$eval('[data-embalagem-celular]', (e) => e.getAttribute('data-embalagem-celular'))).toBe('ok')
+    expect(await page.$eval('[data-item="m1"] [data-embalagem]', (e) => e.getAttribute('data-embalagem'))).toBe('pendente')
+    expect(await page.$eval('[data-item="m1"]', (e) => (e as HTMLElement).innerText.replace(/\s+/g, ' '))).toContain('costuma R$ 5,70 · 7×')
+    await page.click('[data-item="m1"] [data-testid="veio-assim"]')
+    expect(await page.$eval('[data-item="m1"] [data-embalagem]', (e) => e.getAttribute('data-embalagem'))).toBe('ok')
     await page.close()
   })
 
@@ -207,7 +211,7 @@ describe('a nota aberta na pele v3', () => {
     expect(rec).toBeGreaterThan(conf.top)
     expect(await page.$$eval('.kbd', (els) => els.filter((e) => e.getBoundingClientRect().width > 0).length)).toBe(0)
     // ⚠️ com pendência o confirmar nem desenha o ⌘↵ — a prova do toque vale com o botão VERDE (o ⌘↵ existe e some)
-    await page.click('[data-testid="veio-assim-celular"]')
+    await page.click('[data-item="m1"] [data-testid="veio-assim"]')
     await page.click('[data-porta="SEM_DATA"]')
     await page.click('[data-testid="categoria-da-nota"] button')
     await page.click('text=Matéria-Prima - Alimentos >> nth=-1')
@@ -217,13 +221,14 @@ describe('a nota aberta na pele v3', () => {
     await page.close()
   })
 
-  it('C6 — no cartão do item (celular) "veio assim" e "outra embalagem" são BOTÕES; vírgula decimal no "esperado"', async () => {
+  it('C6 (v4 · parte 3) — no cartão do item (celular) "veio assim" e "outra embalagem" são BOTÕES; "outra embalagem" abre o catálogo com o campo; "nota 1 UN" e a divergência com vírgula', async () => {
     const { page } = await abrir('OESA1', { largura: 390, toque: true })
-    expect(await page.$eval('[data-testid="veio-assim-celular"]', (e) => e.tagName)).toBe('BUTTON')
-    expect(await page.$eval('[data-testid="outra-embalagem-celular"]', (e) => e.tagName)).toBe('BUTTON')
-    expect(await page.evaluate(() => document.body.innerText)).toContain('esperado 1,01')
-    await page.click('[data-testid="outra-embalagem-celular"]')
-    expect(await page.evaluate(() => document.activeElement?.getAttribute('data-fator-celular'))).toBe('m1')
+    expect(await page.$eval('[data-item="m1"] [data-testid="veio-assim"]', (e) => e.tagName)).toBe('BUTTON')
+    expect(await page.$eval('[data-item="m1"] [data-testid="outra-embalagem"]', (e) => e.tagName)).toBe('BUTTON')
+    expect(await page.$eval('[data-item="m1"] .qm', (e) => (e as HTMLElement).innerText.trim())).toBe('nota 1 UN ·')
+    expect(await page.$eval('[data-item="m1"] .dv', (e) => (e as HTMLElement).innerText.trim())).toBe('0,00 KG')
+    await page.click('[data-item="m1"] [data-testid="outra-embalagem"]')
+    expect(await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))).toBe('outra-embalagem-valor')
     await page.close()
   })
 

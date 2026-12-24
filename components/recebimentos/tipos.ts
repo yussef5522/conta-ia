@@ -140,3 +140,6 @@ export const ROTULO_EVENTO: Record<string, string> = {
   '210220': 'desconhecimento',
   '210240': 'operação não realizada',
 }
+/** o número da NF (nNF) lido da chave de 44 dígitos (posições 26–34). ⚠️ débito: a mesma conta mora em ~10 arquivos do
+ *  servidor (recibo, sefaz/recebimentos, ponte…) — consolidar numa porta é trabalho anotado em pendencias-debitos.md */
+export const nNFdaChave = (chave: string | null | undefined): string | null => (chave && chave.length === 44 ? String(Number(chave.slice(25, 34))) : null)

@@ -104,26 +104,28 @@ for (const largura of [1440, 390]) {
       await expect.poll(() => page.$eval('[data-testid="confirmar-recebimento"]', (e) => (e as HTMLButtonElement).disabled)).toBe(false)
       await page.click('[data-testid="confirmar-recebimento"]')
       await page.waitForSelector('[data-testid="pergunta-residuo"]')
+      // ⭐ R249 ② (v4 · parte 3) — o resíduo mora NA BARRA: um "falta" por item, com o valor; a frase inteira no ⓘ do grupo
       const linhas = await page.$$eval('[data-residuo-item]', (els) => els.map((e) => ({
-        id: e.getAttribute('data-residuo-item'),
-        pill: (e.querySelector('.pill') as HTMLElement).innerText.replace(/\s+/g, ' '),
-        cls: (e.querySelector('.pill') as HTMLElement).className,
-        inf: e.querySelector('.inf')?.getAttribute('title'),
+        id: e.getAttribute('data-residuo-item'), txt: (e as HTMLElement).innerText.replace(/\s+/g, ' '), cls: e.className,
       })))
       expect(linhas).toEqual([
-        { id: 'alcool', pill: 'resíduo R$ 40,00', cls: 'pill p-amb', inf: residuos[0]!.explicacao },
-        { id: 'oleo', pill: 'resíduo R$ 30,00', cls: 'pill p-amb', inf: residuos[1]!.explicacao },
+        { id: 'alcool', txt: 'alcool · resíduo R$ 40,00', cls: 'fx miss' },
+        { id: 'oleo', txt: `${residuos[1]!.item} · resíduo R$ 30,00`, cls: 'fx miss' },
       ])
+      const inf = await page.$eval('[data-testid="pergunta-residuo"] .inf', (e) => e.getAttribute('title'))
+      expect(inf).toBe(`${residuos[0]!.explicacao} · ${residuos[1]!.explicacao}`)
       // PINO DA LEI (emenda 23/12, A): o selo é o do pino, com o número no lugar de X,XX
       const pino = readFileSync(join(process.cwd(), 'docs/recebimentos-referencia-v3.html'), 'utf8').match(/residuo-linha: "([^"]+)"/)?.[1]
       expect(pino).toBe('resíduo R$ X,XX')
-      expect(linhas[0]!.pill).toBe(pino!.replace('X,XX', '40,00'))
+      expect(linhas[0]!.txt).toContain(pino!.replace('X,XX', '40,00'))
+      // o "ao confirmar" ganha o ajuste (só estoque) e o botão é o da lei
+      expect(await page.$eval('[data-ajuste-residuo]', (e) => (e as HTMLElement).innerText.replace(/\s+/g, ' '))).toBe('ajuste R$ 70,00')
       // ⛔ as ~55 palavras não moram mais na tela (nem em rosa, nem no bloco âmbar)
       expect(await page.$('.pill.p-ros[role="alert"]')).toBeNull()
       expect(await censoDaProsa(page)).toEqual([])
       // REGRA 12 — nada passa da tela
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
-      await page.click('text=confirmar com ajuste do resíduo')
+      await page.click('[data-testid="confirmar-com-o-ajuste"]')
       await expect.poll(() => posts.length).toBe(2)
       expect(posts[0].confirmouResiduo).toBeUndefined()
       expect(posts[1].confirmouResiduo).toBe(true)

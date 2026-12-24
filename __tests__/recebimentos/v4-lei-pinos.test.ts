@@ -1,7 +1,9 @@
 /**
  * RECEBIMENTOS v4 — a lei APROVADA (23/12/2026 21:33) entra no repo e os pinos dela passam.
  *
- * O último <script> da lei é o spec: roda em node com o caminho do arquivo e diz "PINOS OK — 36/36".
+ * O último <script> da lei é o spec: roda em node com o caminho do arquivo e diz "PINOS OK — 37/37".
+ * ⭐ 24/12 (parte 3): as EMENDAS DE 24/12 do dono (E1–E4: lote sem categoria · só quantas e quanto · espera só compras ·
+ *   visões prontas) entraram no texto da lei com o pino P37 — o sha mudou por isso.
  * O sha256 prende a lei byte a byte (divergência da referência = defeito — ARQUIVO DE REFERÊNCIA = LEI).
  * A v3 (docs/recebimentos-referencia-v3.html) segue valendo no que a v4 não toca — os pinos dela ficam.
  */
@@ -36,14 +38,14 @@ describe('RECEBIMENTOS v4 — a lei é a APROVADA e os pinos passam', () => {
   it('título exato · sha256 da aprovada', () => {
     expect(TXT).toContain('<title>RECEBIMENTOS (a nota conta a história) — referência v4</title>')
     expect(createHash('sha256').update(LEI).digest('hex')).toBe(
-      '40f4bf72096a049d4d422ba283332ff23ebf4c01225a788f6179209b8b28c648',
+      'a8dbeb1f5bef8a290fd5ff95053911e6613dcae3b06197fec5924e7234fc3463',
     )
   })
 
-  it('o spec roda em node com o caminho do arquivo: PINOS OK — 36/36', () => {
+  it('o spec roda em node com o caminho do arquivo: PINOS OK — 37/37', () => {
     const linhas = rodarSpec(CAMINHO)
     expect(linhas.filter((l) => l.startsWith('✗'))).toEqual([])
-    expect(linhas.at(-1)).toBe('PINOS OK — 36/36')
+    expect(linhas.at(-1)).toBe('PINOS OK — 37/37')
   })
 
   it('2º lado: lei adulterada (um número da R238 trocado) → o spec NÃO diz OK', () => {
@@ -53,7 +55,7 @@ describe('RECEBIMENTOS v4 — a lei é a APROVADA e os pinos passam', () => {
     expect(TXT).toContain('44.956,08')
     writeFileSync(torta, TXT.split('44.956,08').join('44.956,09'))
     const linhas = rodarSpec(torta)
-    expect(linhas.at(-1)).not.toBe('PINOS OK — 36/36')
+    expect(linhas.at(-1)).not.toBe('PINOS OK — 37/37')
   })
 
   it('a v3 segue no repo (A2: o que a v4 não toca continua de pé)', () => {

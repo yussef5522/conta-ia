@@ -324,6 +324,16 @@ ESTADO DE EXEMPLO (declarado):
  (i) Entrada manual: exemplo (fornecedor e preços existem; a compra
      não). Resíduo: a nota é real, o 43,44 é número de teste.
 
+EMENDAS DE 24/12/2026 (decisão do dono, sprint "recebimentos v4 · 3
+de 6"; o desenho segue como está — o texto manda):
+ E1 R237 ② o lote NÃO tem o gesto "categoria" (não há rota que dê
+    categoria sem receber a nota). Gestos: pra depois · recusar ·
+    exportar · limpar.
+ E2 R237 ① a barra do lote diz só QUANTAS e QUANTO ("N pede
+    categoria" não existe: a fila não tem esse dado, e não se cria).
+ E3 R234 ② a ESPERA NA FILA soma só as COMPRAS (as da fila que são
+    compra; não é compra e pra depois ficam fora).
+ E4 R235 ④ "visões" = as 4 prontas da tela, sem gravar visão nova.
 FICA DE PÉ, SEM MUDANÇA: R176–R181 · R183 (90 dias) · R184 (porta
 do pagamento 1:1) · R185 (barra de fechamento) · R186 (esteira) ·
 R187/R191 (par e devolução) · R188 · R190 (zero aviso; ≤ 8 palavras
@@ -3377,6 +3387,10 @@ ok('P35 R249 ① ② a pílula abre 108 · 12 · 0 e as 6 rejeitadas em palavras
 const exc=recibo.slice(recibo.indexOf('data-inv="R149a"'),recibo.indexOf('data-inv="R147"'));
 ok('P36 R249 ③ excluir mostra os 4 efeitos em número antes de valer: estoque −45,61 KG (2.266,82) · 2 contas pagas ficam · banco 0,00 · +1 nota na fila; cancelar e excluir',
  ['ESTOQUE −45,61 KG','−R$ 2.266,82','CONTA A PAGAR 2 pagas, ficam','BANCO 0,00','FILA +1 nota','cancelar excluir'].every(k=>txt(exc).includes(k)));
+
+ok('P37 EMENDAS 24/12 (o dono): R237 ② lote sem "categoria" · R237 ① só quantas e quanto · R234 ② espera soma só as compras · R235 ④ visões = as 4 prontas, sem gravar',
+ /EMENDAS DE 24\/12\/2026/.test(html) && /E1 R237 ② o lote NÃO tem o gesto "categoria"/.test(html) && /E2 R237 ① a barra do lote diz só QUANTAS e QUANTO/.test(html)
+ && /E3 R234 ② a ESPERA NA FILA soma só as COMPRAS/.test(html) && /E4 R235 ④ "visões" = as 4 prontas da tela, sem gravar/.test(html));
 
 const falhas=P.filter(p=>p.startsWith('✗'));
 P.forEach(p=>console.log(p));

@@ -91,8 +91,9 @@ describe('A1 — a linha recém-mapeada pergunta com a régua do item escolhido'
     await expect.poll(() => reguas.length).toBe(1)
     expect(reguas[0]).toBe('?nfeItemId=a1&itemId=limpaki')
     await page.waitForSelector('[data-item="a1"] [data-status="embalagem"]')
-    expect(await page.$eval('[data-item="a1"] .wn small', (e) => (e as HTMLElement).innerText.replace(/\s+/g, ' ').trim())).toBe('cód. 14105 · R$ 0,90/UND · R$ 0,90/UN costuma R$ 1,65 · −45%')
-    expect(await page.$eval('[data-item="a1"] [data-sentinela="FORA"]', (e) => e.className)).toContain('c-amb')
+    // v4 · parte 3 (R240 ②): fora da faixa a linha do preço é a sentinela de hoje, na pele da lei (âmbar `dl4 fx`)
+    expect(await page.$$eval('[data-item="a1"] .wn small', (els) => els.map((e) => (e as HTMLElement).innerText.replace(/\s+/g, ' ').trim()).join(' · '))).toBe('cód. 14105 · R$ 0,90/UND · R$ 0,90/UN costuma R$ 1,65 · −45%')
+    expect(await page.$eval('[data-item="a1"] [data-sentinela="FORA"]', (e) => e.className)).toBe('dl4 fx')
     expect(await page.$eval('[data-item="a1"] [data-embalagem]', (e) => e.getAttribute('data-embalagem'))).toBe('pendente')
     expect(!!(await page.$('[data-item="a1"] [data-testid="veio-assim"]'))).toBe(true)
     expect(!!(await page.$('[data-item="a1"] [data-testid="outra-embalagem"]'))).toBe(true)
@@ -112,10 +113,10 @@ describe('A1 — a linha recém-mapeada pergunta com a régua do item escolhido'
   it('o lado são: "Criar novo" (item sem história) não busca régua e não pergunta', async () => {
     const { page, reguas } = await abrir('ALKLIN')
     await page.click('[data-que-produto="a1"]')
-    await page.click('[data-aba-do-mapear="criar"]')
+    // v4 · parte 3 (R239 ②): "criar novo" mora ao lado das sugestões, NA LINHA (não há mais aba)
     await page.click('[data-mapear-usar-novo]')
     await page.waitForTimeout(300)
-    expect(await page.$eval('[data-testid="mapeados"]', (e) => e.textContent)).toBe('1/1 mapeados') // o gesto aconteceu
+    expect(await page.$eval('[data-testid="mapeados"]', (e) => e.textContent)).toBe('1/1 mapeado') // o gesto aconteceu
     expect(reguas).toEqual([])
     expect(!!(await page.$('[data-item="a1"] [data-status="embalagem"]'))).toBe(false)
     await page.close()
