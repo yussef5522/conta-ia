@@ -540,6 +540,10 @@ describe('v2.1 — E6 "NF nnn · parcela nnn" no varrer', () => {
       await page.locator('[data-banner-sem-categoria]').click()
       const v = page.locator('[data-painel-varrer]')
       await v.waitFor()
+      // ⛔ 23/12 (sprint "o dia do robô e o sem data", C1) — o painel desenha ANTES do fetch do varrer; as linhas e o
+      // "abrir as outras" chegam JUNTOS (um `setD` só). Sob carga, o `count()` rodava antes do fetch, dava 0, o clique
+      // não acontecia e a linha escondida estourava o tempo. Espera a 1ª linha existir: aí o botão, se tiver, já existe.
+      await v.locator('[data-linha-varrer]').first().waitFor({ state: 'attached' })
       const abrirTodas = v.locator('[data-inv="V-mais"]')
       if (await abrirTodas.count()) await abrirTodas.click()
       const origem = async (id: string) => (await v.locator(`[data-linha-varrer="${id}"] [data-origem]`).innerText()).trim()

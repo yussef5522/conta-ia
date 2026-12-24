@@ -13,97 +13,21 @@ import { respostaDeErroDoEstoque } from '@/lib/stock/erro-da-tela'
 import { confirmarConferencia } from '@/lib/stock/confirmar-conferencia'
 import { getAuthContext } from '@/lib/auth/rbac'
 import { enviarParaContasPagar } from '@/lib/stock/ponte-contas-pagar'
-import { DESTINOS, type DestinoDaLinha } from '@/lib/stock/destino-da-linha'
-import { CATEGORIAS_ESTOQUE, type CategoriaEstoque } from '@/lib/stock/sugestoes'
+import { corpoDoConfirmarSchema } from '@/lib/stock/recebimentos/corpo-do-confirmar'
 
 interface Params { params: Promise<{ id: string; nfeId: string }> }
 
-const itemSchema = z.object({
-  nfeItemId: z.string(),
-  cProd: z.string().default(''),
-  xProd: z.string(),
-  uCom: z.string().default(''),
-  // ⭐ 05/09: a unidade tributária (o desempate) e a que o dono conferiu
-  uTrib: z.string().nullable().optional(),
-  unidadeEntrada: z.string().nullable().optional(),
-  qtdNota: z.coerce.number(),
-  vUnCom: z.coerce.number(),
-  qtdRecebida: z.coerce.number().positive('quantidade recebida tem que ser > 0'),
-  motivo: z.string().nullable().optional(),
-  fotoBase64: z.string().nullable().optional(),
-  /**
-   * ⭐⭐⭐ O DESTINO DA LINHA (20/10) — e a lista DERIVA do dono único (`DESTINOS`), nunca
-   * é digitada aqui.
-   *
-   * ⛔ Repetir os valores à mão é a cicatriz de 25/09, em que o `z.enum` escrito à mão
-   * deixou **dois gestos mortos por dias**: quem acrescenta destino na lib não sabe que
-   * existe uma 2ª lista na rota, e o campo passa a ser **recortado em silêncio** pelo zod.
-   */
-  destino: z.enum(DESTINOS as unknown as [DestinoDaLinha, ...DestinoDaLinha[]]).nullable().optional(),
-  /** o nome do equipamento (só vale quando o destino é EQUIPAMENTO) */
-  equipamentoNome: z.string().nullable().optional(),
-  /** ⭐ R179 ① — a pessoa respondeu a pergunta da embalagem desta linha (gesto, nunca default) */
-  embalagemRespondida: z.boolean().optional(),
-  /**
-   * ⛔ `null` quando a linha é EQUIPAMENTO — máquina não aponta pra item de prateleira.
-   * ⚠️ Linha de ESTOQUE sem mapeado é RECUSADA pelo `confirmarConferencia`, com a frase que
-   * ensina a saída — nunca ignorada.
-   */
-  mapeado: z.object({
-    itemId: z.string(),
-    nome: z.string().min(1),
-    unidadeControle: z.enum(['KG', 'UN', 'LT']),
-    categoria: z.enum(CATEGORIAS_ESTOQUE as unknown as [CategoriaEstoque, ...CategoriaEstoque[]]).optional(),
-    fatorConversao: z.coerce.number().positive().default(1),
-    novo: z.boolean(),
-  // ⚠️ `.default(null)` e não `.optional()`: corpo sem o campo tem que chegar como `null`
-  // explícito, nunca `undefined` — "ausente" e "não é estoque" têm que ser a MESMA coisa
-  // aqui, senão o leitor seguinte precisa aprender um 3º estado.
-  }).nullable().default(null),
-})
-const bodySchema = z.object({
-  fornecedor: z.object({ cnpj: z.string(), nome: z.string(), uf: z.string().nullable().optional() }),
-  /**
-   * ⭐ 23/09 — a resposta do dono à pergunta do resíduo (409 `RESIDUO_AO_CRUZAR_O_ZERO`):
-   * *"sim, esta entrada pode limpar o custo pendurado do item que estava negativo"*.
-   * ⚠️ Nasce ausente de propósito — confirmar tem que ser um GESTO, nunca um default.
-   */
-  confirmouResiduo: z.boolean().optional(),
-  /**
-   * ⭐⭐⭐ CORTESIA/BONIFICAÇÃO (04/11/2026) — a mercadoria entra, a cobrança não nasce.
-   * ⚠️ Nasce ausente de propósito: marcar cortesia é um GESTO do dono, nunca um default —
-   * e o servidor recusa se o XML trouxer duplicata (ver `confirmar-conferencia.ts`).
-   */
-  cortesia: z.boolean().optional(),
-  cortesiaMotivo: z.string().trim().max(200).optional(),
-  /**
-   * ⭐ O BOLETO DE PAPEL (04/09) — OPCIONAL. Quando o XML não traz duplicata mas o boleto veio
-   * junto com a mercadoria, o dono digita aqui e o payable nasce com a data certa, no fluxo
-   * normal. ⚠️ Sem isso a parcela nasce "A DEFINIR" — o certo pra pix/dinheiro combinado.
-   */
-  pagamento: z.object({
-    parcelas: z.array(z.object({
-      dVenc: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data da parcela inválida.'),
-      valor: z.number().positive('Valor da parcela inválido.'),
-    })).max(24),
-  }).optional(),
-  itens: z.array(itemSchema).min(1),
-  // PONTE 1 — bloco "BOLETOS DA NOTA": nada vai pro financeiro sem estes campos.
-  enviarBoletos: z.boolean().optional(),
-  /** nº das duplicatas marcadas (as sugestões só nascem no confirmar); vazio = todas */
-  boletosSelecionados: z.array(z.string()).optional(),
-  /** aceite pra cadastrar o fornecedor no financeiro com o dado do XML */
-  cadastrarFornecedor: z.boolean().optional(),
-  /** ⭐ R184 + R177 ⑥ — a categoria (e o meio) da conta a pagar desta nota, escolhidos no Escolhedor */
-  classificacao: z.object({
-    categoryId: z.string().min(1),
-    fonteCategoria: z.enum(['REGRA', 'HISTORIA', 'ESCOLHA']),
-    meio: z.enum(['boleto', 'pix', 'dinheiro', 'cartao']).nullable().optional(),
-    fonteMeio: z.enum(['REGRA', 'HISTORIA', 'ESCOLHA']).nullable().optional(),
-  }).nullable().optional(),
-  /** ⭐ R157 ③ — "lembrar pra este fornecedor": grava a REGRA (categoria + meio) depois que a conta nasce */
-  lembrarRegra: z.boolean().optional(),
-})
+/** as 2 respostas da porta do pagamento, na forma da lib: as parcelas do papel (data do Brasil, meia-noite UTC) OU o "sem data" */
+function pagamentoParaALib(p: z.output<typeof corpoDoConfirmarSchema>['pagamento']) {
+  if (!p) return undefined
+  if ('parcelas' in p) return { parcelas: p.parcelas.map((x) => ({ dVenc: new Date(`${x.dVenc}T00:00:00.000Z`), valor: x.valor })) }
+  return { semDataDefinirDepois: true as const }
+}
+
+// ⭐⭐ 23/12 — o schema do corpo mora com o dono do corpo (`corpo-do-confirmar.ts`): a TELA monta por `montarCorpoDoConfirmar`
+// (o tipo é o `z.input` DESTE schema), a rota valida por ele. ⛔ Era aqui uma 2ª lista de campos — e o "sem data (defino
+// depois)" que a tela manda desde 13/09 caía no 400 "Required" (o ramo `semDataDefinirDepois` nunca entrou nesta lista).
+const bodySchema = corpoDoConfirmarSchema
 
 export async function POST(request: NextRequest, { params }: Params) {
   const { id: companyId, nfeId } = await params
@@ -120,9 +44,7 @@ export async function POST(request: NextRequest, { params }: Params) {
       cortesia: parsed.data.cortesia,
       cortesiaMotivo: parsed.data.cortesiaMotivo,
       classificacao: parsed.data.classificacao ?? null,
-      pagamento: parsed.data.pagamento
-        ? { parcelas: parsed.data.pagamento.parcelas.map((p) => ({ dVenc: new Date(`${p.dVenc}T00:00:00.000Z`), valor: p.valor })) }
-        : undefined })
+      pagamento: pagamentoParaALib(parsed.data.pagamento) })
 
     // ⭐⭐⭐ UM GESTO SÓ (04/09/2026 — decisão do dono): confirmar a conferência FAZ TUDO —
     // a mercadoria entra no estoque **e** os boletos viram conta a pagar no financeiro,

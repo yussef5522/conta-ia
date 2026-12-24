@@ -13,10 +13,11 @@ import { mesmoFator, type Embalagem } from '@/lib/stock/recebimentos/embalagem'
 import { diferencaDaSentinela, type Sentinela } from '@/lib/stock/recebimentos/sentinela'
 import { perguntaDaLinha } from '@/lib/stock/recebimentos/pergunta-da-linha'
 import { brlR, ddmm } from './tipos'
+// ⭐ 23/12 — `lerNumero` (vírgula decimal "1,01"; "1.234,5" — e aceita ponto ao digitar "1.01") mora no dono do corpo do
+// confirmar: uma régua só, a tela e o corpo leem dela
+import { lerNumero } from '@/lib/stock/recebimentos/corpo-do-confirmar'
 
 const virgula = (n: number) => String(Number(n.toFixed(4))).replace('.', ',')
-/** vírgula decimal ("1,01"; "1.234,5") — e aceita ponto ao digitar ("1.01") */
-const lerNumero = (s: string) => Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s)
 
 export interface EmbalagemDaLinha { pendente: boolean; sentinela: Sentinela; custo: number }
 

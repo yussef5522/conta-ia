@@ -117,12 +117,18 @@ describe('cortesia não pode gerar conta a pagar', () => {
 describe('a opção chega da tela até o motor', () => {
   const ROTA = 'app/api/empresas/[id]/estoque/recebimentos/[nfeId]/confirmar/route.ts'
   const VIEW = 'components/estoque/conferencia-view.tsx'
+  // ⭐ 23/12 — o schema e a montagem do corpo moram no DONO do corpo (`corpo-do-confirmar.ts`): a rota valida por ele e a
+  // tela monta por ele. O comportamento (a tela manda, a rota aceita, a conta não nasce) é provado no teste de contrato
+  // `lib/stock/recebimentos/__tests__/contrato-do-confirmar.integration.test.ts`; aqui fica a costura estrutural.
+  const CORPO = 'lib/stock/recebimentos/corpo-do-confirmar.ts'
   const rota = semComentarios(readFileSync(join(process.cwd(), ROTA), 'utf8'))
   const view = semComentarios(readFileSync(join(process.cwd(), VIEW), 'utf8'))
+  const corpo = semComentarios(readFileSync(join(process.cwd(), CORPO), 'utf8'))
 
   it('⛔ o Zod da rota ACEITA cortesia (sem isso o campo morre no parse)', () => {
-    expect(rota).toMatch(/cortesia:\s*z\.boolean\(\)/)
-    expect(rota).toMatch(/cortesiaMotivo:\s*z\.string\(\)/)
+    expect(rota, 'a rota valida pelo schema do dono do corpo').toMatch(/const bodySchema = corpoDoConfirmarSchema\b/)
+    expect(corpo).toMatch(/cortesia:\s*z\.boolean\(\)/)
+    expect(corpo).toMatch(/cortesiaMotivo:\s*z\.string\(\)/)
   })
 
   it('⛔ e a rota REPASSA os dois DENTRO da chamada de confirmarConferencia', () => {
@@ -135,7 +141,11 @@ describe('a opção chega da tela até o motor', () => {
 
   it('⛔ a tela ENVIA cortesia no corpo do POST', () => {
     expect(usosDe(view, 'cortesia'), 'declarada e nunca enviada é o defeito').toBeGreaterThanOrEqual(4)
-    expect(view).toContain('...(cortesia ? { cortesia: true } : {})')
+    // a tela entrega a cortesia ao montador DENTRO da chamada; o montador a põe no corpo
+    const [montagem] = chamadasDe(view, /montarCorpoDoConfirmar\s*\(/g)
+    expect(montagem, 'a tela não monta o corpo pelo dono').toBeTruthy()
+    expect(montagem!).toMatch(/\bcortesia\b/)
+    expect(corpo).toContain('...(t.cortesia ? { cortesia: true } : {})')
   })
 
   it('⛔ e o botão de confirmar passa a aceitar a cortesia como resposta', () => {

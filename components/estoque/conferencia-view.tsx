@@ -20,8 +20,9 @@ import type { CategoryLite } from '@/lib/transacoes/category-search'
 import type { SituacaoDoPrazo } from '@/lib/stock/recebimentos/prazo-sefaz'
 import type { Embalagem } from '@/lib/stock/recebimentos/embalagem'
 import { CabecaDaNota } from '@/components/recebimentos/cabeca-da-nota'
-import { SeletorDeEmbalagem, ContaDaSentinela, embalagemDaLinha, lerNumero } from '@/components/recebimentos/embalagem-da-linha'
+import { SeletorDeEmbalagem, ContaDaSentinela, embalagemDaLinha } from '@/components/recebimentos/embalagem-da-linha'
 import type { ReguaDaLinha } from '@/lib/stock/recebimentos/pergunta-da-linha'
+import { montarCorpoDoConfirmar, type ItemDoCorpo } from '@/lib/stock/recebimentos/corpo-do-confirmar'
 import { PortaDoPagamentoV3, provaDasParcelas, type PortaDoPagamento, type EscolhaDaCategoria, type EscolhaDoMeio } from '@/components/recebimentos/porta-do-pagamento'
 import { BarraDeFechamento, faltasDaNota, type OQueGrava } from '@/components/recebimentos/barra-de-fechamento'
 import { DialogoRecusar } from '@/components/recebimentos/dialogos'
@@ -403,7 +404,7 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
     setEnviando(true); setErro(null)
     if (!confirmouResiduo) setPerguntaResiduo(null)
     try {
-      const itens = data.itens.map((it) => {
+      const itens: ItemDoCorpo[] = data.itens.map((it) => {
         const e = estado[it.nfeItemId]!
         // ⭐ o DESTINO viaja no gesto. ⛔ Sem ele no corpo, a escolha do funil ficaria só
         // no estado da tela e o servidor criaria item de estoque pra uma máquina — é a
@@ -412,27 +413,14 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
           // ⭐ R179 ① — a resposta da pergunta da embalagem viaja no gesto (o servidor trava sem ela)
           ...(respondidas[it.nfeItemId] ? { embalagemRespondida: true } : {}) }
       })
+      // ⭐⭐ 23/12 — o corpo tem UM dono (`montarCorpoDoConfirmar`, o mesmo tipo que a rota valida): a porta "sem data" morria
+      // no 400 porque a tela e a rota tinham cada uma a sua lista de campos.
       const r = await fetch(`/api/empresas/${companyId}/estoque/recebimentos/${nfeId}/confirmar`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fornecedor: { cnpj: data.fornecedor.cnpj, nome: data.fornecedor.nome, uf: data.fornecedor.uf },
-          itens,
-          enviarBoletos: boletos.length > 0,
-          boletosSelecionados: boletos,
-          cadastrarFornecedor: cadastrarForn,
-          ...(confirmouResiduo ? { confirmouResiduo: true } : {}),
-          // ⭐ só vai quando marcado — e o servidor recusa se o XML tiver duplicata
-          ...(cortesia ? { cortesia: true } : {}),
-          // ⚠️ só manda se o dono preencheu: lista vazia é "a definir", não erro
-          // ⛔ vírgula decimal COM milhar ("5.604,75"): `Number(v.replace(',', '.'))` dava NaN — lê pela régua da tela
-          pagamento: parcelasPapel.length && parcelasPapel.every((p) => p.dVenc && lerNumero(p.valor) > 0)
-            ? { parcelas: parcelasPapel.map((p) => ({ dVenc: p.dVenc, valor: Math.round(lerNumero(p.valor) * 100) / 100 })) }
-            : semDataDefinirDepois
-            ? { semDataDefinirDepois: true }
-            : undefined,
-          // ⭐ R184 + R177 ⑥ — a categoria (e o meio) da conta a pagar que esta nota gera
-          ...(geraConta && categoria ? { classificacao: { categoryId: categoria.categoryId, fonteCategoria: categoria.fonte, meio: meio?.meio ?? null, fonteMeio: meio?.fonte ?? null }, lembrarRegra: lembrar } : {}),
-        }),
+        body: JSON.stringify(montarCorpoDoConfirmar({
+          fornecedor: data.fornecedor, itens, boletos, cadastrarFornecedor: cadastrarForn, confirmouResiduo, cortesia,
+          parcelasPapel, semDataDefinirDepois, geraConta, categoria, meio, lembrar,
+        })),
       })
       const j = await r.json().catch(() => ({ erro: 'Resposta inválida' }))
       if (!r.ok) {
