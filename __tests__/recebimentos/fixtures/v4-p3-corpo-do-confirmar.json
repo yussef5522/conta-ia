@@ -1,0 +1,1105 @@
+{
+  "boletos da nota · todos marcados": [
+    {
+      "fornecedor": {
+        "cnpj": "11222333000144",
+        "nome": "ATACADO TESTE LTDA",
+        "uf": "RS"
+      },
+      "itens": [
+        {
+          "nfeItemId": "i-oleo",
+          "cProd": "O1",
+          "xProd": "OLEO SOJA 900ML",
+          "uCom": "UN",
+          "uTrib": null,
+          "qtdNota": 10,
+          "vUnCom": 7.5,
+          "qtdRecebida": 10,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-oleo",
+            "nome": "OLEO DE SOJA",
+            "unidadeControle": "UN",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null
+        },
+        {
+          "nfeItemId": "i-queijo",
+          "cProd": "Q1",
+          "xProd": "QUEIJO MUSSARELA KG",
+          "uCom": "KG",
+          "uTrib": null,
+          "qtdNota": 4,
+          "vUnCom": 30,
+          "qtdRecebida": 3.5,
+          "unidadeEntrada": null,
+          "motivo": "FALTOU",
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-queijo",
+            "nome": "MUSSARELA",
+            "unidadeControle": "KG",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null
+        },
+        {
+          "nfeItemId": "i-ajax",
+          "cProd": "L1",
+          "xProd": "LIMP AJAX FESTA FLORES 1LT",
+          "uCom": "UN",
+          "uTrib": null,
+          "qtdNota": 2,
+          "vUnCom": 10.99,
+          "qtdRecebida": 2,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-det",
+            "nome": "DETERGENTE YPE",
+            "unidadeControle": "UN",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null,
+          "embalagemRespondida": true
+        },
+        {
+          "nfeItemId": "i-sal",
+          "cProd": "S1",
+          "xProd": "SAL REFINADO CISNE 1KG",
+          "uCom": "KG",
+          "uTrib": null,
+          "qtdNota": 5,
+          "vUnCom": 2,
+          "qtdRecebida": 5,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-sal",
+            "nome": "SAL REFINADO",
+            "unidadeControle": "KG",
+            "categoria": "MATERIA_PRIMA",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null
+        },
+        {
+          "nfeItemId": "i-esp",
+          "cProd": "E9",
+          "xProd": "ESPONJA DUPLA FACE XYZ",
+          "uCom": "UN",
+          "uTrib": null,
+          "qtdNota": 4,
+          "vUnCom": 0.9,
+          "qtdRecebida": 4,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "novo-i-esp",
+            "nome": "ESPONJA DUPLA FACE XYZ",
+            "unidadeControle": "UN",
+            "categoria": "LIMPEZA",
+            "fatorConversao": 1,
+            "novo": true
+          },
+          "destino": null,
+          "equipamentoNome": null
+        }
+      ],
+      "enviarBoletos": true,
+      "boletosSelecionados": [
+        "001",
+        "002"
+      ],
+      "cadastrarFornecedor": true,
+      "classificacao": {
+        "categoryId": "cat-mp",
+        "fonteCategoria": "ESCOLHA",
+        "meio": "pix",
+        "fonteMeio": "HISTORIA"
+      },
+      "lembrarRegra": true
+    }
+  ],
+  "boletos da nota · o 2º desmarcado": [
+    {
+      "fornecedor": {
+        "cnpj": "11222333000144",
+        "nome": "ATACADO TESTE LTDA",
+        "uf": "RS"
+      },
+      "itens": [
+        {
+          "nfeItemId": "i-oleo",
+          "cProd": "O1",
+          "xProd": "OLEO SOJA 900ML",
+          "uCom": "UN",
+          "uTrib": null,
+          "qtdNota": 10,
+          "vUnCom": 7.5,
+          "qtdRecebida": 10,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-oleo",
+            "nome": "OLEO DE SOJA",
+            "unidadeControle": "UN",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null
+        },
+        {
+          "nfeItemId": "i-queijo",
+          "cProd": "Q1",
+          "xProd": "QUEIJO MUSSARELA KG",
+          "uCom": "KG",
+          "uTrib": null,
+          "qtdNota": 4,
+          "vUnCom": 30,
+          "qtdRecebida": 3.5,
+          "unidadeEntrada": null,
+          "motivo": "FALTOU",
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-queijo",
+            "nome": "MUSSARELA",
+            "unidadeControle": "KG",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null
+        },
+        {
+          "nfeItemId": "i-ajax",
+          "cProd": "L1",
+          "xProd": "LIMP AJAX FESTA FLORES 1LT",
+          "uCom": "UN",
+          "uTrib": null,
+          "qtdNota": 2,
+          "vUnCom": 10.99,
+          "qtdRecebida": 2,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-det",
+            "nome": "DETERGENTE YPE",
+            "unidadeControle": "UN",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null,
+          "embalagemRespondida": true
+        },
+        {
+          "nfeItemId": "i-sal",
+          "cProd": "S1",
+          "xProd": "SAL REFINADO CISNE 1KG",
+          "uCom": "KG",
+          "uTrib": null,
+          "qtdNota": 5,
+          "vUnCom": 2,
+          "qtdRecebida": 5,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-sal",
+            "nome": "SAL REFINADO",
+            "unidadeControle": "KG",
+            "categoria": "MATERIA_PRIMA",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null
+        },
+        {
+          "nfeItemId": "i-esp",
+          "cProd": "E9",
+          "xProd": "ESPONJA DUPLA FACE XYZ",
+          "uCom": "UN",
+          "uTrib": null,
+          "qtdNota": 4,
+          "vUnCom": 0.9,
+          "qtdRecebida": 4,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "novo-i-esp",
+            "nome": "ESPONJA DUPLA FACE XYZ",
+            "unidadeControle": "UN",
+            "categoria": "LIMPEZA",
+            "fatorConversao": 1,
+            "novo": true
+          },
+          "destino": null,
+          "equipamentoNome": null
+        }
+      ],
+      "enviarBoletos": true,
+      "boletosSelecionados": [
+        "001"
+      ],
+      "cadastrarFornecedor": true,
+      "classificacao": {
+        "categoryId": "cat-mp",
+        "fonteCategoria": "ESCOLHA",
+        "meio": "pix",
+        "fonteMeio": "HISTORIA"
+      },
+      "lembrarRegra": true
+    }
+  ],
+  "informar o vencimento · 1 parcela": [
+    {
+      "fornecedor": {
+        "cnpj": "11222333000144",
+        "nome": "ATACADO TESTE LTDA",
+        "uf": "RS"
+      },
+      "itens": [
+        {
+          "nfeItemId": "i-oleo",
+          "cProd": "O1",
+          "xProd": "OLEO SOJA 900ML",
+          "uCom": "UN",
+          "uTrib": null,
+          "qtdNota": 10,
+          "vUnCom": 7.5,
+          "qtdRecebida": 10,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-oleo",
+            "nome": "OLEO DE SOJA",
+            "unidadeControle": "UN",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null
+        },
+        {
+          "nfeItemId": "i-queijo",
+          "cProd": "Q1",
+          "xProd": "QUEIJO MUSSARELA KG",
+          "uCom": "KG",
+          "uTrib": null,
+          "qtdNota": 4,
+          "vUnCom": 30,
+          "qtdRecebida": 3.5,
+          "unidadeEntrada": null,
+          "motivo": "FALTOU",
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-queijo",
+            "nome": "MUSSARELA",
+            "unidadeControle": "KG",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null
+        },
+        {
+          "nfeItemId": "i-ajax",
+          "cProd": "L1",
+          "xProd": "LIMP AJAX FESTA FLORES 1LT",
+          "uCom": "UN",
+          "uTrib": null,
+          "qtdNota": 2,
+          "vUnCom": 10.99,
+          "qtdRecebida": 2,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-det",
+            "nome": "DETERGENTE YPE",
+            "unidadeControle": "UN",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null,
+          "embalagemRespondida": true
+        },
+        {
+          "nfeItemId": "i-sal",
+          "cProd": "S1",
+          "xProd": "SAL REFINADO CISNE 1KG",
+          "uCom": "KG",
+          "uTrib": null,
+          "qtdNota": 5,
+          "vUnCom": 2,
+          "qtdRecebida": 5,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-sal",
+            "nome": "SAL REFINADO",
+            "unidadeControle": "KG",
+            "categoria": "MATERIA_PRIMA",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null
+        },
+        {
+          "nfeItemId": "i-esp",
+          "cProd": "E9",
+          "xProd": "ESPONJA DUPLA FACE XYZ",
+          "uCom": "UN",
+          "uTrib": null,
+          "qtdNota": 4,
+          "vUnCom": 0.9,
+          "qtdRecebida": 4,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "novo-i-esp",
+            "nome": "ESPONJA DUPLA FACE XYZ",
+            "unidadeControle": "UN",
+            "categoria": "LIMPEZA",
+            "fatorConversao": 1,
+            "novo": true
+          },
+          "destino": null,
+          "equipamentoNome": null
+        }
+      ],
+      "enviarBoletos": false,
+      "boletosSelecionados": [],
+      "cadastrarFornecedor": true,
+      "pagamento": {
+        "parcelas": [
+          {
+            "dVenc": "2027-01-15",
+            "valor": 230.58
+          }
+        ]
+      },
+      "classificacao": {
+        "categoryId": "cat-mp",
+        "fonteCategoria": "ESCOLHA",
+        "meio": "pix",
+        "fonteMeio": "HISTORIA"
+      },
+      "lembrarRegra": true
+    }
+  ],
+  "informar o vencimento · 30/60/90": [
+    {
+      "fornecedor": {
+        "cnpj": "11222333000144",
+        "nome": "ATACADO TESTE LTDA",
+        "uf": "RS"
+      },
+      "itens": [
+        {
+          "nfeItemId": "i-oleo",
+          "cProd": "O1",
+          "xProd": "OLEO SOJA 900ML",
+          "uCom": "UN",
+          "uTrib": null,
+          "qtdNota": 10,
+          "vUnCom": 7.5,
+          "qtdRecebida": 10,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-oleo",
+            "nome": "OLEO DE SOJA",
+            "unidadeControle": "UN",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null
+        },
+        {
+          "nfeItemId": "i-queijo",
+          "cProd": "Q1",
+          "xProd": "QUEIJO MUSSARELA KG",
+          "uCom": "KG",
+          "uTrib": null,
+          "qtdNota": 4,
+          "vUnCom": 30,
+          "qtdRecebida": 3.5,
+          "unidadeEntrada": null,
+          "motivo": "FALTOU",
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-queijo",
+            "nome": "MUSSARELA",
+            "unidadeControle": "KG",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null
+        },
+        {
+          "nfeItemId": "i-ajax",
+          "cProd": "L1",
+          "xProd": "LIMP AJAX FESTA FLORES 1LT",
+          "uCom": "UN",
+          "uTrib": null,
+          "qtdNota": 2,
+          "vUnCom": 10.99,
+          "qtdRecebida": 2,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-det",
+            "nome": "DETERGENTE YPE",
+            "unidadeControle": "UN",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null,
+          "embalagemRespondida": true
+        },
+        {
+          "nfeItemId": "i-sal",
+          "cProd": "S1",
+          "xProd": "SAL REFINADO CISNE 1KG",
+          "uCom": "KG",
+          "uTrib": null,
+          "qtdNota": 5,
+          "vUnCom": 2,
+          "qtdRecebida": 5,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-sal",
+            "nome": "SAL REFINADO",
+            "unidadeControle": "KG",
+            "categoria": "MATERIA_PRIMA",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null
+        },
+        {
+          "nfeItemId": "i-esp",
+          "cProd": "E9",
+          "xProd": "ESPONJA DUPLA FACE XYZ",
+          "uCom": "UN",
+          "uTrib": null,
+          "qtdNota": 4,
+          "vUnCom": 0.9,
+          "qtdRecebida": 4,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "novo-i-esp",
+            "nome": "ESPONJA DUPLA FACE XYZ",
+            "unidadeControle": "UN",
+            "categoria": "LIMPEZA",
+            "fatorConversao": 1,
+            "novo": true
+          },
+          "destino": null,
+          "equipamentoNome": null
+        }
+      ],
+      "enviarBoletos": false,
+      "boletosSelecionados": [],
+      "cadastrarFornecedor": true,
+      "pagamento": {
+        "parcelas": [
+          {
+            "dVenc": "2027-01-18",
+            "valor": 76.86
+          },
+          {
+            "dVenc": "2027-02-17",
+            "valor": 76.86
+          },
+          {
+            "dVenc": "2027-03-19",
+            "valor": 76.86
+          }
+        ]
+      },
+      "classificacao": {
+        "categoryId": "cat-mp",
+        "fonteCategoria": "ESCOLHA",
+        "meio": "pix",
+        "fonteMeio": "HISTORIA"
+      },
+      "lembrarRegra": true
+    }
+  ],
+  "sem data (defino depois)": [
+    {
+      "fornecedor": {
+        "cnpj": "11222333000144",
+        "nome": "ATACADO TESTE LTDA",
+        "uf": "RS"
+      },
+      "itens": [
+        {
+          "nfeItemId": "i-oleo",
+          "cProd": "O1",
+          "xProd": "OLEO SOJA 900ML",
+          "uCom": "UN",
+          "uTrib": null,
+          "qtdNota": 10,
+          "vUnCom": 7.5,
+          "qtdRecebida": 10,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-oleo",
+            "nome": "OLEO DE SOJA",
+            "unidadeControle": "UN",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null
+        },
+        {
+          "nfeItemId": "i-queijo",
+          "cProd": "Q1",
+          "xProd": "QUEIJO MUSSARELA KG",
+          "uCom": "KG",
+          "uTrib": null,
+          "qtdNota": 4,
+          "vUnCom": 30,
+          "qtdRecebida": 3.5,
+          "unidadeEntrada": null,
+          "motivo": "FALTOU",
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-queijo",
+            "nome": "MUSSARELA",
+            "unidadeControle": "KG",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null
+        },
+        {
+          "nfeItemId": "i-ajax",
+          "cProd": "L1",
+          "xProd": "LIMP AJAX FESTA FLORES 1LT",
+          "uCom": "UN",
+          "uTrib": null,
+          "qtdNota": 2,
+          "vUnCom": 10.99,
+          "qtdRecebida": 2,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-det",
+            "nome": "DETERGENTE YPE",
+            "unidadeControle": "UN",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null,
+          "embalagemRespondida": true
+        },
+        {
+          "nfeItemId": "i-sal",
+          "cProd": "S1",
+          "xProd": "SAL REFINADO CISNE 1KG",
+          "uCom": "KG",
+          "uTrib": null,
+          "qtdNota": 5,
+          "vUnCom": 2,
+          "qtdRecebida": 5,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-sal",
+            "nome": "SAL REFINADO",
+            "unidadeControle": "KG",
+            "categoria": "MATERIA_PRIMA",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null
+        },
+        {
+          "nfeItemId": "i-esp",
+          "cProd": "E9",
+          "xProd": "ESPONJA DUPLA FACE XYZ",
+          "uCom": "UN",
+          "uTrib": null,
+          "qtdNota": 4,
+          "vUnCom": 0.9,
+          "qtdRecebida": 4,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "novo-i-esp",
+            "nome": "ESPONJA DUPLA FACE XYZ",
+            "unidadeControle": "UN",
+            "categoria": "LIMPEZA",
+            "fatorConversao": 1,
+            "novo": true
+          },
+          "destino": null,
+          "equipamentoNome": null
+        }
+      ],
+      "enviarBoletos": false,
+      "boletosSelecionados": [],
+      "cadastrarFornecedor": true,
+      "pagamento": {
+        "semDataDefinirDepois": true
+      },
+      "classificacao": {
+        "categoryId": "cat-mp",
+        "fonteCategoria": "ESCOLHA",
+        "meio": "pix",
+        "fonteMeio": "HISTORIA"
+      },
+      "lembrarRegra": true
+    }
+  ],
+  "cortesia/bonificação": [
+    {
+      "fornecedor": {
+        "cnpj": "11222333000144",
+        "nome": "ATACADO TESTE LTDA",
+        "uf": "RS"
+      },
+      "itens": [
+        {
+          "nfeItemId": "i-oleo",
+          "cProd": "O1",
+          "xProd": "OLEO SOJA 900ML",
+          "uCom": "UN",
+          "uTrib": null,
+          "qtdNota": 10,
+          "vUnCom": 7.5,
+          "qtdRecebida": 10,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-oleo",
+            "nome": "OLEO DE SOJA",
+            "unidadeControle": "UN",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null
+        },
+        {
+          "nfeItemId": "i-queijo",
+          "cProd": "Q1",
+          "xProd": "QUEIJO MUSSARELA KG",
+          "uCom": "KG",
+          "uTrib": null,
+          "qtdNota": 4,
+          "vUnCom": 30,
+          "qtdRecebida": 3.5,
+          "unidadeEntrada": null,
+          "motivo": "FALTOU",
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-queijo",
+            "nome": "MUSSARELA",
+            "unidadeControle": "KG",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null
+        },
+        {
+          "nfeItemId": "i-ajax",
+          "cProd": "L1",
+          "xProd": "LIMP AJAX FESTA FLORES 1LT",
+          "uCom": "UN",
+          "uTrib": null,
+          "qtdNota": 2,
+          "vUnCom": 10.99,
+          "qtdRecebida": 2,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-det",
+            "nome": "DETERGENTE YPE",
+            "unidadeControle": "UN",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null,
+          "embalagemRespondida": true
+        },
+        {
+          "nfeItemId": "i-sal",
+          "cProd": "S1",
+          "xProd": "SAL REFINADO CISNE 1KG",
+          "uCom": "KG",
+          "uTrib": null,
+          "qtdNota": 5,
+          "vUnCom": 2,
+          "qtdRecebida": 5,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-sal",
+            "nome": "SAL REFINADO",
+            "unidadeControle": "KG",
+            "categoria": "MATERIA_PRIMA",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null
+        },
+        {
+          "nfeItemId": "i-esp",
+          "cProd": "E9",
+          "xProd": "ESPONJA DUPLA FACE XYZ",
+          "uCom": "UN",
+          "uTrib": null,
+          "qtdNota": 4,
+          "vUnCom": 0.9,
+          "qtdRecebida": 4,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "novo-i-esp",
+            "nome": "ESPONJA DUPLA FACE XYZ",
+            "unidadeControle": "UN",
+            "categoria": "LIMPEZA",
+            "fatorConversao": 1,
+            "novo": true
+          },
+          "destino": null,
+          "equipamentoNome": null
+        }
+      ],
+      "enviarBoletos": false,
+      "boletosSelecionados": [],
+      "cadastrarFornecedor": true,
+      "cortesia": true
+    }
+  ],
+  "o resíduo · confirmar com o ajuste": [
+    {
+      "fornecedor": {
+        "cnpj": "11222333000144",
+        "nome": "ATACADO TESTE LTDA",
+        "uf": "RS"
+      },
+      "itens": [
+        {
+          "nfeItemId": "i-oleo",
+          "cProd": "O1",
+          "xProd": "OLEO SOJA 900ML",
+          "uCom": "UN",
+          "uTrib": null,
+          "qtdNota": 10,
+          "vUnCom": 7.5,
+          "qtdRecebida": 10,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-oleo",
+            "nome": "OLEO DE SOJA",
+            "unidadeControle": "UN",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null
+        },
+        {
+          "nfeItemId": "i-queijo",
+          "cProd": "Q1",
+          "xProd": "QUEIJO MUSSARELA KG",
+          "uCom": "KG",
+          "uTrib": null,
+          "qtdNota": 4,
+          "vUnCom": 30,
+          "qtdRecebida": 3.5,
+          "unidadeEntrada": null,
+          "motivo": "FALTOU",
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-queijo",
+            "nome": "MUSSARELA",
+            "unidadeControle": "KG",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null
+        },
+        {
+          "nfeItemId": "i-ajax",
+          "cProd": "L1",
+          "xProd": "LIMP AJAX FESTA FLORES 1LT",
+          "uCom": "UN",
+          "uTrib": null,
+          "qtdNota": 2,
+          "vUnCom": 10.99,
+          "qtdRecebida": 2,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-det",
+            "nome": "DETERGENTE YPE",
+            "unidadeControle": "UN",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null,
+          "embalagemRespondida": true
+        },
+        {
+          "nfeItemId": "i-sal",
+          "cProd": "S1",
+          "xProd": "SAL REFINADO CISNE 1KG",
+          "uCom": "KG",
+          "uTrib": null,
+          "qtdNota": 5,
+          "vUnCom": 2,
+          "qtdRecebida": 5,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-sal",
+            "nome": "SAL REFINADO",
+            "unidadeControle": "KG",
+            "categoria": "MATERIA_PRIMA",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null
+        },
+        {
+          "nfeItemId": "i-esp",
+          "cProd": "E9",
+          "xProd": "ESPONJA DUPLA FACE XYZ",
+          "uCom": "UN",
+          "uTrib": null,
+          "qtdNota": 4,
+          "vUnCom": 0.9,
+          "qtdRecebida": 4,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "novo-i-esp",
+            "nome": "ESPONJA DUPLA FACE XYZ",
+            "unidadeControle": "UN",
+            "categoria": "LIMPEZA",
+            "fatorConversao": 1,
+            "novo": true
+          },
+          "destino": null,
+          "equipamentoNome": null
+        }
+      ],
+      "enviarBoletos": true,
+      "boletosSelecionados": [
+        "001",
+        "002"
+      ],
+      "cadastrarFornecedor": true,
+      "classificacao": {
+        "categoryId": "cat-mp",
+        "fonteCategoria": "ESCOLHA",
+        "meio": "pix",
+        "fonteMeio": "HISTORIA"
+      },
+      "lembrarRegra": true
+    },
+    {
+      "fornecedor": {
+        "cnpj": "11222333000144",
+        "nome": "ATACADO TESTE LTDA",
+        "uf": "RS"
+      },
+      "itens": [
+        {
+          "nfeItemId": "i-oleo",
+          "cProd": "O1",
+          "xProd": "OLEO SOJA 900ML",
+          "uCom": "UN",
+          "uTrib": null,
+          "qtdNota": 10,
+          "vUnCom": 7.5,
+          "qtdRecebida": 10,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-oleo",
+            "nome": "OLEO DE SOJA",
+            "unidadeControle": "UN",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null
+        },
+        {
+          "nfeItemId": "i-queijo",
+          "cProd": "Q1",
+          "xProd": "QUEIJO MUSSARELA KG",
+          "uCom": "KG",
+          "uTrib": null,
+          "qtdNota": 4,
+          "vUnCom": 30,
+          "qtdRecebida": 3.5,
+          "unidadeEntrada": null,
+          "motivo": "FALTOU",
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-queijo",
+            "nome": "MUSSARELA",
+            "unidadeControle": "KG",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null
+        },
+        {
+          "nfeItemId": "i-ajax",
+          "cProd": "L1",
+          "xProd": "LIMP AJAX FESTA FLORES 1LT",
+          "uCom": "UN",
+          "uTrib": null,
+          "qtdNota": 2,
+          "vUnCom": 10.99,
+          "qtdRecebida": 2,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-det",
+            "nome": "DETERGENTE YPE",
+            "unidadeControle": "UN",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null,
+          "embalagemRespondida": true
+        },
+        {
+          "nfeItemId": "i-sal",
+          "cProd": "S1",
+          "xProd": "SAL REFINADO CISNE 1KG",
+          "uCom": "KG",
+          "uTrib": null,
+          "qtdNota": 5,
+          "vUnCom": 2,
+          "qtdRecebida": 5,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "it-sal",
+            "nome": "SAL REFINADO",
+            "unidadeControle": "KG",
+            "categoria": "MATERIA_PRIMA",
+            "fatorConversao": 1,
+            "novo": false
+          },
+          "destino": null,
+          "equipamentoNome": null
+        },
+        {
+          "nfeItemId": "i-esp",
+          "cProd": "E9",
+          "xProd": "ESPONJA DUPLA FACE XYZ",
+          "uCom": "UN",
+          "uTrib": null,
+          "qtdNota": 4,
+          "vUnCom": 0.9,
+          "qtdRecebida": 4,
+          "unidadeEntrada": null,
+          "motivo": null,
+          "fotoBase64": null,
+          "mapeado": {
+            "itemId": "novo-i-esp",
+            "nome": "ESPONJA DUPLA FACE XYZ",
+            "unidadeControle": "UN",
+            "categoria": "LIMPEZA",
+            "fatorConversao": 1,
+            "novo": true
+          },
+          "destino": null,
+          "equipamentoNome": null
+        }
+      ],
+      "enviarBoletos": true,
+      "boletosSelecionados": [
+        "001",
+        "002"
+      ],
+      "cadastrarFornecedor": true,
+      "confirmouResiduo": true,
+      "classificacao": {
+        "categoryId": "cat-mp",
+        "fonteCategoria": "ESCOLHA",
+        "meio": "pix",
+        "fonteMeio": "HISTORIA"
+      },
+      "lembrarRegra": true
+    }
+  ]
+}
