@@ -310,6 +310,12 @@ contagem do elo 5 pela função da tela (`listRecebimentos`).~~
   E15 34 · F2 26 · resto 17.
 
 ## Abertas em 23/12 (sprint "consertos do raio-x")
-- ⚠️ A rota do confirmar recusa com 400 o "sem data, definir depois" da tela (o zod de `pagamento` exige `parcelas` e não conhece `semDataDefinirDepois`). 0 usos em 14 dias de log. Decisão do dono.
-- ⚠️ `__tests__/contas-pagar/cap2-mesa-na-tela.test.ts` instável sob carga (clica "V-mais" só se já desenhado → timeout). Verde sozinho.
-- PARTE E (o dia do robô na cadência nova) adiada: em 23/12 01:18 só havia ~4 h desde 22/12 21:05.
+- ✅ (23/12 noite, 6643bc9c) ~~A rota do confirmar recusa com 400 o "sem data"~~ — corpo com dono (`corpo-do-confirmar.ts`) + teste de contrato.
+- ✅ (23/12 noite) ~~cap2-mesa-na-tela instável~~ — espera a 1ª linha do varrer; 20/20 sob carga.
+- ✅ (23/12 noite) ~~PARTE E adiada~~ — lida: ver sprints-historico 23/12 noite.
+
+## Abertas em 23/12 noite (sprint "o dia do robô e o sem data")
+- ⚠️ Outro consumidor no mesmo CNPJ (indício forte: 10 × 573 "duplicidade de evento" em Ciências que nunca registramos; 2 saltos de ultNSU). Com ele, metade das rodadas toma 656. Decisão do dono: descobrir quem (contador? ERP?) — nada muda no robô sem decisão.
+- ⚠️ "Lembrar pra este fornecedor" com a porta "sem data": a regra NÃO é gravada no confirmar (a rota só grava com a conta já ligada a um fornecedor) e não é regravada quando a data é definida depois. Categoria e meio da NOTA ficam guardados (`stock_nfe_classificacao`) e vão pra conta.
+- 5 notas na fila sem boleto no XML (R$ 3.112,85, a mais velha emitida em 16/12) — agora podem usar o "sem data".
+- O assunto do e-mail do juiz não fica guardado em lugar nenhum (só o id do envio no log).
