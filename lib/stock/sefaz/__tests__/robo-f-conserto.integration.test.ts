@@ -29,8 +29,10 @@ const downloadFalso = { cStat: '137', paginas: 1, totalDocs: 0, novas: 0, histor
 function deps(agora: Date, conta: { lote: number; download: number }, log: string[] = []): DependenciasDaRodada {
   return {
     db: prisma, agora: () => agora, enviarAlarme: async () => ({ ok: true }), base: 'http://x', log: (x) => log.push(x), erro: (x) => log.push(x),
-    lote: async () => { conta.lote++; return vazioDoBuscador },
-    download: async () => { conta.download++; return downloadFalso },
+    // ⭐ escopado (23/12, v4 p1): o robô é cron GLOBAL (toda empresa com certificado ATIVO no banco) — outro arquivo rodando
+    // junto tem empresa com certificado; o teste conta SÓ a empresa dele (TEARDOWN ESCOPADO vale pra afirmação também)
+    lote: async (id) => { if (id === companyId) conta.lote++; return vazioDoBuscador },
+    download: async (id) => { if (id === companyId) conta.download++; return downloadFalso },
     ciencia: async () => ({ candidatas: 0, enviadas: 0, jaManifestadas: 0, desistidas: 0, erros: [] }),
     trava: join(dir, 'rodada.lock'),
   }
@@ -63,12 +65,13 @@ describe('C2 — a rodada sai assim que a espera vence', () => {
   it('a linha de 5 min: bloqueado até 21:01 → às 20:05 não faz NADA (nem log); às 21:05 a rodada inteira sai (lote → distNSU), uma vez', async () => {
     await prisma.stockSefazState.update({ where: { companyId }, data: { blockedUntil: em(56 / 60), lastRunAt: em(-5 / 60) } })
     const c = { lote: 0, download: 0 }, log: string[] = []
-    expect(await rodarRoboDaSefaz(deps(T0, c, log), 'ESPERA_VENCIDA')).toEqual({ rodou: [], travado: false })
-    expect([c, log]).toEqual([{ lote: 0, download: 0 }, []])
+    const r0 = await rodarRoboDaSefaz(deps(T0, c, log), 'ESPERA_VENCIDA')
+    expect([r0.rodou.includes(companyId), r0.travado]).toEqual([false, false])
+    expect([c, log.filter((l) => l.includes(companyId))]).toEqual([{ lote: 0, download: 0 }, []])
     const r = await rodarRoboDaSefaz(deps(em(1), c, log), 'ESPERA_VENCIDA')
-    expect(r.rodou).toEqual([companyId])
+    expect(r.rodou).toContain(companyId)
     expect(c).toEqual({ lote: 1, download: 1 })
-    expect(log[0]).toContain('disparada pela espera vencida')
+    expect(log.some((l) => l.includes('disparada pela espera vencida'))).toBe(true)
   })
 
   it('nunca 2 rodadas ao mesmo tempo: com a trava de outra rodada VIVA, nem a linha horária nem a de 5 min rodam; trava de processo morto é descartada', async () => {

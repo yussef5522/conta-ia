@@ -57,6 +57,8 @@ export interface ArquivadaCard {
   parProva: string | null
   /** ⭐ A4 (22/12) — a data do cancelamento pelo fornecedor (evento 110111 guardado), quando o motivo é esse */
   canceladaEm: string | null
+  /** ⭐ R238 ② (v4) — cancelada ou negada (a régua única, qualquer motivo de arquivo) não oferece desarquivar */
+  podeDesarquivar: boolean
   prazo: SituacaoDoPrazo
   /** ⭐ R178 ③ — a manifestação desta nota, na hora REAL (agendada · enviada · rejeitada) — null = nenhuma */
   manifestacao: EstadoDaManifestacao | null
@@ -77,7 +79,14 @@ export interface RecebidaCard {
   nItens: number
   confirmadoEm: string | null
   divergente: boolean
+  /** ⭐ R238 ③ (v4) — nota JÁ recebida que a régua única diz que não se recebe: só o selo (o passado não se reprocessa) */
+  naoSeRecebe: SeloDoNaoSeRecebe | null
 }
+
+/** o selo do "não se recebe" pra tela: o motivo (rótulo de ROTULO_ARQUIVO) e o dia da prova, quando datada */
+export interface SeloDoNaoSeRecebe { motivo: NaoSeRecebe['motivo']; em: string | null }
+export const seloDoNaoSeRecebe = (r: NaoSeRecebe | undefined | null): SeloDoNaoSeRecebe | null =>
+  r ? { motivo: r.motivo, em: r.em?.toISOString() ?? null } : null
 
 export interface RecebimentosData {
   dataCorte: string | null
@@ -131,7 +140,7 @@ export async function listRecebimentos(
       // ⚠️ o `take` é só um teto de carga; quem recorta é a CONFERÊNCIA (abaixo), e a
       // nota sem conferência no mês cai fora no filtro logo depois
       take: 300,
-      select: { id: true, chave: true, emitNome: true, vNF: true, dataEmissao: true },
+      select: { id: true, chave: true, emitNome: true, vNF: true, dataEmissao: true, cSitNFe: true },
     }),
     /**
      * ⚠️ O RECORTE VAI NA **CONFERÊNCIA**, não na nota: `confirmadoEm` é *"quando eu
@@ -169,12 +178,15 @@ export async function listRecebimentos(
     : [])
   const itensArq = await contarItens(arqRows.map((a) => a.nfeId))
   // ⭐ 23/12 (B3) — o DD/MM do selo: o dia do evento 110111 ou da 1ª rejeição 650/651 (a régua única); sem prova datada, sem data
-  const canceladas = await naoSeRecebePorChave(db, companyId, arqRows.filter((a) => a.motivo === 'CANCELADA_PELO_FORNECEDOR' || a.motivo === 'CANCELADA_OU_NEGADA').map((a) => ({ chave: a.chave, cSitNFe: arqNotas.get(a.nfeId)?.cSitNFe ?? null })))
+  // ⭐ R238 ② (v4) — a régua corre em TODA arquivada: a que não se recebe não oferece desarquivar (qualquer motivo)
+  const barradasArq = await naoSeRecebePorChave(db, companyId, arqRows.map((a) => ({ chave: a.chave, cSitNFe: arqNotas.get(a.nfeId)?.cSitNFe ?? null })))
+  const ehMotivoDeCancelada = (m: string) => m === 'CANCELADA_PELO_FORNECEDOR' || m === 'CANCELADA_OU_NEGADA'
   const arquivadas: ArquivadaCard[] = arqRows.map((a) => ({
     nItens: itensArq.get(a.nfeId) ?? 0,
     nfeId: a.nfeId, chave: a.chave, emitNome: arqNotas.get(a.nfeId)?.emitNome ?? null, vNF: arqNotas.get(a.nfeId)?.vNF ?? null,
     dataEmissao: arqNotas.get(a.nfeId)?.dataEmissao?.toISOString() ?? null, motivo: a.motivo, origem: a.origem,
-    arquivadaEm: a.arquivadaEm.toISOString(), parNfeId: a.parNfeId, parProva: a.parProva, canceladaEm: canceladas.get(a.chave)?.em?.toISOString() ?? null,
+    arquivadaEm: a.arquivadaEm.toISOString(), parNfeId: a.parNfeId, parProva: a.parProva, canceladaEm: ehMotivoDeCancelada(a.motivo) ? barradasArq.get(a.chave)?.em?.toISOString() ?? null : null,
+    podeDesarquivar: !barradasArq.has(a.chave),
     prazo: prazoDe.get(a.nfeId) ?? semPrazo,
     manifestacao: manifs.get(a.chave) ?? null,
   }))
@@ -223,9 +235,11 @@ export async function listRecebimentos(
 
   // ⭐ R194 ① — com mês, a régua é a CONFERÊNCIA do mês inteira (o `take` de carga nunca corta a aba)
   const notasRecebidas = janela
-    ? await db.stockNfe.findMany({ where: { companyId, status: 'CONFIRMADA', id: { in: conferencias.map((c) => c.nfeId) } }, orderBy: { atualizadoEm: 'desc' }, select: { id: true, chave: true, emitNome: true, vNF: true, dataEmissao: true } })
+    ? await db.stockNfe.findMany({ where: { companyId, status: 'CONFIRMADA', id: { in: conferencias.map((c) => c.nfeId) } }, orderBy: { atualizadoEm: 'desc' }, select: { id: true, chave: true, emitNome: true, vNF: true, dataEmissao: true, cSitNFe: true } })
     : recebidasNotas
   const itensRec = await contarItens(notasRecebidas.map((n) => n.id))
+  // ⭐ R238 ③ (v4) — só LÊ: a recebida que não se recebe ganha o selo; conta, estoque e lançamento não mudam
+  const barradasRec = await naoSeRecebePorChave(db, companyId, notasRecebidas)
   const recebidasNfe: RecebidaCard[] = notasRecebidas
     // ⭐ com mês, só a nota cuja CONFERÊNCIA caiu no mês — a nota sem conferência na
     // janela não é "recebida neste mês", ainda que esteja confirmada há tempos
@@ -244,6 +258,7 @@ export async function listRecebimentos(
       nItens: itensRec.get(n.id) ?? 0,
       confirmadoEm: conf?.confirmadoEm?.toISOString() ?? null,
       divergente: conf?.status === 'DIVERGENTE_ACEITA',
+      naoSeRecebe: seloDoNaoSeRecebe(barradasRec.get(n.chave)),
     }
   })
 
@@ -260,7 +275,7 @@ export async function listRecebimentos(
     ...recebidasNfe,
     ...manuais.map((m) => ({
       tipo: 'MANUAL' as const, nfeId: m.id, conferenceId: null, chave: '', nNF: null, emitNome: m.fornecedorNome,
-      vNF: m.valorTotal, dataEmissao: m.data.toISOString(), nItens: itensManuais.get(m.id) ?? 0, confirmadoEm: m.criadoEm.toISOString(), divergente: false,
+      vNF: m.valorTotal, dataEmissao: m.data.toISOString(), nItens: itensManuais.get(m.id) ?? 0, confirmadoEm: m.criadoEm.toISOString(), divergente: false, naoSeRecebe: null,
     })),
   ]
 

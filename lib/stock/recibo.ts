@@ -5,6 +5,7 @@
 import type { PrismaClient, Prisma } from '@prisma/client'
 import { prisma as defaultPrisma } from '@/lib/db'
 import { estadoDasParcelas, type ParcelaComEstado } from './ponte/estado-das-parcelas'
+import { naoSeRecebe } from './recebimentos/nao-se-recebe'
 
 type Db = PrismaClient | Prisma.TransactionClient
 
@@ -51,6 +52,8 @@ export interface ReciboData {
   /** ⭐ Parte 7.1 — a LINHA DO TEMPO da nota: quem conferiu e quando, movimentos, contas geradas, eventos SEFAZ, correções */
   linhaDoTempo: AtoDoRecibo[]
   /** ⭐ R179 ④ — as entradas VIVAS desta nota que "corrigir esta nota" pode estornar e relançar */
+  /** ⭐ R238 ③ (v4) — a régua única diz que esta nota não se recebe: só o selo (o passado não se reprocessa) */
+  naoSeRecebe: { motivo: 'CANCELADA_PELO_FORNECEDOR' | 'CANCELADA_OU_NEGADA'; em: string | null } | null
   corrigiveis: Array<{ movimentoId: string; xProd: string; itemNome: string | null; unidadeControle: string | null; quantidade: number; custoUnitario: number; fatorEfetivo: number | null; unidadeNota: string | null }>
 }
 
@@ -63,7 +66,7 @@ export async function buildRecibo(companyId: string, conferenceId: string, db: D
   if (!conf) return null
 
   const [nfe, confItens, movimentos, dups] = await Promise.all([
-    db.stockNfe.findFirst({ where: { id: conf.nfeId, companyId }, select: { chave: true, emitNome: true, emitCnpj: true, vNF: true } }),
+    db.stockNfe.findFirst({ where: { id: conf.nfeId, companyId }, select: { chave: true, emitNome: true, emitCnpj: true, vNF: true, cSitNFe: true } }),
     db.stockConferenceItem.findMany({ where: { companyId, conferenceId }, orderBy: { criadoEm: 'asc' } }),
     db.stockMovement.findMany({ where: { companyId, receiptId: conferenceId }, select: { id: true, tipo: true, estornoDeId: true, nItem: true, itemId: true, quantidade: true, custoUnitario: true, custoTotal: true, criadoEm: true, criadoPorId: true } }),
     estadoDasParcelas(companyId, conf.nfeId, db),
@@ -118,6 +121,7 @@ export async function buildRecibo(companyId: string, conferenceId: string, db: D
     itens,
     parcelas: dups,
     conferidoPor: usuario?.name ?? null,
+    naoSeRecebe: await (async () => { const b = await naoSeRecebe(db, companyId, { chave: conf.chave, cSitNFe: nfe?.cSitNFe ?? null }); return b ? { motivo: b.motivo, em: b.em?.toISOString() ?? null } : null })(),
     linhaDoTempo: await linhaDoTempo(db, companyId, conf, movimentos, nomePorItem, usuario?.name ?? null),
     corrigiveis: await corrigiveis(db, companyId, conf.chave, vivas, confItens, nomePorItem, unidadePorItem),
   }

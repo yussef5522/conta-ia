@@ -38,6 +38,8 @@ export interface NotaArquivada {
   parNfeId: string | null
   parProva: string | null
   canceladaEm?: string | null
+  /** R238 ② (v4) — cancelada ou negada não oferece desarquivar */
+  podeDesarquivar: boolean
   prazo: SituacaoDoPrazo
   manifestacao: EstadoDaManifestacao | null
 }
@@ -55,6 +57,8 @@ export interface NotaRecebida {
   nItens: number
   confirmadoEm: string | null
   divergente: boolean
+  /** R238 ③ (v4) — já recebida e a régua diz que não se recebe: o selo (só o selo) */
+  naoSeRecebe: { motivo: 'CANCELADA_PELO_FORNECEDOR' | 'CANCELADA_OU_NEGADA'; em: string | null } | null
 }
 
 export interface DadosDaFila {
@@ -104,6 +108,9 @@ export function avatar(nome: string | null | undefined): string {
 
 /** o que a SEFAZ diz da nota (a régua única `nao-se-recebe.ts`) — null = se recebe */
 export type NaSefaz = 'CANCELADA' | 'NEGADA' | 'CANCELADA_OU_NEGADA' | null
+
+/** ⭐ R238 ③ (v4) — o TEXTO do selo "não se recebe" (a recebida e o recibo leem este; um dono só) */
+export const textoDoNaoSeRecebe = (s: { motivo: string; em: string | null }) => `${ROTULO_ARQUIVO[s.motivo] ?? s.motivo}${s.em ? ` · ${ddmmBR(s.em)}` : ''}`
 
 export const ROTULO_ARQUIVO: Record<string, string> = {
   NAO_E_MINHA: 'não é minha',

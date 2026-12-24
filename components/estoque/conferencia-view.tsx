@@ -24,7 +24,8 @@ import { SeletorDeEmbalagem, ContaDaSentinela, embalagemDaLinha } from '@/compon
 import type { ReguaDaLinha } from '@/lib/stock/recebimentos/pergunta-da-linha'
 import { montarCorpoDoConfirmar, type ItemDoCorpo } from '@/lib/stock/recebimentos/corpo-do-confirmar'
 import { PortaDoPagamentoV3, provaDasParcelas, type PortaDoPagamento, type EscolhaDaCategoria, type EscolhaDoMeio } from '@/components/recebimentos/porta-do-pagamento'
-import { BarraDeFechamento, faltasDaNota, type OQueGrava } from '@/components/recebimentos/barra-de-fechamento'
+import { cadastrarFornecedorDaNota } from '@/components/recebimentos/cadastrar-fornecedor'
+import { BarraDeFechamento, faltasDaNota, avisosDaNota, type OQueGrava } from '@/components/recebimentos/barra-de-fechamento'
 import { DialogoRecusar } from '@/components/recebimentos/dialogos'
 import {
   OPCOES_DO_FUNIL, VALOR_EQUIPAMENTO_NO_FUNIL, escolhaDoFunil, ehEquipamento,
@@ -168,6 +169,8 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
   nav?: NavDaNota | null
 }) {
   const [fornCadastrado, setFornCadastrado] = useState(data.fornecedor.jaCadastrado)
+  // ⭐ B5 (v4) — o cadastro feito pelo botão do cabeçalho também vale pro "cadastrar no financeiro?" do pagamento
+  const [fornNoFinanceiro, setFornNoFinanceiro] = useState(data.fornecedorNoFinanceiro)
   const [estado, setEstado] = useState<Record<string, Estado>>(() => {
     const init: Record<string, Estado> = {}
     // ⭐ o destino aprendido entra PRÉ-PREENCHIDO (item 2 do brief) — e o dono pode trocar
@@ -326,8 +329,10 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
   const faltas = faltasDaNota({
     semItem: data.itens.filter((it) => { const e = estado[it.nfeItemId]; return !e?.mapeado && !ehEquipamento(e?.destino) }).length,
     perguntasDeEmbalagem: perguntasPendentes, geraConta, categoriaOk: !!categoria, semDuplicataNoXml, porta,
-    parcelasComData: parcelasPapel.length > 0 && parcelasPapel.every((x) => !!x.dVenc), parcelasFecham: provaParcelas.fecha, divergenciaSemMotivo: 0,
+    parcelasComData: parcelasPapel.length > 0 && parcelasPapel.every((x) => !!x.dVenc), parcelasFecham: provaParcelas.fecha,
   })
+  // ⭐ B4 (v4) — a divergência sem motivo ACENDE (a mesma régua da coluna "divergência"); só informa: a rota não exige
+  const avisos = avisosDaNota({ divergenciaSemMotivo: data.itens.filter((it) => { const e = estado[it.nfeItemId]; return !!e && !e.motivo && Math.abs(e.qtdRecebida - it.qCom * (e.mapeado?.fatorConversao ?? 1)) > 0.0001 }).length })
   const grava: OQueGrava = (() => {
     const porUnidade = new Map<string, number>()
     for (const it of data.itens) { const e = estado[it.nfeItemId]; if (e?.mapeado && !ehEquipamento(e.destino)) porUnidade.set(e.mapeado.unidadeControle, (porUnidade.get(e.mapeado.unidadeControle) ?? 0) + e.qtdRecebida) }
@@ -455,7 +460,12 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
       {data.modoTeste && <AvisoDoModo modoTeste />}
       <CabecaDaNota
         nome={data.fornecedor.nome} cnpj={data.fornecedor.cnpj} uf={data.fornecedor.uf} emitida={data.dataEmissao} nItens={data.itens.length} valor={data.valorNota}
-        notaReal={!data.modoTeste} fornecedorNovo={!fornCadastrado} onCadastrar={() => setFornCadastrado(true)}
+        notaReal={!data.modoTeste} fornecedorNovo={!fornCadastrado} onCadastrar={companyId ? async () => {
+          // ⭐ B5 (v4, R245 ⑤) — CADASTRA pela porta do fornecedor (nome e CNPJ da nota; CNPJ repetido = usa o que existe)
+          setErro(null)
+          const r = await cadastrarFornecedorDaNota(companyId, { nome: data.fornecedor.nome, cnpj: data.fornecedor.cnpj })
+          if (r.ok) { setFornCadastrado(true); setFornNoFinanceiro(true) } else setErro(r.erro)
+        } : undefined}
         cfops={data.itens.map((i) => i.cfop).filter((c): c is string => !!c)} prazo={nav?.prazo ?? null}
         mapeados={data.itens.filter((it) => { const e = estado[it.nfeItemId]; return !!e?.mapeado || ehEquipamento(e?.destino) }).length}
         embalagens={perguntasPendentes}
@@ -791,7 +801,7 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
               </div>
 
               {/* fornecedor: o dado vem do XML, assinado pela SEFAZ — cadastro mais limpo que digitação */}
-              {data.fornecedorNoFinanceiro === false && boletos.length > 0 && (
+              {fornNoFinanceiro === false && boletos.length > 0 && (
                 <label className="flex items-start gap-2 border-t border-slate-100 bg-amber-50/60 px-3 py-2">
                   <input type="checkbox" checked={cadastrarForn} onChange={(e) => setCadastrarForn(e.target.checked)} className="mt-0.5 h-4 w-4" />
                   <span className="text-xs text-amber-900">
@@ -881,7 +891,7 @@ export function ConferenciaView({ data, itensExistentes, companyId, nfeId, podeC
       {data.itens.length > 0 && (
         <BarraDeFechamento
           mapeados={data.itens.filter((it) => { const e = estado[it.nfeItemId]; return !!e?.mapeado || ehEquipamento(e?.destino) }).length}
-          nItens={data.itens.length} faltas={faltas} grava={grava} provaCentavo={{ itens: somaItens, nota: data.valorNota }}
+          nItens={data.itens.length} faltas={faltas} avisos={avisos} grava={grava} provaCentavo={{ itens: somaItens, nota: data.valorNota }}
           onConfirmar={() => void confirmar()} onRecusar={() => setRecusandoNota(true)} ocupado={enviando}
           proxima={nav?.proximaNome ?? null} podeConfirmar={!!podeConfirmar}
         />

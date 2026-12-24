@@ -15,7 +15,18 @@ import { hostname } from 'node:os'
 import { reguaDoNome } from '@/lib/nomes/regua-do-nome'
 
 export const HOST_DE_PRODUCAO = 'contaia-prod'
+/** depois de um 656 (e do 656 da consulta pontual): ≥ 61 min — a NT bloqueia o CNPJ por 1 h; a folga de 1 min evita o soluço */
 export const ESPERA_DEPOIS_DE_VAZIO_MS = 61 * 60_000
+/**
+ * ⭐ TESTE AUTORIZADO pelo dono (sprint "recebimentos v4 · 1 de 6", 23/12/2026) — depois de uma resposta BOA do distNSU
+ * (137, ou 138 que alcançou o fim) a próxima consulta espera 91 min, não 61 (com a linha de 5 min do cron: ~95 min reais
+ * em vez de ~65). Por quê: em 24 h quase todo 656 veio 65 min depois de uma resposta nossa que deu certo, e a seguinte
+ * passou — pode ser a nossa espera curta, não (só) o outro consumidor. Depois de um 656 segue 61 (~65).
+ * ⚠️ PRA VOLTAR: trocar 91 por 61 (uma linha). Se o resultado de 24 h piorar, volta.
+ * Alarmes conferidos: S1 (> 6 h sem resposta útil) · S3 (pulado > 6 h) · S6 (3 lotes com 656) não dependem desta espera
+ * além do 1º intervalo depois de uma resposta boa (~95 min ≪ 6 h).
+ */
+export const ESPERA_DEPOIS_DE_RESPOSTA_BOA_MS = 91 * 60_000
 
 export class SefazForaDeProducaoError extends Error {
   constructor(host: string) {
@@ -32,7 +43,8 @@ export function exigirProducaoParaSefaz(host: string = hostname()): void {
 /** ② — até quando não consultar de novo, dado o que a SEFAZ acabou de responder. null = pode seguir. */
 export function proximaConsultaPermitida(r: { cStat: string; ultNSU: string; maxNSU: string }, agora: Date): Date | null {
   const fim = Number(r.ultNSU || '0') >= Number(r.maxNSU || '0')
-  if (r.cStat === '656' || r.cStat === '137' || (r.cStat === '138' && fim)) return new Date(agora.getTime() + ESPERA_DEPOIS_DE_VAZIO_MS)
+  if (r.cStat === '656') return new Date(agora.getTime() + ESPERA_DEPOIS_DE_VAZIO_MS)
+  if (r.cStat === '137' || (r.cStat === '138' && fim)) return new Date(agora.getTime() + ESPERA_DEPOIS_DE_RESPOSTA_BOA_MS)
   return null
 }
 

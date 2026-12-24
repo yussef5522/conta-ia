@@ -42,9 +42,10 @@ describe('R181 ① — só produção fala com a SEFAZ', () => {
 })
 
 describe('R181 ② — a régua dos 61 min (o soluço de 1 s)', () => {
-  it('137, fim da fila (138 com ultNSU = maxNSU) e 656 → próxima só ≥ 61 min; 138 com mais por vir → segue', () => {
-    expect(proximaConsultaPermitida({ cStat: '137', ultNSU: '5', maxNSU: '5' }, T0)).toEqual(new Date(T0.getTime() + 61 * 60_000))
-    expect(proximaConsultaPermitida({ cStat: '138', ultNSU: '5', maxNSU: '5' }, T0)).toEqual(new Date(T0.getTime() + 61 * 60_000))
+  // ⚠️ v4 parte 1 (C3, 23/12 — teste autorizado): depois de 137/138-no-fim a espera é 91 min (~95 reais); 656 segue 61
+  it('137 e fim da fila (138 com ultNSU = maxNSU) → próxima só ≥ 91 min; 656 → ≥ 61 min; 138 com mais por vir → segue', () => {
+    expect(proximaConsultaPermitida({ cStat: '137', ultNSU: '5', maxNSU: '5' }, T0)).toEqual(new Date(T0.getTime() + 91 * 60_000))
+    expect(proximaConsultaPermitida({ cStat: '138', ultNSU: '5', maxNSU: '5' }, T0)).toEqual(new Date(T0.getTime() + 91 * 60_000))
     expect(proximaConsultaPermitida({ cStat: '656', ultNSU: '5', maxNSU: '9' }, T0)).toEqual(new Date(T0.getTime() + 61 * 60_000))
     expect(proximaConsultaPermitida({ cStat: '138', ultNSU: '5', maxNSU: '9' }, T0)).toBeNull()
   })

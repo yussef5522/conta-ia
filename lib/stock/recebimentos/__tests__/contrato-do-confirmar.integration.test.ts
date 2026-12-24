@@ -46,6 +46,7 @@ afterEach(async () => {
     await prisma[t].deleteMany({ where: { companyId } })
   }
   await prisma.transaction.deleteMany({ where: { OR: [{ category: { companyId } }, { supplier: { companyId } }] } })
+  await prisma.regraDoFornecedor.deleteMany({ where: { companyId } })
   await prisma.supplier.deleteMany({ where: { companyId } })
   await prisma.category.deleteMany({ where: { companyId } })
   await prisma.userCompanyRole.deleteMany({ where: { companyId } })
@@ -157,5 +158,40 @@ describe('B3 — contrato: toda porta da tela de pagamento passa pela rota, com 
     expect(j.erro).toContain('sem data, defino depois')
     expect(await contas()).toEqual([])
     expect((await prisma.stockNfe.findUniqueOrThrow({ where: { id: nfeId } })).status).toBe('AGUARDANDO_MERCADORIA')
+  })
+})
+
+// ⭐ v4 parte 1 (B6, 23/12/2026) — "lembrar pra este fornecedor" grava a regra em TODA porta, a "sem data" incluída.
+// ⛔ Antes: a regra só nascia se a ponte tivesse criado a conta (o link) — no "sem data" o lembrar morria calado.
+// REGRA 14 — o MESMO caso nas portas irmãs (boletos da nota · informar o vencimento), com o campo ≠ do default (lembrar: true).
+describe('B6 — lembrar pra este fornecedor: a regra nasce em toda porta', () => {
+  const regraViva = async () => Promise.all((await prisma.regraDoFornecedor.findMany({ where: { companyId, ativa: { not: null } }, select: { categoryId: true, meio: true, supplierId: true } }))
+    .map(async (r) => ({ categoryId: r.categoryId, meio: r.meio, supplier: { cnpj: (await prisma.supplier.findUnique({ where: { id: r.supplierId }, select: { cnpj: true } }))?.cnpj ?? null } })))
+  it('⭐ SEM DATA + lembrar: a regra nasce (categoria + meio) no fornecedor do CNPJ da nota; nenhuma conta nasce', async () => {
+    await nota([])
+    const { status, j } = await confirmar(tela({ semDataDefinirDepois: true, lembrar: true }))
+    expect(status, JSON.stringify(j)).toBe(200)
+    expect(j.regra).toMatchObject({ trocou: null })
+    expect(await regraViva()).toEqual([{ categoryId, meio: 'pix', supplier: { cnpj: FORN } }])
+    expect(await contas()).toEqual([])
+  })
+  it('espelho — boletos da nota + lembrar: a regra nasce (a porta que já funcionava segue)', async () => {
+    await nota([{ nDup: '001', dVenc: '2027-01-10', vDup: 80 }])
+    const { status, j } = await confirmar(tela({ boletos: ['001'], lembrar: true }))
+    expect(status, JSON.stringify(j)).toBe(200)
+    expect(await regraViva()).toEqual([{ categoryId, meio: 'pix', supplier: { cnpj: FORN } }])
+  })
+  it('espelho — informar o vencimento + lembrar: a regra nasce', async () => {
+    await nota([])
+    const { status, j } = await confirmar(tela({ parcelasPapel: [{ dVenc: '2027-01-30', valor: '80,00' }], lembrar: true }))
+    expect(status, JSON.stringify(j)).toBe(200)
+    expect(await regraViva()).toEqual([{ categoryId, meio: 'pix', supplier: { cnpj: FORN } }])
+  })
+  it('lado são: SEM DATA sem o lembrar — nenhuma regra, e nenhum fornecedor nasce por causa dela', async () => {
+    await nota([])
+    const { status } = await confirmar(tela({ semDataDefinirDepois: true, lembrar: false }))
+    expect(status).toBe(200)
+    expect(await regraViva()).toEqual([])
+    expect(await prisma.supplier.count({ where: { companyId } })).toBe(0)
   })
 })

@@ -12,7 +12,7 @@ import { guardStock } from '@/lib/stock/require-stock'
 import { respostaDeErroDoEstoque } from '@/lib/stock/erro-da-tela'
 import { confirmarConferencia } from '@/lib/stock/confirmar-conferencia'
 import { getAuthContext } from '@/lib/auth/rbac'
-import { enviarParaContasPagar } from '@/lib/stock/ponte-contas-pagar'
+import { enviarParaContasPagar, fornecedorDaNotaParaRegra } from '@/lib/stock/ponte-contas-pagar'
 import { corpoDoConfirmarSchema } from '@/lib/stock/recebimentos/corpo-do-confirmar'
 
 interface Params { params: Promise<{ id: string; nfeId: string }> }
@@ -85,9 +85,10 @@ export async function POST(request: NextRequest, { params }: Params) {
     // ⭐ R157 ③ — "lembrar pra este fornecedor": a regra nasce do GESTO, pela porta única, com desfazer
     let regra: { regraId: string; trocou: string | null } | null = null
     if (parsed.data.lembrarRegra && parsed.data.classificacao && ctx.hasPermission('stock.manage')) {
-      const link = await prisma.stockPayableLink.findFirst({ where: { companyId, origem: 'NFE', refId: nfeId, supplierId: { not: null } }, select: { supplierId: true } })
-      if (link?.supplierId) {
-        regra = await lembrarRegra(prisma, ctx, { companyId, supplierId: link.supplierId, categoryId: parsed.data.classificacao.categoryId, meio: parsed.data.classificacao.meio ?? null })
+      // ⭐ B6 (v4) — o fornecedor sai da porta única (o link, senão o CNPJ/nome da nota): vale no "sem data" também
+      const supplierId = await fornecedorDaNotaParaRegra(prisma, companyId, nfeId, parsed.data.cadastrarFornecedor ?? true)
+      if (supplierId) {
+        regra = await lembrarRegra(prisma, ctx, { companyId, supplierId, categoryId: parsed.data.classificacao.categoryId, meio: parsed.data.classificacao.meio ?? null })
       }
     }
     return NextResponse.json({ ok: true, resultado: r, ponte, ponteErro, regra })

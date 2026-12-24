@@ -213,6 +213,22 @@ async function resolverFornecedor(
   return { supplierId: novo.id, criou: true }
 }
 
+/**
+ * ⭐ v4 parte 1 (B6, 23/12/2026) — O FORNECEDOR DA REGRA ("lembrar pra este fornecedor"), UMA PORTA PRA TODAS AS PORTAS.
+ *
+ * ⛔ O defeito: a rota do confirmar só achava o fornecedor pelo `stock_payable_link` — que só nasce quando a ponte cria a
+ * conta. Na porta "sem data (defino depois)" a conta não nasce na hora, então o "lembrar" morria calado.
+ * Agora: o link (quando a conta nasceu) → senão o MESMO `resolverFornecedor` que a ponte usa (CNPJ, depois nome; cadastra
+ * só se `podeCadastrar`, como as outras portas com `cadastrarFornecedor`).
+ */
+export async function fornecedorDaNotaParaRegra(db: PrismaClient, companyId: string, nfeId: string, podeCadastrar: boolean): Promise<string | null> {
+  const link = await db.stockPayableLink.findFirst({ where: { companyId, origem: 'NFE', refId: nfeId, supplierId: { not: null } }, select: { supplierId: true } })
+  if (link?.supplierId) return link.supplierId
+  const nfe = await db.stockNfe.findFirst({ where: { id: nfeId, companyId }, select: { emitNome: true, emitCnpj: true } })
+  if (!nfe) return null
+  return (await resolverFornecedor(db, companyId, nfe.emitNome ?? '(sem nome)', nfe.emitCnpj, podeCadastrar)).supplierId
+}
+
 export async function enviarParaContasPagar(
   input: {
     companyId: string

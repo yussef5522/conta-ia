@@ -9,7 +9,7 @@
 // falha mora DENTRO da transação de cada gesto: troca de status condicional
 // (`updateMany where status = 'AGUARDANDO_MERCADORIA'`, count tem que ser 1).
 import type { PrismaClient, Prisma } from '@prisma/client'
-import { naoSeRecebe } from './nao-se-recebe'
+import { naoSeRecebe, type NaoSeRecebe } from './nao-se-recebe'
 
 type Db = PrismaClient | Prisma.TransactionClient
 const ddmmBR = (d: Date) => new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' }).format(d)
@@ -39,10 +39,16 @@ export async function exigirNotaNaFila(db: Db, companyId: string, nfeId: string)
   if (recusa) throw new StatusDaNotaError('Esta nota foi recusada — reabra antes de mexer nela. Nada foi alterado.', 409)
   // ⭐ A4 (22/12) + B2 (23/12) — nota que NÃO SE RECEBE (a régua única), nem por aba velha, nem desarquivada
   const r = await naoSeRecebe(db, companyId, { chave: nfe.chave, cSitNFe: nfe.cSitNFe })
-  const dia = r?.em ? ` · ${ddmmBR(r.em)}` : ''
-  if (r?.motivo === 'CANCELADA_PELO_FORNECEDOR') throw new StatusDaNotaError(`Nota cancelada pelo fornecedor${dia} — não se recebe. Nada foi alterado.`, 409)
-  if (r?.motivo === 'CANCELADA_OU_NEGADA') throw new StatusDaNotaError(`Nota cancelada ou negada${dia} — não se recebe.`, 409)
+  if (r) throw new StatusDaNotaError(fraseDoNaoSeRecebe(r), 409)
   return { id: nfe.id, chave: nfe.chave }
+}
+
+/** ⭐ a frase do "não se recebe" — UMA dona (a guarda dos gestos e o desarquivar, R238 ②) */
+export function fraseDoNaoSeRecebe(r: NaoSeRecebe): string {
+  const dia = r.em ? ` · ${ddmmBR(r.em)}` : ''
+  return r.motivo === 'CANCELADA_PELO_FORNECEDOR'
+    ? `Nota cancelada pelo fornecedor${dia} — não se recebe. Nada foi alterado.`
+    : `Nota cancelada ou negada${dia} — não se recebe.`
 }
 
 /** Resposta HTTP padrão pras rotas: StatusDaNotaError vira o código dela; o resto, `null`. */

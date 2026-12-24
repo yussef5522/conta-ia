@@ -12,18 +12,27 @@ export interface OQueGrava { estoque: Array<{ qtd: number; unidade: string }>; c
 /** PURO: o que falta pra confirmar (a mesma lista que trava o botão e que a barra mostra). */
 export function faltasDaNota(f: {
   semItem: number; perguntasDeEmbalagem: number; geraConta: boolean; categoriaOk: boolean; semDuplicataNoXml: boolean
-  porta: 'VENCIMENTO' | 'SEM_DATA' | 'CORTESIA' | null; parcelasComData: boolean; parcelasFecham: boolean; divergenciaSemMotivo: number
+  porta: 'VENCIMENTO' | 'SEM_DATA' | 'CORTESIA' | null; parcelasComData: boolean; parcelasFecham: boolean
 }): FaltaDaNota[] {
   const out: FaltaDaNota[] = []
   if (f.semItem) out.push({ chave: 'mapear', texto: `mapear ${f.semItem} ${f.semItem === 1 ? 'item' : 'itens'}`, n: f.semItem })
   // R192 ③ — o irmão do "mapear": "embalagem" (a linha diz o mesmo)
   if (f.perguntasDeEmbalagem) out.push({ chave: 'embalagem', texto: f.perguntasDeEmbalagem === 1 ? 'embalagem' : `${f.perguntasDeEmbalagem} embalagens` })
-  if (f.divergenciaSemMotivo) out.push({ chave: 'motivo', texto: `motivo de ${f.divergenciaSemMotivo} ${f.divergenciaSemMotivo === 1 ? 'divergência' : 'divergências'}` })
   if (f.semDuplicataNoXml && !f.porta) out.push({ chave: 'pagamento', texto: 'como vai ser paga' })
   if (f.semDuplicataNoXml && f.porta === 'VENCIMENTO' && !f.parcelasComData) out.push({ chave: 'vencimento', texto: 'vencimento' })
   if (f.semDuplicataNoXml && f.porta === 'VENCIMENTO' && f.parcelasComData && !f.parcelasFecham) out.push({ chave: 'parcelas', texto: 'parcelas = nota' })
   if (f.geraConta && !f.categoriaOk) out.push({ chave: 'categoria', texto: 'categoria' })
   return out
+}
+
+/**
+ * ⭐ v4 parte 1 (B4 · R245 ⑤, 23/12) — "motivo de N divergências" ACENDE na barra, mas só INFORMA: a rota do confirmar
+ * não exige motivo (`corpo-do-confirmar.ts`: `motivo` opcional), então ele não trava o botão. Se um dia a rota exigir,
+ * ele volta pra `faltasDaNota` (a lista que trava) — nunca as duas réguas ao mesmo tempo.
+ */
+export function avisosDaNota(f: { divergenciaSemMotivo: number }): FaltaDaNota[] {
+  const n = f.divergenciaSemMotivo
+  return n > 0 ? [{ chave: 'motivo', texto: `motivo de ${n} ${n === 1 ? 'divergência' : 'divergências'}`, n }] : []
 }
 
 /** PURO — o texto do botão travado. ⭐ 23/12 (C3): 1 → "Mapeie o item pra confirmar" · N → "Mapeie os N itens pra confirmar" */
@@ -34,8 +43,8 @@ export function rotuloDoBotaoTravado(faltas: FaltaDaNota[], podeConfirmar: boole
   return 'Falta responder pra confirmar'
 }
 
-export function BarraDeFechamento({ mapeados, nItens, faltas, grava, provaCentavo, onConfirmar, onRecusar, ocupado, proxima, podeConfirmar }: {
-  mapeados: number; nItens: number; faltas: FaltaDaNota[]; grava: OQueGrava; provaCentavo: { itens: number; nota: number | null } | null
+export function BarraDeFechamento({ mapeados, nItens, faltas, avisos = [], grava, provaCentavo, onConfirmar, onRecusar, ocupado, proxima, podeConfirmar }: {
+  mapeados: number; nItens: number; faltas: FaltaDaNota[]; avisos?: FaltaDaNota[]; grava: OQueGrava; provaCentavo: { itens: number; nota: number | null } | null
   onConfirmar: () => void; onRecusar: () => void; ocupado: boolean; proxima: string | null; podeConfirmar: boolean
 }) {
   const pronto = faltas.length === 0 && podeConfirmar
@@ -54,6 +63,8 @@ export function BarraDeFechamento({ mapeados, nItens, faltas, grava, provaCentav
         ) : (
           <span className="grp"><span className="fx ok"><Check size={12} />tudo conferido</span></span>
         )}
+        {/* ⭐ B4 (v4) — acende, não trava: o confirmar não exige o motivo */}
+        {avisos.length > 0 && <span className="grp" data-testid="avisos">{avisos.map((a) => <span key={a.chave} className="fx miss" data-aviso={a.chave} title="opcional — o confirmar não exige">{a.texto}</span>)}</span>}
         {/* ⭐ R185 ③ (pino P24) — a prova aparece SEMPRE que a soma fecha, com pendência ou sem (A3, v3.1 fecho) */}
         {fecha && <span className="grp"><span className="fx ok" data-testid="fecha-ao-centavo"><Check size={12} />itens {brlR(provaCentavo!.itens)} = nota {brlR(provaCentavo!.nota)} · fecha ao centavo</span></span>}
         <span className="grp" data-testid="ao-confirmar"><span className="gl">ao confirmar</span>

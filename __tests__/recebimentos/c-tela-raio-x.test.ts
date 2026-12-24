@@ -130,7 +130,7 @@ describe('C2 — o "ver" da SEFAZ a 390: o enfeite recorta dentro do cartão', (
 })
 
 describe('C3 — o plural do botão travado', () => {
-  const f = (semItem: number) => faltasDaNota({ semItem, perguntasDeEmbalagem: 0, geraConta: false, categoriaOk: true, semDuplicataNoXml: false, porta: null, parcelasComData: true, parcelasFecham: true, divergenciaSemMotivo: 0 })
+  const f = (semItem: number) => faltasDaNota({ semItem, perguntasDeEmbalagem: 0, geraConta: false, categoriaOk: true, semDuplicataNoXml: false, porta: null, parcelasComData: true, parcelasFecham: true })
   it('1 → "Mapeie o item pra confirmar" · 2 ou mais → "Mapeie os N itens pra confirmar"', () => {
     expect(rotuloDoBotaoTravado(f(1), true)).toBe('Mapeie o item pra confirmar')
     expect(rotuloDoBotaoTravado(f(2), true)).toBe('Mapeie os 2 itens pra confirmar')

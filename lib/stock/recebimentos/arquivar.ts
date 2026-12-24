@@ -12,7 +12,8 @@
 import type { PrismaClient, Prisma } from '@prisma/client'
 import { prisma as defaultPrisma } from '@/lib/db'
 import { acharPar, chavesReferenciadas, gestoDoPar, type NotaParaNatureza } from './natureza'
-import { StatusDaNotaError } from './guarda-status'
+import { StatusDaNotaError, fraseDoNaoSeRecebe } from './guarda-status'
+import { naoSeRecebePorChave } from './nao-se-recebe'
 import { cancelarManifestacaoAgendada } from '../sefaz/manifestacao'
 import { naoEParVivos } from './nao-e-par'
 
@@ -137,6 +138,12 @@ export async function desarquivarNaTransacao(tx: Tx, input: { companyId: string;
     const outro = await tx.stockNfeArquivamento.findFirst({ where: { companyId: input.companyId, ativa: arq.parNfeId, parNfeId: arq.nfeId } })
     if (outro) alvos.push(outro)
   }
+  // ⭐⭐ R238 ② (v4, 23/12) — nota cancelada ou negada NÃO volta pra fila: a régua única (nao-se-recebe.ts) decide,
+  // pra nota e pro par dela. 409 e nada muda.
+  const notasDosAlvos = await tx.stockNfe.findMany({ where: { companyId: input.companyId, id: { in: alvos.map((r) => r.nfeId) } }, select: { chave: true, cSitNFe: true } })
+  const barradas = await naoSeRecebePorChave(tx, input.companyId, notasDosAlvos)
+  const barrada = [...barradas.values()][0]
+  if (barrada) throw new StatusDaNotaError(`${fraseDoNaoSeRecebe(barrada).replace(/ Nada foi alterado\.$/, '')} Não volta pra fila — nada foi alterado.`, 409)
   const agora = new Date()
   for (const r of alvos) {
     const volta = await tx.stockNfe.updateMany({ where: { id: r.nfeId, companyId: input.companyId, status: ARQUIVADA }, data: { status: r.statusAnterior } })

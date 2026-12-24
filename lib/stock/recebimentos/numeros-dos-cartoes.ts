@@ -14,7 +14,9 @@ const soma = (xs: ComValor[]) => Math.round(xs.reduce((t, x) => t + (x.vNF ?? 0)
 export function numerosDosCartoes<F extends LinhaMinima & { natureza: LinhaMinima['natureza'] & { selos: Array<{ tipo: string }> } }, A extends ComValor & { motivo: string }, R extends ComValor>(
   d: { fila: readonly F[]; arquivadas: readonly A[]; recebidas: readonly R[] },
 ) {
-  const compras = d.fila.filter((n) => n.natureza.trilho === 'COMPRA')
+  // ⭐ v4 parte 1 (B3 · R233 ①, 23/12) — "pra depois" NÃO soma no herói: a base é a aba fila (a mesma régua que a
+  // separa de "pra depois"); a aba "pra depois" segue com a conta dela (contadores/filtrarPorAba 'depois').
+  const compras = filtrarPorAba(d.fila, 'fila').filter((n) => n.natureza.trilho === 'COMPRA')
   const nao = filtrarPorAba(d.fila, 'nao')
   return {
     compras: { valor: soma(compras), notas: compras.length },

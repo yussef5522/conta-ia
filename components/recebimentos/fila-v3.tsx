@@ -15,7 +15,7 @@ import { escLimpaBusca, seguraFoco, limparEFocar } from '@/lib/ui/busca-que-nao-
 import { estadoDaLinha, type Aba, type Ordem } from '@/lib/stock/recebimentos/fila-da-tela'
 import { selosDaLinha } from '@/lib/stock/recebimentos/selo-da-linha'
 import {
-  avatar, brl, cnpjFmt, ddmm, ddmmBR, ddmmaaaaBR, hhmm, iniciais, ROTULO_ARQUIVO, ROTULO_EVENTO,
+  avatar, brl, cnpjFmt, ddmm, ddmmBR, ddmmaaaaBR, hhmm, iniciais, ROTULO_ARQUIVO, ROTULO_EVENTO, textoDoNaoSeRecebe,
   type NotaArquivada, type NotaDaFila, type NotaRecebida,
 } from './tipos'
 
@@ -166,10 +166,16 @@ export function LinhaArquivada({ a, onDesarquivar }: { a: NotaArquivada; onDesar
         {a.prazo.estado === 'NO_PRAZO' && a.prazo.chip && <small className="prz">SEFAZ até {ddmm(a.prazo.prazoFinal)} · {a.prazo.diasRestantes}d</small>}
       </span>
       <span className="pr"><SeloCurto tom="slt" data-selo-motivo={a.motivo} texto={`${ROTULO_ARQUIVO[a.motivo] ?? a.motivo}${a.canceladaEm ? ` · ${ddmmBR(a.canceladaEm)}` : ''}${a.parProva ? ` · ${a.parProva === 'PROVADO' ? 'provado' : 'provável'}` : ''}`} />{estadoDaManifestacao(a, onDesarquivar)}</span>
-      <span className="ac"><button type="button" className="btn ghost sm" onClick={onDesarquivar}><Undo2 size={13} />desarquivar</button></span>
+      {/* ⭐ R238 ② (v4) — cancelada ou negada NÃO oferece desarquivar (a rota recusa também) */}
+      <span className="ac">{a.podeDesarquivar && <button type="button" className="btn ghost sm" onClick={onDesarquivar} data-desarquivar={a.nfeId}><Undo2 size={13} />desarquivar</button>}</span>
       <span />
     </div>
   )
+}
+
+/** ⭐ R238 ③ (v4) — o selo da nota JÁ recebida que não se recebe ("cancelada ou negada · DD/MM"): a recebida E o recibo usam este */
+export function SeloDoNaoSeRecebe({ s }: { s: { motivo: string; em: string | null } }) {
+  return <SeloCurto tom="ros" data-selo-nao-se-recebe={s.motivo} texto={textoDoNaoSeRecebe(s)} />
 }
 
 export function LinhaRecebida({ r, empresaId }: { r: NotaRecebida; empresaId: string }) {
@@ -184,6 +190,7 @@ export function LinhaRecebida({ r, empresaId }: { r: NotaRecebida; empresaId: st
       <span className="num r esp"><b>{ddmmBR(r.confirmadoEm)} {hhmm(r.confirmadoEm)}</b></span>
       <span className="pr">
         {manual ? <span className="pill p-ind" data-selo="manual"><PackagePlus size={12} />entrada manual</span>
+          : r.naoSeRecebe ? <SeloDoNaoSeRecebe s={r.naoSeRecebe} />
           : r.divergente ? <span className="pill p-amb">com divergência</span> : <span className="pill p-ver"><CheckCircle2 size={12} />recebida</span>}
       </span>
       <span className="ac">{href && <Link href={href} className="btn ghost sm"><Receipt size={13} />recibo</Link>}</span>

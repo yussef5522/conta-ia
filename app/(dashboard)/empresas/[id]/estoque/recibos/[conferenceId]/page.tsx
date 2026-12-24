@@ -10,6 +10,7 @@ import { LinhaDoTempo, CorrigirEstaNota, type AtoDoRecibo, type Corrigivel } fro
 import { Card, CardContent } from '@/components/ui/card'
 import { Receipt, Loader2, ArrowLeft, Package, CheckCircle2, AlertTriangle, Camera, ExternalLink, CalendarPlus } from 'lucide-react'
 import { DefinirParcelasDaNota } from '@/components/estoque/definir-parcelas-da-nota'
+import { textoDoNaoSeRecebe } from '@/components/recebimentos/tipos'
 
 interface ReciboItem {
   xProd: string; itemNome: string | null; itemId: string | null; qtdNota: number; qtdRecebida: number | null
@@ -22,6 +23,7 @@ interface Recibo {
   valorEntrada: number; vNF: number | null
   itens: ReciboItem[]; parcelas: ParcelaComEstado[]; conferidoPor: string | null
   linhaDoTempo?: AtoDoRecibo[]; corrigiveis?: Corrigivel[]
+  naoSeRecebe?: { motivo: string; em: string | null } | null
 }
 
 /**
@@ -94,6 +96,12 @@ export default function ReciboPage() {
         <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${r.divergente ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>
           {r.divergente ? <AlertTriangle className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}{r.divergente ? 'Com divergência' : 'Conferida'}
         </span>
+        {/* ⭐ R238 ③ (v4) — nota JÁ recebida que não se recebe: só o selo; o dono decide (conta, estoque e lançamento não mudam) */}
+        {r.naoSeRecebe && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 dark:bg-rose-950/40 dark:text-rose-300" data-selo-nao-se-recebe={r.naoSeRecebe.motivo} title={textoDoNaoSeRecebe(r.naoSeRecebe)}>
+            <AlertTriangle className="h-3.5 w-3.5" />{textoDoNaoSeRecebe(r.naoSeRecebe)}
+          </span>
+        )}
       </div>
 
       {/* resumo de valores */}
