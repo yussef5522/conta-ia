@@ -319,3 +319,13 @@ contagem do elo 5 pela função da tela (`listRecebimentos`).~~
 - ⚠️ "Lembrar pra este fornecedor" com a porta "sem data": a regra NÃO é gravada no confirmar (a rota só grava com a conta já ligada a um fornecedor) e não é regravada quando a data é definida depois. Categoria e meio da NOTA ficam guardados (`stock_nfe_classificacao`) e vão pra conta.
 - 5 notas na fila sem boleto no XML (R$ 3.112,85, a mais velha emitida em 16/12) — agora podem usar o "sem data".
 - O assunto do e-mail do juiz não fica guardado em lugar nenhum (só o id do envio no log).
+
+## Abertas em 24/12 noite (sprint "recebimentos v4 · 3 de 6")
+- **nNF da chave em ~10 cópias** (recibo, sefaz/recebimentos, ponte-contas-pagar, ponte/definir-parcelas, equipamento,
+  ficha-item, movimento-explicado, nota-de-origem, conciliadas, mesa-extras) + a da tela (`components/recebimentos/tipos.ts`).
+  Consolidar numa porta (PORTA ÚNICA) — não feito no sprint por escopo.
+- **`__tests__/admin/salas-2` instável:** "senha antiga morre" falhou 2× seguidas (token antigo → 200, linha 236) e passa
+  sozinho. `tokenRevogado` usa `emitido < sessoesValidasDesde` e o comentário promete "empate morre" (seria `<=`):
+  comentário que promete ser a trava sem ser a trava. Fora do escopo do sprint; decisão do dono.
+- **R240 ③ (custo com desconto)** estudado (parte E), proposta no relatório de 24/12; nada aplicado.
+- **"R$ x · última compra" no candidato** (lei #produto) não sai: o motor (`rankear`) não traz o último preço.

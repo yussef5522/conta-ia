@@ -4273,3 +4273,17 @@ recolhem, por isso cartões, herói e gráfico saíram certos; com reduced-motio
 Lição: **foto de tela com animação = `fotoInteira`** (`__tests__/_harness/pagina-no-chromium.ts`: janela da altura da página
 na MESMA largura + `animacoesTerminadas`), nunca `fullPage`. Guard `__tests__/recebimentos/v4-p2-barras.test.ts` (mede a
 largura/altura de cada preenchimento contra o valor, depois do print; REGRA 11 em 6 reposições, todas vermelhas).
+
+## ⚠️ A PELE NO MESMO ELEMENTO QUE `.n4` E A REPOSIÇÃO QUE O ESTILO INLINE ENGOLIU (24/12/2026, recebimentos v4 · parte 3)
+- **O escopo da pele gerada não pode morar na própria `.nota.n4`.** As regras da lei são de DESCENDENTE (`.n4 .qm`,
+  `.nota.n4 .it`): com `data-nota="v4"` na mesma `<section>`, `[escopo] .n4 .x` não casa — a foto saiu com a coluna da
+  quantidade larga e o "nota 1 UND ·" no computador. Conserto: o escopo num INVÓLUCRO em volta da seção. Guard:
+  `v4-p3-pele-da-nota.test.ts` ③ (o invólucro envolve a seção; seção com `data-nota` = vermelho).
+- **A pele mais específica atropela os consertos de celular da família anterior.** A v4 gerada (0,3,x) passou por cima
+  dos ajustes v3.1 a 360 (`.opt small`, `.prw`, `.fi .fx`) e a lei põe `margin-left:auto` na `.nav` — com a trilha das
+  etapas a 364 px, a esteira saiu da tela. Bloco curto escrito à mão DEPOIS do gerado (`RCB4 NOTA`), mesma
+  especificidade. Guard: `_nada-se-cruza` a 360/390/414 (r185 C1) e `v4-p3-pecas-da-nota` em 5 larguras × 2 temas.
+- **REGRA 11 que não pegou não é guard fraco até provar.** Repor `[data-trocar-produto]{display:none}` ficou verde —
+  o botão tem `display` no estilo INLINE, que vence a folha: a reposição não aplicava. Repor escondendo o `<b>` que o
+  envolve deu vermelho. E a reposição "variação contra o último preço" ficou verde porque os casos tinham o último ==
+  a mediana (REGRA 14: régua certa e errada davam o mesmo número) — entrou o caso 12,50 · 11,57 → 12,4%.

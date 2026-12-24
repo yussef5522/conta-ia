@@ -7373,3 +7373,29 @@ Perícia das 20:21 → 5 decisões do dono. Deploy 21:05 (gate 5/5, EXIT=0; migr
 - Dump `pre-rcb4p2b-20261224-171646.dump` 21.810.562 B, 227/227. Foto de controle antes = depois (tx 13.218 md5 03603eec…,
   stock_nfe Caçula 1.085, stock_movement 24.149). Suíte 1229/1229 · 15.839 verdes · TS 0. Fotos da fila refeitas em
   `~/Downloads/recebimentos-v4-parte2/` (retrato da lei, inclusive os dias do gráfico).
+
+## 24/12/2026 (noite) — SPRINT "RECEBIMENTOS v4 · 3 DE 6" — commit 1fc93de8 · BUILD -jnqUusJ1DBGGsPMMBu9X (gate 5/5, EXIT=0, 18:15→18:20 BRT)
+- **A nota aberta é UM DOM SÓ** (R230 ④, R245 ①): a linha do item é a mesma peça a 1440 e a 390; o celular ganhou
+  trocar o produto, catálogo de embalagens, dica, sugestão de fator, unidade de entrada, divergência, status, dicas e o
+  efeito no item. Pele: o escopo gerado da lei passou a `:is([data-fila="v4"],[data-nota="v4"])`, `#produto` →
+  `[data-produto]`, e um bloco curto à mão (`RCB4 NOTA`) com os consertos de 360. Checklist 0-C (66 peças + 129b,
+  `~/Downloads/recebimentos-v4-parte3/checklist.md`) provado em `v4-p3-pecas-da-nota` (5 larguras × 2 temas).
+- **0-D:** o corpo do confirmar foi GRAVADO com a tela de antes (f1c88124, `fixtures/v4-p3-corpo-do-confirmar.json`) e é
+  idêntico nas 7 portas, a 1440, a 390 e pela sugestão (B5).
+- **R239:** "Que produto é este?" NA LINHA (`components/recebimentos/v4/que-produto-na-linha.tsx`; a janela saiu). A rota
+  `…/que-produto` ganhou maçaneta. **Régua medida (B2, prod só-leitura, 90 dias, motor reconstruído no instante):** 272
+  itens novos de verdade; cru acerta 109 · erra 137 · cala 26 (só "fornecedor já entrega" acerta 3/113); mostrando só com
+  EAN ou NOME (`sugestaoQueAparece`): acerta 106 · erra 27 · cala 139. "outro produto" na embalagem de nome alheio (R239 ④).
+- **R240:** `precoDaLinha` — costume = mediana da sentinela; dentro "costuma · ↑/↓ %", fora a sentinela de hoje, sem
+  régua só o preço. Preço de hoje nas duas pontas (vUnCom ÷ fator, sem desconto).
+- Boletos na pele (`.bol4`), "ajustar parcelas" NA TELA (`EditorParcelasNaTela` + hook único `useEditorDeParcelas`, erro
+  na linha). Barra: "opcional · motivo de N divergências" (A3); resíduo R249 ② na barra (A4).
+- Lei: EMENDAS DE 24/12 (E1–E4) + pino P37 (37/37). O código já batia com as 4.
+- Provas: suíte 1233/1233 · 15.884 verdes · TS 0. REGRA 11 em 4 pontos, vermelhos e restaurados por md5 (sugestão sem
+  clique · corpo diferente · peça some no celular · variação contra o último preço). Tempo de abrir a nota (rota, a
+  quente, 12 notas): antes 60,7 ms · depois 59,8 / 58,3 ms; a sugestão ~44–56 ms por linha, em paralelo, depois da tela.
+- Dump `pre-rcb4p3-20261224-181525.dump` 21.810.699 B, 227/227. Foto de controle antes = depois (tx empresa 11.593 md5
+  5fc59d4c… · contas a pagar 115 · 161.854,17 · stock_movement 24.149 · embalagens 105 · regras 0).
+- **Estudo do desconto (E):** vDesc por item só no XML guardado (sem coluna); dezembro 13 de 146 notas, 34 itens,
+  R$ 662,93 (= ICMSTot ao centavo); recebidas 11 notas · 28 itens · 286,70. Nada aplicado.
+- Fotos: `~/Downloads/recebimentos-v4-parte3/` (36 + checklist; `lei-*` = o desenho ao lado).
