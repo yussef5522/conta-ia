@@ -74,12 +74,14 @@ describe('a fila real de 13/12 na tela', () => {
     await p.close()
   })
 
-  it('contadores vivos: fila 23 · não é compra 5 (3 devoluções + 2 vendas que elas anulam) · pra depois 0', async () => {
+  // ⭐ v4 · parte 2 — R235 ① ③: a aba "a caminho" nasce (a CIA1, só resumo com a Ciência aceita, sai de "item novo")
+  it('contadores vivos: fila 23 · não é compra 5 (3 devoluções + 2 vendas que elas anulam) · a caminho 1 · pra depois 0 (R235 ①)', async () => {
     const p = await abrir()
     expect(await contador(p, 'fila')).toBe(23)
     expect(await contador(p, 'nao')).toBe(5)
+    expect(await contador(p, 'caminho')).toBe(1)
     expect(await contador(p, 'depois')).toBe(0)
-    expect((await contador(p, 'prontas')) + (await contador(p, 'novo')) + (await contador(p, 'nao'))).toBe(23)
+    expect((await contador(p, 'prontas')) + (await contador(p, 'novo')) + (await contador(p, 'caminho')) + (await contador(p, 'nao'))).toBe(23)
     await p.close()
   })
 
@@ -90,11 +92,14 @@ describe('a fila real de 13/12 na tela', () => {
     await p.close()
   })
 
-  const ABAS = ['fila', 'prontas', 'novo', 'nao', 'depois', 'arquivadas', 'recebidas'] as const
+  const ABAS = ['fila', 'prontas', 'novo', 'caminho', 'nao', 'depois', 'arquivadas', 'recebidas'] as const
 
-  it('⛔⛔ R190 ① — entre os KPIs e a lista NÃO EXISTE NADA, aba por aba, no desktop E no celular (o cartão "Devolução na fila" morreu)', async () => {
+  // ⭐ v4 · parte 2 — R231: a tela tem 4 andares (cartões → PAINEL → mesa); fora o painel, entre os KPIs e a lista segue não existindo nada
+  it('⛔⛔ R190 ① + R231 — entre os KPIs e a lista só o PAINEL, aba por aba, no desktop E no celular (o cartão "Devolução na fila" morreu)', async () => {
     for (const largura of [1280, 390]) {
       const p = await abrir({ largura })
+      expect(await p.evaluate(() => { const k = document.querySelector('[data-testid="kpis"]')!, pn = document.querySelector('[data-testid="painel"]')!, f = document.querySelector('[data-testid="fila"]')!
+        return !!(k.compareDocumentPosition(pn) & Node.DOCUMENT_POSITION_FOLLOWING) && !!(pn.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING) })).toBe(true)
       for (const aba of ABAS) {
         await p.click(`[data-aba="${aba}"]`)
         expect({ largura, aba, meio: await entreKpisELista(p) }).toEqual({ largura, aba, meio: [] })
@@ -113,8 +118,8 @@ describe('a fila real de 13/12 na tela', () => {
         const frases = await censoDaProsa(p)
         expect(frases, `${largura}px · aba ${aba}: ${JSON.stringify(frases)}`).toEqual([])
       }
-      // o "ver" do cartão SEFAZ também é tela
-      await p.click('[data-testid="sefaz-ver-abrir"]')
+      // o "ver" da SEFAZ também é tela (v4 · R232 ①: mora na pílula do topo)
+      await p.click('[data-testid="pilula-sefaz"]')
       const ver = await censoDaProsa(p)
       expect(ver, `${largura}px · ver SEFAZ: ${JSON.stringify(ver)}`).toEqual([])
       await p.close()
@@ -123,7 +128,8 @@ describe('a fila real de 13/12 na tela', () => {
 
   it('R191 ① — 1 selo por linha, lista FECHADA, em língua de gente: nada de tpNF/CFOP na fila; remessa segue na linha de compra', async () => {
     const p = await abrir()
-    const selos = async (id: string) => p.$$eval(`[data-linha="${id}"] .pr .pill`, (els) => els.map((e) => e.textContent))
+    // v4 · R236 ③ — o selo mora na coluna PRONTIDÃO (`.prn`); o resto do texto vive no `.x4/.x5` (some no aperto), com &nbsp;
+    const selos = async (id: string) => p.$$eval(`[data-linha="${id}"] .prn .pill`, (els) => els.map((e) => (e.textContent ?? '').replace(/\u00a0/g, ' ')))
     expect(await selos('ODERICH')).toEqual(['devolução · compra de 05/10 já recebida'])
     expect(await selos('FRIGV')).toEqual(['par provável · devolução de 30/11'])
     expect(await selos('FRIGD')).toEqual(['devolução · mesmo valor'])
@@ -153,15 +159,15 @@ describe('a fila real de 13/12 na tela', () => {
 
   it('R191 ③ — "não é par" mora no ⋯ das DUAS linhas e grava; com o fato gravado a venda volta pra compra, a devolução fica "devolução", e o ⋯ oferece o desfazer', async () => {
     const p = await abrir()
-    await p.click('[data-linha="FRIGV"] .dots')
+    await p.click('[data-linha="FRIGV"] [data-inv="E35"]') // v4 · R236 ①: o ⋯ da linha calma
     await p.click('[data-nao-e-par="FRIGV"]')
     expect(posts.map((x) => [x.path.split('/').at(-2), x.body])).toEqual([['FRIGV', { acao: 'NAO_E_PAR', parNfeId: 'FRIGD' }]])
     await p.close()
     const q = await abrir({ naoEPar: new Set([chaveDoNaoEPar('FRIGV', 'FRIGD')]) })
     expect(await q.$eval('[data-linha="FRIGV"]', (e) => e.getAttribute('data-estado'))).not.toBe('NAO_E_COMPRA')
-    expect(await q.$$eval('[data-linha="FRIGD"] .pr .pill', (els) => els.map((e) => e.textContent))).toEqual(['devolução'])
+    expect(await q.$$eval('[data-linha="FRIGD"] .prn .pill', (els) => els.map((e) => e.textContent))).toEqual(['devolução'])
     expect(!!(await q.$('[data-arquivar-par="FRIGD"]')), '[data-arquivar-par="FRIGD"]').toBe(false)
-    await q.click('[data-linha="FRIGD"] .dots')
+    await q.click('[data-linha="FRIGD"] [data-inv="E35"]')
     await q.click('[data-e-par="FRIGD"]')
     expect(posts.map((x) => x.body)).toEqual([{ acao: 'DESFAZER_NAO_E_PAR', parNfeId: 'FRIGV' }])
     await q.close()
@@ -169,7 +175,7 @@ describe('a fila real de 13/12 na tela', () => {
 
   it('E5 (v2.1) — o menu ⋯ é a peça da família: cada item ocupa a largura útil do menu (a área de clique é a linha)', async () => {
     const p = await abrir()
-    await p.click('[data-linha="FRIGV"] .dots')
+    await p.click('[data-linha="FRIGV"] [data-inv="E35"]')
     const mi = await p.$eval('.menu[role="menu"]', (m) => { const s = getComputedStyle(m); const util = m.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight); return [...m.querySelectorAll('.mi')].map((e) => ({ t: (e.textContent ?? '').trim(), w: e.getBoundingClientRect().width, util })) })
     expect(mi.length).toBeGreaterThan(1)
     for (const i of mi) expect(Math.abs(i.w - i.util), `${i.t}: ${i.w} × ${i.util}`).toBeLessThanOrEqual(0.5)
@@ -179,16 +185,22 @@ describe('a fila real de 13/12 na tela', () => {
   it('R191 ④ — Oderich: "ver a compra" abre o recibo da compra; o ⋯ tem "arquivar" (gesto humano, só a devolução)', async () => {
     const p = await abrir()
     expect(await p.$eval('[data-ver-a-compra="ODERICH"]', (e) => e.getAttribute('href'))).toBe('/empresas/emp-rcb/estoque/recibos/c-orig-oderich')
-    await p.click('[data-linha="ODERICH"] .dots')
+    await p.click('[data-linha="ODERICH"] [data-inv="E35"]')
     await p.click('[data-arquivar-devolucao="ODERICH"]')
     expect(posts.map((x) => x.body)).toEqual([{ acao: 'ARQUIVAR_DEVOLUCAO_DE_COMPRA' }])
     await p.close()
   })
 
-  it('⛔ R194 ① — o número do cartão é o número da aba que ele abre (não é compra · arquivadas · recebidas), e nada some', async () => {
+  // ⭐ v4 · parte 2 — R233 ②: os cartões são PRONTAS · ITEM NOVO · RECEBIDAS · ARQUIVADAS; NÃO É COMPRA e A CAMINHO moram na aba
+  // e no GRUPO (cada fato uma casa só) — e o número do grupo é o da aba (A6: a mesma função)
+  it('⛔ R194 ① + R233 ② — o número do cartão é o número da aba que ele abre; NÃO É COMPRA e A CAMINHO moram na aba e no grupo; nada some', async () => {
     const p = await abrir()
     const km = (rot: string) => p.$$eval('.kpi', (els, r) => (els.find((e) => e.textContent?.includes(r)) as HTMLElement | undefined)?.innerText ?? '', rot)
-    expect(await km('NÃO É COMPRA')).toContain(`${await contador(p, 'nao')} notas`)
+    expect(await km('PRONTAS')).toContain(`${await contador(p, 'prontas')} notas`)
+    expect(await km('ITEM NOVO')).toContain(`${await contador(p, 'novo')} notas`)
+    expect(await km('NÃO É COMPRA')).toBe('')
+    expect(await p.$eval('[data-grupo="nao"]', (e) => Number(e.getAttribute('data-n')))).toBe(await contador(p, 'nao'))
+    expect(await p.$eval('[data-grupo="caminho"]', (e) => Number(e.getAttribute('data-n')))).toBe(await contador(p, 'caminho'))
     expect(await km('ARQUIVADAS')).toContain(`${await contador(p, 'arquivadas')} notas`)
     expect(await km('RECEBIDAS')).toContain(`${await contador(p, 'recebidas')} entradas`)
     await p.click('[data-aba="recebidas"]')
@@ -200,7 +212,7 @@ describe('a fila real de 13/12 na tela', () => {
   it('R194 ② — o cabeçalho diz o que a coluna mostra em cada aba (ITENS com número nas duas)', async () => {
     const p = await abrir()
     const th = () => p.$eval('[data-cabecalho]', (e) => [...e.children].map((c) => c.textContent).filter(Boolean))
-    expect(await th()).toEqual(['Fornecedor', 'Emissão', 'Itens', 'Valor', 'Espera', 'Prontidão'])
+    expect(await th()).toEqual(['Fornecedor', 'Emissão', 'Itens', 'Valor', 'Espera', 'Boleto', 'Prontidão']) // v4 · R236 ①: a coluna BOLETO
     await p.click('[data-aba="arquivadas"]')
     expect(await th()).toEqual(['Fornecedor', 'Emissão', 'Itens', 'Valor', 'Prazo SEFAZ', 'Motivo'])
     expect(await p.$eval('[data-arquivada="A1"] .num.r', (e) => e.textContent)).toBe('3')
@@ -210,18 +222,23 @@ describe('a fila real de 13/12 na tela', () => {
     await p.close()
   })
 
-  it('R194 ③ — cartão SEFAZ: 2 fatos + a porta; consultas e rejeitadas com o motivo moram atrás do "ver"; fato nunca quebra no meio', async () => {
+  // ⭐ v4 · parte 2 — R232 + R249 ①: o cartão SEFAZ saiu; tudo o que ele dizia mora na PÍLULA do topo e no "ver" dela
+  it('R232 + R249 ① — a SEFAZ é a pílula do topo (baixou · rejeitadas); o "ver" traz consultas · recusadas · aguardando · as rejeitadas com o motivo em palavras (código no title); Esc fecha', async () => {
     for (const largura of [1280, 390]) {
       const p = await abrir({ largura })
-      expect(await p.$eval('[data-testid="saude-sefaz"] .km', (e) => (e as HTMLElement).innerText.replace(/\s+/g, ' ').trim())).toBe('11 bloqueios em 24h · 1 aguardando envio · ver')
-      await p.click('[data-testid="sefaz-ver-abrir"]')
-      const ver = await p.$eval('[data-testid="sefaz-ver"]', (e) => (e as HTMLElement).innerText)
+      expect(!!(await p.$('[data-testid="saude-sefaz"]')), 'o cartão SEFAZ antigo').toBe(false)
+      const pil = await p.$eval('[data-testid="pilula-sefaz"]', (e) => (e as HTMLElement).innerText.replace(/\s+/g, ' ').trim())
+      expect(pil).toMatch(/^SEFAZ · baixou 23:00/)
+      expect(pil).toContain('2 rejeitadas')
+      await p.click('[data-testid="pilula-sefaz"]')
+      const ver = await p.$eval('[data-testid="sefaz-ver"]', (e) => (e as HTMLElement).innerText.replace(/\s+/g, ' '))
       expect(ver).toContain('21 consultas em 24h')
-      expect(ver).toContain('confirmação · 596')
-      // cada fato (.nw) cabe numa linha só
-      // fato quebrado = o MESMO fato em mais de uma LINHA (tops distintos) — vários retângulos na mesma linha não contam
-      const quebrados = await p.$$eval('.kpi .km .nw', (els) => els.map((e) => [e.textContent, [...new Set([...e.getClientRects()].map((r) => Math.round(r.top)))].length]).filter(([, n]) => (n as number) > 1))
-      expect(quebrados, `${largura}px: ${JSON.stringify(quebrados)}`).toEqual([])
+      expect(ver).toContain('11 recusadas')
+      expect(ver).toContain('1 aguardando envio')
+      const rej = await p.$$eval('[data-testid="sefaz-ver"] .psr', (els) => els.map((e) => [(e as HTMLElement).innerText.replace(/\s+/g, ' ').trim(), e.getAttribute('title')?.split(' · ')[0]]))
+      expect(rej).toEqual([['confirmação fora do prazo 14/12', 'cStat 596'], ['confirmação arquivo recusado 19/11', 'cStat 999']])
+      await p.keyboard.press('Escape')
+      expect(await p.$eval('[data-testid="sefaz-ver"]', (e) => getComputedStyle(e).display)).toBe('none')
       await p.close()
     }
   })
@@ -230,11 +247,11 @@ describe('a fila real de 13/12 na tela', () => {
     for (const largura of [1280, 1000]) {
       const p = await abrir({ largura })
       await p.click('[data-aba="nao"]')
-      const linhas = await p.$$eval('.row .pr .pill', (els) => els.map((e) => [e.textContent, [...new Set([...e.getClientRects()].map((r) => Math.round(r.top)))].length]).filter(([, n]) => (n as number) > 1))
+      const linhas = await p.$$eval('.crow .prn .pill', (els) => els.map((e) => [e.textContent, [...new Set([...e.getClientRects()].map((r) => Math.round(r.top)))].length]).filter(([, n]) => (n as number) > 1))
       expect(linhas, `${largura}px`).toEqual([])
       const vc = await p.$eval('[data-ver-a-compra="ODERICH"]', (e) => ({ txt: (e as HTMLElement).innerText.trim(), title: e.getAttribute('title') }))
       expect(vc.title).toBe('ver a compra')
-      expect(vc.txt).toBe('') // nos dois: com o selo inteiro não sobra largura pro texto
+      // v4 · R236 ① ④: o gesto mora na coluna própria (166 px) — o "ver a compra" cabe com o texto; o selo corta no `.x5`
       const r = await nadaSeCruza(p)
       expect(r, `${largura}px: ${JSON.stringify(r.slice(0, 6))}`).toEqual([])
       await p.close()
@@ -257,20 +274,20 @@ describe('a fila real de 13/12 na tela', () => {
         expect(r, `${largura}px · ${aba}: ${JSON.stringify(r.slice(0, 6))}`).toEqual([])
       }
       await p.click('[data-aba="nao"]')
-      const elo = await p.$eval('[data-arquivar-par="FRIGD"]', (e) => { const r = e.getBoundingClientRect(); const g = e.parentElement!.getBoundingClientRect(); const ultima = [...e.parentElement!.querySelectorAll('.row')].pop()!.getBoundingClientRect(); return { abaixo: r.top >= ultima.bottom - 1, larga: r.width >= g.width - 20 } })
+      const elo = await p.$eval('[data-arquivar-par="FRIGD"]', (e) => { const r = e.getBoundingClientRect(); const g = e.parentElement!.getBoundingClientRect(); const ultima = [...e.parentElement!.querySelectorAll('.crow')].pop()!.getBoundingClientRect(); return { abaixo: r.top >= ultima.bottom - 1, larga: r.width >= g.width - 20 } })
       expect(elo).toEqual({ abaixo: true, larga: true })
       expect(await p.$$eval('.kbd, .dicas-teclado', (els) => els.filter((e) => e.getBoundingClientRect().width > 0).length)).toBe(0)
-      expect(await p.$eval('.row.foco', (e) => getComputedStyle(e).boxShadow)).toBe('none')
+      expect(await p.$eval('.crow.foco', (e) => getComputedStyle(e).boxShadow)).toBe('none') // v4: a linha é a `.crow` (R236)
       await p.close()
     }
   }, 300_000)
 
   it('R189 a busca não pula: filtra 250 ms depois, foco fica no campo, URL sem navegar, a lista não encolhe', async () => {
     const p = await abrir()
-    const campo = p.locator('input[aria-label="buscar na fila"]')
+    const campo = p.locator('input[aria-label="buscar"]') // v4 · R235 ④: a busca da mesa (fornecedor, CNPJ, chave ou NF)
     // ⚠️ (14/12, v3.1) sem o cartão do par a barra da fila subiu: rola até o campo ficar 60px abaixo do topo (visível —
     // o navegador não rola pra focar) e o y0 se mede DEPOIS do foco; o que a lei proíbe é a tela pular ENQUANTO filtra
-    await p.evaluate(() => window.scrollTo(0, Math.round(document.querySelector('input[aria-label="buscar na fila"]')!.getBoundingClientRect().top + window.scrollY - 60)))
+    await p.evaluate(() => window.scrollTo(0, Math.round(document.querySelector('input[aria-label="buscar"]')!.getBoundingClientRect().top + window.scrollY - 60)))
     const h0 = await p.$eval('[data-testid="lista-da-fila"]', (e) => e.getBoundingClientRect().height)
     await campo.focus()
     const y0 = await p.evaluate(() => Math.round(window.scrollY))
@@ -279,7 +296,7 @@ describe('a fila real de 13/12 na tela', () => {
     expect(await ids(p)).toHaveLength(23) // ainda não filtrou (a pausa é depois da ÚLTIMA tecla)
     await p.waitForTimeout(400)
     expect(await ids(p)).toEqual(['OESA1', 'OESA2', 'OESA3', 'OESA4', 'OESA5'])
-    expect(await p.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('buscar na fila')
+    expect(await p.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('buscar')
     expect(await p.evaluate(() => Math.round(window.scrollY))).toBe(y0)
     expect(await p.$eval('[data-testid="lista-da-fila"]', (e) => e.getBoundingClientRect().height)).toBeGreaterThanOrEqual(h0 - 1)
     expect(await p.evaluate(() => new URL(window.location.href).searchParams.get('q'))).toBe('oesa')
@@ -290,9 +307,9 @@ describe('a fila real de 13/12 na tela', () => {
   it('R186 ② teclado: J desce o foco (visível), K sobe', async () => {
     const p = await abrir()
     await p.keyboard.press('j'); await p.keyboard.press('j')
-    expect(await p.$eval('.row.foco', (e) => e.getAttribute('data-linha'))).toBe((await ids(p))[2])
+    expect(await p.$eval('.crow.foco', (e) => e.getAttribute('data-linha'))).toBe((await ids(p))[2]) // v4: a linha é a `.crow`
     await p.keyboard.press('k')
-    expect(await p.$eval('.row.foco', (e) => e.getAttribute('data-linha'))).toBe((await ids(p))[1])
+    expect(await p.$eval('.crow.foco', (e) => e.getAttribute('data-linha'))).toBe((await ids(p))[1])
     await p.close()
   })
 

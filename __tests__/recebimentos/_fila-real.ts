@@ -48,6 +48,13 @@ export function filaReal(hoje = '2026-12-13', naoEPar: ReadonlySet<string> = new
       naSefaz: null, esperandoDias: Math.round((Date.parse(`${hoje}T12:00:00Z`) - Date.parse(`${emi}T12:00:00Z`)) / 86_400_000),
       adiada: false, motivoAdiada: null, natureza: { ...nat, gesto, compraConferenciaId: gesto === 'PROPOR_ESTORNO' ? 'c-orig-oderich' : null },
       prazo: situacaoDoPrazo(aut, hoje, false), mapeados: map,
+      // ⭐ v4 · parte 2 — a CIA1 (só resumo, 0 item) com Ciência aceita está A CAMINHO; as parcelas: 1 por nota de compra
+      // com vencimento 30 dias depois da emissão (a WS DA SILVA vence amanhã, a SALVADOR já venceu)
+      aCaminho: id === 'CIA1',
+      parcelas: id === 'WS' ? [{ dVenc: '2026-12-14', valor: vNF }] : id === 'SALVADOR' ? [{ dVenc: '2026-11-24', valor: vNF }]
+        : id === 'BRAVO' ? [0, 1, 2, 3].map((k) => { const q = Math.round((vNF / 4) * 100) / 100; return { dVenc: `2027-01-${String(5 + 7 * k).padStart(2, '0')}`, valor: k < 3 ? q : Math.round((vNF - 3 * q) * 100) / 100 } })
+        : [],
+      chegouEm: `${emi}T13:00:00.000Z`,
     }
   })
   return {
@@ -70,5 +77,14 @@ export function filaReal(hoje = '2026-12-13', naoEPar: ReadonlySet<string> = new
         { chave: chaveDe('S2'), tpEvento: '210200', cStat: '999', motivo: '2254 - Falha na validação de esquema Xml', em: '2026-11-19T21:17:00.000Z' },
       ] },
     ritmo: { medianaDias: 1, p95Dias: 6, amostra: 412 },
+    porDia: Array.from({ length: Number(hoje.slice(8, 10)) }, (_, k) => {
+      const dia = `${hoje.slice(0, 8)}${String(k + 1).padStart(2, '0')}`
+      const chegam = fila.filter((n) => n.chegouEm.slice(0, 10) === dia)
+      // as recebidas NF-e do dia (as 2 de 13/12 — a mesma lista da aba; a entrada manual fica no cartão, não no gráfico)
+      const rec = [{ v: 2525.23, d: '2026-12-13' }, { v: 83.78, d: '2026-12-13' }].filter((r) => r.d === dia)
+      return { dia, chegaram: chegam.length, chegou: Math.round(chegam.reduce((t, n) => t + (n.vNF ?? 0), 0) * 100) / 100, recebidas: rec.length, recebida: Math.round(rec.reduce((t, r) => t + r.v, 0) * 100) / 100, semDownload: k + 1 >= 7 && k + 1 <= 9 }
+    }),
+    alarmeDoRobo: [],
+    hoje,
   }
 }

@@ -15,6 +15,7 @@
 import { useEffect, useState } from 'react'
 import { CalendarClock, ChevronRight } from 'lucide-react'
 import { usePermissoes } from '@/lib/hooks/use-permissoes'
+import { hojeBrasil } from '@/lib/periodo/mes-corrente'
 
 interface Nota {
   nfeId: string; nNF: string | null; fornecedor: string | null
@@ -73,8 +74,8 @@ export function ListaNotasSemVencimento({ empresaId }: { empresaId: string }) {
   // cadastrado" com 17 pessoas no banco (09/09).
   if (erro) {
     return (
-      <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[13px] text-amber-800">
-        <span title="A ausência aqui não é prova de que não existem.">Não consegui carregar as notas sem vencimento.</span>
+      <div className="card ffoot" style={{ padding: '12px 16px' }}>
+        <span className="pill p-amb" title="A ausência aqui não é prova de que não existem.">Não consegui carregar as notas sem vencimento.</span>
       </div>
     )
   }
@@ -95,21 +96,23 @@ export function ListaNotasSemVencimento({ empresaId }: { empresaId: string }) {
   const semData = notas.filter((n) => !n.dVenc)
   const comData = notas.filter((n) => !!n.dVenc)
   const total = notas.reduce((s, n) => s + n.total, 0)
-  const hojeISO = new Date().toISOString().slice(0, 10)
+  // ⭐ v4 · parte 2 (D5) — "venceu" pelo dia do BRASIL (às 21h de São Paulo o ISO do UTC já diz amanhã)
+  const hojeISO = hojeBrasil()
 
+  // ⭐ v4 · parte 2 (R235 ⑥, 24/12) — na pele da família (a fila de Recebimentos): mesmas frases, mesmos gestos, mesmas rotas
+  const linha: React.CSSProperties = { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 12px', padding: '9px 16px', borderTop: '1px solid var(--rcb-line)' }
+  const titulo: React.CSSProperties = { padding: '10px 16px 4px', borderTop: '1px solid var(--rcb-line)' }
   return (
-    <div id="sem-vencimento" className="rounded-xl border border-amber-200 bg-amber-50/60">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3.5 py-2.5">
-        <CalendarClock className="h-4 w-4 shrink-0 text-amber-600" />
-        <span className="text-[13px] font-semibold text-amber-900">
+    <div id="sem-vencimento" className="card num" data-sem-vencimento style={{ padding: 0, overflow: 'hidden' }}>
+      <div className="ffoot" style={{ gap: 8, flexWrap: 'wrap', padding: '12px 16px' }}>
+        <CalendarClock size={15} strokeWidth={1.9} style={{ color: 'var(--rcb-amb)' }} />
+        <b>
           {notas.length} {notas.length === 1 ? 'boleto não foi' : 'boletos não foram'} pro contas a pagar
-          <span className="ml-1.5 tabular-nums font-bold">{brl(total)}</span>
-        </span>
+        </b>
+        <span>{brl(total)}</span>
         {/* ⚠️ a frase diz o EFEITO, não o estado: "sem data" sozinho não explica por que
             isso é urgente. O que dói é o dinheiro fora do fluxo de caixa. */}
-        <span className="w-full text-[11px] text-amber-700 sm:w-auto sm:ml-1">
-          · elas não viraram conta a pagar e não aparecem no fluxo de caixa
-        </span>
+        <span className="muted">· elas não viraram conta a pagar e não aparecem no fluxo de caixa</span>
       </div>
 
       {/*
@@ -118,27 +121,17 @@ export function ListaNotasSemVencimento({ empresaId }: { empresaId: string }) {
         que a conferência usa (REGRA 4 — nenhuma segunda porta de criação de conta).
       */}
       {comData.length > 0 && (
-        <div className="border-t border-amber-200/70">
-          <p className="px-3.5 pt-2 text-[11px] font-semibold uppercase tracking-wide text-amber-700">
-            já tem vencimento — só falta mandar
-          </p>
+        <div>
+          <p className="kl" style={{ ...titulo, color: 'var(--rcb-amb)' }}>já tem vencimento — só falta mandar</p>
           {comData.map((n) => {
             const vencido = !!n.dVenc && n.dVenc.slice(0, 10) < hojeISO
             return (
-              <div key={n.nfeId} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-amber-100 px-3.5 py-2 last:border-0">
-                <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-slate-800">
-                  {n.fornecedor ?? 'fornecedor não identificado'}
-                </span>
-                <span className="shrink-0 text-xs text-slate-500">NF {n.nNF ?? '—'}</span>
-                <span className={`shrink-0 text-xs font-medium ${vencido ? 'text-rose-700' : 'text-slate-500'}`}>
-                  {vencido ? 'venceu' : 'vence'} {dia(n.dVenc!)}
-                </span>
-                <span className="shrink-0 tabular-nums text-[13px] font-semibold text-slate-900">{brl(n.total)}</span>
-                <button
-                  onClick={() => void mandar(n)}
-                  disabled={enviando === n.nfeId}
-                  className="shrink-0 rounded-lg border border-amber-500 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
-                >
+              <div key={n.nfeId} style={linha}>
+                <b style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{n.fornecedor ?? 'fornecedor não identificado'}</b>
+                <span className="muted">NF {n.nNF ?? '—'}</span>
+                <span style={{ color: vencido ? 'var(--rcb-ros)' : 'var(--rcb-ink3)', fontWeight: 600 }}>{vencido ? 'venceu' : 'vence'} {dia(n.dVenc!)}</span>
+                <b>{brl(n.total)}</b>
+                <button type="button" className="btn amb sm" onClick={() => void mandar(n)} disabled={enviando === n.nfeId}>
                   {enviando === n.nfeId ? 'mandando…' : 'mandar pro contas a pagar'}
                 </button>
               </div>
@@ -148,43 +141,35 @@ export function ListaNotasSemVencimento({ empresaId }: { empresaId: string }) {
       )}
 
       {semData.length > 0 && (
-      <div className="border-t border-amber-200/70">
-        <p className="px-3.5 pt-2 text-[11px] font-semibold uppercase tracking-wide text-amber-700">
-          sem data — combine com o fornecedor
-        </p>
+      <div>
+        <p className="kl" style={{ ...titulo, color: 'var(--rcb-amb)' }}>sem data — combine com o fornecedor</p>
         {semData.map((n) => {
           const conteudo = (
             <>
-              <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-slate-800">
-                {n.fornecedor ?? 'fornecedor não identificado'}
-              </span>
-              <span className="shrink-0 text-xs text-slate-500">NF {n.nNF ?? '—'}</span>
-              <span className="shrink-0 text-xs text-slate-400">entrou {dia(n.entrouEm)}</span>
-              <span className="shrink-0 tabular-nums text-[13px] font-semibold text-slate-900">{brl(n.total)}</span>
+              <b style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{n.fornecedor ?? 'fornecedor não identificado'}</b>
+              <span className="muted">NF {n.nNF ?? '—'}</span>
+              <span className="muted">entrou {dia(n.entrouEm)}</span>
+              <b>{brl(n.total)}</b>
             </>
           )
           // ⚠️ nota sem conferência não tem recibo pra abrir — em vez de um link morto
           // (que é pior que nenhum), a linha aparece cinza dizendo o porquê
           return n.conferenceId ? (
-            <a
-              key={n.nfeId}
-              href={`/empresas/${empresaId}/estoque/recibos/${n.conferenceId}`}
-              className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-amber-100 px-3.5 py-2 last:border-0 hover:bg-amber-100/50"
-            >
+            <a key={n.nfeId} href={`/empresas/${empresaId}/estoque/recibos/${n.conferenceId}`} style={linha}>
               {conteudo}
-              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+              <ChevronRight size={14} style={{ color: 'var(--rcb-amb)' }} />
             </a>
           ) : (
-            <div key={n.nfeId} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-amber-100 px-3.5 py-2 opacity-60 last:border-0">
+            <div key={n.nfeId} style={{ ...linha, opacity: 0.6 }}>
               {conteudo}
-              <span className="shrink-0 text-[11px] text-slate-500">confira a nota primeiro</span>
+              <span className="muted">confira a nota primeiro</span>
             </div>
           )
         })}
       </div>
       )}
       {erroEnvio && (
-        <p className="border-t border-amber-200/70 px-3.5 py-2 text-[12px] text-rose-700">{erroEnvio}</p>
+        <p style={{ ...linha, color: 'var(--rcb-ros)' }} role="alert">{erroEnvio}</p>
       )}
     </div>
   )

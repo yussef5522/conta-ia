@@ -20,7 +20,19 @@
  *  · L7 (contraste da casa): `.btn.off` usa `--rcb-ink3` (a tinta `ink4` sobre `sf3` reprova 2,2:1) — o MESMO
  *    ajuste do Recebimentos v3.
  */
-const ESCOPO = '[data-tela="contas-a-pagar"]'
+/** ⭐ 24/12 (Recebimentos v4 · parte 2) — a MESMA transformação serve a outra tela: o que muda é só isto */
+export interface OpcoesDaPele {
+  escopo: string
+  /** prefixo das animações renomeadas (`cap2-` / `rc4-`) */
+  anim: string
+  /** prefixo dos tokens que nascem das regras escuras (`--rcb-` / `--rcb4-`) */
+  token: string
+  /** parte de seletor que NÃO entra (DDA, estados do arquivo…) */
+  fora: RegExp[]
+  /** `[data-estado=X]` → atributo de clique na raiz da tela (`X` → `[data-X]`); ausente = a regra sai */
+  estados?: string[]
+}
+const CAP: OpcoesDaPele = { escopo: '[data-tela="contas-a-pagar"]', anim: 'cap2-', token: '--rcb-', fora: [/\.dda\b|t-dda|\.tab \.dot|data-dda/, /data-estado|\.so-(selecao|menu|varrer)/] }
 
 function blocos(css: string): Array<{ sel: string; corpo: string }> {
   const out: Array<{ sel: string; corpo: string }> = []
@@ -37,8 +49,6 @@ function blocos(css: string): Array<{ sel: string; corpo: string }> {
   return out
 }
 
-const EH_DDA = /\.dda\b|t-dda|\.tab \.dot|data-dda/
-const EH_ESTADO_DO_ARQUIVO = /data-estado|\.so-(selecao|menu|varrer)/
 
 /** separa a lista de seletores SÓ nas vírgulas de fora — a de dentro de `:where(a,b)` é do argumento (v2.1) */
 function virgulasDeFora(sel: string): string[] {
@@ -53,11 +63,22 @@ function virgulasDeFora(sel: string): string[] {
   return out
 }
 
-function escopar(sel: string): string | null {
+function escopar(sel: string, o: OpcoesDaPele): string | null {
+  const ESCOPO = o.escopo
   const partes = virgulasDeFora(sel).map((s) => s.trim()).filter(Boolean)
-  const vivas = partes.filter((s) => !EH_DDA.test(s) && !EH_ESTADO_DO_ARQUIVO.test(s))
+  const comEstado = partes.map((s) => {
+    const m = s.match(/^\[data-estado=([\w-]+)\](?: (.*))?$/)
+    if (!m || !o.estados) return s
+    if (!o.estados.includes(m[1])) return ''
+    const resto = m[2] ?? ''
+    // o estado mora na RAIZ da tela: `[data-estado=x] body` = a própria raiz; `[data-estado=x] .a` = `<raiz>[data-x] .a`
+    return resto === 'body' ? `@@${m[1]}` : `@@${m[1]} ${resto}`
+  }).filter(Boolean)
+  const vivas = comEstado.filter((s) => !o.fora.some((r) => r.test(s)))
   if (!vivas.length) return null
   return vivas.map((s) => {
+    const est = s.match(/^@@([\w-]+)(?: (.*))?$/)
+    if (est) return est[2] ? `${ESCOPO}[data-${est[1]}] ${est[2]}` : `${ESCOPO}[data-${est[1]}]`
     if (s === 'body') return ESCOPO
     // R196 ⑤ (v2.1): o normalizador da lei tem especificidade ZERO e assim fica — o escopo entra DENTRO do :where,
     // senão o atributo dá peso (0,1,0) e o normalizador passa a ganhar das utilitárias de um <button> da tela
@@ -67,11 +88,12 @@ function escopar(sel: string): string | null {
   }).join(',')
 }
 
-function trocarTokens(corpo: string, tokens: Set<string>): string {
+function trocarTokens(corpo: string, tokens: Set<string>, o: OpcoesDaPele = CAP, nomes: string[] = ['ntGrad', 'ntFloatA', 'ntFloatB', 'pulso', 'capIn', 'capUp', 'capW', 'capHoje']): string {
+  const re = new RegExp(`\\b(${nomes.join('|')})\\b`, 'g')
   return corpo
     .replace(/var\(--([\w-]+)\)/g, (m, n: string) => (tokens.has(n) ? `var(--rcb-${n})` : m))
-    .replace(/animation:([^;}]*)/g, (m) => m.replace(/\b(ntGrad|ntFloatA|ntFloatB|pulso|capIn|capUp|capW|capHoje)\b/g, 'cap2-$1'))
-    .replace(/animation-name:\s*(\w+)/g, (_m, n) => `animation-name:cap2-${n}`)
+    .replace(/animation:([^;}]*)/g, (m) => m.replace(re, `${o.anim}$1`))
+    .replace(/animation-name:\s*(\w+)/g, (_m, n) => `animation-name:${o.anim}${n}`)
 }
 
 export function tokensDaLei(html: string): Map<string, string> {
@@ -86,7 +108,7 @@ export function tokensEscurosDaLei(html: string): Map<string, string> {
 }
 
 /** as regras escuras da lei viram tokens: { 'lote': { background: [claro, escuro], 'box-shadow': [...] } } */
-function tokensDoEscuro(css: string, tokens: Set<string>): Map<string, Map<string, [string, string]>> {
+function tokensDoEscuro(css: string, tokens: Set<string>, o: OpcoesDaPele, nomes: string[]): Map<string, Map<string, [string, string]>> {
   const todos = blocos(css)
   const out = new Map<string, Map<string, [string, string]>>()
   for (const b of todos) {
@@ -97,32 +119,32 @@ function tokensDoEscuro(css: string, tokens: Set<string>): Map<string, Map<strin
     const props = new Map<string, [string, string]>()
     for (const [, k, v] of b.corpo.matchAll(/([a-z-]+):([^;]+)/g)) {
       const vc = claro.corpo.match(new RegExp(`(?:^|;)${k}:([^;]+)`))?.[1]
-      if (vc) props.set(k!, [trocarTokens(vc.trim(), tokens), trocarTokens(v!.trim(), tokens)])
+      if (vc) props.set(k!, [trocarTokens(vc.trim(), tokens, o, nomes), trocarTokens(v!.trim(), tokens, o, nomes)])
     }
     out.set(alvo, props)
   }
   return out
 }
-const nomeDoToken = (sel: string, prop: string) => `--rcb-${sel.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '')}-${prop}`
+const nomeDoToken = (o: OpcoesDaPele, sel: string, prop: string) => `${o.token}${sel.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '')}-${prop}`
 
-function transformar(css: string, tokens: Set<string>, escuro: Map<string, Map<string, [string, string]>> = new Map()): string[] {
+function transformar(css: string, tokens: Set<string>, o: OpcoesDaPele, nomes: string[], escuro: Map<string, Map<string, [string, string]>> = new Map()): string[] {
   const out: string[] = []
   for (const b of blocos(css)) {
     if (b.sel === ':root' || b.sel === '[data-theme=dark]' || b.sel === '*' || b.sel === 'html') continue
     if (b.sel.startsWith('@keyframes')) {
-      out.push(`${b.sel.replace(/@keyframes\s+(\w+)/, '@keyframes cap2-$1')}{${trocarTokens(b.corpo, tokens)}}`)
+      out.push(`${b.sel.replace(/@keyframes\s+(\w+)/, `@keyframes ${o.anim}$1`)}{${trocarTokens(b.corpo, tokens, o, nomes)}}`)
       continue
     }
     if (b.sel.startsWith('@media') || b.sel.startsWith('@container')) {
-      const dentro = transformar(b.corpo, tokens, escuro)
+      const dentro = transformar(b.corpo, tokens, o, nomes, escuro)
       if (dentro.length) out.push(`${b.sel}{\n${dentro.join('\n')}\n}`)
       continue
     }
     if (b.sel.startsWith('[data-theme=dark] ') && escuro.has(b.sel.slice('[data-theme=dark] '.length))) continue // virou token
-    const sel = escopar(b.sel)
+    const sel = escopar(b.sel, o)
     if (!sel) continue
-    let corpo = trocarTokens(b.corpo, tokens)
-    for (const [k] of escuro.get(b.sel) ?? []) corpo = corpo.replace(new RegExp(`(^|;)${k}:[^;]+`), `$1${k}:var(${nomeDoToken(b.sel, k)})`)
+    let corpo = trocarTokens(b.corpo, tokens, o, nomes)
+    for (const [k] of escuro.get(b.sel) ?? []) corpo = corpo.replace(new RegExp(`(^|;)${k}:[^;]+`), `$1${k}:var(${nomeDoToken(o, b.sel, k)})`)
     if (b.sel === '.btn.off') corpo = corpo.replace('color:var(--rcb-ink4)', 'color:var(--rcb-ink3)')
     if (b.sel === 'body') corpo = corpo.replace(/padding:[^;]+;?/, '').replace(/max-width:[^;]+;?/, '').replace(/margin:0 auto;?/, '')
     // a fonte é a do app (next/font põe `--font-sans`), como no Recebimentos
@@ -134,15 +156,23 @@ function transformar(css: string, tokens: Set<string>, escuro: Map<string, Map<s
   return out
 }
 
-/** o bloco que mora no globals.css, entre os marcadores — gerado SÓ por aqui */
-export function cssDaLeiCap(html: string): string {
+/** ⭐ a fábrica: o <style> da lei → o bloco escopado da tela (tokens da família, escuro em token, estados em atributo) */
+export function cssDaLei(html: string, o: OpcoesDaPele): string {
   const css = html.slice(html.indexOf('<style>') + 7, html.indexOf('</style>'))
   const tokens = new Set(tokensDaLei(html).keys())
-  const escuro = tokensDoEscuro(css, tokens)
+  // as animações renomeadas são as que a lei DECLARA (`@keyframes x`) — o CAP fica com a lista dele, byte a byte
+  const nomes = o === CAP ? undefined : [...css.matchAll(/@keyframes\s+(\w+)/g)].map((m) => m[1])
+  const nm = nomes ?? ['ntGrad', 'ntFloatA', 'ntFloatB', 'pulso', 'capIn', 'capUp', 'capW', 'capHoje']
+  const escuro = tokensDoEscuro(css, tokens, o, nm)
   const claro: string[] = [], dark: string[] = []
-  for (const [sel, props] of escuro) for (const [k, [vc, ve]] of props) { claro.push(`${nomeDoToken(sel, k)}:${vc}`); dark.push(`${nomeDoToken(sel, k)}:${ve}`) }
+  for (const [sel, props] of escuro) for (const [k, [vc, ve]] of props) { claro.push(`${nomeDoToken(o, sel, k)}:${vc}`); dark.push(`${nomeDoToken(o, sel, k)}:${ve}`) }
   const raiz = claro.length ? [`:root{${claro.join(';')}}`, `.dark{${dark.join(';')}}`] : []
-  return [...raiz, ...transformar(css, tokens, escuro)].join('\n')
+  return [...raiz, ...transformar(css, tokens, o, nm, escuro)].join('\n')
+}
+
+/** o bloco que mora no globals.css, entre os marcadores — gerado SÓ por aqui */
+export function cssDaLeiCap(html: string): string {
+  return cssDaLei(html, CAP)
 }
 
 export const MARCA_INICIO = '/* CAP2-LEI-INICIO — gerado de docs/cap-referencia-v2.1.html por __tests__/_harness/pele-da-lei-cap.ts; NÃO editar à mão */'

@@ -85,7 +85,8 @@ const passaDaTela = (p: Page) => p.evaluate(() => {
     if (r.width === 0) continue
     // visível de fato: nenhum ancestral corta (overflow hidden/clip) a parte que passa da tela
     let corta = false
-    for (let a = e.parentElement; a; a = a.parentElement) { const cs = getComputedStyle(a); if (['hidden', 'clip'].includes(cs.overflowX)) { const ra = a.getBoundingClientRect(); if (ra.right <= vw + 0.5) { corta = true; break } } }
+    // v4 · R235 ① (lei, ≤ 1023 px): as 8 abas moram num TRILHO que rola de lado (`overflow-x:auto`) — o trilho recorta como o `hidden`
+    for (let a = e.parentElement; a; a = a.parentElement) { const cs = getComputedStyle(a); if (['hidden', 'clip', 'auto', 'scroll'].includes(cs.overflowX)) { const ra = a.getBoundingClientRect(); if (ra.right <= vw + 0.5) { corta = true; break } } }
     if (!corta && r.right > vw + 0.5) out.push(`${e.tagName.toLowerCase()}.${String((e as HTMLElement).className).split(' ').slice(0, 2).join('.')} +${Math.round(r.right - vw)}px`)
   }
   return out
@@ -117,11 +118,12 @@ describe('C1 — ARQUIVADAS: o selo comprido corta com "…" numa linha, o texto
   }
 })
 
-describe('C2 — o "ver" da SEFAZ a 390: o enfeite recorta dentro do cartão', () => {
+// ⭐ v4 · parte 2 — R232 ①: o "ver" mora na PÍLULA do topo (o cartão SEFAZ saiu); segue valendo: aberto, nada passa da tela
+describe('C2 + R232 — o "ver" da SEFAZ a 390 (a pílula do topo): aberto, nada passa da tela', () => {
   for (const largura of [360, 390, 414]) {
     it(`${largura}px — aberto, nada passa da tela`, async () => {
       const p = await abrir({ largura, toque: true })
-      await p.click('[data-testid="saude-sefaz"] button[aria-expanded]')
+      await p.click('[data-testid="pilula-sefaz"]')
       await p.waitForSelector('[data-testid="sefaz-ver"]')
       expect(await passaDaTela(p)).toEqual([])
       await p.close()

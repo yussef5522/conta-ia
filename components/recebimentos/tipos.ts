@@ -23,6 +23,12 @@ export interface NotaDaFila {
   natureza: Natureza & { gesto: GestoDoPar | null; compraConferenciaId: string | null }
   prazo: SituacaoDoPrazo
   mapeados: number
+  /** v4 · parte 2 — só resumo + Ciência aceita + sem itens */
+  aCaminho: boolean
+  /** v4 · parte 2 — as parcelas que valem (XML ou ajustadas), `YYYY-MM-DD` */
+  parcelas: Array<{ dVenc: string; valor: number }>
+  /** v4 · parte 2 — quando o robô baixou a nota */
+  chegouEm: string
 }
 
 export interface NotaArquivada {
@@ -70,6 +76,12 @@ export interface DadosDaFila {
   historicasCount: number
   saudeSefaz: SaudeDaSefaz
   ritmo: { medianaDias: number | null; p95Dias: number | null; amostra: number }
+  /** v4 · parte 2 — CHEGOU × RECEBIDA por dia (dia do Brasil) */
+  porDia: Array<{ dia: string; chegaram: number; chegou: number; recebidas: number; recebida: number; semDownload: boolean }>
+  /** v4 · parte 2 — os graves do robô (S1 · S3 · S6), com o fato */
+  alarmeDoRobo: Array<{ invariante: string; fato: string }>
+  /** v4 · parte 2 — hoje no Brasil (`YYYY-MM-DD`) */
+  hoje: string
 }
 
 export interface EntradaManual { id: string; fornecedorNome: string; data: string; valorTotal: number; geraPayable: boolean; criadoPorNome: string | null }

@@ -6,7 +6,7 @@
 // ⛔ O caso (print do dono 14/12 14:13): o cartão dizia 85 e a aba 81 — o cartão somava as 4 entradas manuais
 //    do mês no cliente (outra régua: `data` em UTC, teto de 50) e a aba nunca as listava.
 // PURO.
-import { filtrarPorAba, type LinhaMinima } from './fila-da-tela'
+import { filtrarPorAba, gruposDaFila, type LinhaMinima } from './fila-da-tela'
 
 type ComValor = { vNF: number | null }
 const soma = (xs: ComValor[]) => Math.round(xs.reduce((t, x) => t + (x.vNF ?? 0), 0) * 100) / 100
@@ -16,10 +16,14 @@ export function numerosDosCartoes<F extends LinhaMinima & { natureza: LinhaMinim
 ) {
   // ⭐ v4 parte 1 (B3 · R233 ①, 23/12) — "pra depois" NÃO soma no herói: a base é a aba fila (a mesma régua que a
   // separa de "pra depois"); a aba "pra depois" segue com a conta dela (contadores/filtrarPorAba 'depois').
-  const compras = filtrarPorAba(d.fila, 'fila').filter((n) => n.natureza.trilho === 'COMPRA')
+  // ⭐ v4 · parte 2 (A6) — o herói e os cartões leem os GRUPOS (a mesma função da aba e do grupo da mesa)
+  const g = gruposDaFila(d.fila)
   const nao = filtrarPorAba(d.fila, 'nao')
   return {
-    compras: { valor: soma(compras), notas: compras.length },
+    compras: { valor: g.compras.v, notas: g.compras.n },
+    prontas: { valor: g.prontas.v, notas: g.prontas.n },
+    novo: { valor: g.novo.v, notas: g.novo.n },
+    caminho: { valor: g.caminho.v, notas: g.caminho.n },
     naoCompra: { valor: soma(nao), notas: nao.length, devolucoes: nao.filter((n) => n.natureza.selos.some((s) => s.tipo === 'TPNF_ENTRADA' || s.tipo === 'CFOP_DEVOLUCAO')).length },
     arquivadas: {
       valor: soma([...d.arquivadas]), notas: d.arquivadas.length,

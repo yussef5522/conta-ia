@@ -2,7 +2,7 @@
 
 /**
  * O CONTADOR DA FAMÍLIA — R158 ② (os números CONTAM de 0 ao fato). Mora aqui desde a v1.3 e é lido pela Contas a
- * Pagar v2 (`components/contas-pagar/v2/*`) e pelo Recebimentos (`components/recebimentos/kpis.tsx`).
+ * Pagar v2 (`components/contas-pagar/v2/*`) e pelo Recebimentos (`components/recebimentos/v4/cartoes.tsx`).
  *
  * ⭐ (16/12, v2) as peças da "mesa viva" v1.3–v1.7 que moravam neste arquivo (cartões, radar, quando vence, banner e
  * painel do varrer, por fornecedor, recorrência) MUDARAM DE CASA para `components/contas-pagar/v2/` com a pele da

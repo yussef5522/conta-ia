@@ -61,15 +61,23 @@ export interface LeituraDoRobo {
   checks: CheckSefaz[]
 }
 
+/**
+ * ⭐ C3 — resposta ÚTIL: 137/138 do distNSU · 656 de sequência adotado (SALTO) · consNSU do lote com 137/138.
+ * ⭐ v4 · parte 2 (R232 ③ · R234 ①, 24/12) — é também a régua do "dia sem download" do gráfico: o dia em que o robô não
+ * teve NENHUMA resposta útil. Uma régua só — o alarme S1 e o gráfico nunca discordam do que é "baixou".
+ */
+export function ondeRespostaUtil(companyId: string): Prisma.StockSefazLogWhereInput[] {
+  return [
+    { ...ondeConsultaDistNSU(companyId), cStat: { in: ['137', '138'] } },
+    { companyId, cStat: 'SALTO' },
+    { companyId, cStat: { in: ['137', '138'] }, xMotivo: { startsWith: PREFIXO_CONSNSU } },
+  ]
+}
+
 export async function lerSaudeDoRobo(db: Db, companyId: string, agora: Date): Promise<LeituraDoRobo> {
   const dist = ondeConsultaDistNSU(companyId)
-  // ⭐ C3 — resposta ÚTIL: 137/138 do distNSU · 656 de sequência adotado (SALTO) · consNSU do lote com 137/138
   const ultimaBoaRow = await db.stockSefazLog.findFirst({
-    where: { criadoEm: { lte: agora }, OR: [
-      { ...dist, cStat: { in: ['137', '138'] } },
-      { companyId, cStat: 'SALTO' },
-      { companyId, cStat: { in: ['137', '138'] }, xMotivo: { startsWith: PREFIXO_CONSNSU } },
-    ] },
+    where: { criadoEm: { lte: agora }, OR: ondeRespostaUtil(companyId) },
     orderBy: { criadoEm: 'desc' }, select: { criadoEm: true },
   })
   const ultimaBoa = ultimaBoaRow?.criadoEm ?? null

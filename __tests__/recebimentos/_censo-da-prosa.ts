@@ -52,8 +52,11 @@ export async function entreKpisELista(p: Page): Promise<string[]> {
     // sobe até o ancestral comum e lista TUDO que mora entre os dois na ordem do documento
     const todos = [...document.querySelectorAll('[data-tela="recebimentos"] *')]
     const i = todos.indexOf(k), j = todos.indexOf(f)
+    // ⭐ v4 · parte 2 (R231 — a tela em 4 andares): o PAINEL mora entre os cartões e a mesa, por lei; o resto segue proibido
+    const painel = document.querySelector('[data-testid="painel"]')
     for (const e of todos.slice(i + 1, j)) {
       if (k.contains(e)) continue
+      if (painel && (painel === e || painel.contains(e))) continue
       const r = (e as HTMLElement).getBoundingClientRect()
       if (r.width > 0 && r.height > 0) meio.push(`${e.tagName.toLowerCase()}.${String((e as HTMLElement).className)}: ${(e as HTMLElement).innerText?.slice(0, 60)}`)
     }

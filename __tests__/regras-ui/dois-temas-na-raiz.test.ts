@@ -267,8 +267,15 @@ describe('⭐⭐ os dois mapas vivem na RAIZ, e são espelho um do outro', () =>
     let m: RegExpExecArray | null
     while ((m = re.exec(limpo))) {
       for (const linha of m[1].split(';')) {
-        const nome = linha.split(':')[0]?.trim()
-        if (nome?.startsWith('--')) ofensores.push(`${nome} em ${m[0].slice(0, 40)}…`)
+        const [k, ...v] = linha.split(':')
+        const nome = k?.trim()
+        if (!nome?.startsWith('--')) continue
+        // ⭐ 24/12 (Recebimentos v4 · parte 2) — GEOMETRIA não é tema (o mesmo motivo do `--radius`): a altura e a largura
+        // da coluna do gráfico (`--colh`, `--cw`, da lei v4) não têm versão escura e não sombreiam nada. Token de TEMA é o
+        // que mora no mapa da raiz (claro/escuro) ou o que carrega COR — esses seguem proibidos em [data-tela].
+        const valor = v.join(':')
+        const ehTema = nome in CLARO || nome in ESCURO || /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|var\(--/i.test(valor)
+        if (ehTema) ofensores.push(`${nome} em ${m[0].slice(0, 40)}…`)
       }
     }
     expect(ofensores, `token escopado em [data-tela] sombreia o .dark: ${ofensores.join(' | ')}`).toEqual([])

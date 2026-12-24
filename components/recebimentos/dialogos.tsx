@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import { Ban, Loader2, Search, Undo2, X } from 'lucide-react'
 import { brlR, hhmm, ROTULO_EVENTO } from './tipos'
 
-const MOTIVOS = [
+export const MOTIVOS = [
   { k: 'NAO_CHEGOU', rot: 'não chegou', sub: 'a mercadoria nunca veio', ev: '210240' },
   { k: 'RECUSADA_NA_ENTREGA', rot: 'recusada na entrega', sub: 'veio errada, voltou na porta', ev: '210240' },
   { k: 'NAO_E_MINHA', rot: 'não é minha', sub: 'emitida por engano contra meu CNPJ', ev: '210220' },

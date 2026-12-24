@@ -30,9 +30,12 @@ describe('R186 ③ — a ordem declarada', () => {
 
 describe('contadores vivos e abas', () => {
   it('cada aba conta o que vai mostrar', () => {
-    expect(contadores(FILA)).toEqual({ fila: 7, prontas: 2, novo: 2, nao: 3, depois: 1 })
+    // v4 · parte 2 (R235 ①) — a aba "a caminho" conta também (zero é número)
+    expect(contadores(FILA)).toEqual({ fila: 7, prontas: 2, novo: 2, caminho: 0, nao: 3, depois: 1 })
     expect(filtrarPorAba(FILA, 'depois').map((x) => x.id)).toEqual(['BBBAG'])
     expect(estadoDaLinha(l('X', '12-01', { nItens: 0, mapeados: 0 }))).toBe('ITEM_NOVO') // nota sem itens não é "pronta"
+    // R235 ③ — só resumo + Ciência aceita + sem itens = A CAMINHO (estado próprio; a esteira pula)
+    expect(estadoDaLinha({ ...l('Y', '12-01', { nItens: 0, mapeados: 0 }), aCaminho: true })).toBe('A_CAMINHO')
   })
 })
 

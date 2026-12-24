@@ -13,7 +13,11 @@ import { naturezaDasNotas, type NaturezaDaLinha } from '../recebimentos/natureza
 import { autorizacaoDoXml, diaBr, situacaoDoPrazo, EVENTOS_CONCLUSIVOS, type SituacaoDoPrazo } from '../recebimentos/prazo-sefaz'
 import { manifestacoesPorChave, saudeDaSefaz, type EstadoDaManifestacao, type SaudeDaSefaz } from './saude'
 import type { PrismaClient, Prisma } from '@prisma/client'
-import { janelaDoMes } from '@/lib/periodo/mes-corrente'
+import { janelaDoMesBrasil } from '@/lib/periodo/mes-corrente'
+import { combinadosDasNotas } from '../ponte/combinado'
+import { chavesComCienciaAceita, estaACaminho } from '../recebimentos/a-caminho'
+import { diasQueExistem, type DiaDoMes, type Parcela } from '../recebimentos/painel-da-fila'
+import { ehGrave, lerSaudeDoRobo, ondeRespostaUtil } from './alarme'
 import { prisma as defaultPrisma } from '@/lib/db'
 
 type Db = PrismaClient | Prisma.TransactionClient
@@ -39,6 +43,12 @@ export interface RecebimentoCard {
   prazo: SituacaoDoPrazo
   /** ⭐ R185 — quantos itens da nota já têm mapa (código ou nome) — "pronta · x/y" medido, nunca desenhado */
   mapeados: number
+  /** ⭐ R235 ③ (v4 · parte 2) — só resumo + Ciência aceita + sem itens (`a-caminho.ts`) */
+  aCaminho: boolean
+  /** ⭐ R234 ③ · R236 ② (v4 · parte 2) — as parcelas que VALEM hoje (XML ou ajustadas — `combinadosDasNotas`), `YYYY-MM-DD` */
+  parcelas: Parcela[]
+  /** ⭐ R235 ④ · R234 ① (v4 · parte 2) — quando o robô BAIXOU a nota (o "dia de chegada" do agrupar e do gráfico) */
+  chegouEm: string
 }
 
 /** ⭐ R178 ② — nota ARQUIVADA (fora da fila, reversível em 1 clique) */
@@ -100,6 +110,12 @@ export interface RecebimentosData {
   recebidas: RecebidaCard[]
   historicasCount: number
   historicasPeriodo: { de: string | null; ate: string | null }
+  /** ⭐ R234 ① (v4 · parte 2) — CHEGOU × RECEBIDA por dia do mês, no dia do BRASIL; dia futuro não existe. [] sem mês */
+  porDia: DiaDoMes[]
+  /** ⭐ R232 ② (v4 · parte 2) — o alarme do robô (S1 · S3 · S6) acende a pílula: o fato de cada grave; [] = calma */
+  alarmeDoRobo: Array<{ invariante: string; fato: string }>
+  /** hoje no Brasil (`YYYY-MM-DD`) — o relógio só EXIBE: a tela recorta vencido/esta semana por ele */
+  hoje: string
 }
 
 /**
@@ -120,7 +136,8 @@ export async function listRecebimentos(
   /** `YYYY-MM` — recorta SÓ as recebidas. `null` = todas (o histórico inteiro). */
   mes?: string | null,
 ): Promise<RecebimentosData> {
-  const janela = mes ? janelaDoMes(mes) : null
+  // ⭐ A1 (v4 · parte 2) — o mês das recebidas é o do BRASIL (21:30 de 31/12 conta em dezembro)
+  const janela = mes ? janelaDoMesBrasil(mes) : null
   const [state, ultimoLog, filaNotas, itemCounts, histAgg, adiadas, recebidasNotas, conferencias] = await Promise.all([
     db.stockSefazState.findUnique({ where: { companyId }, select: { dataCorte: true } }),
     db.stockSefazLog.findFirst({ where: { companyId }, orderBy: { criadoEm: 'desc' }, select: { criadoEm: true } }),
@@ -129,7 +146,7 @@ export async function listRecebimentos(
       // próxima tela não esquecer de filtrar (a lição da ficha arquivada, 01/09).
       where: { companyId, status: 'AGUARDANDO_MERCADORIA', id: { notIn: [...(await idsRecusados(db, companyId))] } },
       orderBy: { dataEmissao: 'asc' },
-      select: { id: true, chave: true, emitNome: true, emitCnpj: true, vNF: true, dataEmissao: true, cSitNFe: true },
+      select: { id: true, chave: true, emitNome: true, emitCnpj: true, vNF: true, dataEmissao: true, cSitNFe: true, temXmlCompleto: true, criadoEm: true },
     }),
     db.stockNfeItem.groupBy({ by: ['nfeId'], where: { companyId }, _count: { _all: true } }),
     db.stockNfe.aggregate({ where: { companyId, status: 'HISTORICA' }, _count: { _all: true }, _min: { dataEmissao: true }, _max: { dataEmissao: true } }),
@@ -216,6 +233,11 @@ export async function listRecebimentos(
   const confPorNfe = new Map(conferencias.map((c) => [c.nfeId, c]))
 
   const naoSeRecebeFila = await naoSeRecebePorChave(db, companyId, filaNotas)
+  // ⭐ v4 · parte 2 — a caminho (R235 ③) e as parcelas que valem (R234 ③), em lote: 1 + 2 consultas pra fila inteira
+  const [cienciaAceita, combinados] = await Promise.all([
+    chavesComCienciaAceita(db, companyId, filaNotas.filter((n) => !n.temXmlCompleto).map((n) => n.chave)),
+    combinadosDasNotas(companyId, filaNotas, db),
+  ])
   const fila: RecebimentoCard[] = filaNotas.map((n) => ({
     id: n.id,
     chave: n.chave,
@@ -231,6 +253,9 @@ export async function listRecebimentos(
     natureza: naturezas.get(n.id) ?? { trilho: 'COMPRA', selos: [], par: null, parNegado: null, gesto: null, compraConferenciaId: null },
     prazo: prazoDe.get(n.id) ?? semPrazo,
     mapeados: mapeadosPorNfe.get(n.id) ?? 0,
+    aCaminho: estaACaminho({ temXmlCompleto: n.temXmlCompleto, nItens: itensPorNfe.get(n.id) ?? 0, cienciaAceita: cienciaAceita.has(n.chave) }),
+    parcelas: (combinados.get(n.id)?.parcelas ?? []).map((p) => ({ dVenc: p.dVenc.toISOString().slice(0, 10), valor: p.valor })),
+    chegouEm: n.criadoEm.toISOString(),
   }))
 
   // ⭐ R194 ① — com mês, a régua é a CONFERÊNCIA do mês inteira (o `take` de carga nunca corta a aba)
@@ -279,7 +304,15 @@ export async function listRecebimentos(
     })),
   ]
 
+  const [porDia, alarmeDoRobo] = await Promise.all([
+    janela ? chegouERecebidaPorDia(db, companyId, janela, diaBr(agora), recebidasNfe) : Promise.resolve([]),
+    alarmeDoRoboDaTela(db, companyId, agora),
+  ])
+
   return {
+    porDia,
+    alarmeDoRobo,
+    hoje: diaBr(agora),
     dataCorte: state?.dataCorte?.toISOString().slice(0, 10) ?? null,
     ultimoDownload: ultimoLog?.criadoEm?.toISOString() ?? null,
     fila,
@@ -293,4 +326,53 @@ export async function listRecebimentos(
       ate: histAgg._max.dataEmissao?.toISOString().slice(0, 10) ?? null,
     },
   }
+}
+
+/**
+ * ⭐⭐ R234 ① (v4 · parte 2) — CHEGOU × RECEBIDA por dia, no dia do BRASIL.
+ *   chegou   = nota que o robô BAIXOU no dia (`criadoEm`), fora as HISTÓRICAS (a carga do corte não é chegada);
+ *   recebida = a MESMA lista das recebidas NF-e do mês (a conferência do dia) — a soma dos dias fecha com a aba ao
+ *              centavo por construção (a entrada manual fica no cartão RECEBIDAS, não no gráfico — a lei P4);
+ *   sem download = dia sem NENHUMA resposta útil do robô (`ondeRespostaUtil`, a régua do alarme S1).
+ * Dia futuro não existe (`diasQueExistem`).
+ */
+async function chegouERecebidaPorDia(
+  db: Db, companyId: string, janela: { mes: string; de: Date; ate: Date }, hoje: string,
+  recebidasNfe: ReadonlyArray<{ vNF: number | null; confirmadoEm: string | null }>,
+): Promise<DiaDoMes[]> {
+  const dias = diasQueExistem(janela.mes, hoje)
+  if (!dias.length) return []
+  const [chegadas, uteis] = await Promise.all([
+    db.stockNfe.findMany({ where: { companyId, status: { not: 'HISTORICA' }, criadoEm: { gte: janela.de, lt: janela.ate } }, select: { criadoEm: true, vNF: true } }),
+    db.stockSefazLog.findMany({ where: { criadoEm: { gte: janela.de, lt: janela.ate }, OR: ondeRespostaUtil(companyId) }, select: { criadoEm: true } }),
+  ])
+  const comDownload = new Set(uteis.map((l) => diaBr(l.criadoEm)))
+  const acc = new Map(dias.map((d) => [d, { dia: d, chegaram: 0, chegou: 0, recebidas: 0, recebida: 0, semDownload: !comDownload.has(d) }]))
+  for (const n of chegadas) { const a = acc.get(diaBr(n.criadoEm)); if (a) { a.chegaram++; a.chegou += n.vNF ?? 0 } }
+  for (const r of recebidasNfe) { const a = r.confirmadoEm ? acc.get(diaBr(new Date(r.confirmadoEm))) : undefined; if (a) { a.recebidas++; a.recebida += r.vNF ?? 0 } }
+  const r2 = (n: number) => Math.round(n * 100) / 100
+  return [...acc.values()].map((d) => ({ ...d, chegou: r2(d.chegou), recebida: r2(d.recebida) }))
+}
+
+/**
+ * ⭐ R232 ② (v4 · parte 2) — a pílula segue o alarme do robô: os GRAVES (S1 · S3 · S6) da MESMA leitura do juiz
+ * (`lerSaudeDoRobo`), com o fato em palavras. Só para quem o robô atende (certificado ATIVO): empresa sem certificado
+ * não tem robô e não acende nada. Manifestação rejeitada é número, não alarme (fica no "ver").
+ */
+async function alarmeDoRoboDaTela(db: Db, companyId: string, agora: Date): Promise<Array<{ invariante: string; fato: string }>> {
+  const temCert = await db.stockCertificate.count({ where: { companyId, status: 'ATIVO' } })
+  if (!temCert) return []
+  const l = await lerSaudeDoRobo(db, companyId, agora)
+  return l.checks.filter(ehGrave).map((c) => ({ invariante: c.invariante, fato: fatoDoAlarme(c.invariante, l) }))
+}
+
+/** o fato do alarme, curto (≤ 8 palavras — R190): "sem download há 5 dias" · "3 NSU parados" · "lote suspenso" */
+export function fatoDoAlarme(inv: string, l: { horasSemBoa: number | null; aBuscarParados: number; falharam: number }): string {
+  if (inv === 'S1') {
+    if (l.horasSemBoa === null) return 'nenhum download ainda'
+    return l.horasSemBoa >= 48 ? `sem download há ${Math.floor(l.horasSemBoa / 24)} dias` : `sem download há ${l.horasSemBoa} h`
+  }
+  if (inv === 'S3') { const n = l.aBuscarParados + l.falharam; return `${n} ${n === 1 ? 'NSU parado' : 'NSU parados'}` }
+  if (inv === 'S6') return 'lote suspenso'
+  return inv
 }

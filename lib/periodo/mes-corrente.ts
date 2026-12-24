@@ -54,6 +54,22 @@ export function janelaDoMes(mes: string): JanelaDoMes {
   }
 }
 
+/**
+ * ⭐ A1 (Recebimentos v4 · parte 2, 24/12/2026) — a janela do mês NO DIA DO BRASIL (00:00 BRT do dia 1º ao 00:00 BRT
+ * do dia 1º seguinte). Pra INSTANTE (conferência, nota baixada): às 21:30 de 31/12 em São Paulo já é 01/01 em UTC, e a
+ * `janelaDoMes` (meia-noite UTC) jogava a recebida no mês seguinte. ⚠️ A `janelaDoMes` fica como está: 11 telas a usam
+ * (vendas, transações, empréstimos, custos fixos, mesa de operações, contas a pagar) — mudar a régua delas não é deste bloco.
+ * Fim EXCLUSIVO (`< ate`), como a irmã.
+ */
+export function janelaDoMesBrasil(mes: string): JanelaDoMes {
+  const [a, m] = mes.split('-').map(Number)
+  return {
+    mes,
+    de: new Date(Date.UTC(a, m - 1, 1, 3)),
+    ate: new Date(Date.UTC(m === 12 ? a + 1 : a, m === 12 ? 0 : m, 1, 3)),
+  }
+}
+
 /** ⭐ anda no calendário — é o ‹ › do cabeçalho */
 export function mesVizinho(mes: string, passo: -1 | 1): string {
   const [a, m] = mes.split('-').map(Number)

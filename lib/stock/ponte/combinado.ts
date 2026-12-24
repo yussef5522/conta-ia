@@ -134,29 +134,20 @@ export interface CombinadoDaNota {
   fechaComANota: boolean
 }
 
-export async function combinadoDaNota(
-  companyId: string,
-  nfeId: string,
-  db: Db = defaultPrisma,
-): Promise<CombinadoDaNota | null> {
-  const nota = await db.stockNfe.findFirst({ where: { id: nfeId, companyId }, select: { id: true, vNF: true } })
-  if (!nota) return null
-
-  const dups = await db.stockNfeDup.findMany({ where: { companyId, nfeId }, orderBy: { dVenc: 'asc' } })
+/** ⭐ a decisão PURA "quais parcelas valem" — a do resolvedor único, usada por ele e pela versão em lote (abaixo) */
+function montarCombinado(
+  vNF: number | null,
+  dups: Array<{ nDup: string | null; vDup: number; dVenc: Date | null }>,
+  combinadas: Array<{ numero: string; valor: number; dVenc: Date; origem: string; motivo: string | null }>,
+): CombinadoDaNota {
   const xml = dups.map((d, i) => ({ numero: d.nDup ?? String(i + 1).padStart(3, '0'), valor: d.vDup, dVenc: d.dVenc }))
-
-  const combinadas = await db.stockParcelaCombinada.findMany({
-    where: { companyId, origemDoc: 'NFE', refId: nfeId, ativo: true },
-    orderBy: { dVenc: 'asc' },
-  })
-
   const parcelas = combinadas.length
     ? combinadas.map((c) => ({ numero: c.numero, valor: c.valor, dVenc: c.dVenc, origem: c.origem as OrigemParcela }))
     : xml
         .filter((x): x is { numero: string; valor: number; dVenc: Date } => x.dVenc !== null)
         .map((x) => ({ ...x, origem: 'XML' as const }))
 
-  const totalNota = round2(nota.vNF ?? 0)
+  const totalNota = round2(vNF ?? 0)
   const somaCombinado = round2(parcelas.reduce((s, p) => s + p.valor, 0))
   return {
     xml,
@@ -167,6 +158,42 @@ export async function combinadoDaNota(
     somaCombinado,
     fechaComANota: Math.abs(round2(somaCombinado - totalNota)) <= CENTAVO,
   }
+}
+
+export async function combinadoDaNota(
+  companyId: string,
+  nfeId: string,
+  db: Db = defaultPrisma,
+): Promise<CombinadoDaNota | null> {
+  const nota = await db.stockNfe.findFirst({ where: { id: nfeId, companyId }, select: { id: true, vNF: true } })
+  if (!nota) return null
+
+  const dups = await db.stockNfeDup.findMany({ where: { companyId, nfeId }, orderBy: { dVenc: 'asc' } })
+  const combinadas = await db.stockParcelaCombinada.findMany({
+    where: { companyId, origemDoc: 'NFE', refId: nfeId, ativo: true },
+    orderBy: { dVenc: 'asc' },
+  })
+  return montarCombinado(nota.vNF, dups, combinadas)
+}
+
+/**
+ * ⭐ v4 · parte 2 (R234 ③ · R236 ②, 24/12) — o MESMO resolvedor, em LOTE: 3 consultas pra N notas (a fila inteira),
+ * nunca 2 por nota. A decisão é a `montarCombinado` — uma só.
+ */
+export async function combinadosDasNotas(
+  companyId: string,
+  notas: ReadonlyArray<{ id: string; vNF: number | null }>,
+  db: Db = defaultPrisma,
+): Promise<Map<string, CombinadoDaNota>> {
+  if (!notas.length) return new Map()
+  const ids = notas.map((n) => n.id)
+  const [dups, combinadas] = await Promise.all([
+    db.stockNfeDup.findMany({ where: { companyId, nfeId: { in: ids } }, orderBy: { dVenc: 'asc' } }),
+    db.stockParcelaCombinada.findMany({ where: { companyId, origemDoc: 'NFE', refId: { in: ids }, ativo: true }, orderBy: { dVenc: 'asc' } }),
+  ])
+  const porNota = <T, K extends keyof T>(xs: T[], k: K) => { const m = new Map<unknown, T[]>(); for (const x of xs) { const v = x[k]; m.set(v, [...(m.get(v) ?? []), x]) } return m }
+  const d = porNota(dups, 'nfeId'), c = porNota(combinadas, 'refId')
+  return new Map(notas.map((n) => [n.id, montarCombinado(n.vNF, d.get(n.id) ?? [], c.get(n.id) ?? [])]))
 }
 
 // ---------------------------------------------------------------------------

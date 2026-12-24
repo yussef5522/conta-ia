@@ -23,7 +23,7 @@
 // depois não incomoda ninguém.
 
 import { useEffect, useState } from 'react'
-import { Receipt, AlertTriangle, ChevronRight } from 'lucide-react'
+import { Receipt, ChevronRight } from 'lucide-react'
 import { usePermissoes } from '@/lib/hooks/use-permissoes'
 import { resumoDaFila } from '@/lib/stock/ponte/fila-envio'
 
@@ -31,7 +31,11 @@ interface Pendente { suggestionId: string; valor: number; dVenc: string | null; 
 
 const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
-export function CardFilaBoletos({ empresaId }: { empresaId: string }) {
+/**
+ * ⭐ v4 · parte 2 (R235 ⑥, 24/12) — `pele="familia"`: o MESMO card (mesma rota, mesma régua, mesmas frases) vestido com a pele
+ * da fila de Recebimentos. A barra lateral segue com a pele dela (sem a prop).
+ */
+export function CardFilaBoletos({ empresaId, pele }: { empresaId: string; pele?: 'familia' }) {
   const { pode, carregando } = usePermissoes(empresaId)
   const [fila, setFila] = useState<Pendente[] | null>(null)
 
@@ -76,6 +80,21 @@ export function CardFilaBoletos({ empresaId }: { empresaId: string }) {
   const semData = fila.filter((p) => !p.dVenc)
   const comData = fila.filter((p) => !!p.dVenc)
   const totalComData = comData.reduce((t, p) => t + p.valor, 0)
+
+  if (pele === 'familia') {
+    return (
+      <a href={`/empresas/${empresaId}/estoque/recebimentos#sem-vencimento`} className="card ffoot num" data-card-fila-boletos style={{ gap: 10, flexWrap: 'wrap', padding: '12px 16px' }}>
+        <Receipt size={15} strokeWidth={1.9} style={{ color: 'var(--rcb-amb)' }} />
+        {comData.length > 0 && (
+          <span><b>{comData.length} {comData.length === 1 ? 'boleto' : 'boletos'} conferido{comData.length === 1 ? '' : 's'} sem ir pro financeiro</b> {brl(totalComData)}
+            {r.vencidos > 0 && <span className="pill p-ros" style={{ marginLeft: 8 }}>{r.vencidos} vencido{r.vencidos === 1 ? '' : 's'}</span>}</span>
+        )}
+        {semData.length > 0 && <span><b>{semData.length} sem data de pagamento</b> {brl(semData.reduce((t, p) => t + p.valor, 0))}</span>}
+        <span className="sp" />
+        <span className="lk">{comData.length > 0 ? 'mandar pro contas a pagar' : 'definir as datas'}<ChevronRight size={13} /></span>
+      </a>
+    )
+  }
 
   return (
     <a
