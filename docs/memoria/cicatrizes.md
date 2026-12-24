@@ -4263,3 +4263,13 @@ tem outro significado é o "ausência ≠ zero" de novo — o rótulo herdou o s
 `for a in "POST /rota"; do set -- $a; curl -X $1 …$2` no zsh: `$a` NÃO sofre word-split → `$1` = a string inteira,
 `$2` vazio → curl com método inválido e URL sem caminho → 400 nas 3 APIs novas. Direto, deram 401. *Sonda errada dá
 um vermelho tão convincente quanto um defeito real* — comparar com a irmã (`/regua` deu 401 na mesma hora) desmascarou.
+
+## ⚠️ A FOTO QUE TIROU O PREENCHIMENTO DAS BARRAS (24/12/2026, recebimentos v4 · parte 2)
+Nas fotos fila-*--1440 as 9 barras de ESPERA NA FILA e OS BOLETOS DA FILA saíram só com o trilho; a tela real estava cheia.
+Medido: o `page.screenshot({ fullPage: true })` do Chromium passa, NO MEIO da captura, por uma largura estreita — as
+consultas `(max-width:1023px)` e `(max-width:640px)` disparam `change` — e a regra do celular (R245 ①) recolhe as 2 zonas
+com `.tb{display:none}`: a animação de entrada é CANCELADA e recomeça na espera de 0,45 s, em scaleX(0). Só essas 2 zonas
+recolhem, por isso cartões, herói e gráfico saíram certos; com reduced-motion não há animação e a barra fica cheia.
+Lição: **foto de tela com animação = `fotoInteira`** (`__tests__/_harness/pagina-no-chromium.ts`: janela da altura da página
+na MESMA largura + `animacoesTerminadas`), nunca `fullPage`. Guard `__tests__/recebimentos/v4-p2-barras.test.ts` (mede a
+largura/altura de cada preenchimento contra o valor, depois do print; REGRA 11 em 6 reposições, todas vermelhas).

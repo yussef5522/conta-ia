@@ -103,3 +103,35 @@ export async function vestirInter(page: { addStyleTag: (o: { content: string }) 
   const ok = await page.evaluate(async () => { await document.fonts.load("500 12.5px 'Inter'"); await document.fonts.ready; return document.fonts.check("500 12.5px 'Inter'") && [...document.fonts].some((f) => f.family.replace(/['"]/g, '') === 'Inter' && f.status === 'loaded') })
   if (!ok) throw new Error('a Inter não carregou na página de teste — a medida de texto seria com a letra errada')
 }
+
+/**
+ * ⭐ (24/12, v4 parte 2) A FOTO ESPERA A TELA PARAR. As barras entram com animação (0,45 s de espera + 0,8 s); um print de
+ * página inteira tirado com ela ainda correndo REINICIA a animação no Chromium e a barra sai na espera, em scaleX(0) — as
+ * 9 barras do painel saíram só com o trilho nas fotos de 24/12 (a tela real estava cheia). Espera toda animação FINITA
+ * terminar (as infinitas — brilho, pulso — ficam de fora) e então mais um quadro.
+ */
+export async function animacoesTerminadas(page: { waitForFunction: (f: () => boolean, a?: unknown, o?: { timeout?: number }) => Promise<unknown>; evaluate: <T>(f: () => Promise<T> | T) => Promise<T> }) {
+  await page.waitForFunction(() => document.getAnimations().every((a) => {
+    const t = a.effect?.getComputedTiming()
+    return a.playState === 'finished' || t?.iterations === Infinity || t?.endTime === Infinity
+  }), undefined, { timeout: 15_000 })
+  await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
+}
+
+/**
+ * ⭐ (24/12) A FOTO INTEIRA SEM O `fullPage`. Medido: o `screenshot({ fullPage: true })` do Chromium passa, no meio da
+ * captura, por uma largura estreita — as consultas `(max-width:1023px)` e `(max-width:640px)` disparam `change` — e a regra
+ * do celular recolhe ESPERA e BOLETOS (`.tb{display:none}`): a animação da barra é cancelada e recomeça na espera, em
+ * scaleX(0). Foi isso que tirou o preenchimento das 9 barras nas fotos (a tela real estava cheia). Aqui a janela cresce
+ * até a altura da página NA MESMA LARGURA, a tela para (`animacoesTerminadas`) e o print é da janela — depois volta.
+ */
+export async function fotoInteira(page: import('playwright').Page, path?: string): Promise<Buffer> {
+  const vp = page.viewportSize()!
+  await animacoesTerminadas(page)
+  const h = await page.evaluate(() => Math.ceil(document.documentElement.scrollHeight))
+  await page.setViewportSize({ width: vp.width, height: Math.max(vp.height, h) })
+  await animacoesTerminadas(page)
+  const png = await page.screenshot({ path })
+  await page.setViewportSize(vp)
+  return png
+}
