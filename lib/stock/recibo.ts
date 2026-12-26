@@ -6,6 +6,9 @@ import type { PrismaClient, Prisma } from '@prisma/client'
 import { prisma as defaultPrisma } from '@/lib/db'
 import { estadoDasParcelas, type ParcelaComEstado } from './ponte/estado-das-parcelas'
 import { naoSeRecebe } from './recebimentos/nao-se-recebe'
+import { historiasDasNotas, type Historia } from './recebimentos/historia-da-nota'
+import { sentinelaDeCusto, JANELA } from './recebimentos/sentinela'
+import { precoDaLinha, type PrecoDaLinha } from './recebimentos/preco-da-linha'
 
 type Db = PrismaClient | Prisma.TransactionClient
 
@@ -25,6 +28,10 @@ export interface ReciboItem {
   quantidade: number | null
   custoUnitario: number | null
   custoTotal: number | null
+  /** ⭐ R243 ④ (v4 · parte 4) — a unidade de controle do item (o "+45,61 KG" da estação ESTOQUE) */
+  unidadeControle: string | null
+  /** ⭐ R243 ④ — o preço desta entrada contra o COSTUME de antes dela (a mediana da sentinela das entradas anteriores) */
+  preco: PrecoDaLinha | null
 }
 export interface ReciboData {
   conferenceId: string
@@ -54,6 +61,14 @@ export interface ReciboData {
   /** ⭐ R179 ④ — as entradas VIVAS desta nota que "corrigir esta nota" pode estornar e relançar */
   /** ⭐ R238 ③ (v4) — a régua única diz que esta nota não se recebe: só o selo (o passado não se reprocessa) */
   naoSeRecebe: { motivo: 'CANCELADA_PELO_FORNECEDOR' | 'CANCELADA_OU_NEGADA'; em: string | null } | null
+  /** ⭐ R243 (v4 · parte 4) — a história da nota (a MESMA função dos 3 pontos da aba recebidas) */
+  historia: Historia | null
+  /** a UF do emitente e quantos boletos o XML trouxe (a estação NOTA) */
+  uf: string | null
+  boletosNoXml: number
+  /** existe XML guardado pra baixar (completo ou só o resumo) */
+  temXml: boolean
+  xmlCompleto: boolean
   corrigiveis: Array<{ movimentoId: string; xProd: string; itemNome: string | null; unidadeControle: string | null; quantidade: number; custoUnitario: number; fatorEfetivo: number | null; unidadeNota: string | null }>
 }
 
@@ -65,11 +80,14 @@ export async function buildRecibo(companyId: string, conferenceId: string, db: D
   const conf = await db.stockReceiptConference.findFirst({ where: { id: conferenceId, companyId }, select: { id: true, nfeId: true, chave: true, status: true, confirmadoEm: true, conferidoPorId: true } })
   if (!conf) return null
 
-  const [nfe, confItens, movimentos, dups] = await Promise.all([
-    db.stockNfe.findFirst({ where: { id: conf.nfeId, companyId }, select: { chave: true, emitNome: true, emitCnpj: true, vNF: true, cSitNFe: true } }),
+  const [nfe, confItens, movimentos, dups, emit, nDups, historias] = await Promise.all([
+    db.stockNfe.findFirst({ where: { id: conf.nfeId, companyId }, select: { chave: true, emitNome: true, emitCnpj: true, vNF: true, cSitNFe: true, temXmlCompleto: true, docXml: true } }),
     db.stockConferenceItem.findMany({ where: { companyId, conferenceId }, orderBy: { criadoEm: 'asc' } }),
-    db.stockMovement.findMany({ where: { companyId, receiptId: conferenceId }, select: { id: true, tipo: true, estornoDeId: true, nItem: true, itemId: true, quantidade: true, custoUnitario: true, custoTotal: true, criadoEm: true, criadoPorId: true } }),
+    db.stockMovement.findMany({ where: { companyId, receiptId: conferenceId }, select: { id: true, tipo: true, estornoDeId: true, nItem: true, itemId: true, quantidade: true, custoUnitario: true, custoTotal: true, criadoEm: true, criadoPorId: true, dataMovimento: true } }),
     estadoDasParcelas(companyId, conf.nfeId, db),
+    db.stockNfeEmit.findUnique({ where: { nfeId: conf.nfeId }, select: { uf: true } }).catch(() => null),
+    db.stockNfeDup.count({ where: { companyId, nfeId: conf.nfeId } }),
+    historiasDasNotas(db, companyId, [{ tipo: 'NFE', nfeId: conf.nfeId, conferenceId: conf.id }]),
   ])
 
   const itemIds = [...new Set(confItens.map((c) => c.itemId).filter((i): i is string => !!i))]
@@ -87,6 +105,7 @@ export async function buildRecibo(companyId: string, conferenceId: string, db: D
     const a = movPorItem.get(m.itemId)
     movPorItem.set(m.itemId, a ? { quantidade: a.quantidade + m.quantidade, custoUnitario: m.custoUnitario, custoTotal: a.custoTotal + m.custoTotal } : { quantidade: m.quantidade, custoUnitario: m.custoUnitario, custoTotal: m.custoTotal })
   }
+  const precoPorItem = await precosContraOCostume(db, companyId, vivas)
 
   const itens: ReciboItem[] = confItens.map((c) => {
     const mov = c.itemId ? movPorItem.get(c.itemId) : undefined
@@ -103,6 +122,8 @@ export async function buildRecibo(companyId: string, conferenceId: string, db: D
       quantidade: mov?.quantidade ?? null,
       custoUnitario: mov?.custoUnitario ?? null,
       custoTotal: mov?.custoTotal ?? null,
+      unidadeControle: c.itemId ? unidadePorItem.get(c.itemId) ?? null : null,
+      preco: c.itemId ? precoPorItem.get(c.itemId) ?? null : null,
     }
   })
 
@@ -124,10 +145,34 @@ export async function buildRecibo(companyId: string, conferenceId: string, db: D
     naoSeRecebe: await (async () => { const b = await naoSeRecebe(db, companyId, { chave: conf.chave, cSitNFe: nfe?.cSitNFe ?? null }); return b ? { motivo: b.motivo, em: b.em?.toISOString() ?? null } : null })(),
     linhaDoTempo: await linhaDoTempo(db, companyId, conf, movimentos, nomePorItem, usuario?.name ?? null),
     corrigiveis: await corrigiveis(db, companyId, conf.chave, vivas, confItens, nomePorItem, unidadePorItem),
+    historia: historias.get(conf.nfeId) ?? null,
+    uf: emit?.uf || null,
+    boletosNoXml: nDups,
+    temXml: !!nfe?.docXml,
+    xmlCompleto: !!nfe?.temXmlCompleto,
   }
 }
 
-type Mov = { id: string; tipo: string; estornoDeId: string | null; nItem: number | null; itemId: string; quantidade: number; custoUnitario: number; custoTotal: number; criadoEm: Date; criadoPorId: string | null }
+/**
+ * ⭐ R243 ④ — o preço de cada entrada contra o COSTUME DE ANTES dela: a mesma sentinela da nota aberta (`sentinelaDeCusto` +
+ * `precoDaLinha`), com o histórico das entradas ANTERIORES do item (sem as estornadas). Nota já recebida não se compara
+ * com o que veio depois. Um item por vez (o recibo tem poucos itens).
+ */
+async function precosContraOCostume(db: Db, companyId: string, vivas: Array<{ itemId: string; custoUnitario: number; dataMovimento: Date; id: string }>): Promise<Map<string, PrecoDaLinha>> {
+  const out = new Map<string, PrecoDaLinha>()
+  for (const m of vivas) {
+    if (out.has(m.itemId) || !(m.custoUnitario > 0)) continue
+    const estornadas = (await db.stockMovement.findMany({ where: { companyId, itemId: m.itemId, tipo: 'ESTORNO', estornoDeId: { not: null } }, select: { estornoDeId: true } })).map((x) => x.estornoDeId!)
+    const antes = await db.stockMovement.findMany({
+      where: { companyId, itemId: m.itemId, tipo: 'ENTRADA_NF', dataMovimento: { lt: m.dataMovimento }, id: { notIn: [...estornadas, m.id] } },
+      orderBy: [{ dataMovimento: 'desc' }, { id: 'desc' }], take: JANELA, select: { custoUnitario: true },
+    })
+    out.set(m.itemId, precoDaLinha(sentinelaDeCusto(m.custoUnitario, antes.map((x) => x.custoUnitario).filter((c) => c > 0))))
+  }
+  return out
+}
+
+type Mov = { id: string; tipo: string; estornoDeId: string | null; nItem: number | null; itemId: string; quantidade: number; custoUnitario: number; custoTotal: number; criadoEm: Date; criadoPorId: string | null; dataMovimento: Date }
 const fmtQ = (n: number) => String(Number(n.toFixed(3))).replace('.', ',')
 const fmtR = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const ROT_EVENTO: Record<string, string> = { '210200': 'Confirmação', '210210': 'Ciência', '210220': 'Desconhecimento', '210240': 'Operação não Realizada' }

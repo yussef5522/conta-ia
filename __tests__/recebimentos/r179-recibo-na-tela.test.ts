@@ -17,7 +17,15 @@ let browser: Browser
 const RECIBO = {
   conferenceId: 'c1', nfeId: 'n1', chave: '43261212345678000199550010000012341000012345', nNF: '1234', status: 'CONFIRMADA', divergente: false,
   confirmadoEm: '2026-11-01T13:00:00.000Z', fornecedor: { nome: 'ITALAC ALIMENTOS', cnpj: '11222333000144' }, valorEntrada: 50, vNF: 50,
-  itens: [{ xProd: 'CREME DE LEITE 200G', itemNome: 'Creme de leite', itemId: 'i1', qtdNota: 10, qtdRecebida: 10, unidadeNota: 'UN', divergencia: false, motivo: null, temFoto: false, quantidade: 10, custoUnitario: 5, custoTotal: 50 }],
+  itens: [{ xProd: 'CREME DE LEITE 200G', itemNome: 'Creme de leite', itemId: 'i1', qtdNota: 10, qtdRecebida: 10, unidadeNota: 'UN', divergencia: false, motivo: null, temFoto: false, quantidade: 10, custoUnitario: 5, custoTotal: 50, unidadeControle: 'KG', preco: null }],
+  // v4 · parte 4 — o recibo conta a história (a mesma função dos 3 pontos da aba)
+  historia: {
+    estoque: { estado: 'ENTROU', valor: 50, itens: 1, unico: { itemId: 'i1', quantidade: 10, custoUnitario: 5 } },
+    conta: { estado: 'SEM_CONTA', parcelas: 0, apagadas: 0, valor: 0, vencimentos: [], valores: [], abertas: [] },
+    banco: { estado: 'SEM_PARCELA', conciliadas: 0, de: 0, semLinha: 0, valorConciliado: 0, valor: 0, juros: 0, contas: [], dias: [] },
+    fechouAteBanco: false,
+  },
+  uf: 'RS', boletosNoXml: 0, temXml: true, xmlCompleto: true,
   parcelas: [], conferidoPor: 'Dono',
   linhaDoTempo: [
     { em: '2026-11-01T13:00:00.000Z', tipo: 'CONFERENCIA', texto: 'nota conferida e recebida', quem: 'Dono' },
@@ -34,7 +42,7 @@ beforeAll(async () => {
 }, 120_000)
 afterAll(async () => { await browser?.close(); rmSync(dir, { recursive: true, force: true }) })
 
-describe('o recibo na pele v3', () => {
+describe('o recibo (pele v4, parte 4) — o corrigir de hoje abre pelo rodapé', () => {
   it('linha do tempo + "corrigir esta nota": o preview diz o caso (ANTERIOR à contagem: saldo de hoje mantido) ANTES do aplicar', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
     const chamadas: Array<{ acao: string }> = []
@@ -55,9 +63,15 @@ describe('o recibo na pele v3', () => {
       return route.fulfill({ status: 503, contentType: 'application/json', body: '{}' })
     })
     await page.goto(`${BASE}${rota}`)
-    await page.waitForSelector('[data-testid="linha-do-tempo"]')
-    expect(await page.$$eval('[data-testid="linha-do-tempo"] li', (els) => els.length)).toBe(3)
-    await page.click('[data-testid="corrigir-esta-nota"] button:has-text("corrigir")')
+    await page.waitForSelector('[data-testid="historia-da-nota"]')
+    // v4 · parte 4 (R243 ①) — a linha do tempo virou as estações: cada evento mora na dele (o clique mostra)
+    const eventos: Record<string, number> = {}
+    for (const k of ['nota', 'recebimento', 'estoque']) {
+      await page.click(`[data-etapa="${k}"]`)
+      eventos[k] = await page.$$eval(`[data-eventos="${k}"] > span`, (els) => els.length)
+    }
+    expect(eventos).toEqual({ nota: 1, recebimento: 1, estoque: 1 })
+    await page.click('[data-inv="R147a"]')
     expect(await page.$eval('[data-testid="aplicar-correcao"]', (e) => (e as HTMLButtonElement).disabled)).toBe(true) // sem preview, não aplica
     await page.fill('[data-testid="fator-certo"]', '0,2')
     await page.click('text=ver o efeito')
@@ -87,8 +101,8 @@ describe('o recibo na pele v3', () => {
       return route.fulfill({ status: 503, contentType: 'application/json', body: '{}' })
     })
     await page.goto(`${BASE}${rota}`)
-    await page.waitForSelector('[data-testid="linha-do-tempo"]')
-    await page.click('[data-testid="corrigir-esta-nota"] button:has-text("corrigir")')
+    await page.waitForSelector('[data-testid="historia-da-nota"]')
+    await page.click('[data-inv="R147a"]')
     await page.fill('[data-testid="fator-certo"]', '0,2')
     await page.click('text=ver o efeito')
     await page.waitForSelector('[data-testid="preview-correcao"]')

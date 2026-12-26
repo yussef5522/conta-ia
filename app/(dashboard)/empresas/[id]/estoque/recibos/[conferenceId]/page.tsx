@@ -1,75 +1,88 @@
 'use client'
 
-// ESTOQUE FASE 1 item 4 — RECIBO do recebimento (URL estável, acessível depois). Mostra
-// o que aquela conferência fez no estoque: itens conferidos (nota vs recebido, divergência),
-// movimentos gerados (o que entrou), duplicatas sugeridas. Link da nota, da ficha, das Recebidas.
+// ⭐⭐⭐ R243 (v4 · parte 4, 25/12/2026) — O RECIBO DO RECEBIMENTO conta a história da nota (lei
+// docs/recebimentos-referencia-v4.html · #recibo). URL estável, acessível depois. Largura inteira (o max-w-3xl morreu).
+// ⛔ Nada some (R95) — a casa nova de cada peça de antes:
+//   voltar · título · selo conferida/com divergência · não se recebe  → a cabeça (nhead)
+//   3 cartões (entrou · nota · diferença)                              → NOTA (vNF) · ESTOQUE (entrou) · a prova dos itens
+//   itens conferidos (link pro item, divergência, foto)                → bloco "Itens conferidos" (+ o preço contra o costume)
+//   parcelas com estado, frase e "ver a linha em Movimentações"        → bloco "Parcelas da nota" (o banco de cada uma)
+//   definir parcelas e vencimentos                                     → no bloco das parcelas (só A_DEFINIR)
+//   "Conferido por X · chave"                                          → RECEBIMENTO (por iniciais, LGPD) · copiar a chave
+//   linha do tempo                                                     → as estações (o clique mostra os eventos de cada uma)
+//   corrigir esta nota                                                 → o rodapé (gestos)
+//   ver posição de estoque (do recibo de logo depois de conferir)      → o rodapé
 
 import { useEffect, useState, useCallback } from 'react'
 import { useParams } from 'next/navigation'
-import { LinhaDoTempo, CorrigirEstaNota, type AtoDoRecibo, type Corrigivel } from '@/components/recebimentos/recibo-v3'
-import { Card, CardContent } from '@/components/ui/card'
-import { Receipt, Loader2, ArrowLeft, Package, CheckCircle2, AlertTriangle, Camera, ExternalLink, CalendarPlus } from 'lucide-react'
+import Link from 'next/link'
+import { AlertTriangle, CalendarPlus, Camera, Check, Download, FileCheck2, Landmark, Layers, Package, PencilLine, ArrowRight } from 'lucide-react'
+import { CorrigirEstaNota } from '@/components/recebimentos/recibo-v3'
 import { DefinirParcelasDaNota } from '@/components/estoque/definir-parcelas-da-nota'
-import { textoDoNaoSeRecebe } from '@/components/recebimentos/tipos'
+import { brl, cnpjFmt, ddmm, ddmmBR, hhmm, iniciaisDaPessoa, semanaBR, textoDoNaoSeRecebe } from '@/components/recebimentos/tipos'
+import { CabecaDoRecibo, CopiarAChave, GestosDoRecibo, TrilhoDaNota, estacoesDaHistoria, textoDoPreco, type Estacao } from '@/components/recebimentos/v4/recibo'
+import type { ReciboData } from '@/lib/stock/recibo'
+import type { ParcelaComEstado } from '@/lib/stock/ponte/estado-das-parcelas'
 
-interface ReciboItem {
-  xProd: string; itemNome: string | null; itemId: string | null; qtdNota: number; qtdRecebida: number | null
-  unidadeNota: string | null; divergencia: boolean; motivo: string | null; temFoto: boolean
-  quantidade: number | null; custoUnitario: number | null; custoTotal: number | null
-}
-interface Recibo {
-  conferenceId: string; nfeId: string; chave: string; nNF: string | null; status: string; divergente: boolean
-  confirmadoEm: string | null; fornecedor: { nome: string | null; cnpj: string | null }
-  valorEntrada: number; vNF: number | null
-  itens: ReciboItem[]; parcelas: ParcelaComEstado[]; conferidoPor: string | null
-  linhaDoTempo?: AtoDoRecibo[]; corrigiveis?: Corrigivel[]
-  naoSeRecebe?: { motivo: string; em: string | null } | null
-}
+const qtd = (n: number | null) => (n == null ? '—' : n.toLocaleString('pt-BR', { maximumFractionDigits: 3 }))
+const dia = (d: string | null) => (d ? `${semanaBR(d)} ${ddmm(d)}` : '—')
 
-/**
- * ⭐⭐ AS PARCELAS COM ESTADO (13/09) — a resposta pra *"cadê a 002?"*.
- *
- * O dono abriu o card do Casper, não achou a parcela 002 da NF 967122, foi no Contas a
- * Pagar e **não achou em estado nenhum**. Ela estava PAGA e conciliada — e conta conciliada
- * sai do Contas a Pagar por decisão de 28/05 (senão a mesma linha aparece em duas telas).
- * **A nota é onde a pergunta nasce; passa a ser onde ela morre.**
- */
-interface ParcelaComEstado {
-  numero: string; valor: number; vencimento: string | null; origem: string
-  estado: 'ABERTA' | 'PAGA' | 'PAGA_SEM_VINCULO' | 'SEM_CONTA' | 'A_DEFINIR'
-  transactionId: string | null; pagaEm: string | null
-  linha: { transactionId: string; data: string; valor: number; conta: string | null; descricao: string; diferenca: number } | null
-  frase: string
+/** ⭐ o estado da parcela por EXTENSO — sigla e cor sozinhas obrigam a decorar legenda */
+const SELO: Record<ParcelaComEstado['estado'], [string, string]> = {
+  PAGA: ['p-ver', 'conciliada'],
+  // ⛔ "paga sem vínculo" NÃO é "paga": ninguém apontou o dinheiro que saiu (o juiz F1 vigia como dupla contagem)
+  PAGA_SEM_VINCULO: ['p-amb', 'paga · sem linha do extrato'],
+  ABERTA: ['p-slt', 'em aberto'],
+  SEM_CONTA: ['p-slt', 'não enviada ao financeiro'],
+  // ⚠️ âmbar: "a definir" é TRABALHO PENDENTE, não informação neutra
+  A_DEFINIR: ['p-amb', 'sem vencimento'],
+  APAGADA: ['p-ros', 'conta apagada'],
 }
 
-const brl = (n: number | null) => (n == null ? '—' : n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }))
-const num = (n: number | null) => (n == null ? '—' : n.toLocaleString('pt-BR', { maximumFractionDigits: 6 }))
-// ⭐ 23/12 (C4) — instante no fuso da empresa (fmtDia é data sem hora: lê o texto)
-const fmtData = (iso: string | null) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }) : '—')
-const fmtDia = (d: string | null) => (d ? d.split('-').reverse().join('/') : '—')
-
-/** ⭐ o selo é o estado por EXTENSO — sigla e cor sozinhas obrigam a decorar legenda */
-function SeloDaParcela({ estado }: { estado: ParcelaComEstado['estado'] }) {
-  const m = {
-    PAGA: ['bg-emerald-50 text-emerald-700', 'paga'],
-    // ⛔ "paga sem vínculo" NÃO é "paga": ninguém apontou o dinheiro que saiu, e é esse
-    // estado que o juiz F1 vigia como dupla contagem. Cor própria, nome próprio.
-    PAGA_SEM_VINCULO: ['bg-amber-50 text-amber-700', 'paga — sem linha vinculada'],
-    ABERTA: ['bg-slate-100 text-slate-600', 'em aberto'],
-    SEM_CONTA: ['bg-slate-100 text-slate-500', 'não enviada ao financeiro'],
-    // ⚠️ ÂMBAR, não cinza: "a definir" é TRABALHO PENDENTE, não informação neutra — é o
-    // estado das 21 notas que ficaram fora do fluxo de caixa sem ninguém ver.
-    A_DEFINIR: ['bg-amber-50 text-amber-700', 'sem vencimento'],
-  }[estado]
-  return <span className={`inline-block rounded px-1.5 py-0.5 text-[11px] font-semibold ${m[0]}`}>{m[1]}</span>
+/** NOTA e RECEBIMENTO (o que é da nota e da conferência) + as 3 da história */
+function estacoesDoRecibo(r: ReciboData, empresaId: string): Estacao[] {
+  const atos = r.linhaDoTempo ?? []
+  const de = (t: string) => atos.filter((a) => a.tipo === t).map((a) => ({ em: a.em, texto: a.quem ? `${a.texto} · por ${iniciaisDaPessoa(a.quem)}` : a.texto }))
+  const sefaz = atos.filter((a) => a.tipo === 'SEFAZ')
+  const ultimaSefaz = sefaz[sefaz.length - 1]
+  const divergencias = r.itens.filter((i) => i.divergencia).length
+  const mapeados = r.itens.filter((i) => i.itemId).length
+  const nota: Estacao = {
+    k: 'nota', rot: 'NOTA', ok: true, falta: null, num: brl(r.vNF),
+    fatos: [
+      { t: <><span className="nf">{r.nNF ? `NF ${r.nNF}` : 'nota'}</span> · {r.itens.length} {r.itens.length === 1 ? 'item' : 'itens'}</> },
+      { t: r.boletosNoXml ? `${r.boletosNoXml} ${r.boletosNoXml === 1 ? 'boleto' : 'boletos'} no XML` : 'sem boleto no XML' },
+      ...(ultimaSefaz ? [{ t: ultimaSefaz.texto.replace(/^SEFAZ · /, 'SEFAZ · ').toLowerCase() }] : []),
+    ],
+    eventos: de('SEFAZ'),
+  }
+  const recebimento: Estacao = {
+    k: 'recebimento', rot: 'RECEBIMENTO', ok: true, falta: null, num: String(mapeados), un: `de ${r.itens.length} ${r.itens.length === 1 ? 'item' : 'itens'}`,
+    fatos: [
+      { t: r.confirmadoEm ? `conferido ${semanaBR(r.confirmadoEm)} ${ddmmBR(r.confirmadoEm)} · ${hhmm(r.confirmadoEm)}` : 'conferido' },
+      { t: `por ${iniciaisDaPessoa(r.conferidoPor)} · ${divergencias ? `${divergencias} ${divergencias === 1 ? 'divergência' : 'divergências'}` : 'sem divergência'}` },
+    ],
+    eventos: de('CONFERENCIA'),
+  }
+  if (!r.historia) return [nota, recebimento]
+  const unico = r.historia.estoque.unico
+  const it = unico ? r.itens.find((i) => i.itemId === unico.itemId) : undefined
+  const correcoes = atos.filter((a) => a.tipo === 'CORRECAO')
+  const banco = r.parcelas.filter((p) => p.linha).map((p) => ({ em: null, texto: `${ddmm(p.linha!.data)} · parcela ${p.numero} · ${p.linha!.conta ?? 'banco'} · R$ ${brl(p.linha!.valor)}${Math.abs(p.linha!.diferenca) >= 0.01 ? ` (${p.linha!.diferenca > 0 ? 'juros' : 'desconto'} ${brl(Math.abs(p.linha!.diferenca))})` : ''}` }))
+  return [nota, recebimento, ...estacoesDaHistoria(r.historia, {
+    empresaId, itemUnico: it ? { nome: it.itemNome ?? it.xProd, unidade: it.unidadeControle } : null,
+    eventos: { estoque: [...de('MOVIMENTO'), ...de('CORRECAO')], conta: de('CONTA'), banco },
+    corrigidaEm: correcoes.length ? correcoes[correcoes.length - 1].em : null,
+  })]
 }
 
 export default function ReciboPage() {
   const params = useParams<{ id: string; conferenceId: string }>()
   const id = params?.id ?? ''
   const conferenceId = params?.conferenceId ?? ''
-  const [r, setR] = useState<Recibo | null | undefined>(undefined)
+  const [r, setR] = useState<ReciboData | null | undefined>(undefined)
   const [definindo, setDefinindo] = useState(false)
+  const [corrigindo, setCorrigindo] = useState(false)
 
   const carregar = useCallback(() => {
     if (!id || !conferenceId) { setR(null); return } // ⛔ sem recibo pra buscar: diz, nunca fica "carregando…"
@@ -77,148 +90,114 @@ export default function ReciboPage() {
   }, [id, conferenceId])
   useEffect(() => { carregar() }, [carregar])
 
-  if (r === undefined) return <div className="p-6"><Loader2 className="h-5 w-5 animate-spin text-slate-400" /></div>
-  if (!r) return <div className="p-6 text-sm text-slate-500">Recibo não encontrado.</div>
+  if (r === undefined) return <div data-tela="recebimentos" data-recibo="v4"><div className="ffoot" style={{ marginTop: 16 }}>carregando…</div></div>
+  if (!r) return <div data-tela="recebimentos" data-recibo="v4"><div className="pill p-ros" role="alert" style={{ marginTop: 16 }}>Recibo não encontrado.</div></div>
 
+  const estacoes = estacoesDoRecibo(r, id)
   const diff = r.vNF != null ? Math.round((r.vNF - r.valorEntrada) * 100) / 100 : null
+  const pagas = r.parcelas.filter((p) => p.estado === 'PAGA').length
+  const meta = [r.nNF ? `NF ${r.nNF}` : null, cnpjFmt(r.fornecedor.cnpj) || null, r.uf,
+    r.confirmadoEm ? `RECEBIDA ${semanaBR(r.confirmadoEm).toUpperCase()} ${ddmmBR(r.confirmadoEm)} · ${hhmm(r.confirmadoEm)}` : 'RECEBIDA',
+    `${r.itens.length} ${r.itens.length === 1 ? 'ITEM' : 'ITENS'}`].filter(Boolean).join(' · ')
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5 p-4 sm:p-6">
-      <a href={`/empresas/${id}/estoque/recebimentos`} className="flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700"><ArrowLeft className="h-3.5 w-3.5" /> voltar pros recebimentos</a>
+    // ⚠️ o escopo da pele mora num INVÓLUCRO (as regras da lei são de descendente: `.nota.n4 .x`) — cicatriz de 24/12
+    <div data-tela="recebimentos" data-recibo="v4" className="vivo">
+      <section className="card nota n4" id="recibo" data-inv="R" data-testid="recibo">
+        <CabecaDoRecibo empresaId={id} nome={r.fornecedor.nome ?? 'Fornecedor'} rotValor="VALOR DA NOTA" valor={r.vNF} meta={meta}
+          chips={<>
+            <span className="hchip" data-selo-recibo={r.divergente ? 'divergente' : 'recebida'}><Check size={11} strokeWidth={2.8} />{r.divergente ? 'recebida com divergência' : 'recebida'}</span>
+            <span className="hchip"><FileCheck2 size={12} strokeWidth={2} />nota real</span>
+            {/* ⭐ R238 ③ — nota JÁ recebida que não se recebe: só o selo; o dono decide (conta, estoque e lançamento não mudam) */}
+            {r.naoSeRecebe && <span className="hchip" data-selo-nao-se-recebe={r.naoSeRecebe.motivo} title={textoDoNaoSeRecebe(r.naoSeRecebe)}><AlertTriangle size={12} strokeWidth={2} />{textoDoNaoSeRecebe(r.naoSeRecebe)}</span>}
+          </>} />
 
-      {/* cabeçalho */}
-      <div className="flex items-start gap-3">
-        <Receipt className="h-7 w-7 shrink-0 text-[#185FA5]" />
-        <div className="flex-1">
-          <h1 className="text-xl font-semibold text-slate-900">Recibo de recebimento</h1>
-          <p className="text-sm text-slate-500">{r.fornecedor.nome ?? 'Fornecedor'}{r.nNF ? ` · nota nº ${r.nNF}` : ''} · {fmtData(r.confirmadoEm)}</p>
-        </div>
-        <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${r.divergente ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>
-          {r.divergente ? <AlertTriangle className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}{r.divergente ? 'Com divergência' : 'Conferida'}
-        </span>
-        {/* ⭐ R238 ③ (v4) — nota JÁ recebida que não se recebe: só o selo; o dono decide (conta, estoque e lançamento não mudam) */}
-        {r.naoSeRecebe && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 dark:bg-rose-950/40 dark:text-rose-300" data-selo-nao-se-recebe={r.naoSeRecebe.motivo} title={textoDoNaoSeRecebe(r.naoSeRecebe)}>
-            <AlertTriangle className="h-3.5 w-3.5" />{textoDoNaoSeRecebe(r.naoSeRecebe)}
-          </span>
-        )}
-      </div>
+        <TrilhoDaNota estacoes={estacoes} fechou={!!r.historia?.fechouAteBanco} />
 
-      {/* resumo de valores */}
-      <div className="grid grid-cols-3 gap-3">
-        <Card><CardContent className="p-4"><p className="text-xs text-slate-500">Entrou no estoque</p><p className="text-lg font-semibold tabular-nums text-slate-900">{brl(r.valorEntrada)}</p><p className="text-[10px] text-slate-400">valor da mercadoria (vProd)</p></CardContent></Card>
-        <Card><CardContent className="p-4"><p className="text-xs text-slate-500">Total da nota</p><p className="text-lg font-semibold tabular-nums text-slate-900">{brl(r.vNF)}</p><p className="text-[10px] text-slate-400">com impostos (a pagar)</p></CardContent></Card>
-        <Card><CardContent className="p-4"><p className="text-xs text-slate-500">Diferença</p><p className="text-lg font-semibold tabular-nums text-slate-700">{brl(diff)}</p><p className="text-[10px] text-slate-400">ST / frete / IPI</p></CardContent></Card>
-      </div>
-
-      {/* itens */}
-      <Card><CardContent className="p-0">
-        <table className="hidden w-full text-sm sm:table">
-          <thead><tr className="border-b border-slate-100 text-left text-xs text-slate-400">
-            <th className="p-3 font-medium">Item</th><th className="p-3 text-right font-medium">Nota</th>
-            <th className="p-3 text-right font-medium">Recebido</th><th className="p-3 text-right font-medium">Custo un.</th>
-            <th className="p-3 text-right font-medium">Entrou</th>
-          </tr></thead>
-          <tbody>
-            {r.itens.map((it, k) => (
-              <tr key={k} className={`border-b border-slate-50 last:border-0 ${it.divergencia ? 'bg-amber-50/40' : ''}`}>
-                <td className="p-3">
-                  {it.itemId ? <a href={`/empresas/${id}/estoque/itens/${it.itemId}`} className="font-medium text-[#185FA5] hover:underline">{it.itemNome ?? it.xProd}</a> : <span className="font-medium text-slate-800">{it.xProd}</span>}
-                  {it.divergencia && <span className="ml-2 inline-flex items-center gap-1 text-[11px] font-medium text-amber-700">{it.motivo}{it.temFoto && <Camera className="h-3 w-3" />}</span>}
-                </td>
-                <td className="p-3 text-right tabular-nums text-slate-500">{num(it.qtdNota)} {it.unidadeNota}</td>
-                <td className={`p-3 text-right tabular-nums ${it.divergencia ? 'font-semibold text-amber-700' : 'text-slate-700'}`}>{num(it.qtdRecebida)}</td>
-                <td className="p-3 text-right tabular-nums text-slate-600">{brl(it.custoUnitario)}</td>
-                <td className="p-3 text-right font-medium tabular-nums text-slate-900">{brl(it.custoTotal)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {/* mobile */}
-        <div className="divide-y divide-slate-50 sm:hidden">
-          {r.itens.map((it, k) => (
-            <div key={k} className={`p-4 ${it.divergencia ? 'bg-amber-50/40' : ''}`}>
-              <div className="flex items-start justify-between gap-2">
-                {it.itemId ? <a href={`/empresas/${id}/estoque/itens/${it.itemId}`} className="font-medium text-[#185FA5]">{it.itemNome ?? it.xProd}</a> : <span className="font-medium text-slate-800">{it.xProd}</span>}
-                <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-900">{brl(it.custoTotal)}</span>
-              </div>
-              <div className="mt-1 text-xs text-slate-500">nota {num(it.qtdNota)} {it.unidadeNota} · recebido <span className={it.divergencia ? 'font-semibold text-amber-700' : ''}>{num(it.qtdRecebida)}</span> · {brl(it.custoUnitario)}/un</div>
-              {it.divergencia && <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-amber-700"><AlertTriangle className="h-3 w-3" />{it.motivo}{it.temFoto && <Camera className="h-3 w-3" />}</div>}
+        <div className="rb">
+          <div className="blk" data-inv="R142" data-testid="itens-do-recibo">
+            <div className="bh"><Package size={15} strokeWidth={1.9} /><b>Itens conferidos</b>
+              {r.vNF != null && diff != null && (
+                <span className="pv4 num" data-testid="prova-dos-itens"><Check size={12} strokeWidth={2.8} />
+                  {Math.abs(diff) < 0.005 ? `itens ${brl(r.valorEntrada)} = nota ${brl(r.vNF)} · fecha ao centavo`
+                    : diff > 0 ? `itens ${brl(r.valorEntrada)} + ST/frete/IPI ${brl(diff)} = nota ${brl(r.vNF)}`
+                      : `itens ${brl(r.valorEntrada)} − desconto ${brl(-diff)} = nota ${brl(r.vNF)}`}
+                </span>
+              )}
             </div>
-          ))}
-        </div>
-      </CardContent></Card>
+            <div className="rth"><span>Item</span><span className="r">Nota</span><span className="r">Recebido</span><span className="r">Custo un.</span><span className="r">Preço</span><span className="r">Entrou</span></div>
+            {r.itens.map((it, k) => {
+              const p = textoDoPreco(it.preco)
+              return (
+                <div key={k} className={`rtr num${it.divergencia ? ' dvg' : ''}`} data-item-recibo={it.itemId ?? it.xProd}>
+                  <span>
+                    {it.itemId ? <Link className="lk" href={`/empresas/${id}/estoque/itens/${it.itemId}`}>{it.itemNome ?? it.xProd}</Link> : <b>{it.xProd}</b>}
+                    {it.divergencia && <small className="w-amb dvl" data-divergencia-recibo>{it.motivo?.toLowerCase() ?? 'divergência'}{it.temFoto && <Camera size={11} />}</small>}
+                  </span>
+                  <span className="r" data-l="nota">{qtd(it.qtdNota)} {it.unidadeNota ?? ''}</span>
+                  <span className="r" data-l="recebido">{qtd(it.qtdRecebida)} {it.unidadeNota ?? ''}</span>
+                  <span className="r" data-l="custo">{it.custoUnitario == null ? '—' : `R$ ${brl(it.custoUnitario)}`}</span>
+                  <span className="r" data-l="preço"><span className={`cst ${p.tom}`} data-preco-recibo>{p.t}</span></span>
+                  <span className="r val">{it.custoTotal == null ? '—' : `R$ ${brl(it.custoTotal)}`}</span>
+                </div>
+              )
+            })}
+          </div>
 
-      {/* ⭐⭐ AS PARCELAS COM ESTADO — nasce e morre aqui a pergunta "cadê a 002?" */}
-      {r.parcelas.length > 0 && (
-        <div>
-          <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-900"><Package className="h-4 w-4" /> Parcelas da nota</h2>
-          <Card><CardContent className="p-0">
-            <table className="w-full text-sm">
-              <tbody>
-                {r.parcelas.map((p, k) => (
-                  <tr key={k} className="border-b border-slate-50 last:border-0 align-top">
-                    <td className="p-3 whitespace-nowrap text-slate-600">
-                      Parcela {p.numero}
-                      {p.origem === 'RENEGOCIADO' && <span className="ml-1.5 rounded bg-violet-50 px-1 py-0.5 text-[10px] font-medium text-violet-700">renegociada</span>}
-                    </td>
-                    <td className="p-3">
-                      <SeloDaParcela estado={p.estado} />
-                      <div className="mt-1 text-xs text-slate-500">{p.frase}</div>
-                      {/* ⭐ O LINK QUE FECHA A PERGUNTA: a linha do extrato que pagou.
-                          Sem ele o selo diria "paga" e o dono continuaria sem saber POR ONDE. */}
-                      {p.linha && (
-                        <a
-                          href={`/transacoes?empresaId=${id}&inicio=${p.linha.data}&fim=${p.linha.data}&valorMin=${p.linha.valor}&valorMax=${p.linha.valor}`}
-                          className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-violet-700 hover:underline"
-                        >
-                          ver a linha em Movimentações <ExternalLink className="h-3 w-3" />
-                        </a>
-                      )}
-                    </td>
-                    <td className="p-3 whitespace-nowrap text-right text-slate-500">{p.vencimento ? `vence ${fmtDia(p.vencimento)}` : '—'}</td>
-                    <td className="p-3 text-right font-medium tabular-nums text-slate-900">{brl(p.valor)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </CardContent></Card>
-          {/* ⚠️ a frase antiga dizia que "a ponte pro financeiro está desligada" — ela foi
-              LIGADA em 24/08 e as parcelas viram conta a pagar de verdade. Texto de tela que
-              descreve o mundo antigo é a mesma doença do parágrafo da Conciliação (10/09). */}
-          {/* ⭐⭐ O GESTO QUE ZERA A FILA (13/09): a nota A DEFINIR ganha onde combinar. */}
-          {r.parcelas.some((p) => p.estado === 'A_DEFINIR') && (
-            <button
-              type="button"
-              onClick={() => setDefinindo(true)}
-              className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-2 text-sm font-semibold text-white hover:bg-violet-700"
-            >
-              <CalendarPlus className="h-4 w-4" /> Definir parcelas e vencimentos
-            </button>
+          {/* ⭐⭐ AS PARCELAS COM ESTADO (13/09) — nasce e morre aqui a pergunta "cadê a 002?"; R243 ④: o banco de cada uma */}
+          {r.parcelas.length > 0 && (
+            <div className="blk" data-inv="R143" data-testid="parcelas-do-recibo">
+              <div className="bh"><Receipt15 /><b>Parcelas da nota</b>
+                <span className="pv4 num" title="Conta paga e conciliada com o extrato sai do Contas a Pagar e vive em Movimentações — por isso o link.">
+                  {pagas === r.parcelas.length && <Check size={12} strokeWidth={2.8} />}{pagas} de {r.parcelas.length} {r.parcelas.length === 1 ? 'paga' : 'pagas'}
+                </span>
+              </div>
+              <div className="pth"><span>Parcela</span><span>Vence</span><span className="r">Valor</span><span>Paga</span><span>Estado</span><span /></div>
+              {r.parcelas.map((p, k) => (
+                <div key={k} className="ptr num" data-parcela={p.numero} data-estado-parcela={p.estado}>
+                  <span><b>{p.numero}</b>{p.origem === 'RENEGOCIADO' && <small className="muted dvl">renegociada</small>}</span>
+                  <span>{p.vencimento ? dia(p.vencimento) : 'sem data'}</span>
+                  <span className="r val" data-l="valor">{brl(p.valor)}</span>
+                  <span>{p.linha
+                    ? <><Landmark size={13} strokeWidth={1.9} /> {(p.linha.conta ?? 'banco').toLowerCase()} · {dia(p.linha.data)}{Math.abs(p.linha.diferenca) >= 0.01 && <span className="jr"> {p.linha.diferenca > 0 ? '+ juros' : '− desconto'} {brl(Math.abs(p.linha.diferenca))}</span>}</>
+                    : p.pagaEm ? `marcada ${ddmm(p.pagaEm)}` : <span className="muted">—</span>}</span>
+                  <span><span className={`pill ${SELO[p.estado][0]}`} title={p.frase}>{p.estado === 'PAGA' && <Check size={12} strokeWidth={2.6} />}{SELO[p.estado][1]}</span></span>
+                  <span className="r">
+                    {/* ⭐ O LINK QUE FECHA A PERGUNTA: a linha do extrato que pagou */}
+                    {p.linha && <Link className="lk" href={`/transacoes?empresaId=${id}&inicio=${p.linha.data}&fim=${p.linha.data}&valorMin=${p.linha.valor}&valorMax=${p.linha.valor}`}>ver no banco<ArrowRight size={12} strokeWidth={2.3} /></Link>}
+                    {!p.linha && p.estado === 'ABERTA' && p.transactionId && <Link className="lk" href={`/contas-a-pagar?empresaId=${id}&conta=${p.transactionId}`}>abrir a conta<ArrowRight size={12} strokeWidth={2.3} /></Link>}
+                  </span>
+                </div>
+              ))}
+              {/* ⭐⭐ O GESTO QUE ZERA A FILA (13/09): a nota A DEFINIR ganha onde combinar */}
+              {r.parcelas.some((p) => p.estado === 'A_DEFINIR') && (
+                <div className="ptr"><span style={{ gridColumn: '1 / -1' }}>
+                  <button type="button" className="tb2" onClick={() => setDefinindo(true)} data-definir-parcelas><CalendarPlus size={13} strokeWidth={1.9} />definir parcelas e vencimentos</button>
+                </span></div>
+              )}
+            </div>
           )}
-          <p className="mt-1 text-[11px] text-slate-400" title="Conta paga e conciliada com o extrato sai do Contas a Pagar e vive em Movimentações — por isso o link.">
-            paga e conciliada · mora em Movimentações
-          </p>
+
+          <GestosDoRecibo>
+            {(r.corrigiveis ?? []).length > 0 && <button type="button" className="tb2" data-inv="R147a" aria-expanded={corrigindo} onClick={() => setCorrigindo((v) => !v)}><PencilLine size={13} strokeWidth={1.9} />corrigir esta nota</button>}
+            <Link className="tb2" data-inv="R139" href={`/empresas/${id}/estoque/posicao`}><Layers size={13} strokeWidth={1.9} />ver posição de estoque</Link>
+            <CopiarAChave chave={r.chave} />
+            {r.temXml && <a className="tb2" data-inv="R148" href={`/api/empresas/${id}/estoque/notas/${r.nfeId}/xml`} download data-baixar-xml>
+              <Download size={13} strokeWidth={1.9} />{r.xmlCompleto ? 'baixar o XML' : 'baixar o XML (só o resumo)'}</a>}
+          </GestosDoRecibo>
         </div>
-      )}
+      </section>
+
+      {/* "corrigir esta nota" abre embaixo do recibo, com a pele de hoje (estorno + relança, R179 ④) */}
+      <CorrigirEstaNota empresaId={id} nfeId={r.nfeId} linhas={r.corrigiveis ?? []} onCorrigiu={() => { setCorrigindo(false); carregar() }} aberto={corrigindo} onFechar={() => setCorrigindo(false)} />
 
       {definindo && (
-        <DefinirParcelasDaNota
-          empresaId={id}
-          nfeId={r.nfeId}
-          totalNota={r.vNF ?? r.valorEntrada}
-          onFechar={() => setDefinindo(false)}
-          onSalvo={carregar}
-        />
+        <DefinirParcelasDaNota empresaId={id} nfeId={r.nfeId} totalNota={r.vNF ?? r.valorEntrada} onFechar={() => setDefinindo(false)} onSalvo={carregar} />
       )}
-
-      <p className="text-xs text-slate-400">Conferido por {r.conferidoPor ?? '—'} · chave {r.chave}</p>
-
-      {/* ⭐ Parte 7.1 (Recebimentos v3) — a linha do tempo e o "corrigir esta nota", na pele da lei */}
-      <div data-tela="recebimentos">
-        <LinhaDoTempo atos={r.linhaDoTempo ?? []} />
-        <CorrigirEstaNota empresaId={id} nfeId={r.nfeId} linhas={r.corrigiveis ?? []} onCorrigiu={carregar} />
-      </div>
     </div>
   )
+}
+
+function Receipt15() {
+  return <svg className="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6" /></svg>
 }

@@ -44,7 +44,11 @@ export interface ParcelaComEstado {
    * ⛔ SEM_CONTA = a ponte nunca criou a conta a pagar (o boleto não foi enviado) —
    * e isso é um estado REAL, não um erro: o dono pode não ter enviado ainda.
    */
-  estado: 'ABERTA' | 'PAGA' | 'PAGA_SEM_VINCULO' | 'SEM_CONTA' | 'A_DEFINIR'
+  /**
+   * ⭐ APAGADA (v4 · parte 4, R243 ②) — a ponte CRIOU a conta e ela foi apagada no Contas a Pagar (a amarra aponta pra
+   * uma conta que não existe mais). Antes caía em SEM_CONTA e dizia "ainda não foi enviada" — mentira: foi enviada e sumiu.
+   */
+  estado: 'ABERTA' | 'PAGA' | 'PAGA_SEM_VINCULO' | 'SEM_CONTA' | 'A_DEFINIR' | 'APAGADA'
   /** a conta a pagar dessa parcela — `null` quando nunca foi enviada pro financeiro */
   transactionId: string | null
   pagaEm: string | null
@@ -118,6 +122,14 @@ export async function estadoDasParcelas(
     const txId = txPorNumero.get(p.numero) ?? null
     const tx = txId ? porId.get(txId) : undefined
     const venc = p.dVenc ? p.dVenc.toISOString().slice(0, 10) : null
+
+    if (txId && !tx) {
+      return {
+        numero: p.numero, valor: p.valor, vencimento: venc, origem: p.origem,
+        estado: 'APAGADA', transactionId: null, pagaEm: null, linha: null,
+        frase: 'a conta desta parcela foi apagada no Contas a Pagar',
+      }
+    }
 
     if (!tx) {
       return {

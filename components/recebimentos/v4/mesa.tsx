@@ -59,6 +59,8 @@ export interface BarraProps {
   aba: Aba; onAba: (a: Aba) => void; cont: ContadoresV4
   busca: string; onBusca: (v: string) => void; buscaRef: React.RefObject<HTMLInputElement>
   total: { n: number; v: number; fecha: boolean }
+  /** ⭐ R246 — o rótulo do total diz a aba ("RECEBIDAS · DEZ" · "ARQUIVADAS"); a fila segue "AS NOTAS" */
+  rotuloTotal?: string
   f: FiltrosDaMesa; onF: (p: Partial<FiltrosDaMesa>) => void; onVisao: (v: Visao) => void; onLimpar: () => void
   fornecedores: Array<{ chave: string; nome: string }>
   ordem: Ordem; onOrdem: () => void
@@ -92,7 +94,7 @@ export function BarraDaMesa(p: BarraProps) {
         </label>
       </div>
       <div className="tools2 num">
-        <span className="tot" data-inv="T1">AS NOTAS · <b>{p.total.n}</b> · <b>R$ {fmt(p.total.v)}</b>{p.total.fecha && <i className="okk" title="a soma das linhas fecha com o total"><Check size={12} strokeWidth={2.4} /></i>}</span>
+        <span className="tot" data-inv="T1" data-fecha={p.total.fecha ? '' : undefined}>{p.rotuloTotal ?? 'AS NOTAS'} · <b>{p.total.n}</b> · <b>R$ {fmt(p.total.v)}</b>{p.total.fecha && <i className="okk" title="a soma das linhas fecha com o total"><Check size={12} strokeWidth={2.4} /></i>}</span>
         <span className="sp" />
         <button type="button" className={`ctl mob${nf ? ' on' : ''}`} aria-expanded={p.filtrosAbertos} onClick={p.onFiltros}><ListFilter size={13} strokeWidth={2} />filtros{nf ? ` · ${nf}` : ''}</button>
         {naFila && <>

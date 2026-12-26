@@ -84,7 +84,6 @@ const DIVIDA_DE_HEX = new Set<string>([
    */
   'app/(dashboard)/empresas/[id]/estoque/contagens/page.tsx',
   'app/(dashboard)/empresas/[id]/estoque/entrada-manual/page.tsx',
-  'app/(dashboard)/empresas/[id]/estoque/entradas/[entradaId]/page.tsx',
   'app/(dashboard)/empresas/[id]/estoque/etiquetas/modelo/page.tsx',
   'app/(dashboard)/empresas/[id]/estoque/etiquetas/page.tsx',
   'app/(dashboard)/empresas/[id]/estoque/fichas/page.tsx',
@@ -98,7 +97,6 @@ const DIVIDA_DE_HEX = new Set<string>([
   'app/(dashboard)/empresas/[id]/estoque/radar/page.tsx',
   'app/(dashboard)/empresas/[id]/estoque/real-vs-teorico/page.tsx',
   // ⭐ 13/12 — 'estoque/recebimentos/page.tsx' SAIU (Recebimentos v3: a tela inteira pinta por token)
-  'app/(dashboard)/empresas/[id]/estoque/recibos/[conferenceId]/page.tsx',
   'app/(dashboard)/empresas/[id]/estoque/vendas/page.tsx',
   'app/(dashboard)/empresas/[id]/relatorios/categorias/categorias-client.tsx',
   'app/(dashboard)/empresas/[id]/relatorios/page.tsx',
@@ -218,8 +216,8 @@ describe('⭐⭐⭐ a catraca do hex cravado', () => {
   it('⭐ a dívida de 14/10 tem o tamanho que foi medido', () => {
     expect(
       DIVIDA_DE_HEX.size,
-      'medida em 113 (14/10) → 112 (sininho) → 109 (produção, 15/10) → 107 (componentes da contagem) → 106 (painel de produção, lei v9, 13/11) → 101 (13/11, lei R1: Por pessoa, Relatórios, placar, ações do gerente e redesignar morreram com as telas velhas) → 102 (30/11: a tela de contas de hoje mudou pra /antiga, MESMO código, sai em 07/12 e a conta volta a 101) → 101 (02/12, faxina fase 0: a tela morta /estoque/contas-a-pagar saiu do repo; a /antiga de 07/12 leva a 100) → 93 (02/12, faxina fase 0B: os 8 componentes do dashboard e do PF antigos saíram do repo; a /antiga de 07/12 leva a 92) → 84 (07/12, faxina fase 1: as 9 da tela antiga da conciliação e do contas a pagar morreram com elas — página, caixa, chassi, cards, fila, lote, menu do chip e stats) → 76 (mini 08/12: o Gerenciador antigo morreu — dashboard, cupons e stat-card saíram por git rm) → 72 (Admin v4, 11/12: /admin/clientes morreu — lista, detalhe, ações e a AdminSidebar saíram por git rm) → 71 (Recebimentos v3, 13/12: a fila de recebimentos passou a pintar só por token)',
-    ).toBe(71)
+      'medida em 113 (14/10) → 112 (sininho) → 109 (produção, 15/10) → 107 (componentes da contagem) → 106 (painel de produção, lei v9, 13/11) → 101 (13/11, lei R1: Por pessoa, Relatórios, placar, ações do gerente e redesignar morreram com as telas velhas) → 102 (30/11: a tela de contas de hoje mudou pra /antiga, MESMO código, sai em 07/12 e a conta volta a 101) → 101 (02/12, faxina fase 0: a tela morta /estoque/contas-a-pagar saiu do repo; a /antiga de 07/12 leva a 100) → 93 (02/12, faxina fase 0B: os 8 componentes do dashboard e do PF antigos saíram do repo; a /antiga de 07/12 leva a 92) → 84 (07/12, faxina fase 1: as 9 da tela antiga da conciliação e do contas a pagar morreram com elas — página, caixa, chassi, cards, fila, lote, menu do chip e stats) → 76 (mini 08/12: o Gerenciador antigo morreu — dashboard, cupons e stat-card saíram por git rm) → 72 (Admin v4, 11/12: /admin/clientes morreu — lista, detalhe, ações e a AdminSidebar saíram por git rm) → 71 (Recebimentos v3, 13/12: a fila de recebimentos passou a pintar só por token) → 69 (Recebimentos v4 · parte 4, 25/12: o recibo da nota e o da entrada manual passaram à pele da lei)',
+    ).toBe(69)
     expect(TELAS.length, 'o universo varrido').toBeGreaterThan(400)
   })
 })

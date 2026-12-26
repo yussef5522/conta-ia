@@ -57,8 +57,12 @@ export function PreviewEmSelos({ p, un }: { p: Preview; un: string }) {
   )
 }
 
-export function CorrigirEstaNota({ empresaId, nfeId, linhas, onCorrigiu }: { empresaId: string; nfeId: string; linhas: Corrigivel[]; onCorrigiu: () => void }) {
-  const [aberto, setAberto] = useState(false)
+/** ⭐ v4 · parte 4 (R243) — no recibo novo a porta mora no rodapé ("corrigir esta nota"): com `aberto`/`onFechar` o pai manda */
+export function CorrigirEstaNota({ empresaId, nfeId, linhas, onCorrigiu, aberto: deFora, onFechar }: { empresaId: string; nfeId: string; linhas: Corrigivel[]; onCorrigiu: () => void; aberto?: boolean; onFechar?: () => void }) {
+  const [abertoAqui, setAbertoAqui] = useState(false)
+  const controlado = deFora !== undefined
+  const aberto = controlado ? deFora : abertoAqui
+  const setAberto = (v: boolean) => { if (controlado) { if (!v) onFechar?.() } else setAbertoAqui(v) }
   const [mov, setMov] = useState<string>(linhas[0]?.movimentoId ?? '')
   const [fator, setFator] = useState('')
   const [prev, setPrev] = useState<Preview | null>(null)
@@ -76,10 +80,11 @@ export function CorrigirEstaNota({ empresaId, nfeId, linhas, onCorrigiu }: { emp
     } catch { setErro('Falha de conexão.') } finally { setOcupado(false) }
   }
   if (!linhas.length) return null
+  if (controlado && !aberto) return null
   return (
     <section className="card" style={{ padding: '15px 18px', marginTop: 16 }} data-testid="corrigir-esta-nota">
       <div className="pay-t"><Wrench size={15} /><b>Corrigir esta nota</b><span className="sp" />
-        {!aberto && <button type="button" className="btn ghost sm" onClick={() => setAberto(true)}>corrigir</button>}
+        {!aberto && !controlado && <button type="button" className="btn ghost sm" onClick={() => setAberto(true)}>corrigir</button>}
       </div>
       {aberto && (
         <div style={{ marginTop: 12, display: 'grid', gap: 10 }}>

@@ -9,6 +9,7 @@
 
 import type { PrismaClient } from '@prisma/client'
 import { prisma as defaultPrisma } from '@/lib/db'
+import { historiasDasNotas, type Historia } from './recebimentos/historia-da-nota'
 import { criarMovimento } from './movement'
 import { recomputeSaldoCache } from './saldo'
 
@@ -215,18 +216,28 @@ export interface EntradaManualRecibo {
   id: string; fornecedorNome: string; data: string; valorTotal: number
   observacao: string | null; criadoPorNome: string | null
   geraPayable: boolean; payableVenc: string | null; payableValor: number | null
-  itens: { nome: string; quantidade: number; custoUnitario: number; custoTotal: number }[]
+  itens: { nome: string; quantidade: number; custoUnitario: number; custoTotal: number; itemId?: string; unidadeControle?: string | null }[]
+  /** ⭐ R243 · A6 (v4 · parte 4) — o recibo da entrada manual segue o MESMO trilho (a mesma história dos 3 pontos da aba) */
+  criadoEm?: string
+  historia?: Historia | null
 }
 
 export async function getEntradaManual(companyId: string, entradaId: string, db: PrismaClient = defaultPrisma): Promise<EntradaManualRecibo | null> {
   const e = await db.stockEntradaManual.findFirst({ where: { id: entradaId, companyId } })
   if (!e) return null
   const itens = await db.stockEntradaManualItem.findMany({ where: { companyId, entradaId }, orderBy: { criadoEm: 'asc' } })
+  const [unidades, historias] = await Promise.all([
+    itens.length ? db.stockItem.findMany({ where: { companyId, id: { in: itens.map((i) => i.itemId) } }, select: { id: true, unidadeControle: true } }) : Promise.resolve([]),
+    historiasDasNotas(db, companyId, [{ tipo: 'MANUAL', entradaId }]),
+  ])
+  const un = new Map(unidades.map((u) => [u.id, u.unidadeControle]))
   return {
     id: e.id, fornecedorNome: e.fornecedorNome, data: e.data.toISOString(), valorTotal: e.valorTotal,
     observacao: e.observacao, criadoPorNome: e.criadoPorNome,
     geraPayable: e.geraPayable, payableVenc: e.payableVenc ? e.payableVenc.toISOString() : null, payableValor: e.payableValor,
-    itens: itens.map((i) => ({ nome: i.nome, quantidade: i.quantidade, custoUnitario: i.custoUnitario, custoTotal: i.custoTotal })),
+    itens: itens.map((i) => ({ nome: i.nome, quantidade: i.quantidade, custoUnitario: i.custoUnitario, custoTotal: i.custoTotal, itemId: i.itemId, unidadeControle: un.get(i.itemId) ?? null })),
+    criadoEm: e.criadoEm.toISOString(),
+    historia: historias.get(entradaId) ?? null,
   }
 }
 

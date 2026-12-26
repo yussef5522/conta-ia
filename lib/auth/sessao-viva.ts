@@ -32,7 +32,8 @@ export function tokenRevogado(t: { iat?: number; iatMs?: number }, sessoesValida
   const emitido = typeof t.iatMs === 'number' ? t.iatMs : typeof t.iat === 'number' ? t.iat * 1000 : null
   // sem data de emissão não há como provar que nasceu depois: morto
   if (emitido === null) return true
-  return emitido < sessoesValidasDesde.getTime()
+  // ⭐ (25/12, v4 · parte 4 · D) `<=`: o EMPATE morre, como o comentário sempre prometeu (era `<` — o token do mesmo ms do reset passava)
+  return emitido <= sessoesValidasDesde.getTime()
 }
 
 export async function sessaoMorta(

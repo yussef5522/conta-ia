@@ -205,7 +205,8 @@ describe('a fila real de 13/12 na tela', () => {
     expect(await km('RECEBIDAS')).toContain(`${await contador(p, 'recebidas')} entradas`)
     await p.click('[data-aba="recebidas"]')
     expect(await p.$$eval('[data-recebida]', (els) => els.length)).toBe(3) // 2 NF-e + 1 entrada manual: as 3 que o cartão conta
-    expect(await p.$eval('[data-recebida="M1"] .pr', (e) => e.textContent)).toBe('entrada manual')
+    // v4 · parte 4 (R246 ①) — a entrada manual diz o que é embaixo do nome (o selo "recebida" deu lugar à história)
+    expect(await p.$eval('[data-recebida="M1"] [data-selo="manual"]', (e) => e.textContent)).toBe('entrada manual')
     await p.close()
   })
 
@@ -214,10 +215,10 @@ describe('a fila real de 13/12 na tela', () => {
     const th = () => p.$eval('[data-cabecalho]', (e) => [...e.children].map((c) => c.textContent).filter(Boolean))
     expect(await th()).toEqual(['Fornecedor', 'Emissão', 'Itens', 'Valor', 'Espera', 'Boleto', 'Prontidão']) // v4 · R236 ①: a coluna BOLETO
     await p.click('[data-aba="arquivadas"]')
-    expect(await th()).toEqual(['Fornecedor', 'Emissão', 'Itens', 'Valor', 'Prazo SEFAZ', 'Motivo'])
+    expect(await th()).toEqual(['Fornecedor', 'Emissão', 'Itens', 'Valor', 'Prazo SEFAZ', 'Manifestação']) // v4 · R246 ②: o motivo é o GRUPO
     expect(await p.$eval('[data-arquivada="A1"] .num.r', (e) => e.textContent)).toBe('3')
     await p.click('[data-aba="recebidas"]')
-    expect(await th()).toEqual(['Fornecedor', 'Emissão', 'Itens', 'Valor', 'Recebida', 'Estado'])
+    expect(await th()).toEqual(['Fornecedor', 'Emissão', 'Itens', 'Valor', 'Hora', 'História']) // v4 · R246 ①: o DIA é o grupo
     expect(await p.$eval('[data-recebida="R1"] .num.r', (e) => e.textContent)).toBe('6')
     await p.close()
   })
@@ -337,7 +338,7 @@ describe('a fila real de 13/12 na tela', () => {
     if (process.env.RECEBIMENTOS_PNG_DIR) await p.screenshot({ path: join(process.env.RECEBIMENTOS_PNG_DIR, 'recebidas-claro.png'), fullPage: false })
     await p.click('[data-aba="arquivadas"]')
     expect(await p.$eval('[data-arquivada="A3"]', (e) => e.textContent)).toContain('operação não realizada · sai às 00:15')
-    expect(await p.$eval('[data-arquivada="A1"]', (e) => e.textContent)).toContain('prazo SEFAZ vencido há 14d')
+    expect(await p.$eval('[data-arquivada="A1"]', (e) => e.textContent)).toContain('venceu há 14d') // v4 · R246 ②: "venceu há Nd", em cinza
     if (process.env.RECEBIMENTOS_PNG_DIR) await p.screenshot({ path: join(process.env.RECEBIMENTOS_PNG_DIR, 'arquivadas-claro.png'), fullPage: false })
     await p.close()
   })

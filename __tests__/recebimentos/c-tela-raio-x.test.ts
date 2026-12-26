@@ -92,27 +92,25 @@ const passaDaTela = (p: Page) => p.evaluate(() => {
   return out
 })
 
-describe('C1 — ARQUIVADAS: o selo comprido corta com "…" numa linha, o texto inteiro no title', () => {
+// ⭐ v4 · parte 4 (R246 ②) — a lei v4 troca o selo comprido com "…" pela manifestação INTEIRA e curta ("rejeitada pela
+// SEFAZ"), com o motivo da recusa no title. O que este teste protege segue: o motivo inteiro no title, o dia no fuso, nada se cruza.
+describe('C1 — ARQUIVADAS: a rejeição longa vira "rejeitada pela SEFAZ" inteira, o motivo no title', () => {
   for (const largura of [360, 390, 414, 1024, 1440]) {
-    it(`${largura}px — nada passa da tela, nada se cruza, o selo fica numa linha com reticências`, async () => {
+    it(`${largura}px — nada passa da tela, nada se cruza, a manifestação inteira e o motivo no title`, async () => {
       const p = await abrir({ largura, toque: largura < 640 })
       await p.click('[data-aba="arquivadas"]')
       await p.waitForSelector('[data-arquivada="LONGA"]')
       expect(await passaDaTela(p)).toEqual([])
       const r = await nadaSeCruza(p)
       expect(r, JSON.stringify(r.slice(0, 6))).toEqual([])
-      const selo = await p.$eval('[data-arquivada="LONGA"] [data-selo-manifestacao]', (e) => {
-        const tx = e.querySelector('.tx') as HTMLElement
-        const cs = getComputedStyle(tx)
-        return { title: e.getAttribute('title'), linhas: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight || '14')), nowrap: cs.whiteSpace, ell: cs.textOverflow, cortou: tx.scrollWidth > tx.clientWidth }
-      })
+      const selo = await p.$eval('[data-arquivada="LONGA"] [data-selo-manifestacao]', (e) => ({ title: e.getAttribute('title'), texto: (e as HTMLElement).innerText.trim(), cortou: e.scrollWidth > e.clientWidth + 1 }))
       expect(selo.title).toBe(`desconhecimento · rejeitada: ${SELO_LONGO.replace(/^Rejeicao:\s*/, '')}`)
-      expect([selo.nowrap, selo.ell]).toEqual(['nowrap', 'ellipsis'])
-      if (largura <= 414) expect(selo.cortou).toBe(true)
+      expect(selo.texto).toBe('desconhecimento rejeitada pela SEFAZ')
+      expect(selo.cortou).toBe(false)
       // a nota cancelada ou negada: o motivo novo com o dia da 1ª rejeição
       expect(await p.$eval('[data-arquivada="CANCNEG"] [data-selo-motivo]', (e) => (e as HTMLElement).innerText.trim())).toBe('cancelada ou negada · 16/12')
       // C4 — o instante 23/12 00:12 UTC é 22/12 21:12 no Brasil
-      expect(await p.$eval('[data-arquivada="LONGA"] .wn small', (e) => (e as HTMLElement).innerText)).toContain('arquivada 22/12/2026')
+      expect(await p.$eval('[data-arquivada="LONGA"] .wn small', (e) => (e as HTMLElement).innerText)).toContain('arquivada 22/12') // v4 (R246): dd/mm, como a lei; o fuso segue provado (23/12 00:12 UTC = 22/12)
       await p.close()
     }, 60_000)
   }

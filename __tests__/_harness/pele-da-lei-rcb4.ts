@@ -18,11 +18,14 @@
  * (mesma especificidade — o `:is` pesa o argumento mais forte, um atributo) e a seção da nota leva `data-nota="v4"`. O
  * estado `#produto` da lei (o "Que produto é este?" aberto NA LINHA) vira `[data-produto]` na seção. Recibo e entrada
  * manual seguem fora (partes 4 e 6).
+ *
+ * ⭐ (v4 · parte 4, 25/12) O RECIBO ENTRA: `[data-recibo="v4"]` no invólucro do recibo (NF-e e entrada manual) — mesma
+ * especificidade. As linhas das abas recebidas e arquivadas passam a ser `.crow` (já cobertas pelo escopo da fila).
  */
 import { cssDaLei, type OpcoesDaPele } from './pele-da-lei-cap'
 
 export const OPCOES_RCB4: OpcoesDaPele = {
-  escopo: '[data-tela="recebimentos"]:is([data-fila="v4"],[data-nota="v4"])',
+  escopo: '[data-tela="recebimentos"]:is([data-fila="v4"],[data-nota="v4"],[data-recibo="v4"])',
   anim: 'rc4-',
   token: '--rcb4-',
   estados: ['selecao', 'menu', 'sefaz', 'produto'],

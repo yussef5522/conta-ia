@@ -31,7 +31,8 @@ import { CartoesDaFila } from '@/components/recebimentos/v4/cartoes'
 import { PainelDaFila } from '@/components/recebimentos/v4/painel'
 import { BarraDaMesa, CabecalhoV4, CabecaDoGrupo, LinhaV4, RodapeV4, VazioV4, type GestosV4 } from '@/components/recebimentos/v4/mesa'
 import { BarraDoLote, DialogoRecusarLote, gestoEmLote } from '@/components/recebimentos/v4/lote'
-import { CabecalhoDaFila, LinhaArquivada, LinhaRecebida } from '@/components/recebimentos/fila-v3'
+import { CabecaDoGrupoDaAba, CabecalhoDaAbaV4, LinhaArquivadaV4, LinhaRecebidaV4 } from '@/components/recebimentos/v4/abas'
+import { diasDasRecebidas, gruposDasArquivadas, gruposFecham } from '@/lib/stock/recebimentos/abas-da-mesa'
 import { DialogoRecusar, DialogoBuscarChave } from '@/components/recebimentos/dialogos'
 import { ddmmaaaaBR, hhmm, type DadosDaFila, type NotaDaFila } from '@/components/recebimentos/tipos'
 
@@ -113,7 +114,10 @@ export default function RecebimentosPage() {
   const arquivadas = useMemo(() => (dados?.arquivadas ?? []).filter((a) => casa(a.emitNome, null, a.chave)), [dados, casa])
   const recebidas = useMemo(() => (dados?.recebidas ?? [])
     .filter((r) => casa(r.emitNome, null, r.chave) || (!!r.nNF && r.nNF.includes(buscaAplicada)))
-    .filter((r) => !f.dia || (!!r.confirmadoEm && diaBrDe(r.confirmadoEm) === f.dia)), [dados, casa, buscaAplicada, f.dia])
+    .filter((r) => !f.dia || (r.dia ?? (r.confirmadoEm ? diaBrDe(r.confirmadoEm) : null)) === f.dia), [dados, casa, buscaAplicada, f.dia])
+  // ⭐ R246 — os grupos das duas abas: recebidas por DIA (fuso da empresa), arquivadas por MOTIVO (o prazo que vence primeiro antes)
+  const diasRec = useMemo(() => diasDasRecebidas(recebidas), [recebidas])
+  const gruposArq = useMemo(() => gruposDasArquivadas(arquivadas), [arquivadas])
   const cont = useMemo(() => ({ ...contadores(filaBuscada), arquivadas: arquivadas.length, recebidas: recebidas.length }), [filaBuscada, arquivadas, recebidas])
   const visiveis = useMemo(() => ordenarFila(aplicarFiltros(filtrarPorAba(filaBuscada, aba), f, hoje), ordem, dir), [filaBuscada, aba, f, hoje, ordem, dir])
   const grupos = useMemo(() => agruparMesa(visiveis, f.agrupar), [visiveis, f.agrupar])
@@ -242,6 +246,7 @@ export default function RecebimentosPage() {
   const mudarF = (p: Partial<FiltrosDaMesa>) => setF((x) => ({ ...x, ...p }))
   const aplicarVisao = (v: Visao) => setF((x) => ({ ...FILTROS_VAZIOS, agrupar: x.agrupar, ...VISOES.find((y) => y.id === v)!.aplica }))
   const limparFiltros = () => setF((x) => ({ ...FILTROS_VAZIOS, agrupar: x.agrupar }))
+  const alternarGrupo = (k: string) => setRecolhidos((s) => { const x = new Set(s); if (x.has(k)) x.delete(k); else x.add(k); return x })
   const irParaAba = (a: Aba) => { setAba(a); document.getElementById('mesa')?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }
 
   const naFila = aba !== 'arquivadas' && aba !== 'recebidas'
@@ -249,8 +254,10 @@ export default function RecebimentosPage() {
   const somaVis = visiveis.reduce((t, n) => t + (n.vNF ?? 0), 0)
   const fecha = cent(grupos.reduce((t, g) => t + g.v, 0)) === cent(somaVis) && grupos.reduce((t, g) => t + g.n, 0) === visiveis.length
   const totalBarra = naFila ? { n: visiveis.length, v: somaVis, fecha }
-    : aba === 'arquivadas' ? { n: arquivadas.length, v: arquivadas.reduce((t, a) => t + (a.vNF ?? 0), 0), fecha: true }
-    : { n: recebidas.length, v: recebidas.reduce((t, r) => t + (r.vNF ?? 0), 0), fecha: true }
+    // ⭐ R246 ① — o ✓ do total é a PROVA: a soma dos grupos (dias · motivos) fecha com a lista, ao centavo e na contagem
+    : aba === 'arquivadas' ? { n: arquivadas.length, v: arquivadas.reduce((t, a) => t + (a.vNF ?? 0), 0), fecha: gruposFecham(gruposArq, arquivadas) }
+    : { n: recebidas.length, v: recebidas.reduce((t, r) => t + (r.vNF ?? 0), 0), fecha: gruposFecham(diasRec, recebidas) }
+  const chavesDosGrupos = (naFila ? grupos : aba === 'recebidas' ? diasRec : gruposArq).map((g) => g.chave)
   const proxima = dados?.saudeSefaz.bloqueadaAte ? `próxima consulta ${hhmm(dados.saudeSefaz.bloqueadaAte)}` : null
 
   return (
@@ -270,18 +277,29 @@ export default function RecebimentosPage() {
             dia={f.dia} espera={f.espera} boleto={f.boleto}
             onDia={(d) => mudarF({ dia: d })} onEspera={(e) => mudarF({ espera: e })} onBoleto={(b) => mudarF({ boleto: b })} />
 
-          <section className="card mesa rc4" id="mesa" data-inv="C" data-testid="fila">
+          <section className={`card mesa rc4${aba === 'recebidas' ? ' m2 m-rec' : aba === 'arquivadas' ? ' m2 m-arq' : ''}`} id="mesa" data-inv="C" data-testid="fila">
             <BarraDaMesa aba={aba} onAba={setAba} cont={cont} busca={busca} onBusca={setBusca} buscaRef={buscaRef} total={totalBarra}
+              rotuloTotal={aba === 'recebidas' ? `RECEBIDAS · ${MESES[Number(mes.slice(5, 7)) - 1].slice(0, 3).toUpperCase()}` : aba === 'arquivadas' ? 'ARQUIVADAS' : undefined}
               f={f} onF={mudarF} onVisao={aplicarVisao} onLimpar={limparFiltros} fornecedores={fornecedores} ordem={ordem} onOrdem={proxOrdem}
-              todosRecolhidos={grupos.length > 0 && grupos.every((g) => recolhidos.has(g.chave))}
-              onRecolher={() => setRecolhidos((s) => (grupos.every((g) => s.has(g.chave)) ? new Set() : new Set(grupos.map((g) => g.chave))))}
+              todosRecolhidos={chavesDosGrupos.length > 0 && chavesDosGrupos.every((k) => recolhidos.has(k))}
+              onRecolher={() => setRecolhidos((s) => (chavesDosGrupos.every((k) => s.has(k)) ? new Set() : new Set(chavesDosGrupos)))}
               filtrosAbertos={filtrosAbertos} onFiltros={() => setFiltrosAbertos((v) => !v)} />
             {naFila
               ? <CabecalhoV4 ordem={ordem} dir={dir} onOrdenar={ordenarPor} marcado={visiveis.length > 0 && visiveis.every((n) => marcadas.has(n.id))} onMarcarTudo={() => marcar(visiveis.map((n) => n.id))} />
-              : <CabecalhoDaFila aba={aba} ordem={ordem} onOrdenar={ordenarPor} />}
+              : <CabecalhoDaAbaV4 aba={aba === 'recebidas' ? 'recebidas' : 'arquivadas'} />}
             <div ref={listaRef} style={{ minHeight: piso }} data-testid="lista-da-fila">
-              {aba === 'arquivadas' && arquivadas.map((a) => <LinhaArquivada key={a.nfeId} a={a} onDesarquivar={() => desarquivar(a.nfeId)} />)}
-              {aba === 'recebidas' && recebidas.map((r) => <LinhaRecebida key={r.nfeId} r={r} empresaId={id} />)}
+              {aba === 'arquivadas' && gruposArq.map((g) => (
+                <div key={g.chave} data-grupo-bloco={g.chave}>
+                  <CabecaDoGrupoDaAba g={g} recolhido={recolhidos.has(g.chave)} onRecolher={() => alternarGrupo(g.chave)} />
+                  {!recolhidos.has(g.chave) && g.linhas.map((a) => <LinhaArquivadaV4 key={a.nfeId} a={a} empresaId={id} onDesarquivar={() => desarquivar(a.nfeId)} />)}
+                </div>
+              ))}
+              {aba === 'recebidas' && diasRec.map((g) => (
+                <div key={g.chave} data-grupo-bloco={g.chave} data-dia={g.chave}>
+                  <CabecaDoGrupoDaAba g={g} recolhido={recolhidos.has(g.chave)} onRecolher={() => alternarGrupo(g.chave)} />
+                  {!recolhidos.has(g.chave) && g.linhas.map((r) => <LinhaRecebidaV4 key={`${r.tipo}-${r.nfeId}`} r={r} empresaId={id} />)}
+                </div>
+              ))}
               {naFila && grupos.map((g) => {
                 const recolhido = recolhidos.has(g.chave)
                 const linha = (n: NotaDaFila) => {

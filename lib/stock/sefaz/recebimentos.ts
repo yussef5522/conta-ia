@@ -19,6 +19,7 @@ import { chavesComCienciaAceita, estaACaminho } from '../recebimentos/a-caminho'
 import { diasQueExistem, type DiaDoMes, type Parcela } from '../recebimentos/painel-da-fila'
 import { ehGrave, lerSaudeDoRobo, ondeRespostaUtil } from './alarme'
 import { prisma as defaultPrisma } from '@/lib/db'
+import { historiasDasNotas, type Historia, type RefDaHistoria } from '../recebimentos/historia-da-nota'
 
 type Db = PrismaClient | Prisma.TransactionClient
 
@@ -91,6 +92,10 @@ export interface RecebidaCard {
   divergente: boolean
   /** ⭐ R238 ③ (v4) — nota JÁ recebida que a régua única diz que não se recebe: só o selo (o passado não se reprocessa) */
   naoSeRecebe: SeloDoNaoSeRecebe | null
+  /** ⭐ R246 ① (v4 · parte 4) — o DIA do recebimento no fuso da empresa (NF-e: a conferência; manual: a data dela) — o grupo da aba */
+  dia: string | null
+  /** ⭐ R246 ① — a história (estoque · conta · banco): a MESMA função do recibo (`historiasDasNotas`), em lote pra lista inteira */
+  historia: Historia | null
 }
 
 /** o selo do "não se recebe" pra tela: o motivo (rótulo de ROTULO_ARQUIVO) e o dia da prova, quando datada */
@@ -288,6 +293,8 @@ export async function listRecebimentos(
       confirmadoEm: conf?.confirmadoEm?.toISOString() ?? null,
       divergente: conf?.status === 'DIVERGENTE_ACEITA',
       naoSeRecebe: seloDoNaoSeRecebe(barradasRec.get(n.chave)),
+      dia: conf?.confirmadoEm ? diaBr(conf.confirmadoEm) : null,
+      historia: null as Historia | null,
     }
   })
 
@@ -305,8 +312,13 @@ export async function listRecebimentos(
     ...manuais.map((m) => ({
       tipo: 'MANUAL' as const, nfeId: m.id, conferenceId: null, chave: '', nNF: null, emitNome: m.fornecedorNome,
       vNF: m.valorTotal, dataEmissao: m.data.toISOString(), nItens: itensManuais.get(m.id) ?? 0, confirmadoEm: m.criadoEm.toISOString(), divergente: false, naoSeRecebe: null,
+      dia: diaBr(m.data), historia: null as Historia | null,
     })),
   ]
+  // ⚡ B3 — a história da lista INTEIRA num lote só (número fixo de consultas, nunca uma por nota)
+  const refs: RefDaHistoria[] = recebidas.flatMap((r): RefDaHistoria[] => r.tipo === 'MANUAL' ? [{ tipo: 'MANUAL', entradaId: r.nfeId }] : r.conferenceId ? [{ tipo: 'NFE', nfeId: r.nfeId, conferenceId: r.conferenceId }] : [])
+  const historias = await historiasDasNotas(db, companyId, refs)
+  for (const r of recebidas) r.historia = historias.get(r.nfeId) ?? null
 
   const lido = await receber(doMes)
   const porDia = janela && lido ? chegouERecebidaPorDia(janela, diaBr(agora), lido, recebidasNfe) : []

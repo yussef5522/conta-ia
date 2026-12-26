@@ -4,6 +4,7 @@ import type { Natureza, Selo } from '@/lib/stock/recebimentos/natureza'
 import type { GestoDoPar } from '@/lib/stock/recebimentos/natureza'
 import type { SituacaoDoPrazo } from '@/lib/stock/recebimentos/prazo-sefaz'
 import type { EstadoDaManifestacao, SaudeDaSefaz } from '@/lib/stock/sefaz/saude'
+import type { Historia } from '@/lib/stock/recebimentos/historia-da-nota'
 
 export type { Selo, SituacaoDoPrazo, EstadoDaManifestacao, SaudeDaSefaz }
 
@@ -65,6 +66,9 @@ export interface NotaRecebida {
   divergente: boolean
   /** R238 ③ (v4) — já recebida e a régua diz que não se recebe: o selo (só o selo) */
   naoSeRecebe: { motivo: 'CANCELADA_PELO_FORNECEDOR' | 'CANCELADA_OU_NEGADA'; em: string | null } | null
+  /** ⭐ R246 ① (v4 · parte 4) — o dia do recebimento no fuso da empresa (o grupo da aba) e a história (estoque · conta · banco) */
+  dia?: string | null
+  historia?: Historia | null
 }
 
 export interface DadosDaFila {
@@ -87,6 +91,8 @@ export interface DadosDaFila {
 export interface EntradaManual { id: string; fornecedorNome: string; data: string; valorTotal: number; geraPayable: boolean; criadoPorNome: string | null }
 
 // ── formatadores (pt-BR, vírgula decimal, números tabulares no CSS) ──────────────────────────────────────
+/** ⭐ v4 · parte 4 — "R$ 1.234,56" (o `brl` daqui NÃO põe o símbolo; escrever "R$ {brl(x)}" à mão é a forma que a catraca do cifrão proíbe) */
+export const reais = (n: number | null | undefined) => (n == null ? '—' : `R$ ${brl(n)}`)
 export const brl = (n: number | null | undefined) => (n == null ? '—' : n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
 export const brlR = (n: number | null | undefined) => (n == null ? '—' : `R$ ${brl(n)}`)
 /**
@@ -109,6 +115,15 @@ export const iniciais = (nome: string | null | undefined) => {
   if (/^([A-Za-zÀ-ú]\.)+$/.test(n.replace(/\s/g, ''))) return n.replace(/[^A-Za-zÀ-ú]/g, '').slice(0, 2).toUpperCase()
   const p = n.replace(/[^A-Za-zÀ-ú ]/g, ' ').split(/\s+/).filter((w) => w.length > 1)
   return ((p[0]?.[0] ?? '?') + (p[1]?.[0] ?? '')).toUpperCase()
+}
+/** ⭐ v4 · parte 4 (LGPD) — pessoa por iniciais com ponto, como a lei escreve ("por Y. A. Z. M."): quem conferiu é pessoa física */
+export const iniciaisDaPessoa = (nome: string | null | undefined) =>
+  (nome ?? '').replace(/[^A-Za-zÀ-ú ]/g, ' ').split(/\s+/).filter((w) => w.length > 0).map((w) => `${w[0].toUpperCase()}.`).join(' ') || '—'
+/** dia da semana curto no fuso da empresa ("qua"); data sem hora (YYYY-MM-DD) é lida como o próprio dia */
+export const semanaBR = (iso: string | null | undefined) => {
+  if (!iso) return ''
+  const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso}T12:00:00Z` : iso)
+  return d.toLocaleDateString('pt-BR', { weekday: 'short', timeZone: 'America/Sao_Paulo' }).replace('.', '').toLowerCase()
 }
 /** a cor do avatar: estável por nome (as 6 da lei) */
 const AVAS = ['a-ver', 'a-ros', 'a-amb', 'a-ind', 'a-slt', 'a-red'] as const
