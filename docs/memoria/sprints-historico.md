@@ -7399,3 +7399,27 @@ Perícia das 20:21 → 5 decisões do dono. Deploy 21:05 (gate 5/5, EXIT=0; migr
 - **Estudo do desconto (E):** vDesc por item só no XML guardado (sem coluna); dezembro 13 de 146 notas, 34 itens,
   R$ 662,93 (= ICMSTot ao centavo); recebidas 11 notas · 28 itens · 286,70. Nada aplicado.
 - Fotos: `~/Downloads/recebimentos-v4-parte3/` (36 + checklist; `lei-*` = o desenho ao lado).
+
+## 25/12/2026 (noite) — SPRINT "RECEBIMENTOS v4 · 4 DE 6 · PRIMEIRA METADE" — commit 4c1da0bd · BUILD v-sbdlqPuLyJMZukuP5Tq (gate 5/5, EXIT=0, 00:11 BRT de 26/12) · dump pre-rcb4p4-20261226-001048.dump 22.015.400 B, 227/227
+- **R243 o recibo conta a história:** trilho NOTA → RECEBIMENTO → ESTOQUE → CONTA A PAGAR → BANCO (`components/recebimentos/v4/recibo.tsx`).
+  ESTOQUE · CONTA · BANCO saem de UMA função, `lib/stock/recebimentos/historia-da-nota.ts` (`historiasDasNotas`, em lote,
+  ≤ 6 consultas pra qualquer tamanho de lista) — a MESMA dos 3 pontos da aba recebidas (`pontosDaHistoria`). "fechou até o
+  banco" só com todas conciliadas (apagada / paga sem linha / aberta = não). Estação sem fato diz o que falta. A linha do
+  tempo virou as estações (clique mostra os eventos). Quem conferiu por iniciais. Preço contra o costume de ANTES da entrada.
+  Parcela com conta apagada ganhou estado APAGADA (antes dizia "não enviada"). "baixar o XML": rota nova só leitura
+  `app/api/empresas/[id]/estoque/notas/[nfeId]/xml`. Recibo da entrada manual no mesmo trilho (página agora usa
+  `useParams` — `use(params)` do React 19 quebrava no harness de React 18). "Excluir" NÃO entrou (A5).
+- **R246:** recebidas por DIA (`dia` no servidor, fuso da empresa: NF-e = conferência, manual = data) e arquivadas por
+  MOTIVO (`lib/stock/recebimentos/abas-da-mesa.ts`); a soma dos grupos é o ✓ da barra (`gruposFecham`).
+- **Pele:** escopo gerado passa a `:is([data-fila="v4"],[data-nota="v4"],[data-recibo="v4"])`; bloco à mão `RCB4 RECIBO`.
+- **A3 (prod, só leitura):** a régua da cadeia reproduz o raio-x de 22/12 EXATO cortando em 22/12 21:40 (702 · 697 · 5 · 15 ·
+  687 · 468 · 3 · 28); só "até o banco" difere (596 × 578): 18 notas com a última parcela casada a linha criada depois.
+  Hoje: 723 · 718 · 5 sem estoque · 3 dup≠contas · 28 conta apagada · 597 até o banco · 12 pela metade.
+- **B3:** as 6 consultas da história pro mês (136 notas + 7 manuais) ~17 ms no banco de prod.
+- **D:** `tokenRevogado` `<` → `<=` (empate morre; 1 ms depois vive). salas-2 4/4 verde.
+- **E (robô, só leitura, rodadas agrupadas por > 10 min, régua calibrada 23·13·10):** 24/12 17·12·5 · 25/12 18·10·8.
+  Depois de resposta boa: 9 passaram, 11 levaram 656 (antes 2 e 10), com espera real ~95 min > a 1 h da SEFAZ.
+- **C:** proposta do excluir em `~/Downloads/recebimentos-v4-parte4/proposta-excluir.md` (tabela `stock_recebimento_excluido`,
+  conta paga fica pela chave única da amarra). Nada aplicado.
+- Provas: suíte 1236/1236 · 15.927 · TS 0; REGRA 11 em 3 pontos; 5 larguras × 2 temas.
+- Foto de controle antes (25/12 22:45) × depois (26/12 00:15): igual, menos 1 SEPARACAO_SAIDA da equipe (mussarela, 23:45). Nginx depois do deploy: sem uso ainda (antes: 23/12 mediana 185 ms, n=95).

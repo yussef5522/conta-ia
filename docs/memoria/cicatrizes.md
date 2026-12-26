@@ -4287,3 +4287,14 @@ largura/altura de cada preenchimento contra o valor, depois do print; REGRA 11 e
   o botão tem `display` no estilo INLINE, que vence a folha: a reposição não aplicava. Repor escondendo o `<b>` que o
   envolve deu vermelho. E a reposição "variação contra o último preço" ficou verde porque os casos tinham o último ==
   a mediana (REGRA 14: régua certa e errada davam o mesmo número) — entrou o caso 12,50 · 11,57 → 12,4%.
+
+## ⚠️ CLASSE DA LEI COM OUTRO SENTIDO, `use(params)` E A REGEX GULOSA DO POSTGRES (25/12/2026, recebimentos v4 · parte 4)
+- **`.fl` já é "rótulo de formulário" na lei** (86 px, maiúsculas): usei pro "ponto que falta" e o texto saiu em CAIXA ALTA e
+  estreito. Antes de nomear classe nova no escopo da pele, `grep` no bloco gerado (P28 já vigia isso pra CSS novo da lei).
+- **Regra à mão mais forte que a lei atropela o celular:** `.m2 .prn{display:flex}` venceu o `.crow>.dk{display:none}` da lei
+  e o "desfazer" cruzou os botões a 360. Bloco à mão só acrescenta o que a lei não desenha.
+- **`use(params)` (React 19 do Next) quebra no harness de React 18** — página de cliente usa `useParams`.
+- **Postgres: o 1º quantificador decide a gulodice da regex INTEIRA.** `<det nItem="(\d+)">(.*?)</det>` virou gulosa e
+  contou 1 item por nota (13 × 34). Com `(\d+?)`, bate. Vale pra toda leitura de XML por regex no banco.
+- **`timestamp without time zone AT TIME ZONE 'America/Sao_Paulo'` anda pro lado errado** (+3 h): o certo é
+  `AT TIME ZONE 'UTC' AT TIME ZONE 'America/Sao_Paulo'`. Deu um "26/12" às 23:26 de 25/12.

@@ -329,3 +329,10 @@ contagem do elo 5 pela função da tela (`listRecebimentos`).~~
   comentário que promete ser a trava sem ser a trava. Fora do escopo do sprint; decisão do dono.
 - **R240 ③ (custo com desconto)** estudado (parte E), proposta no relatório de 24/12; nada aplicado.
 - **"R$ x · última compra" no candidato** (lei #produto) não sai: o motor (`rankear`) não traz o último preço.
+
+## Abertas em 25/12 noite (sprint "recebimentos v4 · 4 de 6 · primeira metade")
+- **Excluir (R244 · R249 ③):** proposta pronta (`~/Downloads/recebimentos-v4-parte4/proposta-excluir.md`); espera o OK da migration.
+- **A lei escreve "RECEBIDA QUA 09/12 · 18:34" pra 2485865:** a conferência foi 15:34 em Brasília (18:34 é o UTC do dossiê).
+  A tela mostra no fuso da empresa; a lei fica como está até o dono decidir corrigir o texto.
+- **Robô:** com ~95 min de espera ainda 11 de 20 consultas depois de resposta boa levam 656 — reforça outro consumidor no
+  CNPJ; perguntar ao contador/ERP se algum sistema consulta a DistDFe com o certificado.
